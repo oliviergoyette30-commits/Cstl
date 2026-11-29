@@ -364,7 +364,9 @@ with `@end`. Gemma wrote 12/12 documents identical in **strict** mode this
 way. A wrong `/N` names the faulty line. Cost: +6 % tokens.
 
 Round trips are lossless: tested on 30,000 random JSON documents with trap
-values. In a comprehension test on Gemma 4 31B (36 questions), the indented
+values. Values come back identical, but the order of keys in an object may
+change, because lists of objects are written after simple fields. JSON object
+keys have no order (RFC 8259). In a comprehension test on Gemma 4 31B (36 questions), the indented
 tree scored 36/36, against 35/36 for JSON, and used 39 % fewer tokens.
 
 Each element becomes a relation marked `tree=<id>`, so the server signs,

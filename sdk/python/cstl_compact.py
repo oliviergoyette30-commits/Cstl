@@ -1313,7 +1313,7 @@ def _inamed(tok):
     return name, raw
 
 
-def encode_tree_indented(data, counts="head"):
+def encode_tree_indented(data, counts="head", root_lines=False):
     """Document JSON -> CSTL compact en arbre indente. Sans perte
     (`decode_tree_indented` redonne exactement `data`), quelle que soit la
     racine (objet, liste, valeur).
@@ -1326,7 +1326,13 @@ def encode_tree_indented(data, counts="head"):
     counts="line" : chaque element qui a des enfants finit sa ligne par
     `/N`, le nombre de ses enfants directs (`ctr_1 party_9 /3`), et le
     document finit par `@end`. Un modele compte bien 1 a 5 elements qu'il
-    vient d'ecrire, mal 129 ; et un compte local dit OU il manque une ligne."""
+    vient d'ecrire, mal 129 ; et un compte local dit OU il manque une ligne.
+
+    root_lines=True (2026-11-29) : un champ simple de la racine par ligne
+    `@@ nom=valeur`, au lieu d'une seule longue ligne `@@`. Le decodeur
+    accepte deja plusieurs lignes `@@`. Chaque ligne commence par un
+    prefixe stable, ce qui aide un compresseur avec dictionnaire
+    (scripts/tree_dict_experiment.py)."""
     if counts not in ("head", "end", "line"):
         raise CompactError(f"counts : head, end ou line, pas {counts!r}")
     head = []
@@ -1368,7 +1374,11 @@ def encode_tree_indented(data, counts="head"):
         for part in blocks:
             lines.extend("  " * (depth + 1) + ("| " + t if t else "|") for t in part)
 
-    if fields:
+    if fields and root_lines:
+        for k, v in fields.items():
+            blocks = []
+            emit("@@ ", [f"{_iname(k)}={_icell(v, blocks)}"], blocks, -1)
+    elif fields:
         blocks = []
         emit("@@ ", [f"{_iname(k)}={_icell(v, blocks)}" for k, v in fields.items()], blocks, -1)
     for key in order:
