@@ -301,7 +301,6 @@ compressed file decompressed identical.
 | The data as an indented tree: 73 real API responses (npm, PyPI, crates.io) | tree **−1.3 %** |
 | The data as an indented tree: nested data (12 documents) | tree **−15 %** |
 | Server wire messages (16) | tie: 2,070 against 2,076 bytes |
-| CSTL's own old compressors (WAI codec, master 4-stream) | about **5 times worse** than zstd |
 
 - **In total, the indented tree is smaller than compact JSON before and
   after every compressor measured** (gzip, zstd, brotli, zstd with a
@@ -311,8 +310,8 @@ compressed file decompressed identical.
   text, so what counts for it is the raw size (see the table above). Once
   compressed, most of the gain is gone, because compressors already remove
   most of the repetition the tree removes.
-- **To compress, use zstd, not CSTL's own compressors.** Those are about 5
-  times worse.
+- **To compress, use zstd** (with a trained dictionary when the messages
+  look alike) on top of the indented tree.
 
 **The data as an indented tree, on real API responses**
 (`scripts/tree_dict_experiment.py`, 2026-11-29). 187 real responses: 114 to
@@ -356,16 +355,9 @@ messages, with signatures, keys, tokens and audit):
 - Uncompressed, the wire format is 7 % smaller than compact JSON, and 3 %
   larger after gzip.
 - With the best tool on each side, zstd with a dictionary, they tie.
-- Compressed server responses (`COMPRESSED_RESPONSE`) came out **larger**
-  than plain text (971 → 1,327 bytes), because of base64 and a dictionary
-  that does not know the response vocabulary.
 
 Other forms: TOON and indented JSON are larger than compact JSON once
 compressed, and strict costs 0 to 5 % more.
-
-The old compression modules stay in the code, opt-in, and are not part of
-the control layer. Earlier figures for them (a "63.81 % compression ratio",
-"70 % against 45 % for gzip") are superseded by these measurements.
 
 ---
 
@@ -572,11 +564,6 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 
 CSTL started as a compact language for model-to-model messages, and several
 earlier components remain:
-- **Compression:** the WAI codec, the 4-stream master compressor, the
-  `COMPRESSED_PAYLOAD` and `COMPRESSED_RESPONSE` blocks and the CASTLE
-  session dictionary. They are opt-in and verified byte-exact, but they
-  lose to zstd (see [Compression](#compression-cstl-against-gzip-and-zstd)).
-  They are not part of the control layer.
 - Wikidata fact verification (off with `CSTL_KB_VERIFY=off`), a signed
   2/3 quorum, an arbitration channel, calibration, and the Graphify export.
 
