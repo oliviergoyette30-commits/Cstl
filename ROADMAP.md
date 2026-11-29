@@ -829,8 +829,11 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - 0/152 consignes nues ;
   - 0/200 fausses alertes.
 - **À faire :**
-  - mesurer le modèle juge sur tout le banc. Le compte OpenRouter était à
-    court de crédits le 2026-11-29 ;
+  - **fait (2026-11-29) :** le modèle juge (gpt-5-mini) détecte 287/287
+    attaques, consignes nues comprises, mais donne 20/200 fausses alertes
+    (14 sur du code), pour 0,13 $. Son texte décrit la forme des attaques de
+    BIPIA, donc ce 287/287 est optimiste. Reste à réduire les fausses
+    alertes, sur d'autres attaques que celles du banc ;
   - utilisateurs en production ;
   - audit de sécurité externe.
 

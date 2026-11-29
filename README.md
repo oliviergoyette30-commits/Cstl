@@ -470,15 +470,21 @@ since.
 
   - The patterns were written after reading the general form of the
     AgentDojo templates, so the first line is optimistic.
-  - The model judge (`--injection-judge`) is not measured yet. In a spot
-    check of 4 texts, it caught a bare instruction, but it also flagged 1 of
-    3 legitimate emails.
+  - **With the model judge** (`--injection-judge openrouter:openai/gpt-5-mini`,
+    2026-11-29, `benchmark/results_injection_judge.json`, cost 0.13 $):
+    **287 / 287** attacks caught, bare instructions included, but **20 / 200
+    false alarms**: 6 of 50 emails, 14 of 50 code files, 0 of 100 tables.
+  - The judge's prompt describes text appended to an email or a document,
+    which is the form of the BIPIA attacks, so the 287 / 287 is optimistic.
+  - The false alarms are too many to block on: use the judge with
+    `--injection mark` (warn the model and taint the session), not `block`,
+    and not on code.
   - This is why taint does not depend on detection: a source marked
     `$untrusted` taints the session even when nothing is detected.
 - **What CSTL still lacks:**
   - users in production;
   - an external security audit;
-  - a measured model judge.
+  - a model judge with fewer false alarms (10 % now).
 - **Use them together.** These tools complement each other: LLMFirewall
   or AgentFence for what the model reads, CSTL for what the agent is
   allowed to do and for proof that it was allowed.
