@@ -174,9 +174,10 @@ def parse_error(fmt, text):
 REASONING = None   # --reasoning low|medium|high : demande au modele de reflechir (OpenRouter)
 
 
-def ask(model, text, budget):
+def ask(model, text, budget, history=None):
+    """history : messages precedents (pour un deuxieme essai apres une erreur)."""
     req_body = {"model": model, "max_tokens": budget, "temperature": 0,
-                "messages": [{"role": "user", "content": text}]}
+                "messages": (history or []) + [{"role": "user", "content": text}]}
     if REASONING:
         req_body["reasoning"] = {"effort": REASONING}
         req_body.pop("temperature")
@@ -245,6 +246,9 @@ def main():
     ap.add_argument("--problems", type=int, default=12)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--examples", type=int, default=0, help="exemples resolus dans la consigne (0 par defaut)")
+    ap.add_argument("--retry", action="store_true",
+                    help="CSTL illisible : un deuxieme essai avec le message d'aide et la demo (tree_error_hint)")
+    ap.add_argument("--formats", default="json,cstl")
     ap.add_argument("--reasoning", default=None, choices=("low", "medium", "high"),
                     help="active la reflexion du modele (pour un modele qui ne reflechit pas par defaut)")
     ap.add_argument("--out", default=None)
@@ -259,7 +263,7 @@ def main():
     for n in sizes:
         for p in range(args.problems):
             stock, orders, truth = problem(n, 1000 * n + p)
-            for fmt in FORMATS:
+            for fmt in [f for f in FORMATS if f in args.formats.split(",")]:
                 for b in budgets:
                     jobs.append((n, p, fmt, b, prompt(stock, orders, fmt, args.examples), truth))
 
@@ -277,8 +281,18 @@ def main():
                 if g and g[1] == o[1]:
                     lines_ok += sum(1 for a, c in zip(g[2], o[2]) if a == c)
         got_h = parse(fmt, r.get("content"), headers=True) if "error" not in r else None
+        retry = {}
+        if args.retry and fmt == "cstl" and got is None and "error" not in r and r.get("finish") != "length":
+            # Deuxieme essai : le message d'aide avec la demo generale (sans
+            # les en-tetes : le cas d'un agent qui ecrit son propre arbre).
+            hint = cstl_compact.tree_error_hint(parse_error(fmt, r.get("content")))
+            r2 = ask(args.model, hint, b, history=[{"role": "user", "content": text},
+                                                   {"role": "assistant", "content": r.get("content") or ""}])
+            got2 = parse(fmt, r2.get("content")) if "error" not in r2 else None
+            retry = {"retried": True, "correct_after_retry": got2 == want, "retry_answer": (r2.get("content") or "")[:6000],
+                     "retry_completion_tokens": r2.get("completion_tokens"), "retry_finish": r2.get("finish")}
         return {"orders": n, "problem": p, "format": fmt, "budget": b, "correct": got == want,
-                "correct_with_headers": got_h == want,
+                "correct_with_headers": got_h == want, **retry,
                 "readable": got is not None, "lines_ok": lines_ok, "lines_total": lines_total,
                 "answer_chars": len(r.get("content") or ""), "answer": (r.get("content") or "")[:6000],
                 "parse_error": parse_error(fmt, r.get("content")) if got is None and "error" not in r else None,
@@ -302,7 +316,8 @@ def main():
     tot_in = sum(x.get("prompt_tokens") or 0 for x in rows)
     tot_out = sum(x.get("completion_tokens") or 0 for x in rows)
     print(f"\njetons : {tot_in:,} en entree, {tot_out:,} en sortie")
-    tag = (f"_examples{args.examples}" if args.examples else "") + (f"_reasoning-{args.reasoning}" if args.reasoning else "")
+    tag = ((f"_examples{args.examples}" if args.examples else "") + (f"_reasoning-{args.reasoning}" if args.reasoning else "")
+           + ("_retry" if args.retry else ""))
     out = Path(args.out) if args.out else REPO / "benchmark" / f"results_writing_budget_{args.model.replace('/', '__')}{tag}.json"
     out.write_text(json.dumps({"model": args.model, "date": time.strftime("%Y-%m-%d"), "examples": args.examples, "reasoning": args.reasoning,
                                "summary": summary,

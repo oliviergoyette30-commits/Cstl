@@ -59,7 +59,7 @@ DEFAULT_ORIGINS = ("https://claude.ai", "https://claude.com")
 MAX_BODY = 1 << 20
 SESSION_TTL = 24 * 3600
 MAX_SESSIONS = 1000
-SEND_TOOLS = {"cstl_send_compact", "cstl_send_relations"}
+SEND_TOOLS = {"cstl_send_compact", "cstl_send_relations", "cstl_send_tree"}
 
 
 class RateLimit:

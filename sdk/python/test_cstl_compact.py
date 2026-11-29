@@ -785,3 +785,20 @@ def test_tree_instructions_give_headers_and_examples():
     answer = "@orders: id status\no1 partial\n  gpu 3 2"
     assert c.decode_tree_indented(answer, lenient=True, headers=headers) == sample
     assert c.tree_headers(sample) == headers
+
+
+def test_tree_guide_and_error_hint():
+    """tree_guide / tree_error_hint (2026-11-29) : la demo se relit
+    exactement en son JSON ; l'aide a l'erreur donne les en-tetes connus, ou
+    la demo sinon."""
+    import json
+    import re
+    import cstl_compact as c
+    g = c.tree_guide()
+    demo = g.split(" is written:\n", 1)[1]
+    assert c.decode_tree_indented(demo) == c.TREE_DEMO
+    assert json.dumps(c.TREE_DEMO, separators=(",", ":")) in g
+    assert not re.search(r"@\w+\[\d+\]", demo), "pas de [N] dans la demo (un modele les compte mal)"
+    h = c.tree_error_hint("ligne 3 : aucune liste d'enfants declaree ici", ["@a: x", "@b^a: y"])
+    assert "@b^a: y" in h and "Demo" not in h
+    assert "Demo" in c.tree_error_hint("oops")

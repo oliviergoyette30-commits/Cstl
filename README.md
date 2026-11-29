@@ -353,6 +353,17 @@ right only if every line is exact.
     That gap is within noise, but it is not an advantage for CSTL.
   - Haiku used fewer output tokens in CSTL, reasoning included: 1,537
     against 2,459 with 16 orders.
+- **A demo in the error message** (`cstl_compact.tree_error_hint`,
+  2026-11-29). When a tree cannot be read, the model gets a message with
+  the error, the usual cause (a missing header line) and a full demo, then
+  tries once more:
+  - Claude Haiku 5.5, no examples in the prompt, budget 8,000, 24 problems;
+  - all 8 unreadable answers came back readable and right;
+  - 12 / 24 right at first, 20 / 24 after the retry;
+  - the 4 left are calculation errors.
+
+  The sample is small (8 retries).
+  Raw results: `benchmark/results_writing_budget_anthropic__claude-haiku-5.5_reasoning-medium_retry.json`.
 - **So, across two models:**
   - writing in CSTL wins when the output budget is tight;
   - examples remove the format errors;

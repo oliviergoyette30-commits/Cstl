@@ -120,7 +120,8 @@ def test_a_claude_ai_style_session(remote):
     assert post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, {"Mcp-Session-Id": "inconnue"})[0] == 404
     st, _, r = post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, h)
     assert st == 200 and {t["name"] for t in r["result"]["tools"]} == {
-        "cstl_policy", "cstl_authorize", "cstl_send_compact", "cstl_send_relations", "cstl_compact_guide"}
+        "cstl_policy", "cstl_authorize", "cstl_send_compact", "cstl_send_relations", "cstl_compact_guide",
+        "cstl_tree_guide", "cstl_send_tree"}
 
     def call(i, name, **args):
         st, _, r = post(url, {"jsonrpc": "2.0", "id": i, "method": "tools/call",
@@ -150,7 +151,7 @@ def test_bearer_header_and_https(remote):
     url = f"https://localhost:{MCPS}/mcp/{TOKEN}"
     sid, _ = init(url, ctx=ctx)
     st, _, r = post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, {"Mcp-Session-Id": sid}, ctx)
-    assert st == 200 and len(r["result"]["tools"]) == 5
+    assert st == 200 and len(r["result"]["tools"]) == 7
 
 
 def test_the_token_never_reaches_the_log(remote):
@@ -209,7 +210,8 @@ def test_cloud_mode_one_container(tmp_path):
         # et ouverture de sessions limitee (ici 3 par minute).
         st, _, lst = post(url, {"jsonrpc": "2.0", "id": 13, "method": "tools/list"}, {"Mcp-Session-Id": sid})
         names = {t["name"] for t in lst["result"]["tools"]}
-        assert "cstl_send_relations" not in names and "cstl_send_compact" not in names and "cstl_authorize" in names
+        assert "cstl_send_relations" not in names and "cstl_send_compact" not in names and "cstl_send_tree" not in names \
+            and "cstl_tree_guide" in names and "cstl_authorize" in names
         r = tool(14, "cstl_send_relations", relations=[{"type": "PERFORM", "subject": "agent_claude",
                                                          "object": "delete_repo", "modality": "MAY"}])
         assert r["isError"] and "desactive" in r["content"][0]["text"]
