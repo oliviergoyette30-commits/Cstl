@@ -68,7 +68,14 @@ It also has (2026-11-25) revocation, emergency stop, human approval, the
 live token check, trees (`sendTree`, `fetchTree`, `commitTree`) and compact
 CSTL (`policyText`, `sendCompact`). Python and TypeScript produce identical
 tree relations, hashes and compact texts (vectors in `sdk/typescript/test/`).
-Only Python has the indented trees and the document forms.
+Since 2026-11-29, TypeScript also has the indented tree:
+- `encodeTreeIndented` and `decodeTreeIndented`, with `lenient` and
+  `headers`, and `treeHeaders`;
+- the same text and the same values as Python on 25 documents
+  (`test/tree_indented_vectors.json`).
+
+Only Python has the document forms. From any other language, use the
+`cstl tree` command (below).
 
 Tests: `cd sdk/typescript && npm install && npm test` (vectors, then live
 tests against `target/debug/cstl_parser`).
@@ -343,6 +350,19 @@ How to read it:
 - A multiline text is written `|N`, then `N` lines that start with `| `.
 - `@@ ...` holds the plain fields of the root. `@@list` marks a root that is
   a list of objects. `@@= value` marks any other root.
+
+**From any language, without a server** (2026-11-29):
+
+```bash
+cstl tree encode data.json              # JSON -> indented tree
+cstl tree decode answer.txt --lenient --headers-from sample.json   # tree -> JSON
+cstl tree validate answer.txt --schema schema.json                 # tree, checked by an existing JSON Schema
+cstl tree guide --sample sample.json    # the format and a demo, for a model's prompt
+```
+
+- `decode` gives the reason and the demo when a tree cannot be read.
+- `validate` names each invalid field (`/orders/0/lines/0/qty`). It needs
+  the `jsonschema` package.
 
 `text, headers = cstl_compact.tree_instructions(sample, [example])` writes
 the prompt (headers to copy, complete examples) and returns the headers for

@@ -4,3 +4,4 @@ export { CstlGuard, Unauthorized, tokenMessage, tokenFromFields, AUTHZ_VERSION, 
 export { CstlAgent, ActionDenied, ApprovalRequired, PolicyNotConfirmed, ControlDenied, receiptMessage, verifyReceipt, sendRaw, toResponse, type Response, type AgentOptions } from "./agent.js";
 export { treeToRelations, relationsToTree, treeHash, TreeError, WIRE_CHUNK, type Json, type Relation } from "./tree.js";
 export { encode, encodeSymbols, decode, decodeReport, policyToCompact, policyToSymbols, checkValue, CompactError, MODALITIES, type Rel, type PolicyView } from "./compact.js";
+export { encodeTreeIndented, decodeTreeIndented, treeHeaders, unknown, isUnknown, UNKNOWN, TreeIndentedError, type Counts, type DecodeOptions } from "./tree_indented.js";
