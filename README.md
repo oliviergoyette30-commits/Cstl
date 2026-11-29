@@ -274,8 +274,9 @@ applicable).
 
 What these numbers mean:
 - **The saving is in tokens for models,** about 40 % on nested data and
-  more than 60 % on policies. On plain wire bytes, CSTL saves almost
-  nothing (see compression below).
+  more than 60 % on policies. Once compressed, the gain mostly disappears:
+  the indented tree stays 1 to 15 % smaller than JSON, and server wire
+  messages tie (see compression below).
 - **Strong models read every form as well as JSON.** Across 10 models and 5
   providers: 312/360 for the indented tree, 315 for JSON, 319 for TOON.
   Weak models make a few more mistakes on the indented tree.
@@ -292,70 +293,71 @@ detailed in [`ROADMAP.md`](ROADMAP.md).
 
 ### Compression: CSTL against gzip and zstd
 
-Measured on the same 16 real messages (`scripts/compression_benchmark.py`):
+Updated 2026-11-29. Each form read back with the same values, and each
+compressed file decompressed identical.
 
-| | Bytes |
+| What is compressed | Best case for both: zstd with a trained dictionary |
 |---|---|
-| Best for JSON: zstd with a trained dictionary | 2,076 |
-| Best for CSTL: zstd with a trained dictionary | 2,070 |
-| CSTL's own compressors (WAI codec, master 4-stream compressor) | about 10,000 |
+| The data as an indented tree: 73 real API responses (npm, PyPI, crates.io) | tree **−1.3 %** |
+| The data as an indented tree: nested data (12 documents) | tree **−15 %** |
+| Server wire messages (16) | tie: 2,070 against 2,076 bytes |
 
-- Once compressed with the best tool, CSTL and JSON are the same size.
-- CSTL's own compressors do about **5 times worse** than zstd.
-- Compressed server responses (`COMPRESSED_RESPONSE`) came out **larger**
-  than plain text (971 → 1,327 bytes), because of base64 and a dictionary
-  that does not know the response vocabulary.
-- Uncompressed, the CSTL wire format is 7 % smaller than compact JSON, but
-  3 % larger after gzip.
+- **In total, the indented tree is smaller than compact JSON before and
+  after every compressor measured** (gzip, zstd, brotli, zstd with a
+  dictionary): by 9 to 53 % raw, and by about 1 to 15 % once compressed.
+  Not on every document: on PyPI responses it ties.
+- **That is not the main reason to use it.** A model reads uncompressed
+  text, so what counts for it is the raw size (see the table above). Once
+  compressed, most of the gain is gone, because compressors already remove
+  most of the repetition the tree removes.
+- **To compress, use zstd** (with a trained dictionary when the messages
+  look alike) on top of the indented tree.
 
-**The indented tree, compressed** (`scripts/tree_compression_benchmark.py`,
-2026-11-27): the data themselves, not wire messages. Totals in bytes, every
-form read back identical and every compression checked.
+**The data as an indented tree, on real API responses**
+(`scripts/tree_dict_experiment.py`, 2026-11-29). 187 real responses: 114 to
+train each format's dictionary, 73 to measure, never the same.
 
-| | raw | gzip -9 | zstd -19 | brotli -11 | zstd + trained dictionary |
+| 73 documents, total bytes | raw | gzip -9 | zstd -19 | brotli -11 | zstd + dictionary |
 |---|---|---|---|---|---|
-| Nested data, JSON compact (12 docs) | 50,262 | 7,424 | 6,916 | 6,224 | 4,202 |
-| Nested data, indented tree | 23,789 | 6,507 | 6,216 | 5,581 | **3,578** |
-| | **−53 %** | **−12 %** | **−10 %** | **−10 %** | **−15 %** |
-| Real API responses, JSON compact (12 docs) | 31,653 | 9,144 | 9,117 | 7,715 | 6,352 |
-| Real API responses, indented tree | 26,120 | 8,916 | 8,922 | 7,599 | 6,595 |
-| | −17 % | −2 % | −2 % | −2 % | +4 % |
+| JSON compact | 303,131 | 92,572 | 90,009 | 76,918 | 67,415 |
+| Indented tree | 275,093 | 91,357 | 88,829 | 76,291 | **66,569** |
+| | −9.2 % | −1.3 % | −1.3 % | −0.8 % | **−1.3 %** |
 
-- On nested, tabular data, the indented tree **stays 10 to 15 % smaller
-  than JSON after every compressor**. It removes repetition (field names
-  written once, no ids, no brackets) that compressors only partly recover.
-- On irregular real data, the gain almost disappears once compressed. With
-  12 documents, zstd with a dictionary did 4 % better on JSON, but that
-  dictionary was trained on only 11 very different documents.
-- **Remeasured on 187 real API responses** (2026-11-29,
-  `scripts/tree_dict_experiment.py`): npm, PyPI and crates.io, with 114 to
-  train and 73 to measure, never the same.
-
-  | 73 documents, total bytes | raw | gzip -9 | zstd -19 | zstd + dictionary |
-  |---|---|---|---|---|
-  | JSON compact | 303,131 | 92,572 | 90,009 | 67,415 |
-  | Indented tree | 275,093 | 91,357 | 88,829 | **66,569** |
-  | | −9.2 % | −1.3 % | −1.3 % | **−1.3 %** |
-
-  - With a dictionary, by source:
-    - crates.io: the tree is −6.5 %, and smaller on 12 of 13 documents;
-    - npm: −2.9 %, and smaller on 31 of 37;
-    - PyPI: +0.1 %, and smaller on 11 of 23.
-  - The +4 % came from the small sample. PyPI responses are mostly file
+- With a dictionary, by source:
+  - crates.io: −6.5 %, and the tree is smaller on 12 of 13 documents;
+  - npm: −2.9 %, and smaller on 31 of 37;
+  - PyPI: +0.1 %, and smaller on 11 of 23. PyPI responses are mostly file
     hashes and file names, which no format can shrink.
-  - Writing one root field per line (`root_lines=True`) changes almost
-    nothing: −1.5 % instead of −1.3 %.
-  - The values read back identical. The tree may change the order of keys
-    in an object (lists of objects come after simple fields); JSON object
-    keys have no order (RFC 8259).
-- TOON and JSON indented are larger than compact JSON after compression;
-  strict costs 0 to 5 % more.
+- An earlier measure on only 12 documents (`scripts/tree_compression_benchmark.py`,
+  2026-11-27) gave JSON 4 % better with a dictionary. Each dictionary was
+  then trained on 11 very different documents. The larger sample replaces
+  that figure.
+- Writing one root field per line (`encode_tree_indented(..., root_lines=True)`)
+  changes almost nothing: −1.5 % instead of −1.3 %.
+- The values read back identical. The tree may change the order of keys in
+  an object, because lists of objects come after simple fields. JSON object
+  keys have no order (RFC 8259).
 
-So **compression alone is not a reason to use CSTL**, except for nested
-tabular data in the indented tree. The old compression modules
-stay in the code, opt-in, and are not part of the control layer. Earlier
-figures for them (such as a "63.81 % compression ratio") are superseded by
-these measurements on real messages.
+**The data as an indented tree, nested data** (`scripts/tree_compression_benchmark.py`,
+2026-11-27, 12 documents, dictionary trained on 40 others):
+
+| | raw | gzip -9 | zstd -19 | brotli -11 | zstd + dictionary |
+|---|---|---|---|---|---|
+| JSON compact | 50,262 | 7,424 | 6,916 | 6,224 | 4,202 |
+| Indented tree | 23,789 | 6,507 | 6,216 | 5,581 | **3,578** |
+| | **−53 %** | **−12 %** | **−10 %** | **−10 %** | **−15 %** |
+
+Here the tree removes things compressors recover badly: field names written
+once, no ids and no brackets.
+
+**Server wire messages** (`scripts/compression_benchmark.py`, 16 real
+messages, with signatures, keys, tokens and audit):
+- Uncompressed, the wire format is 7 % smaller than compact JSON, and 3 %
+  larger after gzip.
+- With the best tool on each side, zstd with a dictionary, they tie.
+
+Other forms: TOON and indented JSON are larger than compact JSON once
+compressed, and strict costs 0 to 5 % more.
 
 ---
 
@@ -562,11 +564,6 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 
 CSTL started as a compact language for model-to-model messages, and several
 earlier components remain:
-- **Compression:** the WAI codec, the 4-stream master compressor, the
-  `COMPRESSED_PAYLOAD` and `COMPRESSED_RESPONSE` blocks and the CASTLE
-  session dictionary. They are opt-in and verified byte-exact, but they
-  lose to zstd (see [Compression](#compression-cstl-against-gzip-and-zstd)).
-  They are not part of the control layer.
 - Wikidata fact verification (off with `CSTL_KB_VERIFY=off`), a signed
   2/3 quorum, an arbitration channel, calibration, and the Graphify export.
 

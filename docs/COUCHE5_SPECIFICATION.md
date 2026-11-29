@@ -1,3 +1,7 @@
+> **Mesures dépassées.** Les chiffres de compression de ce document sont antérieurs aux bancs sur de
+> vrais messages. Mesuré depuis : les compresseurs WAI et master font environ 5 fois moins bien que
+> zstd. Voir la section « Compression » du [`README.md`](../README.md).
+
 # Couche 5: Mémoire Persistante & Provenance (Spécification Complète)
 
 **Version:** 5.1.0  

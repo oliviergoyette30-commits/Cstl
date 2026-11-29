@@ -328,6 +328,10 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - Conclusion : sur des données imbriquées et tabulaires, l'arbre indenté
     garde un avantage après compression. Ailleurs, la compression efface
     la différence.
+  - **Remesuré le 2026-11-29** (`scripts/tree_dict_experiment.py`) sur 187
+    vraies réponses d'API (114 pour entraîner, 73 pour mesurer) : l'arbre
+    fait −1,3 % après zstd avec dictionnaire (crates.io −6,5 %, npm
+    −2,9 %, PyPI +0,1 %). Le +4 % venait du petit échantillon.
 
 - **`scripts/format_short_benchmark.py` :** un format abrégé qui n'écrit
   pas ce qui est prévisible (idée d'Olivier). Il n'envoie que l'imprévisible
