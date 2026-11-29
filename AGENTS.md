@@ -356,6 +356,10 @@ against 1/24 in JSON at 2,500 tokens, and 18/24 against 11/24 at 3,000
 (two runs). With 4,000 tokens or more, both were right. With 2 solved
 examples in the prompt, CSTL got 48/48 right and forgot no header, against
 47/48 for JSON: give a model one or two examples of the tree you want.
+Claude Haiku 5.5 confirms the tight-budget gain only with `headers=` (8/12
+against 4/12 at 2,500 tokens). With examples and a large budget, it was a
+little behind JSON (35/48 against 38/48), so CSTL is about as accurate as
+JSON there, not better.
 
 `[N]` is optional; when present, it is checked. For a tree written by a
 model, use `decode_tree_indented(text, lenient=True)` or

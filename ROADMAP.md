@@ -887,7 +887,20 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   47/48. Sans exemples : CSTL 90/96, JSON 96/96. Les erreurs d'écriture
   de CSTL venaient donc du manque d'habitude du format, comme le pensait
   Olivier, et deux exemples suffisent.
-- À faire : d'autres modèles et d'autres tâches.
+- **Deuxième modèle, Claude Haiku 5.5** (réflexion moyenne, 288 appels,
+  0,31 $). Il ne confirme qu'en partie :
+  - **Budget serré, avec `headers=` :** CSTL 8/12 contre 4/12 à 2 500
+    jetons, et 10/12 contre 8/12 à 3 000.
+  - **Sans exemples :** Haiku oublie souvent l'en-tête. CSTL fait 51/96
+    brut et 68/96 avec `headers=`, contre 69/96 pour JSON.
+  - **Avec 2 exemples :** plus aucun en-tête oublié, mais CSTL fait 35/48
+    contre 38/48 pour JSON. Ce sont des erreurs de calcul dans les deux
+    formats.
+- **Conclusion sur deux modèles :**
+  - avantage net sous un budget serré ;
+  - les exemples suppriment les erreurs de format ;
+  - avec un budget large, précision à peu près égale, pas supérieure.
+- À faire : d'autres tâches, et un modèle plus grand.
 
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
 

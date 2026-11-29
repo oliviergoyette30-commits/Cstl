@@ -336,6 +336,25 @@ right only if every line is exact.
   two examples were enough. CSTL also used fewer output tokens, reasoning
   included: 2,506 against 3,128 on average with 16 orders at 4,000 tokens.
   Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_examples2.json`.
+- **Second model, Claude Haiku 5.5** (`--reasoning medium`, 2026-11-29,
+  288 calls, 0.31 $). It only partly confirms:
+  - **Tight budget, 16 orders:** CSTL is ahead only with `headers=`:
+    - at 2,500 tokens, 8 / 12 against 4 / 12 for JSON;
+    - at 3,000 tokens, 10 / 12 against 8 / 12.
+
+    Raw, without it, 5 / 12 and 5 / 12.
+  - **Without examples:** Haiku forgot the header line often. CSTL got
+    51 / 96 raw, 68 / 96 with `headers=`, against 69 / 96 for JSON.
+  - **With 2 examples:** no header forgotten (0 / 48), but CSTL got 35 / 48
+    against 38 / 48 for JSON. These are reasoning errors in both formats.
+    That gap is within noise, but it is not an advantage for CSTL.
+  - Haiku used fewer output tokens in CSTL, reasoning included: 1,537
+    against 2,459 with 16 orders.
+- **So, across two models:**
+  - writing in CSTL wins when the output budget is tight;
+  - examples remove the format errors;
+  - with a large budget, CSTL is about as accurate as JSON, not better.
+  Raw results: `benchmark/results_writing_budget_anthropic__claude-haiku-5.5_*.json`.
 - Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_run1.json`
   (first run, answers not saved) and
   `benchmark/results_writing_budget_openai__gpt-5-mini.json`.
