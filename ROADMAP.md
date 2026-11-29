@@ -865,6 +865,25 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     données.
   - Conseil juridique et fiscal à prendre auprès d'un professionnel.
 
+## Écrire sous un budget de sortie fixe (2026-11-29, `scripts/writing_budget_benchmark.py`)
+
+- Question d'Olivier : écrire moins de jetons laisse-t-il plus de puissance
+  au modèle pour réfléchir ?
+- Mesure : gpt-5-mini, répartition d'un stock entre commandes, 2 séries,
+  384 appels, 2,20 $.
+- **Oui, quand le budget est serré.** Avec 16 commandes, la réponse est
+  juste dans ces cas :
+  - 2 500 jetons : 8/24 en CSTL contre 1/24 en JSON ;
+  - 3 000 jetons : 18/24 contre 11/24.
+
+  La réponse CSTL est environ 4 fois plus courte, donc elle tient encore
+  après la réflexion.
+- Avec un budget large, les deux formats réussissent.
+- Les échecs CSTL non coupés venaient tous d'une ligne d'en-tête oubliée par
+  le modèle. `decode_tree_indented(..., headers=...)` permet au programme de
+  la fournir, et ces réponses deviennent justes.
+- À faire : d'autres modèles et d'autres tâches.
+
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
 
 - Un serveur, 4 vCPU, clients sur la même machine : environ 185 décisions

@@ -119,11 +119,17 @@ def norm(doc):
         return None
 
 
-def parse(fmt, text):
+HEADERS = ["@orders: id status", "@lines^orders: item shipped backordered"]
+
+
+def parse(fmt, text, headers=False):
+    """headers=True : le programme fournit les en-tetes qu'il a demandes
+    (`decode_tree_indented(..., headers=HEADERS)`), si le modele en oublie."""
     text = (text or "").strip()
     text = re.sub(r"^```[a-z]*\n|\n```$", "", text).strip()
     try:
-        doc = json.loads(text) if fmt == "json" else cstl_compact.decode_tree_indented(text, lenient=True)
+        doc = json.loads(text) if fmt == "json" else cstl_compact.decode_tree_indented(
+            text, lenient=True, headers=HEADERS if headers else None)
     except Exception:  # noqa: BLE001
         return None
     return norm(doc)
@@ -167,6 +173,39 @@ def ask(model, text, budget):
         time.sleep(5 * (attempt + 1))
 
 
+def summarize(rows, sizes, budgets):
+    out = []
+    avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
+    for n in sizes:
+        for b in budgets:
+            for fmt in FORMATS:
+                r = [x for x in rows if x["orders"] == n and x["budget"] == b and x["format"] == fmt]
+                if not r:
+                    continue
+                out.append({"orders": n, "budget": b, "format": fmt, "correct": sum(x["correct"] for x in r),
+                            "correct_with_headers": sum(x.get("correct_with_headers", x["correct"]) for x in r),
+                            "of": len(r), "lines_ok": sum(x["lines_ok"] for x in r),
+                            "lines_total": sum(x["lines_total"] for x in r),
+                            "readable": sum(x["readable"] for x in r),
+                            "truncated": sum(1 for x in r if x.get("finish") == "length"),
+                            "errors": sum(1 for x in r if "error" in x),
+                            "avg_output_tokens": avg([x["completion_tokens"] for x in r if x.get("completion_tokens")]),
+                            "avg_answer_chars": avg([x["answer_chars"] for x in r if x["readable"]])})
+    return out
+
+
+def report(model, rows, sizes, budgets, problems):
+    summary = summarize(rows, sizes, budgets)
+    print(f"modele : {model}, {problems} problemes par taille\n")
+    print(f"{'commandes':>9} {'budget':>7} {'format':>6} {'justes':>8} {'+en-tetes':>10} {'coupees':>8} "
+          f"{'jetons sortie':>14} {'car. reponse':>13}")
+    for x in summary:
+        print(f"{x['orders']:>9} {x['budget']:>7} {x['format']:>6} {x['correct']:>4}/{x['of']:<3} "
+              f"{x['correct_with_headers']:>6}/{x['of']:<3} {x['truncated']:>8} {str(x['avg_output_tokens']):>14} "
+              f"{str(x['avg_answer_chars']):>13}" + (f"  erreurs API : {x['errors']}" if x["errors"] else ""))
+    return summary
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="openai/gpt-5-mini")
@@ -175,6 +214,8 @@ def main():
     ap.add_argument("--problems", type=int, default=12)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--rescore", default=None,
+                    help="fichier de resultats : recalcule les scores depuis les reponses enregistrees, sans appel")
     args = ap.parse_args()
     budgets = [int(x) for x in args.budgets.split(",")]
     sizes = [int(x) for x in args.sizes.split(",")]
@@ -199,37 +240,29 @@ def main():
                 g = gmap.get(o[0])
                 if g and g[1] == o[1]:
                     lines_ok += sum(1 for a, c in zip(g[2], o[2]) if a == c)
+        got_h = parse(fmt, r.get("content"), headers=True) if "error" not in r else None
         return {"orders": n, "problem": p, "format": fmt, "budget": b, "correct": got == want,
+                "correct_with_headers": got_h == want,
                 "readable": got is not None, "lines_ok": lines_ok, "lines_total": lines_total,
                 "answer_chars": len(r.get("content") or ""), "answer": (r.get("content") or "")[:6000],
                 "parse_error": parse_error(fmt, r.get("content")) if got is None and "error" not in r else None,
                 **{k: v for k, v in r.items() if k != "content"}}
 
+    if args.rescore:
+        data = json.loads(Path(args.rescore).read_text())
+        rows = data["rows"]
+        for x in rows:
+            _, _, truth = problem(x["orders"], 1000 * x["orders"] + x["problem"])
+            x["correct_with_headers"] = parse(x["format"], x.get("answer"), headers=True) == norm(truth)
+        report(data["model"], rows, sizes, budgets, args.problems)
+        Path(args.rescore).write_text(json.dumps({**data, "rows": rows,
+                                                  "summary": summarize(rows, sizes, budgets)}, indent=1) + "\n")
+        print(f"recalcule : {args.rescore}")
+        return
     with ThreadPoolExecutor(args.workers) as pool:
         rows = list(pool.map(run, jobs))
 
-    print(f"modele : {args.model}, {args.problems} problemes par taille\n")
-    print(f"{'commandes':>9} {'budget':>7} {'format':>6} {'justes':>8} {'lignes':>9} {'lisibles':>9} "
-          f"{'coupees':>8} {'jetons sortie':>14} {'car. reponse':>13}")
-    summary = []
-    for n in sizes:
-        for b in budgets:
-            for fmt in FORMATS:
-                r = [x for x in rows if x["orders"] == n and x["budget"] == b and x["format"] == fmt]
-                ok = sum(x["correct"] for x in r)
-                lo, lt = sum(x["lines_ok"] for x in r), sum(x["lines_total"] for x in r)
-                cut = sum(1 for x in r if x.get("finish") == "length")
-                err = sum(1 for x in r if "error" in x)
-                toks = [x["completion_tokens"] for x in r if x.get("completion_tokens")]
-                chars = [x["answer_chars"] for x in r if x["readable"]]
-                avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
-                s = {"orders": n, "budget": b, "format": fmt, "correct": ok, "of": len(r), "lines_ok": lo,
-                     "lines_total": lt, "readable": sum(x["readable"] for x in r), "truncated": cut,
-                     "errors": err, "avg_output_tokens": avg(toks), "avg_answer_chars": avg(chars)}
-                summary.append(s)
-                print(f"{n:>9} {b:>7} {fmt:>6} {ok:>4}/{len(r):<3} {100 * lo / lt:>8.0f}% "
-                      f"{s['readable']:>5}/{len(r):<3} {cut:>8} {str(s['avg_output_tokens']):>14} "
-                      f"{str(s['avg_answer_chars']):>13}" + (f"  erreurs API : {err}" if err else ""))
+    summary = report(args.model, rows, sizes, budgets, args.problems)
     tot_in = sum(x.get("prompt_tokens") or 0 for x in rows)
     tot_out = sum(x.get("completion_tokens") or 0 for x in rows)
     print(f"\njetons : {tot_in:,} en entree, {tot_out:,} en sortie")

@@ -291,6 +291,43 @@ Sources: `scripts/nested_benchmark.py`, `scripts/real_data_benchmark.py`,
 `scripts/multi_model_summary.py`, `scripts/wire_size_benchmark.py`. Each is
 detailed in [`ROADMAP.md`](ROADMAP.md).
 
+### Writing under a fixed output budget
+
+A reasoning model shares one output budget (`max_tokens`) between its
+reasoning and its answer. A shorter answer leaves more room to reason.
+`scripts/writing_budget_benchmark.py` measures this (2026-11-29,
+`openai/gpt-5-mini`, two runs, 384 calls, 2.20 $).
+
+The task is a warehouse allocation computed by program: serve orders in
+turn from a stock, then write each order's status and lines. The answer is
+right only if every line is exact.
+
+| 16 orders, 24 problems per cell | JSON right | CSTL right | Answers cut off (JSON / CSTL) |
+|---|---|---|---|
+| budget 2,500 tokens | 1 | **8** | 23 / 16 |
+| budget 3,000 tokens | 11 | **18** | 12 / 5 |
+| budget 4,000 and 8,000 tokens | 48 / 48 | 45 / 48 (48 / 48 with headers, see below) | 0 / 0 |
+
+- The CSTL answer is about 4 times shorter: about 700 characters against
+  2,700 for JSON. When the budget is tight, the model still has room to
+  finish the CSTL answer.
+- With 8 orders, every budget was enough for both. JSON got 96 / 96;
+  CSTL got 90 / 96.
+- **Every CSTL failure that was not cut off had the same cause** (all 6 in
+  the second run, where answers were saved): the model forgot the second
+  header line it was given (`@lines^orders: ...`). Its reasoning was right.
+- `decode_tree_indented(..., headers=[...])` lets the program that asked
+  for the answer supply the headers it expects: a missing one is added,
+  with a warning, and one that is present is never replaced. With it,
+  CSTL got every one of these answers right in the second run.
+- That option was written after seeing these failures. The budgets were
+  chosen after a 4-call trial showed where the answers start to be cut.
+- The two runs differ (8 against 2 right for CSTL at 2,500 tokens), so
+  read the totals, not a single run.
+- Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_run1.json`
+  (first run, answers not saved) and
+  `benchmark/results_writing_budget_openai__gpt-5-mini.json`.
+
 ### Compression: CSTL against gzip and zstd
 
 Updated 2026-11-29. Each form read back with the same values, and each

@@ -743,3 +743,27 @@ def test_tree_indented_root_lines_reads_back_the_same():
     assert text.count("@@ ") == 7, text
     assert c.decode_tree_indented(text) == doc
     assert c.decode_tree_indented(c.encode_tree_indented(doc)) == doc
+
+
+def test_tree_indented_expected_headers_fill_a_forgotten_one():
+    """headers= (2026-11-29) : un en-tete oublie par le modele est fourni par
+    l'appelant ; un en-tete present n'est pas remplace ; sans headers=, le
+    texte reste refuse."""
+    import pytest
+    import cstl_compact as c
+    hdr = ["@orders: id status", "@lines^orders: item shipped backordered"]
+    forgot = "@orders: id status\no1 partial\n  gpu 3 2\no2 none\n  ssd 0 1"
+    with pytest.raises(c.CompactError):
+        c.decode_tree_indented(forgot, lenient=True)
+    warns = []
+    doc = c.decode_tree_indented(forgot, lenient=True, warnings=warns, headers=hdr)
+    assert doc == {"orders": [
+        {"id": "o1", "status": "partial", "lines": [{"item": "gpu", "shipped": 3, "backordered": 2}]},
+        {"id": "o2", "status": "none", "lines": [{"item": "ssd", "shipped": 0, "backordered": 1}]}]}
+    assert warns and "@lines" in warns[0]
+    nothing = "@orders: id status\no1 partial"
+    assert c.decode_tree_indented(nothing, headers=hdr[:1]) == {"orders": [{"id": "o1", "status": "partial"}]}
+    own = "@orders: id state\no1 partial"
+    assert c.decode_tree_indented(own, headers=hdr[:1]) == {"orders": [{"id": "o1", "state": "partial"}]}
+    with pytest.raises(c.CompactError):
+        c.decode_tree_indented(forgot, headers=["lines: x"])

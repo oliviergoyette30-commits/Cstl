@@ -344,6 +344,17 @@ How to read it:
 - `@@ ...` holds the plain fields of the root. `@@list` marks a root that is
   a list of objects. `@@= value` marks any other root.
 
+When a model writes a tree you asked for, pass the headers you gave it:
+`decode_tree_indented(text, lenient=True, headers=["@orders: id status",
+"@lines^orders: item qty"])`. A model sometimes forgets a header line (6
+answers of 84 in `scripts/writing_budget_benchmark.py`). A missing header
+is added with a warning, and one that is present is never replaced.
+
+Writing in CSTL leaves a reasoning model more of its output budget. On a
+warehouse allocation with 16 orders, gpt-5-mini got 8/24 right in CSTL
+against 1/24 in JSON at 2,500 tokens, and 18/24 against 11/24 at 3,000
+(two runs). With 4,000 tokens or more, both were right.
+
 `[N]` is optional; when present, it is checked. For a tree written by a
 model, use `decode_tree_indented(text, lenient=True)` or
 `send_tree(..., lenient=True)`. This relaxes three rules, so nothing is
