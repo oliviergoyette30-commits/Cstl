@@ -171,9 +171,16 @@ def parse_error(fmt, text):
     return "structure inattendue" if norm(doc) is None else None
 
 
+REASONING = None   # --reasoning low|medium|high : demande au modele de reflechir (OpenRouter)
+
+
 def ask(model, text, budget):
-    body = json.dumps({"model": model, "max_tokens": budget, "temperature": 0,
-                       "messages": [{"role": "user", "content": text}]}).encode()
+    req_body = {"model": model, "max_tokens": budget, "temperature": 0,
+                "messages": [{"role": "user", "content": text}]}
+    if REASONING:
+        req_body["reasoning"] = {"effort": REASONING}
+        req_body.pop("temperature")
+    body = json.dumps(req_body).encode()
     key = os.environ.get("OPENROUTER_API_KEY", "proxy-injected")
     for attempt in range(4):
         req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json",
@@ -238,10 +245,14 @@ def main():
     ap.add_argument("--problems", type=int, default=12)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--examples", type=int, default=0, help="exemples resolus dans la consigne (0 par defaut)")
+    ap.add_argument("--reasoning", default=None, choices=("low", "medium", "high"),
+                    help="active la reflexion du modele (pour un modele qui ne reflechit pas par defaut)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--rescore", default=None,
                     help="fichier de resultats : recalcule les scores depuis les reponses enregistrees, sans appel")
     args = ap.parse_args()
+    global REASONING
+    REASONING = args.reasoning
     budgets = [int(x) for x in args.budgets.split(",")]
     sizes = [int(x) for x in args.sizes.split(",")]
     jobs = []
@@ -291,9 +302,9 @@ def main():
     tot_in = sum(x.get("prompt_tokens") or 0 for x in rows)
     tot_out = sum(x.get("completion_tokens") or 0 for x in rows)
     print(f"\njetons : {tot_in:,} en entree, {tot_out:,} en sortie")
-    tag = f"_examples{args.examples}" if args.examples else ""
+    tag = (f"_examples{args.examples}" if args.examples else "") + (f"_reasoning-{args.reasoning}" if args.reasoning else "")
     out = Path(args.out) if args.out else REPO / "benchmark" / f"results_writing_budget_{args.model.replace('/', '__')}{tag}.json"
-    out.write_text(json.dumps({"model": args.model, "date": time.strftime("%Y-%m-%d"), "examples": args.examples,
+    out.write_text(json.dumps({"model": args.model, "date": time.strftime("%Y-%m-%d"), "examples": args.examples, "reasoning": args.reasoning,
                                "summary": summary,
                                "rows": rows, "prompt_tokens": tot_in, "completion_tokens": tot_out},
                               indent=1) + "\n")
