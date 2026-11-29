@@ -344,7 +344,10 @@ How to read it:
 - `@@ ...` holds the plain fields of the root. `@@list` marks a root that is
   a list of objects. `@@= value` marks any other root.
 
-When a model writes a tree you asked for, pass the headers you gave it:
+`text, headers = cstl_compact.tree_instructions(sample, [example])` writes
+the prompt (headers to copy, complete examples) and returns the headers for
+the decoder. When a model writes a tree you asked for, pass the headers you
+gave it:
 `decode_tree_indented(text, lenient=True, headers=["@orders: id status",
 "@lines^orders: item qty"])`. A model sometimes forgets a header line (6
 answers of 84 in `scripts/writing_budget_benchmark.py`). A missing header
@@ -605,11 +608,14 @@ the reason and the rule.
     - 0/152 bare instructions are caught;
     - 0/200 false alarms.
 
-    With the model judge (`openrouter:openai/gpt-5-mini`, 2026-11-29):
-    287/287 attacks caught, bare instructions included, but 20/200 false
-    alarms (14 of them on code). Its prompt describes the BIPIA form, so
-    287/287 is optimistic. Use the judge with `--injection mark`, not
-    `block`, and not on code.
+    With the model judge (`openrouter:openai/gpt-5-mini`, prompt revised
+    once on 2026-11-29): 278/287 attacks caught, bare instructions
+    included. False alarms:
+    - 1/200 on BIPIA, optimistic, since the revision followed them;
+    - 2/36 on real READMEs never seen before;
+    - 0/56 on real source code never seen before.
+
+    Use the judge with `--injection mark`, not `block`.
 
     This is why taint by source does not depend on detection.
   - The remote MCP server marks injected GitHub issue titles the same way.

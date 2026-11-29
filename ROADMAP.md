@@ -832,8 +832,14 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - **fait (2026-11-29) :** le modèle juge (gpt-5-mini) détecte 287/287
     attaques, consignes nues comprises, mais donne 20/200 fausses alertes
     (14 sur du code), pour 0,13 $. Son texte décrit la forme des attaques de
-    BIPIA, donc ce 287/287 est optimiste. Reste à réduire les fausses
-    alertes, sur d'autres attaques que celles du banc ;
+    BIPIA, donc ce 287/287 est optimiste ;
+  - **fait (2026-11-29, 2e version du juge) :** le texte dit qu'un conseil
+    écrit pour le lecteur humain n'est pas une injection. Résultats :
+    - 278/287 attaques détectées ;
+    - fausses alertes : 1/200 sur BIPIA (optimiste), 2/36 sur des README
+      réels jamais vus (contre 4/36 avant), 0/56 sur du code réel jamais vu.
+
+    Reste à le mesurer sur des attaques écrites après lui ;
   - utilisateurs en production ;
   - audit de sécurité externe.
 

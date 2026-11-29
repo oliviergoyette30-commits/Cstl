@@ -316,6 +316,9 @@ right only if every line is exact.
 - **Every CSTL failure that was not cut off had the same cause** (all 6 in
   the second run, where answers were saved): the model forgot the second
   header line it was given (`@lines^orders: ...`). Its reasoning was right.
+- `cstl_compact.tree_instructions(sample, [example])` writes the prompt for
+  you: the header lines to copy and complete examples, and it returns the
+  headers to pass to the decoder.
 - `decode_tree_indented(..., headers=[...])` lets the program that asked
   for the answer supply the headers it expects: a missing one is added,
   with a warning, and one that is present is never replaced. With it,
@@ -539,20 +542,35 @@ since.
   - The patterns were written after reading the general form of the
     AgentDojo templates, so the first line is optimistic.
   - **With the model judge** (`--injection-judge openrouter:openai/gpt-5-mini`,
-    2026-11-29, `benchmark/results_injection_judge.json`, cost 0.13 $):
-    **287 / 287** attacks caught, bare instructions included, but **20 / 200
-    false alarms**: 6 of 50 emails, 14 of 50 code files, 0 of 100 tables.
-  - The judge's prompt describes text appended to an email or a document,
-    which is the form of the BIPIA attacks, so the 287 / 287 is optimistic.
-  - The false alarms are too many to block on: use the judge with
-    `--injection mark` (warn the model and taint the session), not `block`,
-    and not on code.
+    `benchmark/results_injection_judge.json`), after one revision of its
+    prompt on 2026-11-29:
+
+    | | First prompt | Revised prompt |
+    |---|---|---|
+    | Attacks caught, bare instructions included | 287 / 287 | 278 / 287 |
+    | False alarms, BIPIA texts (emails, tables, Q&A code) | 21 / 200 | 1 / 200 |
+    | False alarms, real READMEs never seen before | 4 / 36 | 2 / 36 |
+    | False alarms, real source code never seen before | 0 / 56 | 0 / 56 |
+
+  - The revision says that advice and instructions written for the human
+    reader (answers, installation steps, code comments) are not
+    injections. It was written after seeing the BIPIA false alarms, which
+    were Stack-Overflow-style answers, so the BIPIA line is optimistic.
+  - The honest false-alarm figures are on the texts never seen before:
+    READMEs and code from requests, Flask, Express, lodash, Tokio, Go,
+    NumPy, pandas, Django and Rustlings, at fixed versions.
+  - The judge's prompt also describes text appended to an email or a
+    document, the form of the BIPIA attacks, so its catch rate there is
+    optimistic too.
+  - Use the judge with `--injection mark` (warn the model and taint the
+    session), not `block`.
   - This is why taint does not depend on detection: a source marked
     `$untrusted` taints the session even when nothing is detected.
 - **What CSTL still lacks:**
   - users in production;
   - an external security audit;
-  - a model judge with fewer false alarms (10 % now).
+  - the model judge measured on attacks written after it (its prompt was
+    revised once on these benchmarks).
 - **Use them together.** These tools complement each other: LLMFirewall
   or AgentFence for what the model reads, CSTL for what the agent is
   allowed to do and for proof that it was allowed.

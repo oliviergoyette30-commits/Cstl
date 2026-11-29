@@ -1422,6 +1422,43 @@ def _is_named(tok):
     return "=" in tok and bool(head) and _IKEY_OK.match(head) is not None
 
 
+def tree_headers(sample):
+    """Les lignes d'en-tete (`@nom...: colonnes`) de l'arbre indente d'un
+    document exemple, a passer a `decode_tree_indented(..., headers=...)`."""
+    return _headers_only(encode_tree_indented(sample))
+
+
+def _headers_only(text):
+    out = []
+    for ln in text.split("\n"):
+        if ln.startswith("@") and not ln.startswith("@@") and not ln.startswith("@end"):
+            out.append(re.sub(r"\[\d+\]", "", ln, count=1))
+    return out
+
+
+def tree_instructions(sample, examples=None):
+    """Consigne pour qu'un modele ECRIVE un arbre indente (2026-11-29).
+
+    `sample` : un petit document du meme genre que la reponse attendue.
+    `examples` : d'autres documents complets a montrer (1 ou 2 suffisent).
+    Mesure (scripts/writing_budget_benchmark.py) : sans exemple, un modele
+    oublie parfois une ligne d'en-tete ; avec 2 exemples, aucun oubli sur
+    48 reponses de gpt-5-mini et 48 de Claude Haiku 5.5. Retourne
+    (consigne, en-tetes) : passer les en-tetes au decodeur
+    (`decode_tree_indented(reponse, lenient=True, headers=en_tetes)`)."""
+    headers = _headers_only(encode_tree_indented(sample))
+    shown = [sample] + list(examples or [])
+    parts = ["Answer with ONLY an indented tree, nothing before or after, no code fence.",
+             "Start with these header lines, copied exactly:", *headers,
+             "Then one line per element; children go under their parent, indented by 2 spaces;"
+             " values in the order of the header's columns."]
+    for k, doc in enumerate(shown, 1):
+        tree = "\n".join(ln for ln in encode_tree_indented(doc).split("\n") if not ln.startswith("@@"))
+        tree = re.sub(r"^(@[^\[:\s]+)\[\d+\]", r"\1", tree, flags=re.M)
+        parts.append(f"Example {k}:\n{tree}")
+    return "\n".join(parts), headers
+
+
 def _with_expected_headers(text, headers, warnings):
     """Ajoute, avant la premiere ligne de donnees, chaque en-tete attendu
     (`@nom...`) que le texte ne declare pas. Un en-tete present n'est jamais
