@@ -296,7 +296,7 @@ detailed in [`ROADMAP.md`](ROADMAP.md).
 A reasoning model shares one output budget (`max_tokens`) between its
 reasoning and its answer. A shorter answer leaves more room to reason.
 `scripts/writing_budget_benchmark.py` measures this (2026-11-29,
-`openai/gpt-5-mini`, two runs, 384 calls, 2.20 $).
+`openai/gpt-5-mini`, two runs, 384 calls, 1.84 $).
 
 The task is a warehouse allocation computed by program: serve orders in
 turn from a stock, then write each order's status and lines. The answer is

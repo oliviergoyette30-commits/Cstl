@@ -870,7 +870,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - Question d'Olivier : écrire moins de jetons laisse-t-il plus de puissance
   au modèle pour réfléchir ?
 - Mesure : gpt-5-mini, répartition d'un stock entre commandes, 2 séries,
-  384 appels, 2,20 $.
+  384 appels, 1,84 $.
 - **Oui, quand le budget est serré.** Avec 16 commandes, la réponse est
   juste dans ces cas :
   - 2 500 jetons : 8/24 en CSTL contre 1/24 en JSON ;
