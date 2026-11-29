@@ -129,6 +129,18 @@ def parse(fmt, text):
     return norm(doc)
 
 
+def parse_error(fmt, text):
+    """Pourquoi une reponse est illisible (pour l'analyse des echecs)."""
+    text = re.sub(r"^```[a-z]*\n|\n```$", "", (text or "").strip()).strip()
+    if not text:
+        return "reponse vide"
+    try:
+        doc = json.loads(text) if fmt == "json" else cstl_compact.decode_tree_indented(text, lenient=True)
+    except Exception as e:  # noqa: BLE001
+        return f"{type(e).__name__}: {e}"[:300]
+    return "structure inattendue" if norm(doc) is None else None
+
+
 def ask(model, text, budget):
     body = json.dumps({"model": model, "max_tokens": budget, "temperature": 0,
                        "messages": [{"role": "user", "content": text}]}).encode()
@@ -189,7 +201,9 @@ def main():
                     lines_ok += sum(1 for a, c in zip(g[2], o[2]) if a == c)
         return {"orders": n, "problem": p, "format": fmt, "budget": b, "correct": got == want,
                 "readable": got is not None, "lines_ok": lines_ok, "lines_total": lines_total,
-                "answer_chars": len(r.get("content") or ""), **{k: v for k, v in r.items() if k != "content"}}
+                "answer_chars": len(r.get("content") or ""), "answer": (r.get("content") or "")[:6000],
+                "parse_error": parse_error(fmt, r.get("content")) if got is None and "error" not in r else None,
+                **{k: v for k, v in r.items() if k != "content"}}
 
     with ThreadPoolExecutor(args.workers) as pool:
         rows = list(pool.map(run, jobs))
