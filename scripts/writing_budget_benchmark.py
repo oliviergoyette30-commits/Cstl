@@ -98,10 +98,34 @@ order's lines: item, shipped, backordered)""",
 }
 
 
-def prompt(stock, orders, fmt):
+def render(fmt, truth):
+    """La reponse attendue, ecrite dans le format demande (pour les exemples)."""
+    if fmt == "json":
+        return json.dumps(truth, separators=(",", ":"))
+    out = ["@orders: id status", "@lines^orders: item shipped backordered"]
+    for o in truth["orders"]:
+        out.append(f"{o['id']} {o['status']}")
+        out += [f"  {ln['item']} {ln['shipped']} {ln['backordered']}" for ln in o["lines"]]
+    return "\n".join(out)
+
+
+def task_text(stock, orders):
     s = ", ".join(f"{k}={v}" for k, v in stock.items())
     o = "\n".join(f"{x['id']}: " + ", ".join(f"{ln['item']} x{ln['qty']}" for ln in x["lines"]) for x in orders)
-    return TASK.format(stock=s, orders=o) + FORMATS[fmt]
+    return TASK.format(stock=s, orders=o)
+
+
+def prompt(stock, orders, fmt, examples=0):
+    """examples=N : N exemples resolus (3 commandes, graines a part) avant
+    la question, dans le meme format, pour simuler un peu d'entrainement."""
+    head = ""
+    for k in range(examples):
+        es, eo, et = problem(3, 777_000 + k)
+        head += (f"Example {k + 1}.\n" + task_text(es, eo) + FORMATS[fmt] + "\n\nAnswer:\n"
+                 + render(fmt, et) + "\n\n")
+    if head:
+        head += "Now the real task.\n"
+    return head + task_text(stock, orders) + FORMATS[fmt]
 
 
 def norm(doc):
@@ -213,6 +237,7 @@ def main():
     ap.add_argument("--sizes", default="8,16")
     ap.add_argument("--problems", type=int, default=12)
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--examples", type=int, default=0, help="exemples resolus dans la consigne (0 par defaut)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--rescore", default=None,
                     help="fichier de resultats : recalcule les scores depuis les reponses enregistrees, sans appel")
@@ -225,7 +250,7 @@ def main():
             stock, orders, truth = problem(n, 1000 * n + p)
             for fmt in FORMATS:
                 for b in budgets:
-                    jobs.append((n, p, fmt, b, prompt(stock, orders, fmt), truth))
+                    jobs.append((n, p, fmt, b, prompt(stock, orders, fmt, args.examples), truth))
 
     def run(job):
         n, p, fmt, b, text, truth = job
@@ -266,8 +291,10 @@ def main():
     tot_in = sum(x.get("prompt_tokens") or 0 for x in rows)
     tot_out = sum(x.get("completion_tokens") or 0 for x in rows)
     print(f"\njetons : {tot_in:,} en entree, {tot_out:,} en sortie")
-    out = Path(args.out) if args.out else REPO / "benchmark" / f"results_writing_budget_{args.model.replace('/', '__')}.json"
-    out.write_text(json.dumps({"model": args.model, "date": time.strftime("%Y-%m-%d"), "summary": summary,
+    tag = f"_examples{args.examples}" if args.examples else ""
+    out = Path(args.out) if args.out else REPO / "benchmark" / f"results_writing_budget_{args.model.replace('/', '__')}{tag}.json"
+    out.write_text(json.dumps({"model": args.model, "date": time.strftime("%Y-%m-%d"), "examples": args.examples,
+                               "summary": summary,
                                "rows": rows, "prompt_tokens": tot_in, "completion_tokens": tot_out},
                               indent=1) + "\n")
     print(f"resultats : {out}")
