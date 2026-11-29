@@ -520,6 +520,12 @@ the reason and the rule.
   never runs. A badly written schema stops the proxy at start.
 - **Limit:** the schema checks top-level arguments only. Without it, the
   proxy controls which tool is called and with which amount, nothing else.
+- **Secrets** (2026-11-29): `--redact-secrets` masks API keys, GitHub,
+  Slack, Stripe, AWS and Google tokens, JWTs, private keys and
+  `password=`/`api_key:`-style values in tool results (`content` and
+  `structuredContent`), as `[SECRET MASQUE:<type>]`, before the model sees
+  them. Redaction runs before `--compact-results`. Pattern-based, so an
+  unusual secret format can slip through.
 - **Fewer tokens** (2026-11-27): `--compact-results` rewrites each tool
   result that is a JSON document into the CSTL indented tree, with a
   one-line legend. It does so only when the tree reads back to exactly the
