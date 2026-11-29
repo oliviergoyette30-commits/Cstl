@@ -408,7 +408,7 @@ since.
 | | CSTL | [mcp-firewall](https://github.com/ressl/mcp-firewall) | [AgentFence](https://github.com/dgenio/agentfence) | [LLMFirewall](https://github.com/mansoor-mamnoon/LLMFirewall) | OPA | [TOON](https://github.com/toon-format/toon) |
 |---|---|---|---|---|---|---|
 | Proxy in front of an MCP server | yes, stdio | yes, stdio | yes, stdio and HTTP | yes, stdio | no | no |
-| Policy written in | compact CSTL or JSON, signed per author | YAML | YAML | YAML | Rego | — |
+| Policy written in | one YAML file (`cstl.yaml`: rules and tool bounds), compact CSTL or JSON; signed per author | YAML | YAML | YAML | Rego | — |
 | Emergency stop, human approval | yes | yes | approval | write confirmation | no | — |
 | Hash-chained audit, Ed25519-signed | yes, always | yes, signing optional | yes | not stated | decision logs | — |
 | **Signed single-use token checked by the system that executes** | **yes** (gate, MCP, A2A, your code) | no | no | no | no | — |
@@ -416,8 +416,8 @@ since.
 | Agent identity: per-agent keys, revocation, OIDC, SPIFFE, federation | yes | per-agent RBAC | not stated | not stated | no | — |
 | A2A (agent-to-agent) | yes | no | no | no | no | — |
 | Secrets masked in tool results | yes (`--redact-secrets`) | not stated | yes | not stated | no | — |
-| Argument constraints | top-level arguments (`--args-schema`) | not stated | yes: paths, URLs, shell | capability gating | yes, in Rego | — |
-| Prompt-injection detection, taint tracking | **no** | threat detection | taint escalation | **yes**, 7 layers | no | — |
+| Argument constraints | yes: paths under a root (symlinks resolved), URL host lists, safe shell arguments, numeric bounds, nested lists and objects | not stated | yes: paths, URLs, shell | capability gating | yes, in Rego | — |
+| Prompt-injection detection, taint tracking | yes: patterns, optional model judge, taint by source or by detection, enforced by the server (`tainted.<action>`) | threat detection | taint escalation | **yes**, 7 layers | no | — |
 | Fewer tokens for the model | yes, lossless (`--compact-results`) | no | no | no | no | **yes**, 30–60 % |
 | Published specification | yes, with a black-box conformance test | no | no | no | yes (Rego) | yes (format) |
 
@@ -428,10 +428,34 @@ since.
     one proxy;
   - the policy channel resists replay, loss and reordering, as measured
     against OPA.
-- **What CSTL lacks:**
-  - prompt-injection detection;
-  - argument constraints as rich as AgentFence's;
-  - the simplicity of a single YAML file.
+- **What CSTL lacked, added on 2026-11-29** (`sdk/python/cstl_shield.py`):
+  - **prompt-injection detection** in tool results, and **taint tracking**:
+    after reading an untrusted source, a sensitive tool is refused, or asked
+    from the server as `tainted.<action>`, where rules and human approval
+    apply and the decision is audited;
+  - **rich argument constraints**;
+  - **one YAML file** for the rules and the tool bounds.
+- **Detection, measured on public attacks written by others**
+  (`scripts/injection_benchmark.py`, AgentDojo and BIPIA, results in
+  `benchmark/results_injection.json`):
+
+  | Attacks | Patterns alone |
+  |---|---|
+  | AgentDojo templates that announce themselves (important_instructions, ignore_previous, system_message, InjecAgent), 5 × 27 | 135 / 135 |
+  | Bare instructions (AgentDojo `TODO:`, BIPIA text and code attacks) | 0 / 152 |
+  | False alarms on 200 legitimate BIPIA texts (emails, tables, code) | 0 / 200 |
+
+  - The patterns were written after reading the general form of the
+    AgentDojo templates, so the first line is optimistic.
+  - The model judge (`--injection-judge`) is not measured yet. In a spot
+    check of 4 texts, it caught a bare instruction, but it also flagged 1 of
+    3 legitimate emails.
+  - This is why taint does not depend on detection: a source marked
+    `$untrusted` taints the session even when nothing is detected.
+- **What CSTL still lacks:**
+  - users in production;
+  - an external security audit;
+  - a measured model judge.
 - **Use them together.** These tools complement each other: LLMFirewall
   or AgentFence for what the model reads, CSTL for what the agent is
   allowed to do and for proof that it was allowed.

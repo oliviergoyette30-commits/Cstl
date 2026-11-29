@@ -22,8 +22,9 @@ defaut. Le serveur ecrit sa base, sa cle et son audit dans `data` (par
 defaut `./cstl-data`).
 
 Une politique est un fichier en CSTL compact (une regle par ligne, comme
-`agent_support MAY refund_order <=100`), ou un fichier JSON (liste de
-relations). Rien n'est devine : une ligne illisible arrete la commande.
+`agent_support MAY refund_order <=100`), un fichier YAML (`cstl.yaml` :
+`roles:`, `facts:`, `rules:`, et `tools:` pour le proxy MCP), ou un fichier
+JSON (la meme structure, ou une liste de relations). Rien n'est devine : une ligne illisible arrete la commande.
 
 Une cle d'agent ne se cree que par `cstl agent add` : `check` et
 `policy show` refusent un agent sans cle locale, pour ne pas enregistrer
@@ -142,9 +143,89 @@ def registered(a):
 
 
 # ------------------------------------------------------------------ politique
+RULE_ATTRS = {"amount_above", "amount_at_most", "total_above", "total_at_most", "total_window_secs",
+              "if_fact", "unless_fact", "valid_from", "valid_until", "priority", "reason"}
+MODALITIES = {"may": "MAY", "must": "MUST", "must_not": "MUST_NOT"}
+
+
+def _scalar(where, v):
+    import datetime
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, datetime.datetime):
+        return v.isoformat()
+    if isinstance(v, (datetime.date, int, float, str)):
+        return str(v)
+    raise CliError(f"{where} : valeur simple attendue, pas {type(v).__name__}")
+
+
+def policy_from_doc(doc, where="politique"):
+    """Un document YAML ou JSON (`roles:`, `facts:`, `rules:` ; `tools:` est
+    pour le proxy et ignore ici) -> relations. Une cle inconnue arrete tout."""
+    if not isinstance(doc, dict):
+        raise CliError(f"{where} : un objet avec rules:, roles:, facts: est attendu")
+    unknown = set(doc) - {"rules", "roles", "facts", "tools", "tools_default"}
+    if unknown:
+        raise CliError(f"{where} : section inconnue {sorted(unknown)}")
+    rels = []
+    roles = doc.get("roles") or {}
+    if not isinstance(roles, dict):
+        raise CliError(f"{where} : roles: attend agent: [roles]")
+    for agent, names in roles.items():
+        for r in ([names] if isinstance(names, str) else names or []):
+            rels.append({"type": "POSSESSES", "subject": str(agent), "object": f"role:{_scalar(where, r)}"})
+    facts = doc.get("facts") or {}
+    if not isinstance(facts, dict):
+        raise CliError(f"{where} : facts: attend fait: true|false")
+    for fact, v in facts.items():
+        if not isinstance(v, bool):
+            raise CliError(f"{where} : le fait {fact} vaut true ou false")
+        rels.append({"type": "STATE", "subject": str(fact), "object": _scalar(where, v)})
+    rules = doc.get("rules") or []
+    if not isinstance(rules, list):
+        raise CliError(f"{where} : rules: attend une liste")
+    for i, r in enumerate(rules, 1):
+        w = f"{where} : regle {i}"
+        if not isinstance(r, dict):
+            raise CliError(f"{w} : un objet est attendu")
+        who = [k for k in ("agent", "role") if k in r]
+        mods = [k for k in MODALITIES if k in r]
+        if len(who) != 1:
+            raise CliError(f"{w} : il faut agent: ou role: (un seul)")
+        if len(mods) != 1:
+            raise CliError(f"{w} : il faut may:, must: ou must_not: (un seul)")
+        extra = set(r) - {who[0], mods[0]} - RULE_ATTRS
+        if extra:
+            raise CliError(f"{w} : cle inconnue {sorted(extra)} (connues : {sorted(RULE_ATTRS)})")
+        subject = _scalar(w, r[who[0]])
+        rel = {"type": "PERFORM", "subject": subject if who[0] == "agent" else f"role:{subject}",
+               "object": _scalar(w, r[mods[0]]), "modality": MODALITIES[mods[0]]}
+        for k in sorted(RULE_ATTRS & set(r)):
+            rel[k] = _scalar(w, r[k])
+        rels.append(rel)
+    if not rels:
+        raise CliError(f"{where} : aucune regle")
+    return rels
+
+
 def read_policy(path):
     """Un fichier, ou `-` pour l'entree standard (docker compose exec -T)."""
     text = sys.stdin.read() if path == "-" else Path(path).read_text()
+    if path.endswith((".yaml", ".yml")):
+        try:
+            import yaml
+        except ImportError:
+            raise CliError(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl[yaml]')") from None
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError as e:
+            raise CliError(f"{path} : YAML illisible : {e}") from None
+        return policy_from_doc(doc, path)
+    if text.lstrip().startswith("{"):
+        try:
+            return policy_from_doc(json.loads(text), path)
+        except ValueError as e:
+            raise CliError(f"{path} : JSON illisible : {e}") from None
     if path.endswith(".json") or text.lstrip().startswith("["):
         try:
             rels = json.loads(text)

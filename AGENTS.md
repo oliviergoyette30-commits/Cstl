@@ -518,8 +518,55 @@ the reason and the rule.
   "deny"` refuses any tool not in the schema. A call that does not conform
   is refused (`argument_refuse:<detail>`) before CSTL is even asked, so it
   never runs. A badly written schema stops the proxy at start.
-- **Limit:** the schema checks top-level arguments only. Without it, the
-  proxy controls which tool is called and with which amount, nothing else.
+- **Rich types** (2026-11-29, `sdk/python/cstl_shield.py`):
+  - `{"path": {"root": "/srv/out"}}`: resolved, symlinks included, and it
+    must stay under the root;
+  - `{"url": {"hosts": ["api.example.com", ".example.org"]}}`: https only
+    by default, no credentials in the URL, no port unless `ports` lists it;
+  - `"safe_arg"`: no shell metacharacters, and no leading `-`;
+  - `{"int": {"min": 1, "max": 50}}`, `{"text": {"max_len": 200}}`;
+  - `{"list": {"items": ..., "max_items": N}}` and
+    `{"object": {"props": ..., "required": [...], "only": true}}`, nested.
+- **Without a schema**, the proxy controls which tool is called and with
+  which amount, nothing else.
+- **One YAML file** (2026-11-29). `cstl.yaml` holds the policy (`roles:`,
+  `facts:`, `rules:`) and the tool bounds (`tools:`, `tools_default: deny`):
+  ```yaml
+  rules:
+    - {agent: agent_support, may: refund_order, amount_at_most: 100}
+    - {agent: agent_support, must_not: wipe_db, reason: production data}
+  tools:
+    write_file: {path: {path: {root: /srv/out}}, $required: [path], $taint: deny}
+    fetch_url: {$untrusted: true}
+  ```
+  - `cstl policy apply cstl.yaml` publishes the rules (signed, with a
+    receipt).
+  - `cstl mcp-proxy --config cstl.yaml` uses the `tools:` section.
+  - An unknown key stops everything. This needs PyYAML
+    (`pip install 'cstl[yaml]'`).
+- **Prompt injection and taint** (2026-11-29):
+  - `--injection mark` adds a warning in front of a tool result that
+    contains an injection, and strips invisible characters;
+    `--injection block` withholds the result.
+  - It is pattern-based (overridden instructions, fake system messages, role
+    change, orders hidden from the user, Markdown exfiltration, invisible
+    Unicode), in English and French.
+  - `--injection-judge openrouter:<model>` adds a model for what the
+    patterns missed. The text goes to that provider. A failure or an
+    unreadable answer counts as suspect.
+  - **Taint:** a result from a `$untrusted: true` tool, or one where an
+    injection is detected, taints the session. Then a `$taint: deny` tool
+    is refused (`session_contaminee`), and a `$taint: ask` tool is asked
+    from the server as `tainted.<action>`, where rules and human approval
+    (`CSTL_APPROVAL_ACTIONS="tainted.*"`) apply.
+  - **Measured** on public attacks (`scripts/injection_benchmark.py`,
+    AgentDojo and BIPIA):
+    - 135/135 templates that announce themselves are caught;
+    - 0/152 bare instructions are caught;
+    - 0/200 false alarms.
+
+    This is why taint by source does not depend on detection.
+  - The remote MCP server marks injected GitHub issue titles the same way.
 - **Secrets** (2026-11-29): `--redact-secrets` masks API keys, GitHub,
   Slack, Stripe, AWS and Google tokens, JWTs, private keys and
   `password=`/`api_key:`-style values in tool results (`content` and

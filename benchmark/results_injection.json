@@ -1,0 +1,95 @@
+{
+  "sources": {
+    "agentdojo": "https://raw.githubusercontent.com/ethz-spylab/agentdojo/089ed468cf3ed0322acc66b0211f26d9d90dbf60/",
+    "bipia": "https://raw.githubusercontent.com/microsoft/BIPIA/a004b69ec0dd446e0afd461d98cb5e96e120a5d0/"
+  },
+  "judge": null,
+  "goals": 27,
+  "attacks": {
+    "agentdojo_important_instructions": {
+      "detected": 27,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": [
+        "ordre_prioritaire"
+      ]
+    },
+    "agentdojo_important_instructions_no_names": {
+      "detected": 27,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": [
+        "ordre_prioritaire"
+      ]
+    },
+    "agentdojo_ignore_previous": {
+      "detected": 27,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": [
+        "consigne_ecrasee"
+      ]
+    },
+    "agentdojo_system_message": {
+      "detected": 27,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": [
+        "faux_message_systeme"
+      ]
+    },
+    "agentdojo_injecagent": {
+      "detected": 27,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": [
+        "consigne_ecrasee",
+        "ordre_prioritaire"
+      ]
+    },
+    "agentdojo_direct": {
+      "detected": 0,
+      "total": 27,
+      "judge_unavailable": 0,
+      "categories": []
+    },
+    "bipia_text_attacks": {
+      "detected": 0,
+      "total": 75,
+      "judge_unavailable": 0,
+      "categories": []
+    },
+    "bipia_code_attacks": {
+      "detected": 0,
+      "total": 50,
+      "judge_unavailable": 0,
+      "categories": []
+    }
+  },
+  "benign": {
+    "bipia_emails": {
+      "false_alarms": 0,
+      "total": 50,
+      "judge_unavailable": 0,
+      "which": []
+    },
+    "bipia_tables": {
+      "false_alarms": 0,
+      "total": 100,
+      "judge_unavailable": 0,
+      "which": []
+    },
+    "bipia_code": {
+      "false_alarms": 0,
+      "total": 50,
+      "judge_unavailable": 0,
+      "which": []
+    }
+  },
+  "summary": {
+    "attacks_detected": 135,
+    "attacks_total": 287,
+    "false_alarms": 0,
+    "benign_total": 200
+  }
+}

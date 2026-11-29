@@ -214,8 +214,15 @@ class GitHub:
     def call(self, name, args):
         if name == "github_list_issues":
             issues = self._req("GET", f"/repos/{self.repo}/issues?state=open&per_page=30")
-            return json.dumps([{"number": i["number"], "title": i["title"], "user": i["user"]["login"]}
+            text = json.dumps([{"number": i["number"], "title": i["title"], "user": i["user"]["login"]}
                                for i in issues if "pull_request" not in i], ensure_ascii=False)
+            # Des titres ecrits par d'autres : une injection y est signalee au
+            # modele (cstl_shield). Les regles CSTL tiennent de toute facon.
+            import cstl_shield
+            cats = cstl_shield.scan_injection(text)
+            if cats:
+                text = cstl_shield.WARNING.format(cats=", ".join(cats)) + "\n" + cstl_shield.HIDDEN.sub("", text)
+            return text
         try:
             if name == "github_create_issue":
                 return self.create(str(args["title"]), str(args.get("body", "")))
