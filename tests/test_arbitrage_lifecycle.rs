@@ -163,15 +163,14 @@ mod arbitrage_comprehensive_tests {
     // cryptographique contre une cle enregistree dans l'AdnStore).
     #[tokio::test]
     async fn test_verify_ruling_signatures_valid() {
-        use ed25519_dalek::{Signer, SigningKey};
-        use rand::rngs::OsRng;
+        use ed25519_dalek::Signer;
         use std::sync::Arc;
         use tokio::sync::Mutex;
 
         let adn_store = Arc::new(Mutex::new(
             cstl_parser::adn_store::AdnStore::open(":memory:").unwrap(),
         ));
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = cstl_parser::signing::generate_signing_key();
         let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
         register_arbiter_async(&adn_store, "arbiter_1", &public_key_hex, AuthorityLevel::Senior, 100_000)
             .await

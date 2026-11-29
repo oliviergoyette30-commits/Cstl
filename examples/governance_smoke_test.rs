@@ -56,7 +56,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -209,17 +208,16 @@ async fn main() {
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
     std::env::set_var("CSTL_DEV_MODE", "1");
-    let mut csprng = OsRng;
 
     // Cles reelles pour chaque membre de conseil implique dans ce test,
     // + une cle "imposteur" pour le scenario 6.
-    let sk_olivier = SigningKey::generate(&mut csprng);
+    let sk_olivier = cstl_parser::signing::generate_signing_key();
     let pk_olivier = hex::encode(sk_olivier.verifying_key().to_bytes());
-    let sk_alice = SigningKey::generate(&mut csprng);
+    let sk_alice = cstl_parser::signing::generate_signing_key();
     let pk_alice = hex::encode(sk_alice.verifying_key().to_bytes());
-    let sk_bob = SigningKey::generate(&mut csprng);
+    let sk_bob = cstl_parser::signing::generate_signing_key();
     let pk_bob = hex::encode(sk_bob.verifying_key().to_bytes());
-    let sk_impostor = SigningKey::generate(&mut csprng);
+    let sk_impostor = cstl_parser::signing::generate_signing_key();
     let pk_impostor = hex::encode(sk_impostor.verifying_key().to_bytes());
 
     // --- Serveur A: config par defaut (1 membre, "Olivier") -- scenarios 1, 2, 4.

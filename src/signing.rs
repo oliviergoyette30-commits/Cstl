@@ -132,6 +132,19 @@ pub fn check_rotation_signature(payload: &CstlPayload, old_public_key_hex: &str)
     verify_raw(&signing_bytes(payload), old_public_key_hex, rotation_signature_hex)
 }
 
+/// Nouvelle cle de signature Ed25519, tiree de l'aleatoire du systeme
+/// (2026-11-29). ed25519-dalek 3 attend une autre version de `rand_core`
+/// que `rand` 0.8 : on tire donc les 32 octets secrets nous-memes avec
+/// `OsRng`, puis `SigningKey::from_bytes` (meme distribution que
+/// `SigningKey::generate`, qui fait exactement cela).
+pub fn generate_signing_key() -> ed25519_dalek::SigningKey {
+    let mut secret = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut secret);
+    let key = ed25519_dalek::SigningKey::from_bytes(&secret);
+    secret.iter_mut().for_each(|b| *b = 0);
+    key
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,8 +211,7 @@ mod tests {
 
     #[test]
     fn test_valid_signature_verifies() {
-        let mut csprng = rand_core_shim();
-        let signing_key = SigningKey::generate(&mut csprng);
+        let signing_key = crate::signing::generate_signing_key();
         let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
         let payload = signed_payload(&signing_key, &pubkey_hex);
         assert_eq!(check_signature(&payload), SignatureCheck::Valid);
@@ -207,8 +219,7 @@ mod tests {
 
     #[test]
     fn test_tampered_payload_fails_verification() {
-        let mut csprng = rand_core_shim();
-        let signing_key = SigningKey::generate(&mut csprng);
+        let signing_key = crate::signing::generate_signing_key();
         let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
         let mut payload = signed_payload(&signing_key, &pubkey_hex);
         payload.intent.insert("purpose".to_string(), "tampered".to_string());
@@ -217,9 +228,8 @@ mod tests {
 
     #[test]
     fn test_signature_from_wrong_key_fails() {
-        let mut csprng = rand_core_shim();
-        let real_key = SigningKey::generate(&mut csprng);
-        let other_key = SigningKey::generate(&mut csprng);
+        let real_key = crate::signing::generate_signing_key();
+        let other_key = crate::signing::generate_signing_key();
         let claimed_pubkey_hex = hex::encode(real_key.verifying_key().to_bytes());
         // Signe avec other_key mais revendique la cle publique de real_key.
         let unsigned = mk_payload(&[("public_key", &claimed_pubkey_hex)], &[]);
@@ -260,9 +270,8 @@ mod tests {
 
     #[test]
     fn test_rotation_signature_valid_with_old_key() {
-        let mut csprng = rand_core_shim();
-        let old_key = SigningKey::generate(&mut csprng);
-        let new_key = SigningKey::generate(&mut csprng);
+        let old_key = crate::signing::generate_signing_key();
+        let new_key = crate::signing::generate_signing_key();
         let old_pubkey_hex = hex::encode(old_key.verifying_key().to_bytes());
         let new_pubkey_hex = hex::encode(new_key.verifying_key().to_bytes());
 
@@ -288,10 +297,9 @@ mod tests {
 
     #[test]
     fn test_rotation_signature_from_wrong_old_key_fails() {
-        let mut csprng = rand_core_shim();
-        let real_old_key = SigningKey::generate(&mut csprng);
-        let impostor_key = SigningKey::generate(&mut csprng);
-        let new_key = SigningKey::generate(&mut csprng);
+        let real_old_key = crate::signing::generate_signing_key();
+        let impostor_key = crate::signing::generate_signing_key();
+        let new_key = crate::signing::generate_signing_key();
         let new_pubkey_hex = hex::encode(new_key.verifying_key().to_bytes());
         let real_old_pubkey_hex = hex::encode(real_old_key.verifying_key().to_bytes());
 
@@ -314,9 +322,8 @@ mod tests {
 
     #[test]
     fn test_rotation_signature_tampered_payload_fails() {
-        let mut csprng = rand_core_shim();
-        let old_key = SigningKey::generate(&mut csprng);
-        let new_key = SigningKey::generate(&mut csprng);
+        let old_key = crate::signing::generate_signing_key();
+        let new_key = crate::signing::generate_signing_key();
         let old_pubkey_hex = hex::encode(old_key.verifying_key().to_bytes());
         let new_pubkey_hex = hex::encode(new_key.verifying_key().to_bytes());
 
@@ -334,9 +341,4 @@ mod tests {
         );
     }
 
-    // ed25519-dalek 2.x attend un rand_core::CryptoRngCore -- rand 0.8's
-    // OsRng l'implemente directement, pas besoin d'une dependance de plus.
-    fn rand_core_shim() -> rand::rngs::OsRng {
-        rand::rngs::OsRng
-    }
 }

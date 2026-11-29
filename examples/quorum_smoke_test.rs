@@ -31,7 +31,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -120,8 +119,7 @@ fn build_signed(sender: &str, pubkey_hex: &str, sk: &SigningKey, purpose: &str, 
 }
 
 async fn register_agent(port: u16, name: &str) -> (SigningKey, String) {
-    let mut csprng = OsRng;
-    let sk = SigningKey::generate(&mut csprng);
+    let sk = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let register_unsigned = parse_payload(&format!(
         "#!CSTL v5.0.0 MODE=A\n\
@@ -217,8 +215,7 @@ async fn main() {
     println!("[7/9] Usurpation: attaquant signe avec SA PROPRE cle en se faisant passer pour alice...");
     let propose2 = build_signed("alice", &alice_pub, &alice_sk, "quorum_propose", ", proposal_id=smoke_impersonation");
     send(port, &propose2).await;
-    let mut csprng = OsRng;
-    let attacker_sk = SigningKey::generate(&mut csprng);
+    let attacker_sk = cstl_parser::signing::generate_signing_key();
     let attacker_pub = hex::encode(attacker_sk.verifying_key().to_bytes());
     let forged_vote = build_signed("alice", &attacker_pub, &attacker_sk, "quorum_vote", ", proposal_id=smoke_impersonation, decision=yea");
     let resp7 = send(port, &forged_vote).await;
@@ -254,8 +251,7 @@ async fn main() {
 
     // ---- Scenario 9: circuit_breaker par le membre legitime (olivier) ----
     println!("[9/9] quorum_circuit_breaker par olivier (membre du RestrictedCouncil)...");
-    let mut csprng2 = OsRng;
-    let olivier_sk = SigningKey::generate(&mut csprng2);
+    let olivier_sk = cstl_parser::signing::generate_signing_key();
     let olivier_pub = hex::encode(olivier_sk.verifying_key().to_bytes());
     let (_olivier_sk2, olivier_pub2) = register_agent(port, "olivier").await;
     // register_agent genere sa propre cle -- on reutilise cette cle pour signer

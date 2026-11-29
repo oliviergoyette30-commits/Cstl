@@ -102,7 +102,7 @@ version = "0.1"
 # OWASP ASI03/ASI07 (identite/integrite inter-agents non authentifiees).
 # Feature "rand_core" necessaire pour SigningKey::generate(&mut csprng)
 # utilise dans les tests de src/signing.rs -- pas activee par defaut.
-version = "2"
+version = "3"
 features = ["rand_core"]
 
 [dependencies.base64]
@@ -205,7 +205,7 @@ version = "0.7"
 
 [dependencies.rand]
 # Random number generation for key generation (both tests and production)
-# Needed by ed25519-dalek for SigningKey::generate
+# Tire les 32 octets secrets des cles Ed25519 (signing::generate_signing_key)
 version = "0.8"
 
 [dependencies.axum]

@@ -34,7 +34,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -156,14 +155,13 @@ async fn main() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     let mut failures = Vec::new();
-    let mut csprng = OsRng;
     let agent_name = "rotating_agent";
 
-    let old_key = SigningKey::generate(&mut csprng);
+    let old_key = cstl_parser::signing::generate_signing_key();
     let old_pubkey_hex = hex::encode(old_key.verifying_key().to_bytes());
-    let new_key = SigningKey::generate(&mut csprng);
+    let new_key = cstl_parser::signing::generate_signing_key();
     let new_pubkey_hex = hex::encode(new_key.verifying_key().to_bytes());
-    let impostor_key = SigningKey::generate(&mut csprng);
+    let impostor_key = cstl_parser::signing::generate_signing_key();
 
     // ---- Scenario 1: premier enregistrement (aucune cle existante) ----
     println!("[1/5] Premier enregistrement (aucune cle existante, aucune rotation requise)...");

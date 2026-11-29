@@ -108,7 +108,7 @@ fn load_past_keys(key_path: &Path, current_hex: &str) -> Result<Vec<PastKey>, St
 
 impl ServerKey {
     pub fn ephemeral() -> Self {
-        ServerKey { signing: SigningKey::generate(&mut rand::rngs::OsRng), path: None, past: Vec::new() }
+        ServerKey { signing: crate::signing::generate_signing_key(), path: None, past: Vec::new() }
     }
 
     /// Cle a cote de la base (`data_path`), ou `CSTL_SERVER_KEY_PATH`.
@@ -131,7 +131,7 @@ impl ServerKey {
                 .map_err(|_| format!("cle serveur invalide '{}': 32 octets attendus", path.display()))?;
             SigningKey::from_bytes(&seed)
         } else {
-            let key = SigningKey::generate(&mut rand::rngs::OsRng);
+            let key = crate::signing::generate_signing_key();
             write_private(path, &hex::encode(key.to_bytes()))?;
             key
         };
@@ -170,7 +170,7 @@ impl ServerKey {
     /// nouvelle cle. Le marqueur de chaine doit ensuite etre re-signe.
     pub fn rotate(&self, at_seq: u64) -> Result<ServerKey, String> {
         let Some(path) = &self.path else { return Err("cle ephemere : rien a remplacer".into()) };
-        let new = SigningKey::generate(&mut rand::rngs::OsRng);
+        let new = crate::signing::generate_signing_key();
         let (old_hex, new_hex) = (self.public_hex(), hex::encode(new.verifying_key().to_bytes()));
         let msg = rotation_message(&old_hex, &new_hex, at_seq);
         let record = serde_json::json!({

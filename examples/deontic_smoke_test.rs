@@ -48,8 +48,7 @@ use cstl_parser::restricted_council::RestrictedCouncil;
 use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
-use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
+use ed25519_dalek::Signer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -165,7 +164,7 @@ async fn main() {
 
     // ---- Scenario 2: agent_register reel (vraie signature Ed25519) ----
     println!("[2/3] purpose=agent_register reel (Ed25519) -> execution deontique Must/log_agent_registration...");
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "deontic_smoke_agent";
     let draft = format!(
@@ -214,7 +213,7 @@ async fn main() {
     // Un arbitre doit exister AVANT assign_arbiters (select_arbiters_round_robin
     // tire dans le registre reel des arbitres actifs, voir arbitrage.rs) --
     // meme pattern self-signe que agent_register.
-    let arbiter_key = SigningKey::generate(&mut OsRng);
+    let arbiter_key = cstl_parser::signing::generate_signing_key();
     let arbiter_pubkey_hex = hex::encode(arbiter_key.verifying_key().to_bytes());
     let arbiter_id = "deontic_smoke_arbiter";
     let arbiter_draft = format!(
