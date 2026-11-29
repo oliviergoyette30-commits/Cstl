@@ -166,6 +166,59 @@ def check_arguments(schema, tool, arguments):
     return None
 
 
+SECRET_PATTERNS = [
+    ("cle_privee", r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"),
+    ("github", r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
+    ("cle_api", r"\bsk-(?:ant-|proj-|or-v1-)?[A-Za-z0-9_-]{20,}"),
+    ("aws", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    ("google", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    ("slack", r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    ("stripe", r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
+    ("jwt", r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+]
+_ASSIGN = (r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
+           r"(\s*[:=]\s*)([\"']?)([^\s\"',;]{6,})")
+
+
+def redact_text(text):
+    """(texte masque, nombre de secrets masques). Les motifs reconnaissables
+    (cles d'API, jetons GitHub/Slack/Stripe/AWS/Google, JWT, cles privees) et
+    les valeurs de `password=`, `api_key:`... sont remplaces par
+    [SECRET MASQUE:<type>]. Le secret lui-meme n'est ecrit nulle part."""
+    import re
+    count = 0
+    for kind, pat in SECRET_PATTERNS:
+        text, n = re.subn(pat, f"[SECRET MASQUE:{kind}]", text)
+        count += n
+
+    def assign(m):
+        if m.group(4).startswith("[SECRET MASQUE"):
+            return m.group(0)
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}[SECRET MASQUE:valeur]"
+    text, n = re.subn(_ASSIGN, assign, text)
+    return text, count + n
+
+
+def redact_result(result):
+    """`--redact-secrets` (2026-11-29) : masque les secrets dans tout le texte
+    d'un resultat d'outil (content et structuredContent), avant qu'il
+    n'atteigne le modele. Renvoie (resultat, nombre de secrets masques)."""
+    total = 0
+
+    def walk(v):
+        nonlocal total
+        if isinstance(v, str):
+            new, n = redact_text(v)
+            total += n
+            return new
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        return v
+    return walk(result), total
+
+
 LEGEND = ("[CSTL arbre indente, sans perte : « @liste[N]^parent: colonnes » declare une liste ; une ligne par "
           "element ; enfants indentes sous leur parent ; champ=valeur si present]\n")
 
@@ -212,6 +265,8 @@ def main(argv=None):
     ap.add_argument("--prefix", default="", help="prefixe des actions demandees")
     ap.add_argument("--amount-arg", default=None, help="argument d'outil qui porte le montant")
     ap.add_argument("--args-schema", default=None, help="fichier JSON qui borne les arguments de chaque outil")
+    ap.add_argument("--redact-secrets", action="store_true",
+                    help="masque cles d'API, jetons, cles privees et mots de passe dans les resultats d'outils")
     ap.add_argument("--compact-results", action="store_true",
                     help="resultats d'outils en JSON -> arbre indente CSTL, sans perte, si plus court")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- commande du serveur MCP")
@@ -255,10 +310,16 @@ def main(argv=None):
                 if m.get("id") not in calls:
                     continue
                 calls.discard(m.get("id"))
-            new, saved = compact_result(m["result"])
-            if saved:
-                msgs[i] = {**m, "result": new}
-                changed = True
+            result = m["result"]
+            if args.redact_secrets:
+                result, hidden = redact_result(result)
+                if hidden:
+                    changed = True
+                    sys.stderr.write(f"[cstl-mcp-proxy] {hidden} secret(s) masque(s) dans un resultat d'outil\n")
+            if args.compact_results:
+                result, saved = compact_result(result)
+                changed = changed or bool(saved)
+            msgs[i] = {**m, "result": result}
         if not changed:
             return line
         return json.dumps(msgs if isinstance(msg, list) else msgs[0], ensure_ascii=False)
@@ -266,7 +327,7 @@ def main(argv=None):
     def pump():
         for line in child.stdout:
             if line.strip():
-                emit(compact_line(line) if args.compact_results else line)
+                emit(compact_line(line) if (args.compact_results or args.redact_secrets) else line)
 
     threading.Thread(target=pump, daemon=True).start()
 
@@ -287,7 +348,7 @@ def main(argv=None):
             return None
         ok, reason, rule = gate.decide(tool, params.get("arguments"))
         if ok:
-            if args.compact_results and "id" in msg:
+            if (args.compact_results or args.redact_secrets) and "id" in msg:
                 with calls_lock:
                     calls.add(msg["id"])
             return msg

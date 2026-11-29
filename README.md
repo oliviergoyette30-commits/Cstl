@@ -180,6 +180,7 @@ deterministic Rust code.
 | **Abnormal behavior** | A burst of requests stops the agent automatically. |
 | **Enforcement points** | `cstl-gate` (named SQL, shell and HTTP operations; it alone holds the credentials), `cstl-mcp-proxy` (in front of any MCP server), `cstl-a2a-proxy` (in front of any A2A 1.0 agent, batches included), and `cstl-mcp-server` (CSTL as MCP tools). |
 | **Connector for claude.ai** | `cstl mcp-remote`: the same MCP tools over HTTPS (Streamable HTTP), for claude.ai custom connectors (web and mobile), with a secret token in the URL. Step by step: [`docs/CLAUDE_AI.md`](docs/CLAUDE_AI.md). |
+| **Secrets masked in tool results** | `cstl mcp-proxy --redact-secrets`: API keys, GitHub, Slack, Stripe, AWS and Google tokens, JWTs, private keys and `password=`-style values are replaced by `[SECRET MASQUE:<type>]` before the model sees them. |
 | **Fewer tokens for tool results** | `cstl mcp-proxy --compact-results`: JSON tool results reach the model as the CSTL indented tree, lossless, only when shorter. −44 % characters on real API responses returned as indented JSON, −77 % on nested data (`scripts/tool_result_compaction.py`). |
 | **Built-in connector** | For your own MCP server or A2A agent (`cstl_connect`): `@guarded("refund_order", amount_arg="amount")` on an MCP tool, or `A2AGuard(app, name="billing")` around an ASGI A2A app. Same checks as the proxies, in the same process, closed by default. |
 
@@ -397,6 +398,44 @@ a free debate and 700 for a single agent.
   hashes and compact texts.
 
 ---
+
+## How CSTL compares
+
+Several open-source projects cover part of what CSTL does. The facts below
+come from their own READMEs, checked on 2026-11-27. They may have changed
+since.
+
+| | CSTL | [mcp-firewall](https://github.com/ressl/mcp-firewall) | [AgentFence](https://github.com/dgenio/agentfence) | [LLMFirewall](https://github.com/mansoor-mamnoon/LLMFirewall) | OPA | [TOON](https://github.com/toon-format/toon) |
+|---|---|---|---|---|---|---|
+| Proxy in front of an MCP server | yes, stdio | yes, stdio | yes, stdio and HTTP | yes, stdio | no | no |
+| Policy written in | compact CSTL or JSON, signed per author | YAML | YAML | YAML | Rego | — |
+| Emergency stop, human approval | yes | yes | approval | write confirmation | no | — |
+| Hash-chained audit, Ed25519-signed | yes, always | yes, signing optional | yes | not stated | decision logs | — |
+| **Signed single-use token checked by the system that executes** | **yes** (gate, MCP, A2A, your code) | no | no | no | no | — |
+| **Policy update protected against replay, loss and reordering** | **yes**, measured | not stated | not stated | not stated | **no**, 4 of 12 cases compromised in our benchmark | — |
+| Agent identity: per-agent keys, revocation, OIDC, SPIFFE, federation | yes | per-agent RBAC | not stated | not stated | no | — |
+| A2A (agent-to-agent) | yes | no | no | no | no | — |
+| Secrets masked in tool results | yes (`--redact-secrets`) | not stated | yes | not stated | no | — |
+| Argument constraints | top-level arguments (`--args-schema`) | not stated | yes: paths, URLs, shell | capability gating | yes, in Rego | — |
+| Prompt-injection detection, taint tracking | **no** | threat detection | taint escalation | **yes**, 7 layers | no | — |
+| Fewer tokens for the model | yes, lossless (`--compact-results`) | no | no | no | no | **yes**, 30–60 % |
+| Published specification | yes, with a black-box conformance test | no | no | no | yes (Rego) | yes (format) |
+
+**Where CSTL stands:**
+- **What only CSTL does:**
+  - the decision is separate from the execution, and joined only by a token
+    signed by the server, so any executing system can enforce it, not only
+    one proxy;
+  - the policy channel resists replay, loss and reordering, as measured
+    against OPA.
+- **What CSTL lacks:**
+  - prompt-injection detection;
+  - argument constraints as rich as AgentFence's;
+  - the simplicity of a single YAML file.
+- **Use them together.** These tools complement each other: LLMFirewall
+  or AgentFence for what the model reads, CSTL for what the agent is
+  allowed to do and for proof that it was allowed.
+- All of these projects, CSTL included, are young and have few users.
 
 ## Specification and interoperability
 

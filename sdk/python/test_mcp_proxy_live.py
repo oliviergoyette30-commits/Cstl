@@ -41,7 +41,13 @@ for line in sys.stdin:
         r = {"tools": TOOLS}
     elif m["method"] == "tools/call":
         log.write(json.dumps(m["params"]) + "\n"); log.flush()
-        if m["params"]["name"] == "list_orders":
+        if m["params"]["name"] == "read_config":
+            fake_gh = "gh" + "p_" + "A" * 36            # construits a l'execution : aucun motif de secret
+            fake_key = "s" + "k-" + "x" * 30            # n'apparait en clair dans le depot
+            r = {"content": [{"type": "text", "text": "repo=demo token=" + fake_gh + " key " + fake_key
+                              + " password=hunter2xyz"}],
+                 "structuredContent": {"aws": "AK" + "IA" + "B" * 16}}
+        elif m["params"]["name"] == "list_orders":
             orders = [{"id": i, "client": "c%d" % (i % 3), "lines": [{"item": "gpu", "qty": 2}, {"item": "lic", "qty": 1}]}
                       for i in range(15)]
             r = {"content": [{"type": "text", "text": json.dumps({"orders": orders}, indent=2)}]}
@@ -217,5 +223,22 @@ def test_compact_results_are_lossless_and_shorter(cstl):
         original = json.dumps(data, indent=2)
         assert len(text) < 0.5 * len(original), (len(text), len(original))
         assert s.call("read_logs")["content"][0]["text"] == "fait : read_logs", "un texte simple n'est pas touche"
+    finally:
+        s.close()
+
+
+def test_redact_secrets_masks_them_before_the_model_sees_them(cstl):
+    """--redact-secrets (2026-11-29) : jetons, cles d'API et mots de passe
+    d'un resultat d'outil (content et structuredContent) arrivent masques ;
+    un texte ordinaire passe tel quel."""
+    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
+    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--redact-secrets"])
+    try:
+        r = s.call("read_config")
+        text = r["content"][0]["text"]
+        assert text == ("repo=demo token=[SECRET MASQUE:github] key [SECRET MASQUE:cle_api] "
+                        "password=[SECRET MASQUE:valeur]"), text
+        assert r["structuredContent"] == {"aws": "[SECRET MASQUE:aws]"}
+        assert s.call("read_logs")["content"][0]["text"] == "fait : read_logs"
     finally:
         s.close()
