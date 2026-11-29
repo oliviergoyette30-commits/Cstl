@@ -41,8 +41,16 @@ await guard.run(token, "refund_order", () => refund(80), { agent: "agent_support
     `test/tree_vectors.json`) ;
   - `policyText("symboles" | "compact")`, `sendCompact(dest, texte)` et
     `encode`, `encodeSymbols`, `decode` : le CSTL compact, identique au
-    Python sur 900 encodages (`test/compact_vectors.json`). Les arbres
-    indentés et les formes de documents ne sont qu'en Python.
+    Python sur 900 encodages (`test/compact_vectors.json`) ;
+  - `encodeTreeIndented`, `decodeTreeIndented` (2026-11-29) : l'arbre
+    indenté, avec le mode tolérant, les en-têtes attendus (`headers`) et
+    `treeHeaders`. Il donne le même texte et la même lecture que le SDK
+    Python, sur 25 documents, dont de vraies réponses d'API et des valeurs
+    pièges (`test/tree_indented_vectors.json`, produit par
+    `scripts/make_tree_indented_vectors.py`). Deux différences de texte
+    seulement, jamais de valeur : un nombre comme 1e-7 s'écrit à la façon
+    de JavaScript, et une clé qui ressemble à un entier passe en premier.
+    Les formes de documents ne sont qu'en Python.
 - Même fichier de clé que le SDK Python (`~/.cstl/agent_<nom>.key`, 32
   octets) : un agent garde la même identité dans les deux langages.
 

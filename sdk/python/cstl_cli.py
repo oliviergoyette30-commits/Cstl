@@ -11,6 +11,7 @@ cstl_cli.py -- la commande unique `cstl` (2026-11-27) : CSTL cle en main.
   cstl check <agent> <action> [--amount N]   que deciderait le serveur ?
   cstl stop [all|agent:X|action:Y] [--off]    arret d'urgence (auteur)
   cstl revoke <agent>            revoque la cle d'un agent (auteur)
+  cstl tree encode|decode|validate|guide   arbre indente <-> JSON, sans serveur
 
 Les commandes existantes restent disponibles sous `cstl <nom>` : demo,
 approve, gate, mcp-proxy, mcp-server, mcp-remote, a2a-proxy, witness, deliberate.
@@ -455,6 +456,69 @@ def cmd_revoke(args):
     return 0
 
 
+# ------------------------------------------------------------------ arbre (2026-11-29)
+def _read_in(path):
+    return sys.stdin.read() if path in (None, "-") else Path(path).read_text()
+
+
+def _tree_headers(args):
+    headers = list(args.header or [])
+    if getattr(args, "headers_from", None):
+        import cstl_compact
+        headers += cstl_compact.tree_headers(json.loads(Path(args.headers_from).read_text()))
+    return headers or None
+
+
+def cmd_tree_encode(args):
+    """JSON -> arbre indente, sans perte (aucun serveur necessaire)."""
+    import cstl_compact
+    try:
+        data = json.loads(_read_in(args.file))
+    except ValueError as e:
+        raise CliError(f"JSON illisible : {e}") from None
+    print(cstl_compact.encode_tree_indented(data, counts=args.counts, root_lines=args.root_lines))
+
+
+def cmd_tree_decode(args):
+    """Arbre indente -> JSON (mode tolerant et en-tetes attendus en option)."""
+    import cstl_compact
+    warnings = []
+    try:
+        data = cstl_compact.decode_tree_indented(_read_in(args.file), lenient=args.lenient, warnings=warnings,
+                                                 headers=_tree_headers(args))
+    except cstl_compact.CompactError as e:
+        raise CliError(cstl_compact.tree_error_hint(e, _tree_headers(args))) from None
+    for w in warnings:
+        print(f"avertissement : {w}", file=sys.stderr)
+    print(json.dumps(data, ensure_ascii=False, indent=None if args.compact else 2))
+
+
+def cmd_tree_validate(args):
+    """Relit l'arbre, puis le valide avec un JSON Schema existant (paquet jsonschema)."""
+    import cstl_compact
+    try:
+        import jsonschema
+    except ImportError:
+        raise CliError("jsonschema manque : pip install jsonschema") from None
+    try:
+        data = cstl_compact.decode_tree_indented(_read_in(args.file), lenient=args.lenient, headers=_tree_headers(args))
+    except cstl_compact.CompactError as e:
+        raise CliError(cstl_compact.tree_error_hint(e, _tree_headers(args))) from None
+    schema = json.loads(Path(args.schema).read_text())
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
+    for e in errors:
+        print(f"invalide : /{'/'.join(str(x) for x in e.path)} : {e.message}", file=sys.stderr)
+    if errors:
+        return 1
+    print("valide")
+    return 0
+
+
+def cmd_tree_guide(args):
+    import cstl_compact
+    print(cstl_compact.tree_guide(json.loads(Path(args.sample).read_text()) if args.sample else None))
+
+
 # ------------------------------------------------------------------ entree
 def parser():
     ap = argparse.ArgumentParser(prog="cstl", description="CSTL : controle des agents IA, cle en main.",
@@ -498,6 +562,27 @@ def parser():
     p.add_argument("--off", action="store_true", help="lever l'arret")
     p.add_argument("--reason")
     p.set_defaults(fn=cmd_stop)
+    tr = sub.add_parser("tree", help="arbre indente CSTL <-> JSON, sans serveur").add_subparsers(dest="tcmd", required=True)
+    p = tr.add_parser("encode", help="JSON -> arbre indente")
+    p.add_argument("file", nargs="?", default="-", help="fichier JSON, ou - pour l'entree standard")
+    p.add_argument("--counts", default="head", choices=("head", "end", "line"))
+    p.add_argument("--root-lines", action="store_true", help="un champ de la racine par ligne")
+    p.set_defaults(fn=cmd_tree_encode)
+    for name, fn, hlp in (("decode", cmd_tree_decode, "arbre indente -> JSON"),
+                          ("validate", cmd_tree_validate, "relit l'arbre et le valide avec un JSON Schema")):
+        p = tr.add_parser(name, help=hlp)
+        p.add_argument("file", nargs="?", default="-", help="fichier de l'arbre, ou - pour l'entree standard")
+        p.add_argument("--lenient", action="store_true", help="texte ecrit par un modele")
+        p.add_argument("--header", action="append", help="en-tete attendu (repetable)")
+        p.add_argument("--headers-from", help="fichier JSON exemple dont on prend les en-tetes")
+        if name == "decode":
+            p.add_argument("--compact", action="store_true", help="JSON sur une ligne")
+        else:
+            p.add_argument("--schema", required=True, help="fichier JSON Schema")
+        p.set_defaults(fn=fn)
+    p = tr.add_parser("guide", help="le format avec une demo (pour un modele)")
+    p.add_argument("--sample", help="fichier JSON exemple : en-tetes exacts de ce document")
+    p.set_defaults(fn=cmd_tree_guide)
     p = sub.add_parser("revoke", parents=[common], help="revoque la cle d'un agent (auteur)")
     p.add_argument("agent")
     p.add_argument("--reason")

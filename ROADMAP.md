@@ -915,6 +915,15 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   Mesure sur Claude Haiku sans exemples : les 8 réponses illisibles sont
   toutes devenues justes au deuxième essai (12/24 puis 20/24). Échantillon
   petit.
+- **Ce qui manquait face à JSON, corrigé en partie (2026-11-29) :**
+  - l'arbre indenté existe aussi en TypeScript, avec le même texte et la même
+    lecture que le Python (25 documents de vecteurs) ;
+  - `cstl tree encode|decode|validate|guide` sert n'importe quel langage,
+    sans serveur ;
+  - `validate` valide un arbre avec un JSON Schema existant.
+
+  Ce qui reste propre au format : un texte coupé ou recopié perd plus de
+  sens qu'en JSON, et l'indentation compte.
 - À faire : d'autres tâches, et un modèle plus grand.
 
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
