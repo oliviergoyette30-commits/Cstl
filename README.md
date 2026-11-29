@@ -324,6 +324,18 @@ right only if every line is exact.
   chosen after a 4-call trial showed where the answers start to be cut.
 - The two runs differ (8 against 2 right for CSTL at 2,500 tokens), so
   read the totals, not a single run.
+- **With 2 solved examples in the prompt** (`--examples 2`, for both
+  formats, budgets 4,000 and 8,000, 96 calls, 0.46 $), the format errors
+  disappear:
+  - **CSTL got 48 / 48 right**, and no answer forgot a header line;
+  - **JSON got 47 / 48**: one allocation error;
+  - without examples, at the same budgets, CSTL got 90 / 96 and JSON
+    96 / 96.
+
+  CSTL's writing errors came from the model not knowing the format, and
+  two examples were enough. CSTL also used fewer output tokens, reasoning
+  included: 2,506 against 3,128 on average with 16 orders at 4,000 tokens.
+  Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_examples2.json`.
 - Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_run1.json`
   (first run, answers not saved) and
   `benchmark/results_writing_budget_openai__gpt-5-mini.json`.

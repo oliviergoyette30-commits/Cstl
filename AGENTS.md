@@ -353,7 +353,9 @@ is added with a warning, and one that is present is never replaced.
 Writing in CSTL leaves a reasoning model more of its output budget. On a
 warehouse allocation with 16 orders, gpt-5-mini got 8/24 right in CSTL
 against 1/24 in JSON at 2,500 tokens, and 18/24 against 11/24 at 3,000
-(two runs). With 4,000 tokens or more, both were right.
+(two runs). With 4,000 tokens or more, both were right. With 2 solved
+examples in the prompt, CSTL got 48/48 right and forgot no header, against
+47/48 for JSON: give a model one or two examples of the tree you want.
 
 `[N]` is optional; when present, it is checked. For a tree written by a
 model, use `decode_tree_indented(text, lenient=True)` or

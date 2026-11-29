@@ -882,6 +882,11 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - Les échecs CSTL non coupés venaient tous d'une ligne d'en-tête oubliée par
   le modèle. `decode_tree_indented(..., headers=...)` permet au programme de
   la fournir, et ces réponses deviennent justes.
+- **Avec 2 exemples résolus dans la consigne** (budgets 4 000 et 8 000,
+  96 appels, 0,46 $) : CSTL 48/48 et aucun en-tête oublié, contre JSON
+  47/48. Sans exemples : CSTL 90/96, JSON 96/96. Les erreurs d'écriture
+  de CSTL venaient donc du manque d'habitude du format, comme le pensait
+  Olivier, et deux exemples suffisent.
 - À faire : d'autres modèles et d'autres tâches.
 
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
