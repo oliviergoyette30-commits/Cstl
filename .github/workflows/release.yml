@@ -2,12 +2,29 @@
 # essayer CSTL sans compiler Rust. Declenche par une etiquette v* ou a la
 # main. Les fichiers sont attaches a l'execution du workflow (artefacts) ;
 # les publier dans une release GitHub ou sur PyPI reste une decision humaine.
+#
+# Publication (2026-11-29) : seulement a la main (Actions > release > Run
+# workflow), en cochant ce qu'on publie :
+# - publish_pypi : le paquet `cstl-control` sur PyPI, par publication de
+#   confiance (aucun mot de passe dans le depot). A configurer une fois sur
+#   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
+# - publish_image : l'image Docker sur ghcr.io/<proprietaire>/cstl, avec le
+#   jeton GITHUB_TOKEN du workflow.
 name: release
 
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publish_pypi:
+        description: "Publier cstl-control sur PyPI"
+        type: boolean
+        default: false
+      publish_image:
+        description: "Publier l'image Docker sur ghcr.io"
+        type: boolean
+        default: false
 
 jobs:
   server:
@@ -48,3 +65,40 @@ jobs:
           name: cstl-python
           path: dist/*.whl
           if-no-files-found: error
+
+  publish-pypi:
+    name: Publication PyPI (a la main)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi
+    needs: python
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cstl-python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-image:
+    name: Image Docker sur ghcr.io (a la main)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Nom de l'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cstl" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:latest,${{ env.IMAGE }}:${{ github.sha }}

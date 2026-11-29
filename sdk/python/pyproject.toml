@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cstl"
+name = "cstl-control"
 version = "0.1.0"
 description = "Controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur CSTL)"
 readme = "README_PAQUET.md"

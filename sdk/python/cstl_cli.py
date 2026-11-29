@@ -215,7 +215,7 @@ def read_policy(path):
         try:
             import yaml
         except ImportError:
-            raise CliError(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl[yaml]')") from None
+            raise CliError(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl-control[yaml]')") from None
         try:
             doc = yaml.safe_load(text)
         except yaml.YAMLError as e:

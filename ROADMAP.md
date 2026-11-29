@@ -857,9 +857,15 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 ## Publication (2026-11-26)
 
 - **Le nom `cstl` est déjà pris sur PyPI** par un portage Python de la
-  bibliothèque standard C++ : le paquet Python ne peut pas être publié sous
-  ce nom. Il est libre sur npm. Libres sur les deux : `cstl-control` et
-  `cstl-agents`. C'est à l'auteur de choisir.
+  bibliothèque standard C++. Le paquet Python s'appelle donc
+  **`cstl-control`** (2026-11-29, libre sur PyPI et npm). Les commandes et
+  les modules gardent le nom `cstl`.
+- **Publication à la main** (2026-11-29, `.github/workflows/release.yml`,
+  « Run workflow ») :
+  - `publish_pypi` publie sur PyPI, par publication de confiance. À
+    configurer une fois sur pypi.org.
+  - `publish_image` publie l'image Docker sur `ghcr.io`.
+  - Rien n'est encore publié.
 - **Prêt pour les pilotes :**
   - le guide `docs/PILOT.md` ;
   - le brouillon d'article `docs/ARTICLE_DRAFT.md` ;

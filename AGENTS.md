@@ -543,7 +543,7 @@ the reason and the rule.
     receipt).
   - `cstl mcp-proxy --config cstl.yaml` uses the `tools:` section.
   - An unknown key stops everything. This needs PyYAML
-    (`pip install 'cstl[yaml]'`).
+    (`pip install 'cstl-control[yaml]'`).
 - **Prompt injection and taint** (2026-11-29):
   - `--injection mark` adds a warning in front of a tool result that
     contains an injection, and strips invisible characters;
