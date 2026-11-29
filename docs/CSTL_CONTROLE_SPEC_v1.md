@@ -1,5 +1,7 @@
 # CSTL contrôle — spécification v1 (figée le 2026-11-25)
 
+> Licence de ce document : Apache License 2.0 (voir `LICENSING.md`), pour qu'on puisse écrire librement un client ou un serveur compatible.
+
 Ce document fixe ce qu'il faut pour **écrire un client ou un serveur
 compatible** avec la couche de contrôle de CSTL : identité, signature,
 autorisation avant d'agir, jeton signé, politique, audit. Il ne couvre pas

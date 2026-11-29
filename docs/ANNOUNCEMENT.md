@@ -8,8 +8,10 @@ mesuré dans le dépôt.
 
 **CSTL: AI agents ask before they act, and the system that acts checks the answer**
 
-I've spent the last months building CSTL, an open-source control layer
-for AI agents (Rust server, Python and TypeScript SDKs, Apache 2.0).
+I've spent the last months building CSTL, a control layer
+for AI agents (Rust server, Python and TypeScript SDKs). The server is
+source-available under the Business Source License: free to read and test,
+and free in production with up to 3 agents. The client SDKs are Apache 2.0.
 
 The idea: the decision and the action are separated by a signed token.
 1. The agent asks the CSTL server before acting.
@@ -54,9 +56,10 @@ Feedback, attacks and a pilot team are all welcome.
 
 **CSTL : les agents IA demandent avant d'agir, et le système qui agit vérifie la réponse**
 
-Depuis plusieurs mois, je construis CSTL, une couche de contrôle open
-source pour agents IA (serveur en Rust, SDK Python et TypeScript, licence
-Apache 2.0).
+Depuis plusieurs mois, je construis CSTL, une couche de contrôle
+pour agents IA (serveur en Rust, SDK Python et TypeScript). Le
+serveur est sous Business Source License : gratuit à lire et à tester, et
+en production jusqu'à 3 agents. Les SDK clients sont sous Apache 2.0.
 
 Le principe : la décision et l'action sont séparées par un jeton signé.
 L'agent demande au serveur avant d'agir. Le serveur décide à partir de

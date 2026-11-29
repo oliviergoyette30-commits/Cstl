@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 cstl_signing.py — Port Python exact de src/signing.rs + audit.rs::signing_bytes
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 cstl_guard.py -- cote SYSTEME VISE : refuser toute action sans autorisation
 signee par le serveur CSTL (couche 9 obligatoire, 2026-11-20).

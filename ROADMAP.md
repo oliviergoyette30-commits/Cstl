@@ -847,7 +847,11 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     convertis.
   - Ne convertir que lorsque c'est plus court, sinon laisser le JSON.
 - **Offre commerciale, à valider avant de construire plus.**
-  - Le code est sous Apache 2.0 : ce qui se vend, c'est le service. Une
+  - **Licence (2026-11-29) :** le serveur et ses composants sont sous BSL
+    1.1, gratuits en production jusqu'à 3 agents, payants au-delà ou pour
+    une offre à des tiers ; les SDK clients restent sous Apache 2.0
+    (`LICENSING.md`). Ce qui se vend : les licences de production, le
+    service hébergé et le support. Une
     passerelle hébergée réunirait le contrôle des actions et la conversion
     des tokens, contre un abonnement ou un pourcentage des tokens
     économisés.

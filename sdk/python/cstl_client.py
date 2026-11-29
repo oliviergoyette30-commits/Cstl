@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 cstl_client.py -- client TCP minimal pour le serveur CSTL v5.0.0
 (src/server/*.rs de ce depot). Stdlib uniquement (socket, dataclasses, re).
