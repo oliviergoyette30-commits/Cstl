@@ -1,0 +1,57 @@
+{
+  "documents": 187,
+  "train": 114,
+  "test": 73,
+  "totals": {
+    "json": {
+      "brut": 303131,
+      "gzip": 92572,
+      "zstd": 90009,
+      "brotli": 76918,
+      "zstd_dict_11": 77544,
+      "zstd_dict_30": 76656,
+      "zstd_dict_60": 74842,
+      "zstd_dict_114": 67415
+    },
+    "arbre": {
+      "brut": 275093,
+      "gzip": 91357,
+      "zstd": 88829,
+      "brotli": 76291,
+      "zstd_dict_11": 76318,
+      "zstd_dict_30": 76597,
+      "zstd_dict_60": 74698,
+      "zstd_dict_114": 66569
+    },
+    "arbre_racine_lignes": {
+      "brut": 276302,
+      "gzip": 91741,
+      "zstd": 89241,
+      "brotli": 76695,
+      "zstd_dict_11": 75266,
+      "zstd_dict_30": 76751,
+      "zstd_dict_60": 74696,
+      "zstd_dict_114": 66420
+    }
+  },
+  "per_source_zstd_dict_all": {
+    "crates": {
+      "json": 6495,
+      "arbre": 6072,
+      "arbre_gagne": 12,
+      "documents": 13
+    },
+    "npm": {
+      "json": 15928,
+      "arbre": 15466,
+      "arbre_gagne": 31,
+      "documents": 37
+    },
+    "pypi": {
+      "json": 44992,
+      "arbre": 45031,
+      "arbre_gagne": 11,
+      "documents": 23
+    }
+  }
+}

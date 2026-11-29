@@ -324,9 +324,30 @@ form read back identical and every compression checked.
 - On nested, tabular data, the indented tree **stays 10 to 15 % smaller
   than JSON after every compressor**. It removes repetition (field names
   written once, no ids, no brackets) that compressors only partly recover.
-- On irregular real data, the gain almost disappears once compressed, and
-  zstd with a dictionary does slightly better on JSON. That dictionary was
-  trained on only 11 very different documents, so this point is weak.
+- On irregular real data, the gain almost disappears once compressed. With
+  12 documents, zstd with a dictionary did 4 % better on JSON, but that
+  dictionary was trained on only 11 very different documents.
+- **Remeasured on 187 real API responses** (2026-11-29,
+  `scripts/tree_dict_experiment.py`): npm, PyPI and crates.io, with 114 to
+  train and 73 to measure, never the same.
+
+  | 73 documents, total bytes | raw | gzip -9 | zstd -19 | zstd + dictionary |
+  |---|---|---|---|---|
+  | JSON compact | 303,131 | 92,572 | 90,009 | 67,415 |
+  | Indented tree | 275,093 | 91,357 | 88,829 | **66,569** |
+  | | −9.2 % | −1.3 % | −1.3 % | **−1.3 %** |
+
+  - With a dictionary, by source:
+    - crates.io: the tree is −6.5 %, and smaller on 12 of 13 documents;
+    - npm: −2.9 %, and smaller on 31 of 37;
+    - PyPI: +0.1 %, and smaller on 11 of 23.
+  - The +4 % came from the small sample. PyPI responses are mostly file
+    hashes and file names, which no format can shrink.
+  - Writing one root field per line (`root_lines=True`) changes almost
+    nothing: −1.5 % instead of −1.3 %.
+  - The values read back identical. The tree may change the order of keys
+    in an object (lists of objects come after simple fields); JSON object
+    keys have no order (RFC 8259).
 - TOON and JSON indented are larger than compact JSON after compression;
   strict costs 0 to 5 % more.
 

@@ -730,3 +730,16 @@ def test_strict_writes_unknown_values_as_question_marks():
     assert c.decode_strict('a: "?"') == {"a": "?"}, "le texte « ? » reste un texte"
     with pytest.raises(c.CompactError):
         c.decode_strict("a: ?[1]")
+
+
+def test_tree_indented_root_lines_reads_back_the_same():
+    """root_lines=True (2026-11-29) : un champ simple de la racine par ligne
+    `@@`, relu avec les memes valeurs ; le decodeur accepte deja plusieurs
+    lignes `@@`."""
+    import cstl_compact as c
+    doc = {"name": "express", "version": "5.3.0", "engines": {"node": ">= 18"}, "desc": "a\nb",
+           "deps": {"qs": "^6.16.0"}, "maintainers": [{"name": "w", "email": "w@x"}], "n": 3, "ok": None}
+    text = c.encode_tree_indented(doc, root_lines=True)
+    assert text.count("@@ ") == 7, text
+    assert c.decode_tree_indented(text) == doc
+    assert c.decode_tree_indented(c.encode_tree_indented(doc)) == doc
