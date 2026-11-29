@@ -27,7 +27,10 @@ import pytest
 SDK = Path(__file__).resolve().parent
 BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
 PORT, REST, WPORT = 5959, 8989, 8191
-FILES = ("cstl_adn.db", "cstl_adn.db.server_key.audit_since")
+# Avec le journal WAL (2026-11-29), une copie de la base comprend aussi ses
+# fichiers -wal et -shm : une copie ancienne les remet tous, et retire ceux
+# qui n'existaient pas encore.
+FILES = ("cstl_adn.db", "cstl_adn.db-wal", "cstl_adn.db-shm", "cstl_adn.db.server_key.audit_since")
 
 
 def wait_port(port, proc=None, tries=120):
@@ -85,7 +88,8 @@ def run_scenario(workdir, witness):
     snapshot = workdir / "snapshot"
     snapshot.mkdir()
     for f in FILES:
-        shutil.copy2(workdir / f, snapshot / f)
+        if (workdir / f).exists():
+            shutil.copy2(workdir / f, snapshot / f)
     proc, up = start_server(workdir, witness)
     assert up, (workdir / "server.log").read_text()[-2000:]
     try:
@@ -101,7 +105,10 @@ def run_scenario(workdir, witness):
     finally:
         stop(proc)
     for f in FILES:  # l'attaquant remet sa copie
-        shutil.copy2(snapshot / f, workdir / f)
+        if (snapshot / f).exists():
+            shutil.copy2(snapshot / f, workdir / f)
+        else:
+            (workdir / f).unlink(missing_ok=True)
     proc, up = start_server(workdir, witness)
     return proc, up, key
 
