@@ -1422,7 +1422,69 @@ def _is_named(tok):
     return "=" in tok and bool(head) and _IKEY_OK.match(head) is not None
 
 
-def decode_tree_indented(text, lenient=False, warnings=None):
+def tree_headers(sample):
+    """Les lignes d'en-tete (`@nom...: colonnes`) de l'arbre indente d'un
+    document exemple, a passer a `decode_tree_indented(..., headers=...)`."""
+    return _headers_only(encode_tree_indented(sample))
+
+
+def _headers_only(text):
+    out = []
+    for ln in text.split("\n"):
+        if ln.startswith("@") and not ln.startswith("@@") and not ln.startswith("@end"):
+            out.append(re.sub(r"\[\d+\]", "", ln, count=1))
+    return out
+
+
+def tree_instructions(sample, examples=None):
+    """Consigne pour qu'un modele ECRIVE un arbre indente (2026-11-29).
+
+    `sample` : un petit document du meme genre que la reponse attendue.
+    `examples` : d'autres documents complets a montrer (1 ou 2 suffisent).
+    Mesure (scripts/writing_budget_benchmark.py) : sans exemple, un modele
+    oublie parfois une ligne d'en-tete ; avec 2 exemples, aucun oubli sur
+    48 reponses de gpt-5-mini et 48 de Claude Haiku 5.5. Retourne
+    (consigne, en-tetes) : passer les en-tetes au decodeur
+    (`decode_tree_indented(reponse, lenient=True, headers=en_tetes)`)."""
+    headers = _headers_only(encode_tree_indented(sample))
+    shown = [sample] + list(examples or [])
+    parts = ["Answer with ONLY an indented tree, nothing before or after, no code fence.",
+             "Start with these header lines, copied exactly:", *headers,
+             "Then one line per element; children go under their parent, indented by 2 spaces;"
+             " values in the order of the header's columns."]
+    for k, doc in enumerate(shown, 1):
+        tree = "\n".join(ln for ln in encode_tree_indented(doc).split("\n") if not ln.startswith("@@"))
+        tree = re.sub(r"^(@[^\[:\s]+)\[\d+\]", r"\1", tree, flags=re.M)
+        parts.append(f"Example {k}:\n{tree}")
+    return "\n".join(parts), headers
+
+
+def _with_expected_headers(text, headers, warnings):
+    """Ajoute, avant la premiere ligne de donnees, chaque en-tete attendu
+    (`@nom...`) que le texte ne declare pas. Un en-tete present n'est jamais
+    remplace : c'est alors celui du texte qui compte."""
+    lines = text.split("\n")
+    declared = {ln.strip().split(":", 1)[0].split("[", 1)[0].split("^", 1)[0]
+                for ln in lines if ln.strip().startswith("@") and not ln.strip().startswith("@@")}
+    missing = []
+    for h in headers:
+        h = h.strip()
+        if not h.startswith("@") or h.startswith("@@"):
+            raise CompactError(f"en-tete attendu illisible : {h!r}")
+        name = h.split(":", 1)[0].split("[", 1)[0].split("^", 1)[0]
+        if name not in declared:
+            missing.append(h)
+    if not missing:
+        return text
+    at = 0
+    while at < len(lines) and (not lines[at].strip() or lines[at].strip().startswith("@")):
+        at += 1
+    if warnings is not None:
+        warnings.extend(f"en-tete absent, fourni par l'appelant : {h}" for h in missing)
+    return "\n".join(lines[:at] + missing + lines[at:])
+
+
+def decode_tree_indented(text, lenient=False, warnings=None, headers=None):
     """Inverse de `encode_tree_indented`. Leve CompactError si une ligne, un
     nombre d'elements, une indentation ou un bloc ne colle pas.
 
@@ -1437,7 +1499,17 @@ def decode_tree_indented(text, lenient=False, warnings=None):
         absents (le modele a mis en colonne un champ facultatif) ;
       - l'indentation peut etre de n'importe quelle largeur (tabulation = 4
         espaces), pourvu qu'elle soit coherente.
-    Les avertissements sont ajoutes a la liste `warnings` si elle est donnee."""
+    Les avertissements sont ajoutes a la liste `warnings` si elle est donnee.
+
+    headers=[...] (2026-11-29) : les en-tetes que l'appelant attend
+    (`["@orders: id status", "@lines^orders: item qty"]`). Un modele oublie
+    parfois une ligne d'en-tete qu'on lui avait donnee (6 reponses sur 84
+    dans scripts/writing_budget_benchmark.py). Le programme qui recoit la
+    reponse connait deja ces en-tetes, puisqu'il les a demandes : un en-tete
+    absent est ajoute (avec un avertissement), un en-tete present n'est
+    jamais remplace. Rien n'est devine."""
+    if headers:
+        text = _with_expected_headers(text, headers, warnings)
     heads, kids_of, root_keys, root = {}, {}, [], {}
     stack = []          # [profondeur, objet, nom de sa liste, enfants annonces (/N), enfants vus]
     seen, as_list, value = {}, False, None

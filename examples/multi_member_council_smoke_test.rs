@@ -34,7 +34,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 
 async fn send(port: u16, payload: &str) -> String {
     let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
@@ -155,16 +154,15 @@ async fn main() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     let mut failures = Vec::new();
-    let mut csprng = OsRng;
 
     // Cles reelles pour A, B, C + un imposteur.
-    let sk_a = SigningKey::generate(&mut csprng);
+    let sk_a = cstl_parser::signing::generate_signing_key();
     let pk_a = hex::encode(sk_a.verifying_key().to_bytes());
-    let sk_b = SigningKey::generate(&mut csprng);
+    let sk_b = cstl_parser::signing::generate_signing_key();
     let pk_b = hex::encode(sk_b.verifying_key().to_bytes());
-    let sk_c = SigningKey::generate(&mut csprng);
+    let sk_c = cstl_parser::signing::generate_signing_key();
     let pk_c = hex::encode(sk_c.verifying_key().to_bytes());
-    let sk_impostor = SigningKey::generate(&mut csprng);
+    let sk_impostor = cstl_parser::signing::generate_signing_key();
     let pk_impostor = hex::encode(sk_impostor.verifying_key().to_bytes());
 
     // ---- Scenario 1: enregistrement REEL des 3 membres via agent_register ----

@@ -17,7 +17,7 @@ use serde_json::json;
 use cstl_parser::server::parser::CstlPayload;
 use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::signing::{check_signature, SignatureCheck};
-use ed25519_dalek::{Signer, SigningKey};
+use ed25519_dalek::Signer;
 
 fn mk_base_payload() -> CstlPayload {
     let mut meta = HashMap::new();
@@ -142,8 +142,7 @@ fn test_rust_signs_python_verifies() {
     eprintln!("\n=== Couche 7 v5.2: Rust signe, Python vérifie ===");
 
     // Rust génère paire de clés
-    let mut csprng = rand::rngs::OsRng;
-    let signing_key = SigningKey::generate(&mut csprng);
+    let signing_key = cstl_parser::signing::generate_signing_key();
     let pub_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
 
     eprintln!("[Rust] Generated keypair");

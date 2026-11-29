@@ -405,7 +405,7 @@ mod tests {
     /// qui passeront STEP 2a (`signing::check_signature`) exactement comme
     /// un vrai client le ferait.
     async fn register_test_agent(ctx: &Arc<ServerContext>, name: &str) -> SigningKey {
-        let signing_key = SigningKey::generate(&mut rand::rngs::OsRng);
+        let signing_key = crate::signing::generate_signing_key();
         let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
         ctx.agent_registry.write().await.register(AgentCard {
             name: name.to_string(),
@@ -550,7 +550,7 @@ mod tests {
         let sig_check = signing::check_signature(&propose_payload);
         handle_quorum_propose(&propose_payload, &ctx, &sig_check).await;
 
-        let attacker_key = SigningKey::generate(&mut rand::rngs::OsRng);
+        let attacker_key = crate::signing::generate_signing_key();
         let attacker_pub = hex::encode(attacker_key.verifying_key().to_bytes());
         // sender=alice mais signe (et META.public_key) avec la cle de l'ATTAQUANT.
         let forged_vote = build_signed_payload(

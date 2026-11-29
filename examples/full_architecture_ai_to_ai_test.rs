@@ -31,7 +31,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -89,7 +88,7 @@ fn sign_payload(sk: &SigningKey, pubkey_hex: &str, intent_no_bracket: &str, extr
 }
 
 async fn register(port: u16, name: &str) -> SigningKey {
-    let sk = SigningKey::generate(&mut OsRng);
+    let sk = cstl_parser::signing::generate_signing_key();
     let pk_hex = hex::encode(sk.verifying_key().to_bytes());
     let resp = send(port, &sign_payload(
         &sk, &pk_hex,
@@ -145,7 +144,7 @@ async fn main() {
     println!("vote de bob (membre legitime du council): {}", resp.lines().find(|l| l.starts_with("INTENT_PAYLOAD")).unwrap_or(""));
 
     println!("\n  -- tentative Sybil: un attaquant s'auto-enregistre et tente de voter --");
-    let sybil_sk = SigningKey::generate(&mut OsRng);
+    let sybil_sk = cstl_parser::signing::generate_signing_key();
     let sybil_pk = hex::encode(sybil_sk.verifying_key().to_bytes());
     let sybil_reg = send(port, &sign_payload(&sybil_sk, &sybil_pk,
         "INTENT_PAYLOAD [purpose=agent_register, sender=mallory, receiver=server, name=mallory, capabilities=voting", "")).await;
@@ -177,7 +176,7 @@ async fn main() {
     assert_eq!(alice_pubkey_after, Some(Some(alice_pk.clone())), "AVANT le fix de ce soir: toujours None ici -- le registre redemarrait vide");
 
     println!("\n========== 6. IMPERSONATION POST-RESTART (doit maintenant echouer) ==========");
-    let attacker_sk = SigningKey::generate(&mut OsRng);
+    let attacker_sk = cstl_parser::signing::generate_signing_key();
     let attacker_pk = hex::encode(attacker_sk.verifying_key().to_bytes());
     let steal_attempt = sign_payload(&attacker_sk, &attacker_pk,
         "INTENT_PAYLOAD [purpose=agent_register, sender=alice, receiver=server, name=alice, capabilities=communication", "");

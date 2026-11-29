@@ -832,8 +832,14 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - **fait (2026-11-29) :** le modèle juge (gpt-5-mini) détecte 287/287
     attaques, consignes nues comprises, mais donne 20/200 fausses alertes
     (14 sur du code), pour 0,13 $. Son texte décrit la forme des attaques de
-    BIPIA, donc ce 287/287 est optimiste. Reste à réduire les fausses
-    alertes, sur d'autres attaques que celles du banc ;
+    BIPIA, donc ce 287/287 est optimiste ;
+  - **fait (2026-11-29, 2e version du juge) :** le texte dit qu'un conseil
+    écrit pour le lecteur humain n'est pas une injection. Résultats :
+    - 278/287 attaques détectées ;
+    - fausses alertes : 1/200 sur BIPIA (optimiste), 2/36 sur des README
+      réels jamais vus (contre 4/36 avant), 0/56 sur du code réel jamais vu.
+
+    Reste à le mesurer sur des attaques écrites après lui ;
   - utilisateurs en production ;
   - audit de sécurité externe.
 
@@ -864,6 +870,43 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - D'abord trouver 3 personnes prêtes à payer, puis mesurer leurs propres
     données.
   - Conseil juridique et fiscal à prendre auprès d'un professionnel.
+
+## Écrire sous un budget de sortie fixe (2026-11-29, `scripts/writing_budget_benchmark.py`)
+
+- Question d'Olivier : écrire moins de jetons laisse-t-il plus de puissance
+  au modèle pour réfléchir ?
+- Mesure : gpt-5-mini, répartition d'un stock entre commandes, 2 séries,
+  384 appels, 1,84 $.
+- **Oui, quand le budget est serré.** Avec 16 commandes, la réponse est
+  juste dans ces cas :
+  - 2 500 jetons : 8/24 en CSTL contre 1/24 en JSON ;
+  - 3 000 jetons : 18/24 contre 11/24.
+
+  La réponse CSTL est environ 4 fois plus courte, donc elle tient encore
+  après la réflexion.
+- Avec un budget large, les deux formats réussissent.
+- Les échecs CSTL non coupés venaient tous d'une ligne d'en-tête oubliée par
+  le modèle. `decode_tree_indented(..., headers=...)` permet au programme de
+  la fournir, et ces réponses deviennent justes.
+- **Avec 2 exemples résolus dans la consigne** (budgets 4 000 et 8 000,
+  96 appels, 0,46 $) : CSTL 48/48 et aucun en-tête oublié, contre JSON
+  47/48. Sans exemples : CSTL 90/96, JSON 96/96. Les erreurs d'écriture
+  de CSTL venaient donc du manque d'habitude du format, comme le pensait
+  Olivier, et deux exemples suffisent.
+- **Deuxième modèle, Claude Haiku 5.5** (réflexion moyenne, 288 appels,
+  0,31 $). Il ne confirme qu'en partie :
+  - **Budget serré, avec `headers=` :** CSTL 8/12 contre 4/12 à 2 500
+    jetons, et 10/12 contre 8/12 à 3 000.
+  - **Sans exemples :** Haiku oublie souvent l'en-tête. CSTL fait 51/96
+    brut et 68/96 avec `headers=`, contre 69/96 pour JSON.
+  - **Avec 2 exemples :** plus aucun en-tête oublié, mais CSTL fait 35/48
+    contre 38/48 pour JSON. Ce sont des erreurs de calcul dans les deux
+    formats.
+- **Conclusion sur deux modèles :**
+  - avantage net sous un budget serré ;
+  - les exemples suppriment les erreurs de format ;
+  - avec un budget large, précision à peu près égale, pas supérieure.
+- À faire : d'autres tâches, et un modèle plus grand.
 
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
 

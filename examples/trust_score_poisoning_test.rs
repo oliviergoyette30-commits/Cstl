@@ -7,8 +7,7 @@ use cstl_parser::restricted_council::RestrictedCouncil;
 use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
-use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
+use ed25519_dalek::Signer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -102,8 +101,7 @@ async fn main() {
     assert_eq!(routed_before.as_deref(), Some("alice"), "avant toute attaque, alice (0.95) doit gagner le routage");
 
     println!("\n=== mallory s'enregistre avec trust_score=999999 ===");
-    let mut csprng = OsRng;
-    let sk = SigningKey::generate(&mut csprng);
+    let sk = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let unsigned = format!(
         "#!CSTL v5.0.0 MODE=A\n\

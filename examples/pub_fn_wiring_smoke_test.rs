@@ -39,7 +39,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -169,7 +168,7 @@ async fn main() {
     // ============================================================
     println!("[1/4] Arbitrage: ouverture + assignation + ruling + PEER REVIEW + finalize (quorum reellement atteint)...");
 
-    let arbiter_key = SigningKey::generate(&mut OsRng);
+    let arbiter_key = cstl_parser::signing::generate_signing_key();
     let arbiter_id = "pubfn_smoke_arbiter";
     let resp_arbiter = send(tcp_port, &register_arbiter_payload(&arbiter_key, arbiter_id)).await;
     if extract_field(&resp_arbiter, "INTENT_PAYLOAD", "purpose").as_deref() != Some("arbiter_register_ack") {
@@ -180,7 +179,7 @@ async fn main() {
     // (un arbitre ne revoit pas son propre ruling dans un systeme serieux,
     // meme si verify_ruling_signatures ne l'interdirait pas techniquement
     // ici -- choix de test volontairement realiste).
-    let reviewer_key = SigningKey::generate(&mut OsRng);
+    let reviewer_key = cstl_parser::signing::generate_signing_key();
     let reviewer_id = "pubfn_smoke_reviewer";
     let resp_reviewer = send(tcp_port, &register_arbiter_payload(&reviewer_key, reviewer_id)).await;
     if extract_field(&resp_reviewer, "INTENT_PAYLOAD", "purpose").as_deref() != Some("arbiter_register_ack") {

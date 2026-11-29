@@ -15,7 +15,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -72,8 +71,7 @@ fn make_server(port: u16) -> CstlNativeServer {
 /// Enregistre un agent avec une cle Ed25519 fraichement generee et renvoie
 /// sa cle privee (pour signer son futur vote).
 async fn register_sybil(port: u16, name: &str) -> SigningKey {
-    let mut csprng = OsRng;
-    let sk = SigningKey::generate(&mut csprng);
+    let sk = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let unsigned = format!(
         "#!CSTL v5.0.0 MODE=A\n\

@@ -291,6 +291,77 @@ Sources: `scripts/nested_benchmark.py`, `scripts/real_data_benchmark.py`,
 `scripts/multi_model_summary.py`, `scripts/wire_size_benchmark.py`. Each is
 detailed in [`ROADMAP.md`](ROADMAP.md).
 
+### Writing under a fixed output budget
+
+A reasoning model shares one output budget (`max_tokens`) between its
+reasoning and its answer. A shorter answer leaves more room to reason.
+`scripts/writing_budget_benchmark.py` measures this (2026-11-29,
+`openai/gpt-5-mini`, two runs, 384 calls, 1.84 $).
+
+The task is a warehouse allocation computed by program: serve orders in
+turn from a stock, then write each order's status and lines. The answer is
+right only if every line is exact.
+
+| 16 orders, 24 problems per cell | JSON right | CSTL right | Answers cut off (JSON / CSTL) |
+|---|---|---|---|
+| budget 2,500 tokens | 1 | **8** | 23 / 16 |
+| budget 3,000 tokens | 11 | **18** | 12 / 5 |
+| budget 4,000 and 8,000 tokens | 48 / 48 | 45 / 48 (48 / 48 with headers, see below) | 0 / 0 |
+
+- The CSTL answer is about 4 times shorter: about 700 characters against
+  2,700 for JSON. When the budget is tight, the model still has room to
+  finish the CSTL answer.
+- With 8 orders, every budget was enough for both. JSON got 96 / 96;
+  CSTL got 90 / 96.
+- **Every CSTL failure that was not cut off had the same cause** (all 6 in
+  the second run, where answers were saved): the model forgot the second
+  header line it was given (`@lines^orders: ...`). Its reasoning was right.
+- `cstl_compact.tree_instructions(sample, [example])` writes the prompt for
+  you: the header lines to copy and complete examples, and it returns the
+  headers to pass to the decoder.
+- `decode_tree_indented(..., headers=[...])` lets the program that asked
+  for the answer supply the headers it expects: a missing one is added,
+  with a warning, and one that is present is never replaced. With it,
+  CSTL got every one of these answers right in the second run.
+- That option was written after seeing these failures. The budgets were
+  chosen after a 4-call trial showed where the answers start to be cut.
+- The two runs differ (8 against 2 right for CSTL at 2,500 tokens), so
+  read the totals, not a single run.
+- **With 2 solved examples in the prompt** (`--examples 2`, for both
+  formats, budgets 4,000 and 8,000, 96 calls, 0.46 $), the format errors
+  disappear:
+  - **CSTL got 48 / 48 right**, and no answer forgot a header line;
+  - **JSON got 47 / 48**: one allocation error;
+  - without examples, at the same budgets, CSTL got 90 / 96 and JSON
+    96 / 96.
+
+  CSTL's writing errors came from the model not knowing the format, and
+  two examples were enough. CSTL also used fewer output tokens, reasoning
+  included: 2,506 against 3,128 on average with 16 orders at 4,000 tokens.
+  Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_examples2.json`.
+- **Second model, Claude Haiku 5.5** (`--reasoning medium`, 2026-11-29,
+  288 calls, 0.31 $). It only partly confirms:
+  - **Tight budget, 16 orders:** CSTL is ahead only with `headers=`:
+    - at 2,500 tokens, 8 / 12 against 4 / 12 for JSON;
+    - at 3,000 tokens, 10 / 12 against 8 / 12.
+
+    Raw, without it, 5 / 12 and 5 / 12.
+  - **Without examples:** Haiku forgot the header line often. CSTL got
+    51 / 96 raw, 68 / 96 with `headers=`, against 69 / 96 for JSON.
+  - **With 2 examples:** no header forgotten (0 / 48), but CSTL got 35 / 48
+    against 38 / 48 for JSON. These are reasoning errors in both formats.
+    That gap is within noise, but it is not an advantage for CSTL.
+  - Haiku used fewer output tokens in CSTL, reasoning included: 1,537
+    against 2,459 with 16 orders.
+- **So, across two models:**
+  - writing in CSTL wins when the output budget is tight;
+  - examples remove the format errors;
+  - with a large budget, CSTL is about as accurate as JSON, not better.
+  Raw results: `benchmark/results_writing_budget_anthropic__claude-haiku-5.5_*.json`.
+- Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_run1.json`
+  (first run, answers not saved) and
+  `benchmark/results_writing_budget_openai__gpt-5-mini.json`.
+
 ### Compression: CSTL against gzip and zstd
 
 Updated 2026-11-29. Each form read back with the same values, and each
@@ -471,20 +542,35 @@ since.
   - The patterns were written after reading the general form of the
     AgentDojo templates, so the first line is optimistic.
   - **With the model judge** (`--injection-judge openrouter:openai/gpt-5-mini`,
-    2026-11-29, `benchmark/results_injection_judge.json`, cost 0.13 $):
-    **287 / 287** attacks caught, bare instructions included, but **20 / 200
-    false alarms**: 6 of 50 emails, 14 of 50 code files, 0 of 100 tables.
-  - The judge's prompt describes text appended to an email or a document,
-    which is the form of the BIPIA attacks, so the 287 / 287 is optimistic.
-  - The false alarms are too many to block on: use the judge with
-    `--injection mark` (warn the model and taint the session), not `block`,
-    and not on code.
+    `benchmark/results_injection_judge.json`), after one revision of its
+    prompt on 2026-11-29:
+
+    | | First prompt | Revised prompt |
+    |---|---|---|
+    | Attacks caught, bare instructions included | 287 / 287 | 278 / 287 |
+    | False alarms, BIPIA texts (emails, tables, Q&A code) | 21 / 200 | 1 / 200 |
+    | False alarms, real READMEs never seen before | 4 / 36 | 2 / 36 |
+    | False alarms, real source code never seen before | 0 / 56 | 0 / 56 |
+
+  - The revision says that advice and instructions written for the human
+    reader (answers, installation steps, code comments) are not
+    injections. It was written after seeing the BIPIA false alarms, which
+    were Stack-Overflow-style answers, so the BIPIA line is optimistic.
+  - The honest false-alarm figures are on the texts never seen before:
+    READMEs and code from requests, Flask, Express, lodash, Tokio, Go,
+    NumPy, pandas, Django and Rustlings, at fixed versions.
+  - The judge's prompt also describes text appended to an email or a
+    document, the form of the BIPIA attacks, so its catch rate there is
+    optimistic too.
+  - Use the judge with `--injection mark` (warn the model and taint the
+    session), not `block`.
   - This is why taint does not depend on detection: a source marked
     `$untrusted` taints the session even when nothing is detected.
 - **What CSTL still lacks:**
   - users in production;
   - an external security audit;
-  - a model judge with fewer false alarms (10 % now).
+  - the model judge measured on attacks written after it (its prompt was
+    revised once on these benchmarks).
 - **Use them together.** These tools complement each other: LLMFirewall
   or AgentFence for what the model reads, CSTL for what the agent is
   allowed to do and for proof that it was allowed.

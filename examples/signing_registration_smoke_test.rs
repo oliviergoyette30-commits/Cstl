@@ -21,7 +21,6 @@ use cstl_parser::server::audit::signing_bytes;
 use cstl_parser::server::parser::parse_payload;
 use cstl_parser::server::CstlNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -142,8 +141,7 @@ async fn main() {
     }
 
     // Prepare une vraie paire de cles Ed25519.
-    let mut csprng = OsRng;
-    let signing_key = SigningKey::generate(&mut csprng);
+    let signing_key = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "signed_agent";
 

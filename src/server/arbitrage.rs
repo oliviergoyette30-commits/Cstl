@@ -755,13 +755,12 @@ mod tests {
     /// correspondre au payload signe avec la cle privee de CET arbitre.
     #[tokio::test]
     async fn test_verify_ruling_signatures_real_ed25519_roundtrip() {
-        use ed25519_dalek::{Signer, SigningKey};
-        use rand::rngs::OsRng;
+        use ed25519_dalek::Signer;
 
         let adn_store = Arc::new(Mutex::new(
             crate::adn_store::AdnStore::open(":memory:").unwrap(),
         ));
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = crate::signing::generate_signing_key();
         let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
 
         register_arbiter_async(&adn_store, "arbiter_alice", &public_key_hex, AuthorityLevel::Senior, 100_000)
@@ -784,7 +783,7 @@ mod tests {
 
         // Meme signature valide, mais attribuee a un AUTRE arbitre enregistre
         // avec une cle differente -> rejete (usurpation d'identite).
-        let other_key = SigningKey::generate(&mut OsRng);
+        let other_key = crate::signing::generate_signing_key();
         let other_key_hex = hex::encode(other_key.verifying_key().to_bytes());
         register_arbiter_async(&adn_store, "arbiter_bob", &other_key_hex, AuthorityLevel::Trainee, 0)
             .await

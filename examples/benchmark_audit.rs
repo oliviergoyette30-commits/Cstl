@@ -10,8 +10,7 @@
 /// invente. Quand une mesure n'a pas de sens (ex: endpoint REST qui
 /// n'existe pas encore, DB verrouillee), c'est rapporte comme echec/absent,
 /// pas remplace par un chiffre plausible.
-use ed25519_dalek::{Signer, SigningKey};
-use rand::rngs::OsRng;
+use ed25519_dalek::Signer;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -213,7 +212,7 @@ async fn main() {
 
     // Enregistre un agent avec une vraie cle Ed25519 (meme pattern que les
     // smoke tests deontic/pub_fn_wiring).
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = cstl_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "bench_sig_registered";
     let draft = format!(
@@ -273,7 +272,7 @@ async fn main() {
     let t_cycle_start = Instant::now();
     let mut step_times = Vec::new();
 
-    let arbiter_key = SigningKey::generate(&mut OsRng);
+    let arbiter_key = cstl_parser::signing::generate_signing_key();
     let arbiter_id = "bench_arbiter_1";
     let t0 = Instant::now();
     let arb_pubkey_hex = hex::encode(arbiter_key.verifying_key().to_bytes());
@@ -294,7 +293,7 @@ async fn main() {
     )).await;
     step_times.push(("arbiter_register", t0.elapsed()));
 
-    let reviewer_key = SigningKey::generate(&mut OsRng);
+    let reviewer_key = cstl_parser::signing::generate_signing_key();
     let reviewer_id = "bench_arbiter_2";
     let t0 = Instant::now();
     let rev_pubkey_hex = hex::encode(reviewer_key.verifying_key().to_bytes());
