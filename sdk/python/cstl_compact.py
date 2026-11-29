@@ -1459,6 +1459,46 @@ def tree_instructions(sample, examples=None):
     return "\n".join(parts), headers
 
 
+TREE_DEMO = {"orders": [
+    {"id": "o1", "client": "c3", "lines": [{"item": "gpu", "qty": 2}, {"item": "ssd", "qty": 1}]},
+    {"id": "o2", "client": "c1", "note": "fragile", "lines": [{"item": "ram", "qty": 4}]}]}
+
+
+def tree_guide(sample=None, examples=None):
+    """Guide de l'arbre indente avec une DEMO (2026-11-29), pour un modele
+    qui n'a jamais vu le format. Avec `sample` : la consigne et les en-tetes
+    de ce document precis (`tree_instructions`) ; sans : une demo generale.
+    Mesure : avec 2 exemples, aucun en-tete oublie sur 48 reponses de
+    gpt-5-mini et 48 de Claude Haiku 5.5 (scripts/writing_budget_benchmark.py)."""
+    if sample is not None:
+        text, _ = tree_instructions(sample, examples)
+        return text
+    demo = "\n".join(re.sub(r"^(@[^\[:\s]+)\[\d+\]", r"\1", ln)
+                     for ln in encode_tree_indented(TREE_DEMO).split("\n"))
+    return ("CSTL indented tree (lossless, shorter than JSON):\n"
+            "- `@name: col1 col2` declares a list once, with its columns; `@child^parent: cols` declares a list"
+            " whose elements are children of `parent`. Write EVERY header line, before the first row.\n"
+            "- One line per element, values in the order of the columns; children go under their parent,"
+            " indented by 2 spaces.\n"
+            "- A field that only some elements have is written `name=value` at the end of the line.\n"
+            "- Lists and objects inline: [a,b], {k:v}. Unknown value: ?\n"
+            "Demo, the JSON " + json.dumps(TREE_DEMO, separators=(",", ":")) + " is written:\n" + demo)
+
+
+def tree_error_hint(error, headers=None):
+    """Message a renvoyer a un modele dont l'arbre ne se relit pas
+    (2026-11-29) : l'erreur, la cause la plus frequente (une ligne d'en-tete
+    oubliee) et, si on les connait, les en-tetes a recopier ; sinon la demo."""
+    msg = [f"Your indented tree could not be read: {error}."]
+    if headers:
+        msg += ["Most often a header line is missing. Start the tree with these lines, copied exactly:", *headers,
+                "Then write the same rows again."]
+    else:
+        msg += ["Most often a header line is missing: every list, including child lists (`@child^parent: ...`),"
+                " needs its header line before the first row.", tree_guide()]
+    return "\n".join(msg)
+
+
 def _with_expected_headers(text, headers, warnings):
     """Ajoute, avant la premiere ligne de donnees, chaque en-tete attendu
     (`@nom...`) que le texte ne declare pas. Un en-tete present n'est jamais

@@ -376,6 +376,19 @@ def test_mcp_server_exposes_policy_and_authorization(authority_server, monkeypat
         err, text = tool(8, "cstl_send_compact", text=f"{bot_name} !refund_order >cent")
         assert err and "CompactError" in text, text
         assert rpc(9, "nope")["error"]["code"] == -32601
+        # Arbres (2026-11-29) : guide avec demo, envoi, et message qui dit comment corriger.
+        err, guide = tool(10, "cstl_tree_guide")
+        assert not err and "@lines^orders: item qty" in guide and "Demo" in guide, guide
+        sample = {"orders": [{"id": "o1", "status": "partial", "lines": [{"item": "gpu", "qty": 2}]}]}
+        err, guide = tool(11, "cstl_tree_guide", sample=sample)
+        assert not err and '"@lines^orders: item qty"' in guide, guide
+        forgot = "@orders: id status\no1 partial\n  gpu 2"
+        err, text = tool(12, "cstl_send_tree", text=forgot)
+        assert err and "header line is missing" in text and "@child^parent" in text, text
+        err, text = tool(13, "cstl_send_tree", text=forgot,
+                         headers=["@orders: id status", "@lines^orders: item qty"])
+        reply = _json.loads(text)
+        assert not err and reply["accepted"] and reply["tree_id"], text
     finally:
         proc.stdin.close()
         proc.wait(timeout=10)

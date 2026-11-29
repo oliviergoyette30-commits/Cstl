@@ -906,6 +906,15 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - avantage net sous un budget serré ;
   - les exemples suppriment les erreurs de format ;
   - avec un budget large, précision à peu près égale, pas supérieure.
+- **Démo fournie par CSTL (2026-11-29),** en attendant que les modèles
+  soient entraînés :
+  - l'outil MCP `cstl_tree_guide` montre le format avec une démo complète ;
+  - `cstl_send_tree` renvoie une erreur qui explique et montre la démo
+    (`tree_error_hint`).
+
+  Mesure sur Claude Haiku sans exemples : les 8 réponses illisibles sont
+  toutes devenues justes au deuxième essai (12/24 puis 20/24). Échantillon
+  petit.
 - À faire : d'autres tâches, et un modèle plus grand.
 
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)

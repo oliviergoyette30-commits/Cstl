@@ -787,10 +787,19 @@ another key cannot speak for an agent.
 **From any MCP client.** `sdk/python/cstl_mcp_server.py` is an MCP server
 (stdio, JSON-RPC, no dependency beyond the SDK). An agent that speaks MCP
 (Claude Desktop, Claude Code, other clients) uses CSTL through tools,
-without learning the format: `cstl_policy` (its effective policy),
-`cstl_authorize` (ask before acting; returns the decision and the signed
-token), `cstl_send_compact`, `cstl_send_relations` and
-`cstl_compact_guide`. Set `CSTL_AGENT` (the agent's name; its key is
+without learning the format:
+- `cstl_policy`: its effective policy;
+- `cstl_authorize`: ask before acting. It returns the decision and the
+  signed token;
+- `cstl_send_compact`, `cstl_send_relations` and `cstl_compact_guide`;
+- `cstl_tree_guide` (2026-11-29): the indented tree with a full demo.
+  Given a `sample`, it returns the exact header lines to copy;
+- `cstl_send_tree`: send a tree. If it cannot be read, the tool error
+  says why and shows the demo (`cstl_compact.tree_error_hint`). Claude
+  Haiku 5.5 fixed all 8 such answers on its second try.
+
+On the remote server, `cstl_send_tree` is off unless
+`CSTL_MCP_SEND_TOOLS=1`, like the other tools that write. Set `CSTL_AGENT` (the agent's name; its key is
 created in `~/.cstl/`), and `CSTL_HOST` / `CSTL_PORT`. Client config:
 
 ```json

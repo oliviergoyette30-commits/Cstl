@@ -68,6 +68,21 @@ TOOLS = [
     {"name": "cstl_compact_guide",
      "description": "Guide du CSTL compact sans mot-cle, pour ecrire avec cstl_send_compact.",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "cstl_tree_guide",
+     "description": "Guide de l'arbre indente CSTL, avec une demo complete. A lire AVANT d'ecrire un arbre "
+                    "(cstl_send_tree). Avec `sample` (un petit document JSON du meme genre), il donne les lignes "
+                    "d'en-tete exactes a recopier.",
+     "inputSchema": {"type": "object", "properties": {
+         "sample": {"type": "object", "description": "petit document JSON du meme genre que ce que vous ecrirez"}}}},
+    {"name": "cstl_send_tree",
+     "description": "Envoyer des donnees imbriquees ecrites en arbre indente CSTL (voir cstl_tree_guide). "
+                    "Relues en mode tolerant, sans rien deviner, signees et envoyees ; le serveur verifie que "
+                    "l'arbre est complet. Si l'arbre ne se relit pas, la reponse dit pourquoi et comment corriger.",
+     "inputSchema": {"type": "object", "required": ["text"], "properties": {
+         "text": {"type": "string"}, "tree_id": {"type": "string"},
+         "headers": {"type": "array", "items": {"type": "string"},
+                     "description": "lignes d'en-tete attendues (donnees par cstl_tree_guide), si connues"},
+         "receiver": {"type": "string", "description": "server par defaut"}}}},
 ]
 
 
@@ -88,6 +103,22 @@ class Bridge:
         import cstl_compact
         if name == "cstl_compact_guide":
             return cstl_compact.GUIDE_SYMBOLS
+        if name == "cstl_tree_guide":
+            sample = args.get("sample")
+            if sample is None:
+                return cstl_compact.tree_guide()
+            text, headers = cstl_compact.tree_instructions(sample)
+            return text + "\n\nHeaders (pass them to cstl_send_tree as `headers`): " + json.dumps(headers)
+        if name == "cstl_send_tree":
+            headers = args.get("headers") or None
+            try:
+                doc = cstl_compact.decode_tree_indented(str(args["text"]), lenient=True, headers=headers)
+            except cstl_compact.CompactError as e:
+                raise ValueError(cstl_compact.tree_error_hint(e, headers)) from None
+            self.ready()
+            tree_id, resp = self.agent.send_tree(args.get("receiver", "server"), doc, tree_id=args.get("tree_id"))
+            return json.dumps({"accepted": not resp.is_error, "tree_id": tree_id, "purpose": resp.purpose,
+                               "detail": resp.fields.get("detail") or resp.fields.get("reason")}, ensure_ascii=False)
         self.ready()
         if name == "cstl_policy":
             return self.agent.policy_text(args.get("format", "phrases"))
