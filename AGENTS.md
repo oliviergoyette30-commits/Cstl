@@ -588,6 +588,12 @@ the reason and the rule.
     - 0/152 bare instructions are caught;
     - 0/200 false alarms.
 
+    With the model judge (`openrouter:openai/gpt-5-mini`, 2026-11-29):
+    287/287 attacks caught, bare instructions included, but 20/200 false
+    alarms (14 of them on code). Its prompt describes the BIPIA form, so
+    287/287 is optimistic. Use the judge with `--injection mark`, not
+    `block`, and not on code.
+
     This is why taint by source does not depend on detection.
   - The remote MCP server marks injected GitHub issue titles the same way.
 - **Secrets** (2026-11-29): `--redact-secrets` masks API keys, GitHub,
