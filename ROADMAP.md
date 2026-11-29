@@ -854,6 +854,16 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     données.
   - Conseil juridique et fiscal à prendre auprès d'un professionnel.
 
+## Charge (2026-11-29, `scripts/load_benchmark.py`)
+
+- Un serveur, 4 vCPU, clients sur la même machine : environ 185 décisions
+  signées par seconde avec le journal SQLite par défaut. Le serveur
+  attendait le disque.
+- Avec le journal WAL (`synchronous=FULL` gardé) : environ 480 à 500 par
+  seconde, p50 de 4 à 15 ms, 0 mauvaise décision sur 29 000.
+- À faire si un pilote en a besoin : regrouper les écritures pour aller
+  plus loin ; PostgreSQL et plusieurs serveurs.
+
 ## Publication (2026-11-26)
 
 - **Le nom `cstl` est déjà pris sur PyPI** par un portage Python de la
