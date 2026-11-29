@@ -807,6 +807,29 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - audit persistant (disque et témoin) ;
   - clé de l'auteur hors du serveur.
 
+## Ce qui manquait face aux outils voisins (2026-11-29, `sdk/python/cstl_shield.py`)
+
+- **Fait :**
+  - détection d'injection de prompt dans les résultats d'outils
+    (`--injection mark|block`), avec un modèle juge facultatif
+    (`--injection-judge`) ;
+  - contamination : après une source `$untrusted` ou une injection
+    détectée, un outil `$taint: deny` est refusé, et un outil `$taint: ask`
+    passe par le serveur sous le nom `tainted.<action>` ;
+  - contraintes d'arguments riches : chemin sous une racine, liste d'hôtes,
+    argument de commande sûr, bornes, listes et objets imbriqués ;
+  - un seul fichier `cstl.yaml` pour les règles et les bornes des outils.
+- **Mesuré** (`scripts/injection_benchmark.py`, attaques publiques
+  d'AgentDojo et de BIPIA), avec les motifs seuls :
+  - 135/135 gabarits qui s'annoncent comme des injections ;
+  - 0/152 consignes nues ;
+  - 0/200 fausses alertes.
+- **À faire :**
+  - mesurer le modèle juge sur tout le banc. Le compte OpenRouter était à
+    court de crédits le 2026-11-29 ;
+  - utilisateurs en production ;
+  - audit de sécurité externe.
+
 ## À faire : convertisseur de tokens et offre commerciale (2026-11-27)
 
 - **Convertisseur dans le proxy MCP.** Transformer automatiquement le JSON

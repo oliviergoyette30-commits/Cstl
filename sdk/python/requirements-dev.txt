@@ -3,3 +3,4 @@
 -r requirements.txt
 pytest>=8
 httpx>=0.27
+pyyaml>=6

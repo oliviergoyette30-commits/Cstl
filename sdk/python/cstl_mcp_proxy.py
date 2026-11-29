@@ -42,12 +42,31 @@ Usage (configuration d'un client MCP) :
     conforme est refuse (`argument_refuse`) AVANT la demande au serveur
     CSTL : il n'est jamais execute.
 
+  - Types riches (2026-11-29, `cstl_shield`) : `{"path": {"root": ...}}`
+    (resolu, liens symboliques compris, doit rester sous la racine),
+    `{"url": {"hosts": [...]}}`, `safe_arg`, bornes `{"int": {"min", "max"}}`,
+    `{"text": {"max_len"}}`, et des listes et objets imbriques
+    (`{"list": {...}}`, `{"object": {...}}`). Le schema peut etre la section
+    `tools:` d'un fichier YAML `cstl.yaml` (`--config`), qui porte aussi la
+    politique (`cstl policy apply cstl.yaml`).
+  - `--injection mark|block` (2026-11-29) : les resultats d'outils sont
+    analyses (motifs, `cstl_shield.scan_injection`) ; `mark` ajoute un
+    avertissement en tete, `block` ne transmet pas le contenu.
+    `--injection-judge openrouter:<modele>` ajoute un modele juge pour ce
+    que les motifs n'ont pas vu (le texte part chez ce fournisseur).
+  - Contamination : le resultat d'un outil `$untrusted: true`, ou un
+    resultat ou une injection est detectee, contamine la session. Ensuite un outil
+    `$taint: deny` est refuse (`session_contaminee`), et un outil
+    `$taint: ask` est demande au serveur CSTL sous le nom
+    `tainted.<action>` (regles, approbation humaine, audit).
+
 Limites : un appel d'outil attend la reponse du serveur CSTL avant de
 passer (les autres messages ne sont pas bloques par le serveur MCP, mais
 sont traites dans l'ordre). Sans `--args-schema`, le proxy controle QUEL
-outil est appele, avec quel montant, pas les autres arguments. Le schema
-ne regarde que les arguments de premier niveau ; un objet imbrique se
-borne avec un `regex` sur sa forme texte, ou pas du tout.
+outil est appele, avec quel montant, pas les autres arguments. La detection
+par motifs ne voit que les injections qui se presentent comme telles
+(mesure : scripts/injection_benchmark.py) ; la contamination par source
+`$untrusted` n'en depend pas.
 
 Test en direct : test_mcp_proxy_live.py.
 """
@@ -77,12 +96,20 @@ class Gate:
             from cstl_guard import CstlGuard
             self.guard = CstlGuard(server_key)
 
-    def decide(self, tool, arguments):
-        """(autorise, raison, regle). Toute erreur refuse."""
+    def decide(self, tool, arguments, taint=None):
+        """(autorise, raison, regle). Toute erreur refuse. Si la session est
+        contaminee, un outil `$taint: deny` est refuse et un outil
+        `$taint: ask` est demande sous le nom `tainted.<action>`."""
         problem = check_arguments(self.schema, tool, arguments)
         if problem:
             return False, f"argument_refuse:{problem}", None
         action = f"{self.prefix}{tool}"
+        if taint is not None and taint.tainted:
+            mode = tool_flag(self.schema, tool, "$taint", "allow")
+            if mode == "deny":
+                return False, f"session_contaminee:{taint.describe()}", None
+            if mode == "ask":
+                action = f"tainted.{action}"
         amount = None
         if self.amount_arg and isinstance(arguments, dict) and self.amount_arg in arguments:
             amount = arguments[self.amount_arg]
@@ -92,7 +119,10 @@ class Gate:
             allowed, resp = self.agent.request_action(action, amount)
             f = resp.fields
             if not allowed:
-                return False, f.get("reason") or resp.purpose or "refuse", f.get("rule")
+                reason = f.get("reason") or resp.purpose or "refuse"
+                if action.startswith("tainted."):
+                    reason += f" (demande sous {action} : session contaminee par {taint.describe()})"
+                return False, reason, f.get("rule")
             if self.guard is not None:
                 from cstl_guard import AuthorizationToken, Unauthorized
                 try:
@@ -105,14 +135,45 @@ class Gate:
             return False, f"cstl_indisponible:{type(e).__name__}", None
 
 
+def read_config_file(path):
+    """Un fichier JSON ou YAML (.yaml / .yml, PyYAML requis : pip install 'cstl[yaml]')."""
+    path = str(path)
+    text = Path(path).read_text()
+    if path.endswith((".yaml", ".yml")):
+        try:
+            import yaml
+        except ImportError:
+            raise SystemExit(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl[yaml]')") from None
+        try:
+            return yaml.safe_load(text)
+        except yaml.YAMLError as e:
+            raise SystemExit(f"{path} : YAML illisible : {e}") from None
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise SystemExit(f"{path} : JSON illisible : {e}") from None
+
+
+TOOL_KEYS = {"$required", "$only", "$untrusted", "$taint"}
+
+
 def load_args_schema(schema):
-    """None, un dict, ou le chemin d'un fichier JSON. Un schema mal ecrit
-    arrete le proxy au demarrage, pas au premier appel."""
+    """None, un dict, ou le chemin d'un fichier JSON ou YAML. Dans un fichier
+    `cstl.yaml` complet, la section `tools:` est le schema et
+    `tools_default: deny` son `$default`. Un schema mal ecrit arrete le
+    proxy au demarrage, pas au premier appel."""
     if schema is None:
         return None
     if not isinstance(schema, dict):
-        schema = json.loads(Path(schema).read_text())
-    from cstl_gate import check_param, BadRequest
+        schema = read_config_file(schema)
+    if not isinstance(schema, dict):
+        raise SystemExit("args-schema : un objet est attendu")
+    if "tools" in schema and isinstance(schema["tools"], dict):
+        tools = dict(schema["tools"])
+        if "tools_default" in schema:
+            tools["$default"] = schema["tools_default"]
+        schema = tools
+    from cstl_shield import validate_kind
     if schema.get("$default", "allow") not in ("allow", "deny"):
         raise SystemExit("args-schema : $default vaut allow ou deny")
     for tool, spec in schema.items():
@@ -121,21 +182,27 @@ def load_args_schema(schema):
         if not isinstance(spec, dict):
             raise SystemExit(f"args-schema : {tool} doit etre un objet")
         for name, kind in spec.items():
-            if name in ("$required",) and not (isinstance(kind, list) and all(isinstance(x, str) for x in kind)):
+            if name.startswith("$") and name not in TOOL_KEYS:
+                raise SystemExit(f"args-schema : {tool}.{name} inconnu (connus : {sorted(TOOL_KEYS)})")
+            if name == "$required" and not (isinstance(kind, list) and all(isinstance(x, str) for x in kind)):
                 raise SystemExit(f"args-schema : {tool}.$required doit etre une liste de noms")
-            if name == "$only" and not isinstance(kind, bool):
-                raise SystemExit(f"args-schema : {tool}.$only doit etre true ou false")
+            if name in ("$only", "$untrusted") and not isinstance(kind, bool):
+                raise SystemExit(f"args-schema : {tool}.{name} doit etre true ou false")
+            if name == "$taint" and kind not in ("deny", "ask", "allow"):
+                raise SystemExit(f"args-schema : {tool}.$taint vaut deny, ask ou allow")
             if not name.startswith("$"):
-                try:                       # type inconnu -> refuse des maintenant
-                    if isinstance(kind, dict) and "regex" in kind:
-                        __import__("re").compile(kind["regex"])
-                    check_param(name, kind, "")
-                except BadRequest as e:
-                    if "type inconnu" in str(e):
-                        raise SystemExit(f"args-schema : {tool}.{e}") from None
-                except Exception:          # noqa: BLE001 -- regex invalide, etc.
-                    raise SystemExit(f"args-schema : {tool}.{name} mal ecrit") from None
+                try:
+                    validate_kind(kind, f"{tool}.{name}")
+                except (ValueError, __import__("re").error) as e:
+                    raise SystemExit(f"args-schema : {tool}.{name} mal ecrit ({e})") from None
     return schema
+
+
+def tool_flag(schema, tool, key, default=None):
+    if not schema:
+        return default
+    spec = schema.get(tool)
+    return spec.get(key, default) if isinstance(spec, dict) else default
 
 
 def check_arguments(schema, tool, arguments):
@@ -149,7 +216,7 @@ def check_arguments(schema, tool, arguments):
         arguments = {}
     if not isinstance(arguments, dict):
         return "arguments_non_objet"
-    from cstl_gate import check_param, BadRequest
+    from cstl_shield import check_value, BadValue
     missing = [a for a in spec.get("$required", []) if a not in arguments]
     if missing:
         return f"manquant:{','.join(missing)}"
@@ -160,9 +227,10 @@ def check_arguments(schema, tool, arguments):
             return f"en_trop:{','.join(extra)}"
     for name in sorted(described & set(arguments)):
         try:
-            check_param(name, spec[name], arguments[name])
-        except BadRequest:
-            return f"invalide:{name}"
+            check_value(name, spec[name], arguments[name])
+        except BadValue as e:
+            field, _, detail = str(e).partition(" : ")
+            return f"invalide:{field} ({detail})" if detail else f"invalide:{field}"
     return None
 
 
@@ -264,9 +332,16 @@ def main(argv=None):
                     help="cle publique du serveur CSTL (hex, ou chemin d'un fichier .pub)")
     ap.add_argument("--prefix", default="", help="prefixe des actions demandees")
     ap.add_argument("--amount-arg", default=None, help="argument d'outil qui porte le montant")
-    ap.add_argument("--args-schema", default=None, help="fichier JSON qui borne les arguments de chaque outil")
+    ap.add_argument("--args-schema", "--config", dest="args_schema", default=None,
+                    help="fichier JSON ou YAML qui borne les arguments de chaque outil (section tools: d'un cstl.yaml)")
     ap.add_argument("--redact-secrets", action="store_true",
                     help="masque cles d'API, jetons, cles privees et mots de passe dans les resultats d'outils")
+    ap.add_argument("--injection", choices=("off", "mark", "block"),
+                    default=os.environ.get("CSTL_INJECTION", "off"),
+                    help="injection de prompt dans les resultats d'outils : mark (avertit), block (ne transmet pas)")
+    ap.add_argument("--injection-judge", default=os.environ.get("CSTL_INJECTION_JUDGE"),
+                    help="openrouter:<modele> : un modele relit les resultats que les motifs jugent sains "
+                         "(le texte part chez ce fournisseur)")
     ap.add_argument("--compact-results", action="store_true",
                     help="resultats d'outils en JSON -> arbre indente CSTL, sans perte, si plus court")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- commande du serveur MCP")
@@ -293,8 +368,17 @@ def main(argv=None):
             sys.stdout.write(line.rstrip("\n") + "\n")
             sys.stdout.flush()
 
-    calls = set()                       # id des tools/call en cours (pour --compact-results)
+    from cstl_shield import Taint, Judge, scan_with_judge, mark_result, block_result
+    if args.injection_judge and args.injection == "off":
+        raise SystemExit("--injection-judge demande --injection mark ou block")
+    judge = Judge(args.injection_judge) if args.injection_judge else None
+    calls = {}                          # id -> outil, pour les tools/call en cours
     calls_lock = threading.Lock()
+    taint = Taint()
+    schema = gate.schema
+    watch_taint = bool(schema) and any(isinstance(v, dict) and ("$untrusted" in v or "$taint" in v)
+                                       for v in schema.values())
+    rewrite = args.compact_results or args.redact_secrets or args.injection != "off" or watch_taint
 
     def compact_line(line):
         try:
@@ -309,13 +393,22 @@ def main(argv=None):
             with calls_lock:
                 if m.get("id") not in calls:
                     continue
-                calls.discard(m.get("id"))
+                tool = calls.pop(m.get("id"))
             result = m["result"]
             if args.redact_secrets:
                 result, hidden = redact_result(result)
                 if hidden:
                     changed = True
                     sys.stderr.write(f"[cstl-mcp-proxy] {hidden} secret(s) masque(s) dans un resultat d'outil\n")
+            if tool_flag(schema, tool, "$untrusted"):
+                taint.add(tool, "untrusted")
+            if args.injection != "off" and isinstance(result, dict):
+                cats = scan_with_judge(result, judge)
+                if cats:
+                    taint.add(tool, "injection")
+                    sys.stderr.write(f"[cstl-mcp-proxy] injection possible dans le resultat de {tool} : {cats}\n")
+                    result = block_result(cats) if args.injection == "block" else mark_result(result, cats)
+                    changed = True
             if args.compact_results:
                 result, saved = compact_result(result)
                 changed = changed or bool(saved)
@@ -327,7 +420,7 @@ def main(argv=None):
     def pump():
         for line in child.stdout:
             if line.strip():
-                emit(compact_line(line) if (args.compact_results or args.redact_secrets) else line)
+                emit(compact_line(line) if rewrite else line)
 
     threading.Thread(target=pump, daemon=True).start()
 
@@ -346,11 +439,11 @@ def main(argv=None):
             if "id" in msg:
                 emit({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32602, "message": "nom d'outil manquant"}})
             return None
-        ok, reason, rule = gate.decide(tool, params.get("arguments"))
+        ok, reason, rule = gate.decide(tool, params.get("arguments"), taint)
         if ok:
-            if (args.compact_results or args.redact_secrets) and "id" in msg:
+            if rewrite and "id" in msg:
                 with calls_lock:
-                    calls.add(msg["id"])
+                    calls[msg["id"]] = tool
             return msg
         if "id" in msg:
             emit(denial(msg["id"], tool, reason, rule))

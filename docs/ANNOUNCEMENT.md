@@ -35,8 +35,12 @@ What I measured, with the scripts in the repo:
   indented JSON.
 
 What it is not:
-- It does not detect prompt injection. LLMFirewall and AgentFence do that
-  better, and can be combined with it.
+- Its prompt-injection detection is pattern-based. On public attacks
+  (AgentDojo, BIPIA), it catches 135 of the 135 injections that announce
+  themselves and 0 of the 152 bare instructions, with 0 false alarms on
+  200 legitimate texts. That is why it also taints the session after any
+  untrusted source, and then refuses or escalates sensitive tools, whether
+  or not anything was detected.
 - It is young and has no production users yet.
 - No external security audit has been done. An attack review is in the
   repo (`docs/RED_TEAM_2026-11-27.md`).
@@ -70,7 +74,11 @@ Mesuré :
   vraies réponses d'API en JSON indenté.
 
 Limites :
-- pas de détection de l'injection de prompt ;
+- la détection d'injection de prompt repose sur des motifs : elle voit
+  135 attaques publiques sur 135 quand elles s'annoncent, et 0 sur 152
+  quand ce sont des consignes nues. C'est pourquoi, après une source non
+  fiable, la session est contaminée et les outils sensibles sont refusés,
+  détection ou pas ;
 - projet jeune, sans utilisateurs en production ;
 - pas encore d'audit de sécurité externe.
 
