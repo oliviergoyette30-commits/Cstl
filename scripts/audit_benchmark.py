@@ -284,7 +284,9 @@ def witnessed_seq(wport, key):
         return None
 
 
-DB_FILES = ("cstl_adn.db", "cstl_adn.db.server_key.audit_since")
+# Avec le journal WAL (2026-11-29), une copie de la base comprend ses
+# fichiers -wal et -shm.
+DB_FILES = ("cstl_adn.db", "cstl_adn.db-wal", "cstl_adn.db-shm", "cstl_adn.db.server_key.audit_since")
 
 
 def canonical_hash_via_own_server(raw):
@@ -303,7 +305,10 @@ def tamper_cstl(attack, workdir, snapshot):
     db = workdir / "cstl_adn.db"
     if attack == "a6":
         for f in DB_FILES:
-            shutil.copy2(snapshot / f, workdir / f)
+            if (snapshot / f).exists():
+                shutil.copy2(snapshot / f, workdir / f)
+            else:
+                (workdir / f).unlink(missing_ok=True)
         return
     c = sqlite3.connect(db)
     c.execute("PRAGMA foreign_keys = OFF")
@@ -360,7 +365,8 @@ def run_cstl(attack, wport):
                 # copie de l'attaquant (a6) : base ET marqueur signe, serveur arrete
                 s.stop()
                 for f in DB_FILES:
-                    shutil.copy2(workdir / f, snapshot / f)
+                    if (workdir / f).exists():
+                        shutil.copy2(workdir / f, snapshot / f)
                 assert s.start(), (workdir / "server.log").read_text()[-1500:]
         key = (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
         n = len(OPS) - 1

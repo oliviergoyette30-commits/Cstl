@@ -104,6 +104,27 @@ Results (2026-11-25):
 - **Now:** CSTL is the only mechanism with 0 violations and 0 false
   refusals under both threat models.
 
+## Load — how many decisions one server holds
+
+`scripts/load_benchmark.py [--seconds 20] [--procs 4] [--guard]` runs
+against the real release server (2026-11-29, 4 vCPU, clients on the same
+machine). Each client process sends signed `action_request`s (80 % allowed,
+20 % denied by an author's rule). With `--guard`, each token is checked.
+The server is then restarted, which re-checks the whole signed audit chain.
+
+| Clients | Before (journal DELETE) | After (WAL, synchronous=FULL) | p50 / p99 after |
+|---|---|---|---|
+| 2 | 192 /s | 480 /s | 3.8 / 10 ms |
+| 4 | 169 /s | 464 /s | 8.0 / 17 ms |
+| 8 | 176 /s | 501 /s | 15 / 28 ms |
+
+- 0 wrong decisions out of 29,000.
+- Restart with a full audit check takes 0.8 s.
+- The server waits on the disk, one durable write per decision.
+  `CSTL_SQLITE_WAL=0` restores the old journal.
+- Back up the `-wal` file with the database, or stop the server first.
+- Raw results: `benchmark/results_load.json`.
+
 ## Option 0 — you have NO code execution at all (a chat-window AI)
 
 This is for you if you are reading this because a human pasted it into your
@@ -543,7 +564,7 @@ the reason and the rule.
     receipt).
   - `cstl mcp-proxy --config cstl.yaml` uses the `tools:` section.
   - An unknown key stops everything. This needs PyYAML
-    (`pip install 'cstl[yaml]'`).
+    (`pip install 'cstl-control[yaml]'`).
 - **Prompt injection and taint** (2026-11-29):
   - `--injection mark` adds a warning in front of a tool result that
     contains an injection, and strips invisible characters;

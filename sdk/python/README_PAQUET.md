@@ -1,14 +1,20 @@
-# cstl — client Python du serveur CSTL
+# cstl-control — client Python du serveur CSTL
 
 Contrôle des agents IA : un agent demande l'autorisation **avant** d'agir,
 reçoit un jeton signé par le serveur, et le système qui exécute vérifie ce
 jeton lui-même. Politique, plafonds de montant, audit infalsifiable.
 
+Le paquet s'appelle `cstl-control` (le nom `cstl` est pris sur PyPI) ; les
+commandes et les modules gardent le nom `cstl`.
+
 ```bash
-pip install ./sdk/python                     # depuis le depot
-cargo build --release --bin cstl_parser      # le serveur (Rust)
+pip install cstl-control                     # une fois publie ; sinon : pip install ./sdk/python
+pip install 'cstl-control[yaml]'             # pour les politiques en YAML (cstl.yaml)
+docker run -d -p 5050:5050 -v cstl-data:/data ghcr.io/oliviergoyette30-commits/cstl   # le serveur
 cstl-demo                                    # la demonstration, ~2 s
 ```
+
+Sans Docker, le serveur se compile : `cargo build --release --bin cstl_parser`.
 
 Commandes installées :
 

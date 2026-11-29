@@ -260,6 +260,14 @@ impl AdnStore {
         // explicitement par connexion. Sans cette ligne, les contraintes
         // ci-dessous sont silencieusement ignorees.
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        // Journal WAL (2026-11-29, scripts/load_benchmark.py) : en mode
+        // DELETE par defaut, chaque ecriture creait puis effacait un journal
+        // et synchronisait le disque plusieurs fois. `synchronous=FULL` est
+        // garde : une decision est sur le disque avant la reponse, comme
+        // avant. CSTL_SQLITE_WAL=0 revient a l'ancien journal.
+        if path != ":memory:" && std::env::var("CSTL_SQLITE_WAL").map(|v| v != "0").unwrap_or(true) {
+            conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;")?;
+        }
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS adn_store (
                 hash TEXT PRIMARY KEY,

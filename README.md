@@ -515,14 +515,26 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - No external security audit has been done yet.
 
 **Product**
-- The server stores everything in SQLite. There is no PostgreSQL backend.
+- The server stores everything in SQLite. There is no PostgreSQL backend, so
+  one server handles all decisions. Measured on 4 vCPU
+  (`scripts/load_benchmark.py`, `benchmark/results_load.json`):
+  - about **480 to 500 signed decisions per second**, each written to the
+    signed audit before the answer, with its token checked by `CstlGuard`;
+  - p50 latency 3.8 ms with 2 clients, 15 ms with 8;
+  - 0 wrong decisions out of 29,000;
+  - restarting with a full check of the audit chain takes under 1 s.
+
+  This is up from about 185 per second before the WAL journal
+  (2026-11-29). The limit is now writing each decision to disk, one at a
+  time.
 - The JSON gateway listens on 127.0.0.1 only. All its requests share one rate
   limit, and it speaks for one identity under SPIFFE enforcement.
 - The TypeScript SDK has neither the indented trees nor the document forms.
 - With models, CSTL is not yet proven better than a signed, versioned policy
   (see above).
-- Nothing is published yet (PyPI, npm, binaries). The release workflow has
-  never run.
+- Nothing is published yet (PyPI, npm, binaries). The release workflow can
+  publish the Python package `cstl-control` to PyPI and the Docker image to
+  ghcr.io, but only when run by hand; it has never run.
 - There are no external users yet.
 
 ## Older modules (still in the code, secondary)

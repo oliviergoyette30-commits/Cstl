@@ -1,0 +1,165 @@
+{
+  "date": "2026-11-29",
+  "machine": "cloud container, 4 vCPU, clients and server on the same machine",
+  "note": "each action_request is signed by the client, decided by the server, written to the signed audit (SQLite, synchronous=FULL) before the answer, and its token verified by CstlGuard",
+  "before_wal_journal_delete": {
+    "2": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 2,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 3844,
+      "decisions_per_second": 191.9,
+      "allowed": 3076,
+      "denied": 768,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 3076,
+      "latency_ms": {
+        "p50": 9.82,
+        "p95": 14.96,
+        "p99": 18.31,
+        "max": 257.91
+      },
+      "server_rss_mb": {
+        "before": 20.0078125,
+        "after": 22.6171875
+      },
+      "db_mb_after": 6.9,
+      "restart_with_full_audit_verification_s": 0.4
+    },
+    "4": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 4,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 3379,
+      "decisions_per_second": 168.5,
+      "allowed": 2704,
+      "denied": 675,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 2704,
+      "latency_ms": {
+        "p50": 22.81,
+        "p95": 33.24,
+        "p99": 42.25,
+        "max": 90.39
+      },
+      "server_rss_mb": {
+        "before": 20.4765625,
+        "after": 23.12109375
+      },
+      "db_mb_after": 6.1,
+      "restart_with_full_audit_verification_s": 0.4
+    },
+    "8": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 8,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 3528,
+      "decisions_per_second": 175.7,
+      "allowed": 2824,
+      "denied": 704,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 2824,
+      "latency_ms": {
+        "p50": 44.19,
+        "p95": 61.3,
+        "p99": 71.88,
+        "max": 129.97
+      },
+      "server_rss_mb": {
+        "before": 20.71875,
+        "after": 23.17578125
+      },
+      "db_mb_after": 6.3,
+      "restart_with_full_audit_verification_s": 0.4
+    }
+  },
+  "after_wal": {
+    "2": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 2,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 9618,
+      "decisions_per_second": 480.2,
+      "allowed": 7695,
+      "denied": 1923,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 7695,
+      "latency_ms": {
+        "p50": 3.83,
+        "p95": 6.57,
+        "p99": 10.06,
+        "max": 48.72
+      },
+      "server_rss_mb": {
+        "before": 19.8203125,
+        "after": 24.921875
+      },
+      "db_mb_after": 16.4,
+      "restart_with_full_audit_verification_s": 0.8
+    },
+    "4": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 4,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 9294,
+      "decisions_per_second": 464.0,
+      "allowed": 7437,
+      "denied": 1857,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 7437,
+      "latency_ms": {
+        "p50": 7.96,
+        "p95": 13.32,
+        "p99": 17.19,
+        "max": 91.96
+      },
+      "server_rss_mb": {
+        "before": 20.18359375,
+        "after": 25.125
+      },
+      "db_mb_after": 15.9,
+      "restart_with_full_audit_verification_s": 0.8
+    },
+    "8": {
+      "binary": "target/release/cstl_parser",
+      "cpus": 4,
+      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+      "client_processes": 8,
+      "seconds": 20.0,
+      "guard_checked": true,
+      "decisions": 10052,
+      "decisions_per_second": 501.3,
+      "allowed": 8044,
+      "denied": 2008,
+      "errors_or_wrong_decisions": 0,
+      "tokens_verified": 8044,
+      "latency_ms": {
+        "p50": 15.03,
+        "p95": 22.85,
+        "p99": 28.3,
+        "max": 53.7
+      },
+      "server_rss_mb": {
+        "before": 20.72265625,
+        "after": 25.93359375
+      },
+      "db_mb_after": 17.2,
+      "restart_with_full_audit_verification_s": 0.9
+    }
+  }
+}
