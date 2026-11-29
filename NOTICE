@@ -1,0 +1,15 @@
+CSTL
+Copyright 2026 Olivier Goyette
+
+"CSTL" is a trademark of Olivier Goyette. Neither license of this repository
+grants any right to use that name or logo, except to state that a work is
+derived from CSTL.
+
+This repository is under two licenses (see LICENSING.md):
+- the Business Source License 1.1 (LICENSE) for the server and its
+  components;
+- the Apache License 2.0 (LICENSE-APACHE) for the client SDKs, the
+  conformance tests and the specification of the control layer.
+
+Versions published before 2026-11-29 were released under the Apache License
+2.0 alone, and remain so.

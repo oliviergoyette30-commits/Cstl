@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 cstl_receipt.py -- recus signes par le serveur pour une politique publiee
 (2026-11-25, specification controle v1, section 6.4).

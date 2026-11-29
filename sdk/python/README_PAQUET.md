@@ -32,3 +32,9 @@ Commandes installées :
 Modules : `cstl_llm_agent` (`CstlAgent`), `cstl_guard` (`CstlGuard`),
 `cstl_signing`, `cstl_compact`, `cstl_formes`, `cstl_client`.
 Documentation complète : `AGENTS.md` à la racine du dépôt.
+
+Licences : le client de base (`cstl_client`, `cstl_llm_agent`, `cstl_signing`,
+`cstl_guard`, `cstl_receipt`, `cstl_connect`) est sous Apache 2.0. Les autres
+commandes et modules sont sous Business Source License 1.1 : gratuits hors
+production et en production jusqu'à 3 agents, licence commerciale au-delà.
+Détail : `LICENSING.md` à la racine du dépôt.

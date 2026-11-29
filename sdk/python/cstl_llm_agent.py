@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 CSTL LLM Agent — Ed25519 signatures + Hermes/Anthropic/Gemini providers
 Autonomous agent dialogue with peer-mode self (alice ↔ bob ↔ charlie)

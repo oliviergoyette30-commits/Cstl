@@ -597,4 +597,21 @@ cd sdk/typescript && npm install && npm test           # TypeScript
 
 ## License
 
-Apache License 2.0, by Olivier Goyette. See [LICENSE](LICENSE).
+By Olivier Goyette. Two licenses since 2026-11-29, summed up in
+[`LICENSING.md`](LICENSING.md):
+
+- **The server and its components: Business Source License 1.1**
+  ([LICENSE](LICENSE)).
+  - **Free:** reading, changing and testing the code, any non-production
+    use, and production with **up to 3 agents**.
+  - **Also free, with no agent limit:** individuals, teaching, research and
+    open source projects.
+  - **Paid:** a commercial license, for more agents in production or to
+    offer CSTL to others as a product or a service.
+  - Each version becomes Apache 2.0 four years after it is published.
+- **The client SDKs (TypeScript, and the core Python client), the
+  conformance tests and the control specification: Apache License 2.0**
+  ([LICENSE-APACHE](LICENSE-APACHE)), so anyone can integrate freely.
+
+The name "CSTL" is not licensed ([NOTICE](NOTICE)). Versions published
+before 2026-11-29 remain under Apache 2.0.

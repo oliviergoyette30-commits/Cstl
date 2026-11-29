@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """
 cstl_connect.py -- le connecteur CSTL a embarquer dans VOTRE serveur MCP ou
 VOTRE agent A2A (2026-11-27). Aucune dependance hors du SDK.
