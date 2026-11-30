@@ -1,0 +1,2352 @@
+{
+ "date": "2026-11-30",
+ "documents": [
+  "commandes_8_1",
+  "commandes_8_2",
+  "commandes_24_1",
+  "commandes_24_2",
+  "organisation_8_1",
+  "organisation_8_2",
+  "organisation_24_1",
+  "organisation_24_2",
+  "contrats_8_1",
+  "contrats_8_2",
+  "contrats_24_1",
+  "contrats_24_2",
+  "crates_rand",
+  "crates_serde",
+  "crates_tokio",
+  "npm_axios",
+  "npm_express",
+  "npm_lodash",
+  "npm_react",
+  "pypi_django",
+  "pypi_flask",
+  "pypi_requests",
+  "wd_adams",
+  "wd_paris"
+ ],
+ "chars": {
+  "arbre": 49908,
+  "legende": 40993,
+  "legende_stricte": 46346
+ },
+ "tokens": {
+  "openai/gpt-5-mini": {
+   "total": {
+    "arbre": 18686,
+    "legende": 19912,
+    "legende_stricte": 18255
+   },
+   "per_doc": {
+    "commandes_8_1": {
+     "arbre": 356,
+     "legende": 401,
+     "legende_stricte": 368
+    },
+    "commandes_8_2": {
+     "arbre": 336,
+     "legende": 380,
+     "legende_stricte": 336
+    },
+    "commandes_24_1": {
+     "arbre": 928,
+     "legende": 1009,
+     "legende_stricte": 940
+    },
+    "commandes_24_2": {
+     "arbre": 912,
+     "legende": 1000,
+     "legende_stricte": 924
+    },
+    "organisation_8_1": {
+     "arbre": 185,
+     "legende": 213,
+     "legende_stricte": 185
+    },
+    "organisation_8_2": {
+     "arbre": 228,
+     "legende": 290,
+     "legende_stricte": 228
+    },
+    "organisation_24_1": {
+     "arbre": 362,
+     "legende": 424,
+     "legende_stricte": 362
+    },
+    "organisation_24_2": {
+     "arbre": 735,
+     "legende": 903,
+     "legende_stricte": 735
+    },
+    "contrats_8_1": {
+     "arbre": 787,
+     "legende": 920,
+     "legende_stricte": 791
+    },
+    "contrats_8_2": {
+     "arbre": 810,
+     "legende": 969,
+     "legende_stricte": 818
+    },
+    "contrats_24_1": {
+     "arbre": 2129,
+     "legende": 2448,
+     "legende_stricte": 2136
+    },
+    "contrats_24_2": {
+     "arbre": 1777,
+     "legende": 2055,
+     "legende_stricte": 1781
+    },
+    "crates_rand": {
+     "arbre": 917,
+     "legende": 972,
+     "legende_stricte": 890
+    },
+    "crates_serde": {
+     "arbre": 778,
+     "legende": 729,
+     "legende_stricte": 733
+    },
+    "crates_tokio": {
+     "arbre": 2223,
+     "legende": 1933,
+     "legende_stricte": 1872
+    },
+    "npm_axios": {
+     "arbre": 389,
+     "legende": 389,
+     "legende_stricte": 389
+    },
+    "npm_express": {
+     "arbre": 499,
+     "legende": 499,
+     "legende_stricte": 499
+    },
+    "npm_lodash": {
+     "arbre": 192,
+     "legende": 192,
+     "legende_stricte": 192
+    },
+    "npm_react": {
+     "arbre": 155,
+     "legende": 155,
+     "legende_stricte": 155
+    },
+    "pypi_django": {
+     "arbre": 842,
+     "legende": 837,
+     "legende_stricte": 842
+    },
+    "pypi_flask": {
+     "arbre": 872,
+     "legende": 867,
+     "legende_stricte": 872
+    },
+    "pypi_requests": {
+     "arbre": 835,
+     "legende": 830,
+     "legende_stricte": 835
+    },
+    "wd_adams": {
+     "arbre": 341,
+     "legende": 384,
+     "legende_stricte": 343
+    },
+    "wd_paris": {
+     "arbre": 1098,
+     "legende": 1113,
+     "legende_stricte": 1029
+    }
+   }
+  },
+  "anthropic/claude-haiku-5.5": {
+   "total": {
+    "arbre": 26114,
+    "legende": 25940,
+    "legende_stricte": 24911
+   },
+   "per_doc": {
+    "commandes_8_1": {
+     "arbre": 427,
+     "legende": 463,
+     "legende_stricte": 430
+    },
+    "commandes_8_2": {
+     "arbre": 399,
+     "legende": 447,
+     "legende_stricte": 399
+    },
+    "commandes_24_1": {
+     "arbre": 1102,
+     "legende": 1195,
+     "legende_stricte": 1094
+    },
+    "commandes_24_2": {
+     "arbre": 1097,
+     "legende": 1180,
+     "legende_stricte": 1092
+    },
+    "organisation_8_1": {
+     "arbre": 253,
+     "legende": 290,
+     "legende_stricte": 253
+    },
+    "organisation_8_2": {
+     "arbre": 319,
+     "legende": 397,
+     "legende_stricte": 319
+    },
+    "organisation_24_1": {
+     "arbre": 492,
+     "legende": 573,
+     "legende_stricte": 492
+    },
+    "organisation_24_2": {
+     "arbre": 1013,
+     "legende": 1231,
+     "legende_stricte": 1013
+    },
+    "contrats_8_1": {
+     "arbre": 1073,
+     "legende": 1175,
+     "legende_stricte": 1078
+    },
+    "contrats_8_2": {
+     "arbre": 1107,
+     "legende": 1239,
+     "legende_stricte": 1117
+    },
+    "contrats_24_1": {
+     "arbre": 2905,
+     "legende": 3142,
+     "legende_stricte": 2914
+    },
+    "contrats_24_2": {
+     "arbre": 2445,
+     "legende": 2640,
+     "legende_stricte": 2450
+    },
+    "crates_rand": {
+     "arbre": 1429,
+     "legende": 1325,
+     "legende_stricte": 1334
+    },
+    "crates_serde": {
+     "arbre": 1140,
+     "legende": 968,
+     "legende_stricte": 974
+    },
+    "crates_tokio": {
+     "arbre": 3449,
+     "legende": 2390,
+     "legende_stricte": 2656
+    },
+    "npm_axios": {
+     "arbre": 571,
+     "legende": 571,
+     "legende_stricte": 571
+    },
+    "npm_express": {
+     "arbre": 705,
+     "legende": 705,
+     "legende_stricte": 705
+    },
+    "npm_lodash": {
+     "arbre": 281,
+     "legende": 281,
+     "legende_stricte": 281
+    },
+    "npm_react": {
+     "arbre": 217,
+     "legende": 217,
+     "legende_stricte": 217
+    },
+    "pypi_django": {
+     "arbre": 1197,
+     "legende": 1175,
+     "legende_stricte": 1197
+    },
+    "pypi_flask": {
+     "arbre": 1204,
+     "legende": 1182,
+     "legende_stricte": 1204
+    },
+    "pypi_requests": {
+     "arbre": 1136,
+     "legende": 1112,
+     "legende_stricte": 1136
+    },
+    "wd_adams": {
+     "arbre": 525,
+     "legende": 530,
+     "legende_stricte": 515
+    },
+    "wd_paris": {
+     "arbre": 1628,
+     "legende": 1512,
+     "legende_stricte": 1470
+    }
+   }
+  }
+ },
+ "comprehension": {
+  "openai/gpt-5-mini": {
+   "summary": {
+    "arbre": {
+     "justes": 119,
+     "questions": 122,
+     "erreurs_api": 0
+    },
+    "legende_stricte": {
+     "justes": 121,
+     "questions": 122,
+     "erreurs_api": 0
+    }
+   },
+   "rows": [
+    {
+     "doc": "commandes_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1768,\"r2\":4,\"r3\":[\"o0\",\"o3\",\"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1768,\"r2\":4,\"r3\":[\"o0\",\"o3\",\"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":2913,\"r2\":2,\"r3\":[\"o0\",\"o1\",\"o2\",\"o3\",\"o4\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":2913,\"r2\":2,\"r3\":[\"o0\",\"o1\",\"o2\",\"o3\",\"o4\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":4254,\"r2\":11,\"r3\":[\"o0\",\"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":4254,\"r2\":11,\"r3\":[\"o0\",\"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":392,\"r2\":10,\"r3\":[\"o2\",\"o11\",\"o12\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\",\"o11\",\"o12\"]}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":2,\"r2\":[\"agent_35\"],\"r3\":[\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      false
+     ],
+     "tail": "{\"r1\":1,\"r2\":[\"ctr_1\"],\"r3\":\"privacy\"}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1,\"r2\":[\"ctr_0\",\"ctr_1\",\"ctr_7\",\"ctr_15\",\"ctr_17\",\"ctr_22\"],\"r3\":\"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      false,
+      true
+     ],
+     "tail": "{\"r1\":1,\"r2\":[\"ctr_0\",\"ctr_7\",\"ctr_15\",\"ctr_17\",\"ctr_22\"],\"r3\":\"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\",\"ctr_2\",\"ctr_12\",\"ctr_20\",\"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      false,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": null, \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"algorithms\",\"r2\":2,\"r3\":2}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"serialization\",\"r2\":3}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"serialization\",\"r2\":3}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"1.54.1\",\"r2\":4}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"1.54.1\",\"r2\":4}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"ulisesgascon\",\"r2\":5}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"ulisesgascon\",\"r2\":5}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"jdalton\",\"r2\":3}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"jdalton\",\"r2\":3}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"opensource+npm@fb.com\",\"r2\":2}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"opensource+npm@fb.com\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"django-5.2.19.tar.gz\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"django-5.2.19.tar.gz\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"flask-3.1.2.tar.gz\",\"r2\":8}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"flask-3.1.2.tar.gz\",\"r2\":8}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":73077,\"r2\":2}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":3,\"r2\":2}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"item\",\"r2\":3,\"r3\":1}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"item\",\"r2\":3,\"r3\":1}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1768,\"r2\":4,\"r3\":[\"o0\",\"o3\",\"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1768,\"r2\":4,\"r3\":[\"o0\",\"o3\",\"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":2913,\"r2\":2,\"r3\":[\"o0\",\"o1\",\"o2\",\"o3\",\"o4\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":2913,\"r2\":2,\"r3\":[\"o0\",\"o1\",\"o2\",\"o3\",\"o4\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":4254,\"r2\":11,\"r3\":[\"o0\",\"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":4254,\"r2\":11,\"r3\":[\"o0\",\"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\",\"o11\",\"o12\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":392,\"r2\":10,\"r3\":[\"o2\",\"o11\",\"o12\"]}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1,\"r2\":[\"ctr_1\"],\"r3\":\"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":1,\"r2\":[\"ctr_0\",\"ctr_1\",\"ctr_7\",\"ctr_15\",\"ctr_17\",\"ctr_22\"],\"r3\":\"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\",\"ctr_1\",\"ctr_7\",\"ctr_15\",\"ctr_17\",\"ctr_22\"], \"r3\": \"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\",\"ctr_2\",\"ctr_12\",\"ctr_20\",\"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      false,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": null, \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"algorithms\",\"r2\":2,\"r3\":2}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"serialization\",\"r2\":3}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"serialization\",\"r2\":3}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"1.54.1\",\"r2\":4}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"1.54.1\",\"r2\":4}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"ulisesgascon\",\"r2\":5}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"ulisesgascon\",\"r2\":5}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"jdalton\",\"r2\":3}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"jdalton\",\"r2\":3}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"opensource+npm@fb.com\",\"r2\":2}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"opensource+npm@fb.com\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"django-5.2.19.tar.gz\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"django-5.2.19.tar.gz\",\"r2\":2}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"flask-3.1.2.tar.gz\",\"r2\":8}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"flask-3.1.2.tar.gz\",\"r2\":8}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\":73077,\"r2\":2}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"item\",\"r2\":3,\"r3\":1}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\":\"item\",\"r2\":3,\"r3\":1}"
+    }
+   ]
+  },
+  "anthropic/claude-haiku-5.5": {
+   "summary": {
+    "arbre": {
+     "justes": 120,
+     "questions": 122,
+     "erreurs_api": 0
+    },
+    "legende_stricte": {
+     "justes": 121,
+     "questions": 122,
+     "erreurs_api": 0
+    }
+   },
+   "rows": [
+    {
+     "doc": "commandes_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1768, \"r2\": 4, \"r3\": [\"o0\", \"o3\", \"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1768, \"r2\": 4, \"r3\": [\"o0\", \"o3\", \"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 4254, \"r2\": 11, \"r3\": [\"o0\", \"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 4254, \"r2\": 11, \"r3\": [\"o0\", \"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\", \"o11\", \"o12\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\", \"o11\", \"o12\"]}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_1\", \"ctr_7\", \"ctr_15\", \"ctr_17\", \"ctr_22\"], \"r3\": \"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_1\", \"ctr_7\", \"ctr_15\", \"ctr_17\", \"ctr_22\"], \"r3\": \"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"algorithms\", \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"algorithms\", \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"serialization\", \"r2\": 3}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"serialization\", \"r2\": 3}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"1.54.1\", \"r2\": 4}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"1.54.1\", \"r2\": 4}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"ulisesgascon\", \"r2\": 5}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"ulisesgascon\", \"r2\": 5}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"jdalton\", \"r2\": 3}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"jdalton\", \"r2\": 3}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"opensource+npm@fb.com\", \"r2\": 2}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"opensource+npm@fb.com\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"django-5.2.19.tar.gz\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"django-5.2.19.tar.gz\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"flask-3.1.2.tar.gz\", \"r2\": 8}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"flask-3.1.2.tar.gz\", \"r2\": 8}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "arbre",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"item\", \"r2\": 3, \"r3\": 1}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "legende_stricte",
+     "run": 0,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"item\", \"r2\": 3, \"r3\": 1}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      false,
+      true
+     ],
+     "tail": "{\"r1\": 1768, \"r2\": 5, \"r3\": [\"o0\", \"o3\", \"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1768, \"r2\": 4, \"r3\": [\"o0\", \"o3\", \"o6\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+    },
+    {
+     "doc": "commandes_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 4254, \"r2\": 11, \"r3\": [\"o0\", \"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 4254, \"r2\": 11, \"r3\": [\"o0\", \"o7\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\", \"o11\", \"o12\"]}"
+    },
+    {
+     "doc": "commandes_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 392, \"r2\": 10, \"r3\": [\"o2\", \"o11\", \"o12\"]}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      false,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      false,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"agent_16\"], \"r3\": [\"dept_2\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "organisation_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_3\", \"dept_4\", \"dept_5\"]}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_8_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": [], \"r3\": \"payment_0\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_1\", \"ctr_7\", \"ctr_15\", \"ctr_17\", \"ctr_22\"], \"r3\": \"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_1",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_1\", \"ctr_7\", \"ctr_15\", \"ctr_17\", \"ctr_22\"], \"r3\": \"liability_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "contrats_24_2",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 1, \"r2\": [\"ctr_0\", \"ctr_2\", \"ctr_12\", \"ctr_20\", \"ctr_22\"], \"r3\": \"termination_1\"}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"algorithms\", \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_rand",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"algorithms\", \"r2\": 2, \"r3\": 2}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"serialization\", \"r2\": 3}"
+    },
+    {
+     "doc": "crates_serde",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"serialization\", \"r2\": 3}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"1.54.1\", \"r2\": 4}"
+    },
+    {
+     "doc": "crates_tokio",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"1.54.1\", \"r2\": 4}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_axios",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true
+     ],
+     "tail": "{\"r1\": 10}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"ulisesgascon\", \"r2\": 5}"
+    },
+    {
+     "doc": "npm_express",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"ulisesgascon\", \"r2\": 5}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"jdalton\", \"r2\": 3}"
+    },
+    {
+     "doc": "npm_lodash",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"jdalton\", \"r2\": 3}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"opensource+npm@fb.com\", \"r2\": 2}"
+    },
+    {
+     "doc": "npm_react",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"opensource+npm@fb.com\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"django-5.2.19.tar.gz\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_django",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"django-5.2.19.tar.gz\", \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"flask-3.1.2.tar.gz\", \"r2\": 8}"
+    },
+    {
+     "doc": "pypi_flask",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"flask-3.1.2.tar.gz\", \"r2\": 8}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "pypi_requests",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 73077, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_adams",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true
+     ],
+     "tail": "{\"r1\": 3, \"r2\": 2}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "arbre",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"item\", \"r2\": 3, \"r3\": 1}"
+    },
+    {
+     "doc": "wd_paris",
+     "variant": "legende_stricte",
+     "run": 1,
+     "ok": [
+      true,
+      true,
+      true
+     ],
+     "tail": "{\"r1\": \"item\", \"r2\": 3, \"r3\": 1}"
+    }
+   ]
+  }
+ }
+}
