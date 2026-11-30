@@ -1053,6 +1053,39 @@ refreshes every 10 s. It shows:
 - revoked keys;
 - the last 100 decisions, with agent, action, amount, reason and rule.
 
+**Security console, for humans (`cstl console`, 2026-11-30).** The MCP
+connector is for agents: they ask before acting. The console is for the
+person who controls them. It is a local web app.
+
+```bash
+cstl console --agent human_alice --rest http://127.0.0.1:8000   # open the printed URL
+```
+
+- **It shows** the dashboard: decisions, refusals by reason, stops, revoked
+  keys, and a filter over the latest decisions. Pending approvals come from a
+  signed `approval_list`.
+- **It does:** approve or reject an approval, set or lift an emergency stop,
+  revoke a key. Each of these is a message signed with the person's own key
+  (`~/.cstl/agent_<name>.key`). The **server** decides whether the person has
+  the right (`CSTL_APPROVERS`, `CSTL_POLICY_AUTHORS`). The console holds no
+  privilege of its own.
+- **Its own protection:**
+  - it listens on loopback only;
+  - a random 256-bit token is in the URL (`/c/<token>/`);
+  - the `Host` header must be local, which blocks DNS rebinding;
+  - each action is a JSON POST with the console's own `Origin`, and there is
+    no CORS;
+  - a strict CSP, `Referrer-Policy: no-referrer`, and server text is rendered
+    as text only.
+- **On purpose, no MCP tool can approve, stop or revoke.** A prompt injection
+  in a tool result must never be able to lift an emergency stop.
+- **Read-only for agents:** with `CSTL_MCP_SECURITY_TOOLS=1`, the MCP server
+  (local and remote) adds `cstl_security_summary`. It is a bounded summary of
+  the dashboard, read from `CSTL_REST_URL`, labelled as data and not
+  instructions. It is off by default.
+
+Live test: `sdk/python/test_console_live.py`.
+
 **Federation between servers.** Two organizations, two CSTL servers.
 Spec section 5.8.
 
