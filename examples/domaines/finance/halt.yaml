@@ -1,0 +1,3 @@
+# Incident : un auteur de la politique suspend le marche.
+facts:
+  market_halt: true

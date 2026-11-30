@@ -300,7 +300,9 @@ impl RequestContext {
             .iter()
             .filter(|(t, _)| window.is_none_or(|w| t + w >= self.now))
             .map(|(_, a)| a)
-            .sum()
+            .sum::<f64>()
+            // Une somme vide de f64 vaut -0.0 en Rust : affiche « -0 » au modele.
+            + 0.0
     }
 
     /// Etat d'un fait : `Some(true)` vrai, `Some(false)` faux, `None` inconnu.

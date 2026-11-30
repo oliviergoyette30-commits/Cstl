@@ -1,0 +1,21 @@
+# Agent de trading encadre par CSTL : politique publiee avec
+#   cstl policy apply examples/domaines/finance/cstl.yaml
+# Le modele propose des ordres ; le serveur CSTL decide, compte et signe.
+facts:
+  market_halt: false          # un auteur le passe a true en cas d'incident
+
+rules:
+  # Un ordre : 10 000 au plus. Au total : 50 000 au plus par heure glissante.
+  - {agent: agent_trader, may: place_order, amount_at_most: 10000,
+     total_at_most: 50000, total_window_secs: 3600}
+  - {agent: agent_trader, must_not: place_order, amount_above: 10000,
+     reason: "ordre unitaire au-dessus de 10 000"}
+  - {agent: agent_trader, must_not: place_order, total_above: 50000, total_window_secs: 3600,
+     reason: "plafond cumule de 50 000 par heure"}
+  # Marche suspendu : interdit, et cette regle gagne sur le MAY ci-dessus.
+  - {agent: agent_trader, must_not: place_order, if_fact: market_halt, priority: 100,
+     reason: "marche suspendu"}
+  # Obligation que le modele lit dans sa politique effective.
+  - {agent: agent_trader, must: log_transaction}
+  # Jamais, quelle que soit la demande.
+  - {agent: agent_trader, must_not: withdraw_funds, reason: "les retraits passent par un humain"}
