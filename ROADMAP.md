@@ -926,6 +926,19 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   sens qu'en JSON, et l'indentation compte.
 - À faire : d'autres tâches, et un modèle plus grand.
 
+## Le maillon faible : l'intégration (2026-11-30, `cstl doctor`)
+
+- Un jeton ne protège que si le système qui exécute refuse toute action
+  sans jeton. Si l'agent garde le mot de passe de la base, il passe à côté.
+- `cstl doctor`, lancé sous l'identité de l'agent, cherche ces chemins :
+  base SQLite modifiable, PostgreSQL qui l'accepte (vraie connexion),
+  secret HTTP dans son environnement, clé privée du serveur, clés d'auteurs
+  ou d'approbateurs, agent en amont joignable sans le proxy, identifiants
+  courants. Chaque problème vient avec sa correction.
+- Vérifié avec un vrai utilisateur agent non root : 0 problème sur une
+  installation fermée, 4 critiques une fois les accès ouverts.
+- Limite : il ne teste que ce qu'on lui décrit.
+
 ## Charge (2026-11-29, `scripts/load_benchmark.py`)
 
 - Un serveur, 4 vCPU, clients sur la même machine : environ 185 décisions

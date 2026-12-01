@@ -715,6 +715,32 @@ never supplies SQL, a command or a URL:
 - `GET /v1/operations` lists the operations.
 - **Limit:** the gate only protects what it alone can do. Removing the
   same access from the agent is part of the setup.
+- **Check the setup with `cstl doctor`** (2026-11-30). Run it **as the
+  agent** (`sudo -u agent_support cstl doctor --gate-config gate.json
+  --data /srv/cstl-data --upstream http://127.0.0.1:9000/a2a`). It looks for
+  every way around the gate from that identity:
+  - root (it can read everything);
+  - a SQLite file, or its folder, the agent can write;
+  - a PostgreSQL server that accepts the agent: a real `psql` connection
+    attempt, plus `PGPASSWORD`, `password_env` and a password in the DSN;
+  - an HTTP `env:NAME` secret present in the agent's environment, or a
+    secret written in the gate config;
+  - the CSTL server's private key readable (forged tokens), its database
+    writable, the operator stop file removable;
+  - a policy author's or an approver's key in `~/.cstl`;
+  - an upstream (A2A agent, HTTP server) that answers the agent directly
+    instead of only the proxy;
+  - secrets in the environment and common credential files (`.pgpass`,
+    `.aws/credentials`, SSH keys...), by name only, never the value.
+
+  Each finding is `CRITIQUE`, `ATTENTION`, `A VERIFIER` (shell programs,
+  paths it cannot see) or `OK`, with the fix. Exit code 2 on a critical
+  finding (`--strict`: 1 on a warning), `--json` for CI.
+  Limit: a clean report proves nothing about accesses it was not told
+  about. Tests: `sdk/python/test_doctor.py` (a real throwaway PostgreSQL in
+  `trust` mode is found). Checked by hand with a separate non-root agent
+  user: 0 finding on a locked setup, 4 critical ones once the database, the
+  server key, an author key and an HTTP secret are opened to it.
 
 Live test: `sdk/python/test_gate_live.py`. It uses a real SQLite database
 and a real throwaway PostgreSQL (skipped if not installed). It checks:

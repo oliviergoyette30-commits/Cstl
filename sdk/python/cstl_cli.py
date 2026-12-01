@@ -12,6 +12,8 @@ cstl_cli.py -- la commande unique `cstl` (2026-11-27) : CSTL cle en main.
   cstl stop [all|agent:X|action:Y] [--off]    arret d'urgence (auteur)
   cstl revoke <agent>            revoque la cle d'un agent (auteur)
   cstl tree encode|decode|validate|guide   arbre indente <-> JSON, sans serveur
+  cstl doctor [--gate-config gate.json] [--data DIR] [--upstream URL]
+                                 l'agent peut-il contourner la garde ? (a lancer sous son identite)
 
 Les commandes existantes restent disponibles sous `cstl <nom>` : demo,
 approve, gate, mcp-proxy, mcp-server, mcp-remote, a2a-proxy, witness, deliberate.
@@ -519,6 +521,14 @@ def cmd_tree_guide(args):
     print(cstl_compact.tree_guide(json.loads(Path(args.sample).read_text()) if args.sample else None))
 
 
+def cmd_doctor(args):
+    import cstl_doctor
+    if not args.data:
+        d = Path(load_config()["data"])
+        args.data = str(d) if d.is_dir() else None
+    return cstl_doctor.execute(args)
+
+
 # ------------------------------------------------------------------ entree
 def parser():
     ap = argparse.ArgumentParser(prog="cstl", description="CSTL : controle des agents IA, cle en main.",
@@ -583,6 +593,10 @@ def parser():
     p = tr.add_parser("guide", help="le format avec une demo (pour un modele)")
     p.add_argument("--sample", help="fichier JSON exemple : en-tetes exacts de ce document")
     p.set_defaults(fn=cmd_tree_guide)
+    p = sub.add_parser("doctor", help="l'agent peut-il contourner la garde ? (lancer sous son identite)")
+    import cstl_doctor
+    cstl_doctor.add_arguments(p)
+    p.set_defaults(fn=cmd_doctor)
     p = sub.add_parser("revoke", parents=[common], help="revoque la cle d'un agent (auteur)")
     p.add_argument("agent")
     p.add_argument("--reason")
