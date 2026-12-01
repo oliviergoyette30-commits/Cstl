@@ -15,6 +15,11 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
 
 
+# Champs d'INTENT hors du message signe : les signatures elles-memes.
+# pq_signature / pq_rotation_signature (2026-12-01) : les memes en ML-DSA-65.
+EXCLUDED_INTENT_FIELDS = ("signature", "rotation_signature", "pq_signature", "pq_rotation_signature")
+
+
 def nfc_normalize(s: str) -> str:
     """Normalisation NFC Unicode — reproduit Rust s.nfc().collect()"""
     return unicodedata.normalize('NFC', s)
@@ -29,6 +34,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
     - META.PARENT_HASH (remplacée par le serveur)
     - INTENT.signature (un message ne peut pas se signer lui-même)
     - INTENT.rotation_signature (doit porter sur le même message que signature)
+    - INTENT.pq_signature, INTENT.pq_rotation_signature (les mêmes, en ML-DSA-65)
     - INTENT.public_key n'est PAS exclu (lie la signature à la clé revendiquée)
 
     Ordre:
@@ -65,7 +71,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
         for k in sorted(intent.keys()):
             # Exclusions délibérées: un message ne peut pas se signer lui-même,
             # et les deux signatures doivent porter sur EXACTEMENT le même message
-            if k not in ("signature", "rotation_signature"):
+            if k not in EXCLUDED_INTENT_FIELDS:
                 v = intent[k]
                 canon += f"|{nfc_normalize(k)}={nfc_normalize(v)}"
         canon += "\n"
@@ -154,6 +160,87 @@ def verify_signature(payload: Dict[str, Any], public_key_hex: str, signature_hex
         return True
     except Exception:
         return False
+
+
+# ── Signature post-quantique ML-DSA-65 (FIPS 204), 2026-12-01 ──────────────
+# Port de src/signing.rs::check_pq_signature. La cle privee est la graine de
+# 32 octets de FIPS 204 (KeyGen_internal) : la meme graine donne la meme cle
+# en Python (OpenSSL) et en Rust (RustCrypto ml-dsa).
+
+PQ_CONTEXT = b"CSTL-v5 ML-DSA-65"
+
+
+def pq_available() -> bool:
+    """True si la bibliotheque `cryptography` installee sait faire ML-DSA
+    (il lui faut un OpenSSL 3.5 ou plus ; teste avec cryptography 50)."""
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mldsa
+        mldsa.MLDSA65PrivateKey.from_seed_bytes(b"\x00" * 32)
+        return True
+    except Exception:
+        return False
+
+
+def _mldsa():
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mldsa
+        return mldsa
+    except ImportError as e:
+        raise RuntimeError("ML-DSA indisponible : il faut une version de `cryptography` "
+                           "avec ML-DSA (OpenSSL 3.5 ou plus ; testee : 50)") from e
+
+
+def pq_generate_seed() -> bytes:
+    """Nouvelle graine ML-DSA-65 (32 octets aleatoires)."""
+    import os
+    return os.urandom(32)
+
+
+def pq_public_key_hex(seed: bytes) -> str:
+    """Cle publique ML-DSA-65 (1952 octets, 3904 caracteres hex) d'une graine."""
+    return _mldsa().MLDSA65PrivateKey.from_seed_bytes(seed).public_key().public_bytes_raw().hex()
+
+
+def pq_sign(seed: bytes, message: bytes) -> str:
+    """Signature ML-DSA-65 (3309 octets, hex), contexte PQ_CONTEXT."""
+    return _mldsa().MLDSA65PrivateKey.from_seed_bytes(seed).sign(message, PQ_CONTEXT).hex()
+
+
+def pq_verify(message: bytes, public_key_hex: str, signature_hex: str) -> bool:
+    try:
+        key = _mldsa().MLDSA65PublicKey.from_public_bytes(bytes.fromhex(public_key_hex))
+        key.verify(bytes.fromhex(signature_hex), message, PQ_CONTEXT)
+        return True
+    except Exception:
+        return False
+
+
+def verify_pq_signature(payload: Dict[str, Any]) -> bool:
+    """Verifie INTENT.pq_signature contre META.pq_public_key."""
+    pk = payload.get("meta", {}).get("pq_public_key")
+    sig = payload.get("intent", {}).get("pq_signature")
+    return bool(pk and sig) and pq_verify(signing_bytes(payload), pk, sig)
+
+
+def load_or_create_pq_seed(path, create: bool = True) -> Optional[bytes]:
+    """Graine ML-DSA d'un agent (fichier de 32 octets, mode 0600). None si le
+    fichier n'existe pas et que `create` est faux."""
+    import os
+    from pathlib import Path
+    path = Path(path).expanduser()
+    if path.exists():
+        seed = path.read_bytes()
+        if len(seed) != 32:
+            raise ValueError(f"{path} : graine ML-DSA de {len(seed)} octets, 32 attendus")
+        return seed
+    if not create:
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seed = pq_generate_seed()
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(seed)
+    return seed
 
 
 def load_or_create_keypair(filepath: str = "~/.cstl/agent_keypair.hex") -> Tuple[str, str]:

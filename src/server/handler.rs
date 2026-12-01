@@ -226,6 +226,99 @@ async fn load_request_context(
 /// ou une declaration SCHEMA avec un type inconnu. Avec CSTL_POLICY_AUTHORS,
 /// seuls les schemas poses (et signes) par un auteur de politique comptent ;
 /// le plus recent d'un type remplace les precedents.
+/// Signature post-quantique d'un message ordinaire (2026-12-01, voir
+/// signing.rs::check_pq_signature). La cle Ed25519 ENREGISTREE de
+/// l'expediteur est-elle liee a une cle ML-DSA ? Alors le message doit porter
+/// une signature ML-DSA valide de CETTE cle. Une signature ML-DSA presente
+/// mais invalide est toujours refusee. `CSTL_REQUIRE_PQ=1` exige le lien.
+async fn pq_message_rejection(
+    ctx: &ServerContext,
+    payload: &parser::CstlPayload,
+    pq_check: &SignatureCheck,
+    registered_pubkey: Option<&str>,
+) -> Option<&'static str> {
+    if let SignatureCheck::Invalid(_) = pq_check {
+        return Some("pq_signature_invalid");
+    }
+    let bound = match registered_pubkey {
+        Some(k) => match ctx.adn_store.lock().await.pq_key_for(k) {
+            Ok(b) => b,
+            Err(_) => return Some("pq_store_unreadable"),
+        },
+        None => None,
+    };
+    match (bound, pq_check) {
+        (Some(_), SignatureCheck::NotPresent) => Some("pq_signature_required"),
+        (Some(b), _) if payload.meta.get("pq_public_key").map(|k| k.to_ascii_lowercase()).as_deref() != Some(b.as_str()) => Some("pq_public_key_mismatch"),
+        (None, _) if registered_pubkey.is_some() && signing::require_pq_from_env() => Some("pq_key_not_registered"),
+        _ => None,
+    }
+}
+
+/// Signature post-quantique d'un `agent_register` deja accepte cote Ed25519
+/// (2026-12-01). Refuse :
+/// - une signature ML-DSA invalide, ou absente avec `CSTL_REQUIRE_PQ=1` ;
+/// - un retour en arriere : la cle Ed25519 presentee, ou l'ANCIENNE cle d'une
+///   rotation, est liee a une cle ML-DSA, et le message n'en porte pas (ou
+///   une autre) ;
+/// - une rotation depuis une cle liee sans `pq_rotation_signature` de
+///   l'ancienne cle ML-DSA : sinon, qui sait forger l'ancienne signature
+///   Ed25519 (un ordinateur quantique) prendrait le nom.
+/// Si tout va bien et que le message porte une cle ML-DSA, le lien est
+/// ecrit AVANT l'accuse de reception : un agent n'est jamais annonce
+/// protege sans que le serveur le sache.
+async fn pq_register_rejection(
+    ctx: &ServerContext,
+    payload: &parser::CstlPayload,
+    name: &str,
+    public_key: Option<&str>,
+    rotated_from: Option<&str>,
+) -> Option<(&'static str, String)> {
+    let pq_check = signing::check_pq_signature(payload);
+    let offered = payload.meta.get("pq_public_key").map(|k| k.to_ascii_lowercase());
+    match &pq_check {
+        SignatureCheck::Invalid(d) => return Some(("pq_signature_invalid", d.clone())),
+        SignatureCheck::NotPresent if signing::require_pq_from_env() => {
+            return Some(("pq_signature_required", "this server requires an ML-DSA-65 key (META.pq_public_key, INTENT_PAYLOAD.pq_signature)".to_string()))
+        }
+        _ => {}
+    }
+    let store = ctx.adn_store.lock().await;
+    let unreadable = || Some(("pq_store_unreadable", "pq_keys".to_string()));
+    let Some(key) = public_key else { return None };
+    match store.pq_key_for(key) {
+        Err(_) => return unreadable(),
+        Ok(Some(b)) if offered.as_deref() != Some(b.as_str()) => {
+            return Some(("pq_downgrade_refused", "this public_key is bound to an ML-DSA-65 key -- the same pq_public_key and a pq_signature are required".to_string()))
+        }
+        _ => {}
+    }
+    if let Some(old) = rotated_from {
+        match store.pq_key_for(old) {
+            Err(_) => return unreadable(),
+            Ok(Some(old_pq)) => {
+                if offered.is_none() {
+                    return Some(("pq_downgrade_refused", "the previous key was bound to an ML-DSA-65 key -- the new registration must carry one too".to_string()));
+                }
+                match signing::check_pq_rotation_signature(payload, &old_pq) {
+                    SignatureCheck::Valid => {}
+                    SignatureCheck::NotPresent => return Some(("pq_rotation_proof_required", "pq_rotation_signature (signed with the OLD ML-DSA-65 key) is required".to_string())),
+                    SignatureCheck::Invalid(d) => return Some(("pq_rotation_proof_invalid", d)),
+                }
+            }
+            Ok(None) => {}
+        }
+    }
+    if let Some(pq) = offered {
+        match store.bind_pq_key(key, &pq, name) {
+            Ok(true) => {}
+            Ok(false) => return Some(("pq_downgrade_refused", "public_key already bound to another ML-DSA-65 key".to_string())),
+            Err(_) => return unreadable(),
+        }
+    }
+    None
+}
+
 async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::HashMap<String, String>]) -> Option<String> {
     for r in relations.iter().filter(|r| r.get("type").map(String::as_str) == Some("SCHEMA")) {
         if let Err(e) = super::schema::columns(r) {
@@ -671,9 +764,22 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             _ => None,
                         }
                     };
+                    // STEP 2a-pq (2026-12-01) : signature ML-DSA-65, en plus d'Ed25519.
+                    // agent_register la verifie dans son propre bloc ;
+                    // arbiter_register et token_status n'ont pas de cle d'agent.
+                    let pq_check = signing::check_pq_signature(&payload);
+                    let sig_rejection = match sig_rejection {
+                        Some(r) => Some(r),
+                        None if is_agent_register || is_arbiter_register || is_token_status => None,
+                        None => pq_message_rejection(&ctx, &payload, &pq_check, registered_pubkey_for_sender.as_deref()).await,
+                    };
                     if let Some(reason) = sig_rejection {
                         error!("[Handler] Signature rejected for '{}': {}", sig_sender, reason);
-                        let detail = if let SignatureCheck::Invalid(d) = &sig_check { d.clone() } else { reason.to_string() };
+                        let detail = match (&sig_check, &pq_check) {
+                            (_, SignatureCheck::Invalid(d)) if reason.starts_with("pq_") => d.clone(),
+                            (SignatureCheck::Invalid(d), _) if !reason.starts_with("pq_") => d.clone(),
+                            _ => reason.to_string(),
+                        };
                         let response = format!(
                             "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=signature_rejected, reason={}, detail={}]\n---END---\n",
                             reason, detail
@@ -2039,6 +2145,17 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         }
                                     };
 
+                                    // Signature post-quantique (2026-12-01). Une rotation
+                                    // federee ou sur cle revoquee (key_enroll) n'a pas de
+                                    // preuve ML-DSA a fournir : le pair ou l'auteur de
+                                    // politique fait autorite sur la nouvelle cle.
+                                    let rotation_rejection = match rotation_rejection {
+                                        Some(r) => Some(r),
+                                        None => {
+                                            let rotated_from = if is_rotation && !federated_ok && !existing_revoked { existing_pubkey.as_deref() } else { None };
+                                            pq_register_rejection(&ctx, &payload, &name, public_key.as_deref(), rotated_from).await
+                                        }
+                                    };
                                     if let Some((reason, detail)) = rotation_rejection {
                                         error!("[Handler] agent_register rejected for '{}': {} ({})", name, reason, detail);
                                         format!(

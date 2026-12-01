@@ -450,6 +450,12 @@ impl AdnStore {
                 reason TEXT,
                 at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS pq_keys (
+                public_key TEXT PRIMARY KEY,
+                pq_public_key TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS key_enrollments (
                 agent TEXT PRIMARY KEY,
                 public_key TEXT NOT NULL,
@@ -1885,6 +1891,31 @@ impl AdnStore {
             params![public_key.to_ascii_lowercase(), agent, revoked_by, reason, at],
         )?;
         Ok(n > 0)
+    }
+
+    /// Cle ML-DSA-65 liee a une cle Ed25519 (2026-12-01, signing.rs). Une
+    /// fois liee, chaque message signe par cette cle Ed25519 doit aussi
+    /// porter une signature ML-DSA valide de CETTE cle : pas de retour a
+    /// Ed25519 seul. Base illisible : l'appelant refuse.
+    pub fn pq_key_for(&self, public_key: &str) -> Result<Option<String>, rusqlite::Error> {
+        self.conn
+            .query_row("SELECT pq_public_key FROM pq_keys WHERE public_key = ?1", [public_key.to_ascii_lowercase()], |r| r.get(0))
+            .optional()
+    }
+
+    /// Lie `pq_public_key` a `public_key`. Un lien existant n'est jamais
+    /// remplace : `Ok(false)` si la cle Ed25519 est deja liee a une AUTRE cle
+    /// ML-DSA, `Ok(true)` sinon (lien cree ou deja identique).
+    pub fn bind_pq_key(&self, public_key: &str, pq_public_key: &str, agent: &str) -> Result<bool, rusqlite::Error> {
+        let (ed, pq) = (public_key.to_ascii_lowercase(), pq_public_key.to_ascii_lowercase());
+        if let Some(existing) = self.pq_key_for(&ed)? {
+            return Ok(existing == pq);
+        }
+        self.conn.execute(
+            "INSERT INTO pq_keys (public_key, pq_public_key, agent, at) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![ed, pq, agent, chrono::Utc::now().timestamp()],
+        )?;
+        Ok(true)
     }
 
     pub fn is_key_revoked(&self, public_key: &str) -> Result<bool, rusqlite::Error> {

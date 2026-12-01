@@ -154,7 +154,10 @@ pub fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
         // message ne peut pas se signer lui-meme, et les deux signatures
         // doivent porter sur EXACTEMENT le meme message pour etre
         // comparables/verifiables independamment.
-        if k == "signature" || k == "rotation_signature" {
+        // pq_signature / pq_rotation_signature (2026-12-01) : les memes, en
+        // ML-DSA-65 (signing.rs::check_pq_signature). META.pq_public_key, lui,
+        // reste DANS le message : la signature Ed25519 couvre la cle ML-DSA.
+        if matches!(k.as_str(), "signature" | "rotation_signature" | "pq_signature" | "pq_rotation_signature") {
             continue;
         }
         canon.push('|');

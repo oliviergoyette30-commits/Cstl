@@ -105,6 +105,15 @@ version = "0.1"
 version = "3"
 features = ["rand_core"]
 
+[dependencies.ml-dsa]
+# Signature post-quantique ML-DSA-65 (FIPS 204), en plus d'Ed25519 (2026-12-01,
+# src/signing.rs::check_pq_signature). Implementation RustCrypto pure Rust ;
+# le serveur ne fait que VERIFIER (les agents signent). Pas les features par
+# defaut : ni getrandom ni pkcs8 ne servent a la verification.
+version = "0.1.2"
+default-features = false
+features = ["alloc"]
+
 [dependencies.base64]
 # Encodage du bloc COMPRESSED_PAYLOAD (wire format compresse, 2026-10-01) --
 # le payload binaire du Master Compresseur doit rester a l'interieur de la

@@ -974,6 +974,30 @@ reset: the server logs a warning and starts over, signed from `seq=0`.
 Set `CSTL_SERVER_PUBLIC_KEY=<hex>` to pin the key, so that a swapped key
 file is caught too. Tests: `tests/audit_integrity_test.rs`.
 
+**Post-quantum signature (2026-12-01).** Ed25519 falls to a large quantum
+computer. An agent can add an ML-DSA-65 signature (FIPS 204) to every
+message: `CstlAgent(name, pq=True)` or `CSTL_PQ=1`. Spec:
+`docs/CSTL_SIGNATURE_PQ.md`.
+- `META.pq_public_key` sits inside the signed bytes, so Ed25519 covers it.
+  `pq_signature` signs the same bytes, with the FIPS 204 context
+  `CSTL-v5 ML-DSA-65`. A forger must break both schemes.
+- Registering with it **binds** the ML-DSA key to the Ed25519 key. From then
+  on, every message needs that ML-DSA signature. A thief holding only the
+  Ed25519 key is refused (`pq_signature_required`, `pq_public_key_mismatch`).
+  So is a re-registration without ML-DSA (`pq_downgrade_refused`), and a
+  rotation without a proof from the old ML-DSA key
+  (`pq_rotation_proof_required`).
+- `CSTL_REQUIRE_PQ=1` refuses agents without ML-DSA.
+- The seed is `~/.cstl/agent_<name>.mldsa65`. Losing it locks the agent out
+  until a policy author revokes and re-enrolls it.
+- Python (OpenSSL, `cryptography` 50) and Rust (RustCrypto `ml-dsa`) derive
+  the same key from the same seed. Each verifies the other's signatures
+  (`conformance/pq_vectors.json`).
+- **Limit:** the server's own key (tokens, receipts, audit chain) is still
+  Ed25519 only. TypeScript does not sign in ML-DSA yet.
+
+Live test: `sdk/python/test_pq_live.py`.
+
 **Revoking a stolen agent key.** A key that leaked must stop working at
 once, and the thief must not be able to keep the name. Spec section 5.5.
 

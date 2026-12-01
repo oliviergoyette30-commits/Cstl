@@ -49,7 +49,7 @@ export function signingBytes(m: Message): Buffer {
     .sort(byCodePoint);
   const text =
     `VERSION|${nfc(m.version)}\nMODE|${nfc(m.mode)}\nMETA${kv(m.meta, ["PARENT_HASH"])}` +
-    `\nINTENT${kv(m.intent, ["signature", "rotation_signature"])}\nRELATIONS` + rels.map((r) => `|${r}`).join("");
+    `\nINTENT${kv(m.intent, ["signature", "rotation_signature", "pq_signature", "pq_rotation_signature"])}\nRELATIONS` + rels.map((r) => `|${r}`).join("");
   return Buffer.from(text, "utf8");
 }
 

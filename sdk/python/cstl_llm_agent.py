@@ -97,7 +97,7 @@ def cstl_signing_bytes(version: str, mode: str, meta: dict, intent: dict, relati
 
     # INTENT (sorted, exclude signature/rotation_signature)
     intent_filtered = {k: v for k, v in intent.items()
-                      if k not in ("signature", "rotation_signature")}
+                      if k not in ("signature", "rotation_signature", "pq_signature", "pq_rotation_signature")}
     intent_parts = [f"{nfc(k)}={nfc(v)}" for k, v in sorted(intent_filtered.items())]
     canon.append("INTENT" + ("|" + "|".join(intent_parts) if intent_parts else ""))
 
@@ -474,12 +474,20 @@ class PolicyNotConfirmed(Exception):
 
 class CstlAgent:
     def __init__(self, name: str, provider_name: str = "hermes",
-                 host: str = "127.0.0.1", port: int = 5050, strict_history: bool = False):
+                 host: str = "127.0.0.1", port: int = 5050, strict_history: bool = False,
+                 pq: Optional[bool] = None):
         """strict_history=True (2026-11-20) : chaque envoi demande au serveur de
         REJETER une contradiction deontique avec l'historique
         (INTENT_PAYLOAD.strict_deontic_history=true) au lieu de seulement la
         signaler. A utiliser quand l'agent agit sur ce qu'il envoie : un
-        signalement qu'il ne lirait pas ne protegerait rien."""
+        signalement qu'il ne lirait pas ne protegerait rien.
+
+        pq (2026-12-01) : signe AUSSI chaque message en ML-DSA-65
+        (post-quantique), avec la graine ~/.cstl/agent_<nom>.mldsa65.
+        True la cree au besoin ; None (defaut) l'utilise si elle existe deja
+        ou si CSTL_PQ=1 ; False ne signe qu'en Ed25519. Une fois la cle
+        ML-DSA enregistree, le serveur refuse tout message de cet agent sans
+        elle : ne perdez pas ce fichier."""
         self.name = name
         self.strict_history = strict_history
         self.keyfile = Path.home() / ".cstl" / f"agent_{name}.key"
@@ -489,6 +497,13 @@ class CstlAgent:
             self.priv_bytes, self.pub_key = load_or_create_keypair(self.keyfile)
         else:
             self.priv_bytes, self.pub_key = None, "a" * 64
+        self.pq_seed, self.pq_public_key = None, None
+        if pq is None:
+            pq = os.environ.get("CSTL_PQ", "").lower() in ("1", "true") or self.pq_keyfile.exists()
+        if pq:
+            import cstl_signing
+            self.pq_seed = cstl_signing.load_or_create_pq_seed(self.pq_keyfile)
+            self.pq_public_key = cstl_signing.pq_public_key_hex(self.pq_seed)
 
         # Initialize LLM provider with from_env() pattern
         provider_name = provider_name.lower()
@@ -518,6 +533,11 @@ class CstlAgent:
         self.client = CstlClient(host=host, port=port)
         self.registered = False
 
+    @property
+    def pq_keyfile(self) -> Path:
+        """Graine ML-DSA-65 de l'agent, a cote de sa cle Ed25519."""
+        return self.keyfile.with_suffix(".mldsa65")
+
     # -- envoi signe ---------------------------------------------------------
     def _send_signed(self, purpose: str, receiver: str, relations: list[dict],
                      extra_intent: Optional[dict] = None) -> CstlResponse:
@@ -525,16 +545,25 @@ class CstlAgent:
         le serveur parsera -- les guillemets ajoutes par le client pour les
         virgules sont retires cote serveur, donc les valeurs signees sont les
         valeurs brutes)."""
-        meta = {"encoder": ENCODER, "produced_by": ENCODER, "public_key": self.pub_key}
+        extra_meta = {"public_key": self.pub_key}
+        if self.pq_public_key:
+            # Dans META, donc couverte par la signature Ed25519 (2026-12-01).
+            extra_meta["pq_public_key"] = self.pq_public_key
+        meta = {"encoder": ENCODER, "produced_by": ENCODER, **extra_meta}
         intent = {"purpose": purpose, "sender": self.name, "receiver": receiver, **(extra_intent or {})}
         check_wire_values(intent, relations)
         signature = sign_intent(self.priv_bytes, self.pub_key, version="v5.0.0", mode="A",
                                 meta=meta, intent=intent, relations=relations)
+        signatures = {"signature": signature}
+        if self.pq_seed:
+            import cstl_signing
+            canonical = cstl_signing_bytes("v5.0.0", "A", meta, intent, relations)
+            signatures["pq_signature"] = cstl_signing.pq_sign(self.pq_seed, canonical)
         payload = self.client.build_payload(
             encoder=ENCODER, produced_by=ENCODER, purpose=purpose,
             sender=self.name, receiver=receiver, relations=relations,
-            extra_meta={"public_key": self.pub_key},
-            extra_intent={**(extra_intent or {}), "signature": signature},
+            extra_meta=extra_meta,
+            extra_intent={**(extra_intent or {}), **signatures},
         )
         return self.client.send_raw(payload)
 
