@@ -1,0 +1,19 @@
+# Caddy : termine le HTTPS et place la console derriere lui.
+#
+# La console (cstl console) n'ecoute QUE pour ce proxy. Caddy est la seule
+# chose exposee a internet ; il obtient un certificat automatiquement et
+# transmet a la console. On ne met jamais la console a nu sur internet.
+#
+# {$CONSOLE_DOMAIN} est pris dans l'environnement (voir compose.console.yaml).
+# L'adresse a ouvrir sur le telephone (gardez-la pour vous, le jeton en fait
+# partie) est : https://<CONSOLE_DOMAIN>/c/<CSTL_CONSOLE_TOKEN>/
+# Ajoutez-la a l'ecran d'accueil : elle s'installe comme une app (PWA).
+
+{$CONSOLE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy console:8770
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

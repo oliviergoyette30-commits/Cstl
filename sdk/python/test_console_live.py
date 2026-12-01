@@ -77,8 +77,8 @@ def console(m):
     import cstl_console
     started = []
 
-    def start(name):
-        c = cstl_console.Console(name, port=PORT, rest_url=f"http://127.0.0.1:{REST}")
+    def start(name, **kw):
+        c = cstl_console.Console(name, port=PORT, rest_url=f"http://127.0.0.1:{REST}", **kw)
         httpd, url = cstl_console.serve(c, "127.0.0.1:0")
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         started.append(httpd)
@@ -192,6 +192,49 @@ def test_console_refuses_other_callers(m, console):
     import cstl_console
     with pytest.raises(SystemExit):
         cstl_console.serve(c, "0.0.0.0:0")
+
+
+def test_console_is_an_installable_pwa(m, console):
+    import json as _json
+    human = agent(m, "human")
+    c, port = console(human.name, token="z" * 40)  # jeton fixe : l'icone installee reste valable
+    base = f"/c/{'z' * 40}/"
+
+    status, page, resp = call(port, "GET", base)
+    assert status == 200
+    assert 'rel=manifest' in page and 'theme-color' in page and 'apple-touch-icon' in page
+
+    status, man, resp = call(port, "GET", base + "manifest.webmanifest")
+    assert status == 200 and "manifest" in resp.getheader("Content-Type")
+    assert man["start_url"] == base and man["scope"] == base and man["icons"]
+
+    status, sw, resp = call(port, "GET", base + "sw.js")
+    assert status == 200 and "javascript" in resp.getheader("Content-Type") and "fetch" in sw
+    status, icon, resp = call(port, "GET", base + "icon.svg")
+    assert status == 200 and "image/svg+xml" in resp.getheader("Content-Type") and icon.startswith("<svg")
+
+    csp = resp.getheader("Content-Security-Policy")
+    assert "manifest-src 'self'" in csp and "worker-src 'self'" in csp
+    # Les assets PWA exigent aussi le jeton.
+    assert call(port, "GET", "/c/" + "x" * 40 + "/manifest.webmanifest")[0] == 401
+
+
+def test_console_accepts_its_https_proxy_origin(m, console):
+    pub = "https://console.example.com"
+    human = agent(m, "human")
+    c, port = console(human.name, token="y" * 40, public_origins=[pub])
+    base = f"/c/{'y' * 40}/"
+    host = "console.example.com"
+
+    # Le proxy TLS se connecte en local et presente le Host/Origin publics.
+    assert call(port, "GET", base + "api/state", headers={"Host": host})[0] == 200
+    status, out, _ = call(port, "POST", base + "api/stop", {"scope": "all", "on": True},
+                          {"Host": host, "Origin": pub})
+    assert status == 403 and out.get("reason") == "not_authorized"  # refuse par le SERVEUR, pas par la console
+    # Un Host ou une Origin inconnus restent refuses.
+    assert call(port, "GET", base + "api/state", headers={"Host": "evil.example"})[0] == 403
+    assert call(port, "POST", base + "api/stop", {"scope": "all", "on": True},
+                {"Host": host, "Origin": "https://evil.example"})[0] == 403
 
 
 def test_mcp_security_summary_is_opt_in_and_read_only(m, server, monkeypatch):

@@ -1083,6 +1083,22 @@ cstl console --agent human_alice --rest http://127.0.0.1:8000   # open the print
   (local and remote) adds `cstl_security_summary`. It is a bounded summary of
   the dashboard, read from `CSTL_REST_URL`, labelled as data and not
   instructions. It is off by default.
+- **Installable on a phone (PWA).** The console serves a web manifest, an
+  icon and a no-cache service worker, so it adds to the home screen and opens
+  full screen. The service worker caches nothing: the token and the approvals
+  never sit in a cache. A fixed token (`--token`, `CSTL_CONSOLE_TOKEN`, 32+
+  chars) keeps the installed icon valid across restarts; without it the token
+  is random each run.
+- **Hosted, reachable from the phone.** The console still binds loopback and
+  goes behind an HTTPS proxy; it never faces the internet directly. Declare
+  the proxy's origin with `--public-origin https://console.example.com` (then
+  it accepts that `Host`/`Origin`, and only then will it bind beyond
+  loopback, for the proxy to reach it). Ready-made setup in
+  `deploy/console/`: a `Caddyfile` (automatic HTTPS) and
+  `compose.console.yaml` (console + Caddy; the server exposes its dashboard
+  on the internal Docker network only, via `CSTL_REST_HOST`, never to the
+  host). The App Store itself is a later, separate step (an Apple developer
+  account, a Mac, a native build, review); the PWA needs none of that.
 
 Live test: `sdk/python/test_console_live.py`.
 

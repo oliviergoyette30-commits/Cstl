@@ -69,6 +69,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let tcp_port = port_from_env("CSTL_PORT", 5050);
     let rest_port = port_from_env("CSTL_REST_PORT", 8000);
+    // Hote d'ecoute de l'API REST (tableau de bord). 127.0.0.1 par defaut : la
+    // console de securite tourne sur la meme machine. Dans un reseau Docker
+    // interne (console dans un autre conteneur), mettre CSTL_REST_HOST=0.0.0.0 ;
+    // ne publiez jamais ce port vers l'exterieur sans un proxy.
+    let rest_host = std::env::var("CSTL_REST_HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
     let server = match CstlNativeServer::try_with_data_path(tcp_port, "cstl_adn.db") {
         Ok(server) => server,
         Err(msg) => {
@@ -136,7 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             deontic_for_rest,
             wai_registry_for_rest,
             sigma_calibrator_for_rest,
-            "127.0.0.1",
+            &rest_host,
             rest_port,
         ).await {
             eprintln!("❌ REST API server error: {}", e);

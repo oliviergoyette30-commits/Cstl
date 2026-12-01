@@ -1,0 +1,57 @@
+# Console de securite CSTL, hebergee, accessible depuis le telephone en HTTPS.
+#
+#   cd deploy/console
+#   export CONSOLE_DOMAIN=console.example.com        # votre domaine, pointe ici
+#   export CONSOLE_AGENT=human_alice                 # VOTRE nom d'approbateur
+#   export CSTL_CONSOLE_TOKEN=$(openssl rand -hex 32)  # gardez-le : il est dans l'URL
+#   docker compose -f ../../compose.yaml -f compose.console.yaml up -d
+#
+# La cle de l'approbateur est creee dans le volume console-keys au premier
+# lancement ; ENREGISTREZ-la hors ligne : c'est elle qui signe vos accords.
+#
+# Caddy obtient le certificat HTTPS tout seul (ports 80 et 443 doivent etre
+# ouverts et le domaine pointer vers cette machine). L'adresse a ouvrir est
+# https://$CONSOLE_DOMAIN/c/$CSTL_CONSOLE_TOKEN/
+#
+# IMPORTANT : la console peut lever un arret d'urgence. Ne partagez jamais son
+# adresse. Une personne qui l'a agit en votre nom.
+services:
+  # Le serveur doit exposer son tableau de bord au reseau interne du compose
+  # (jamais a l'hote). On surcharge donc CSTL_REST_HOST pour ce deploiement.
+  cstl:
+    environment:
+      CSTL_REST_HOST: "0.0.0.0"
+
+  console:
+    image: cstl:local
+    restart: unless-stopped
+    depends_on: [cstl]
+    entrypoint: ["cstl", "console", "--agent", "${CONSOLE_AGENT:?CONSOLE_AGENT requis}",
+                 "--listen", "0.0.0.0:8770", "--host", "cstl", "--port", "5050",
+                 "--rest", "http://cstl:8000",
+                 "--public-origin", "https://${CONSOLE_DOMAIN:?CONSOLE_DOMAIN requis}"]
+    environment:
+      CSTL_CONSOLE_TOKEN: ${CSTL_CONSOLE_TOKEN:?CSTL_CONSOLE_TOKEN requis}
+    # Jamais publie vers l'hote : seul Caddy, sur le reseau interne, l'atteint.
+    expose: ["8770"]
+    volumes:
+      - console-keys:/root/.cstl
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [console]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CONSOLE_DOMAIN: ${CONSOLE_DOMAIN:?CONSOLE_DOMAIN requis}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  console-keys:
+  caddy-data:
+  caddy-config:

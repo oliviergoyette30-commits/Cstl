@@ -57,11 +57,16 @@ MAX_BODY = 16_384
 
 
 class Console:
-    def __init__(self, agent_name, host="127.0.0.1", port=5050, rest_url="http://127.0.0.1:8000", token=None):
+    def __init__(self, agent_name, host="127.0.0.1", port=5050, rest_url="http://127.0.0.1:8000",
+                 token=None, public_origins=()):
         import cstl_llm_agent as m
         self.m = m
         self.rest_url = rest_url.rstrip("/")
         self.token = token or secrets.token_urlsafe(32)
+        # Origines publiques derriere un proxy HTTPS (ex. https://console.example.com).
+        # La console continue de n'ecouter que sur la boucle locale ; le proxy s'y
+        # connecte et presente ces Host/Origin, qu'on accepte alors.
+        self.public_origins = tuple(o.rstrip("/") for o in public_origins)
         self.lock = threading.Lock()  # un seul agent, des sequences signees : appels en serie
         with contextlib.redirect_stdout(io.StringIO()):
             self.agent = m.CstlAgent(agent_name, "none", host=host, port=port)
@@ -132,14 +137,24 @@ def _send(h, code, body, ctype="application/json; charset=utf-8"):
     h.send_header("X-Frame-Options", "DENY")
     h.send_header("Content-Security-Policy",
                   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                  "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+                  "img-src 'self'; manifest-src 'self'; worker-src 'self'; "
+                  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
     h.end_headers()
     h.wfile.write(data)
+
+
+def _host_of(origin):
+    """console.example.com[:port] a partir de https://console.example.com[:port]."""
+    rest = origin.split("://", 1)[-1]
+    return rest.split("/", 1)[0]
 
 
 def make_handler(console, port):
     allowed_hosts = {f"{n}:{port}" for n in ("127.0.0.1", "localhost", "[::1]")}
     origins = {f"http://{h}" for h in allowed_hosts}
+    for o in console.public_origins:  # derriere un proxy HTTPS
+        origins.add(o)
+        allowed_hosts.add(_host_of(o))
     prefix = f"/c/{console.token}/"
 
     class H(BaseHTTPRequestHandler):
@@ -172,6 +187,12 @@ def make_handler(console, port):
                 _send(self, 200, APP_JS, "text/javascript; charset=utf-8")
             elif rest == "app.css":
                 _send(self, 200, APP_CSS, "text/css; charset=utf-8")
+            elif rest == "manifest.webmanifest":
+                _send(self, 200, manifest(console.token), "application/manifest+json; charset=utf-8")
+            elif rest == "sw.js":
+                _send(self, 200, SW_JS, "text/javascript; charset=utf-8")
+            elif rest == "icon.svg":
+                _send(self, 200, ICON_SVG, "image/svg+xml; charset=utf-8")
             elif rest == "api/state":
                 _send(self, 200, console.state())
             else:
@@ -213,7 +234,15 @@ def serve(console, listen="127.0.0.1:8770"):
     host, _, port = listen.rpartition(":")
     host = host.strip("[]")
     if host not in LOOPBACK:
-        raise SystemExit("la console n'ecoute que sur 127.0.0.1, ::1 ou localhost")
+        # On n'ecoute au-dela de la boucle locale que si un proxy HTTPS est
+        # declare (--public-origin) : c'est alors a lui, et a lui seul,
+        # d'atteindre la console. Sinon, refus.
+        if not console.public_origins:
+            raise SystemExit("la console n'ecoute que sur 127.0.0.1 ; pour un acces distant, "
+                             "mettez un proxy HTTPS devant et declarez --public-origin")
+        sys.stderr.write(
+            f"[cstl-console] ATTENTION : ecoute sur {host}. N'exposez ce port qu'a un proxy HTTPS "
+            "(Caddy...), jamais a internet directement.\n")
     httpd = ThreadingHTTPServer((host, int(port)), make_handler(console, int(port) or 0))
     real_port = httpd.server_address[1]
     if int(port) == 0:  # port choisi par le systeme : refaire le handler avec le bon port
@@ -231,12 +260,31 @@ def main(argv=None):
     ap.add_argument("--rest", default=os.environ.get("CSTL_REST_URL", "http://127.0.0.1:8000"),
                     help="port REST du serveur (tableau de bord)")
     ap.add_argument("--listen", default="127.0.0.1:8770")
+    ap.add_argument("--token", default=os.environ.get("CSTL_CONSOLE_TOKEN"),
+                    help="jeton fixe dans l'URL (32 caracteres min) ; sinon tire au hasard a chaque lancement. "
+                         "Un jeton fixe garde valide l'icone installee sur le telephone.")
+    ap.add_argument("--public-origin", action="append", default=[], metavar="https://console.example.com",
+                    help="origine publique du proxy HTTPS devant la console (repetable). La console reste sur "
+                         "la boucle locale ; mettez un proxy TLS (Caddy...) devant, jamais la console a nu.")
     args = ap.parse_args(argv)
     if not args.agent:
         ap.error("--agent (ou CSTL_AGENT) requis")
-    console = Console(args.agent, args.host, args.port, args.rest)
+    token = args.token or os.environ.get("CSTL_CONSOLE_TOKEN")
+    if token and len(token) < 32:
+        ap.error("--token : 32 caracteres au moins")
+    origins = list(args.public_origin) + [o for o in os.environ.get("CSTL_CONSOLE_ORIGINS", "").split(",") if o]
+    for o in origins:
+        if not o.startswith("https://"):
+            ap.error(f"--public-origin doit etre en https:// : {o}")
+    console = Console(args.agent, args.host, args.port, args.rest, token=token, public_origins=origins)
     httpd, url = serve(console, args.listen)
-    print(f"Console CSTL pour {args.agent} : {url}")
+    if origins:
+        base = f"/c/{console.token}/"
+        print(f"Console CSTL pour {args.agent}.")
+        print(f"Derriere le proxy, l'adresse publique est : {origins[0]}{base}")
+        print(f"Localement (le proxy s'y connecte) : {url}")
+    else:
+        print(f"Console CSTL pour {args.agent} : {url}")
     print("Gardez cette adresse pour vous (elle contient le jeton). Ctrl+C pour arreter.")
     try:
         httpd.serve_forever()
@@ -252,8 +300,14 @@ def cli():
 
 
 PAGE = """<!doctype html><html lang=fr><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
-<title>Console CSTL</title><link rel=stylesheet href="app.css"></head>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Console CSTL</title><link rel=stylesheet href="app.css">
+<link rel=manifest href="manifest.webmanifest">
+<meta name=theme-color content="#161615">
+<link rel=apple-touch-icon href="icon.svg"><link rel=icon href="icon.svg" type="image/svg+xml">
+<meta name=apple-mobile-web-app-capable content=yes>
+<meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-title content=CSTL></head>
 <body><main>
 <header><div><h1>Console de sécurité CSTL</h1><p class=sub id=who>Connexion…</p></div>
 <button id=refresh type=button>Actualiser</button></header>
@@ -448,7 +502,48 @@ $('revoke-form').addEventListener('submit', (e) => {
 load();
 // pas d'actualisation automatique pendant la saisie d'une raison d'accord
 setInterval(() => { if (!$('approvals').contains(document.activeElement)) load(); }, 10000);
+
+// Service worker : rend la console installable sur le telephone (ecran d'accueil,
+// plein ecran). Il ne met RIEN en cache : jamais le jeton ni les accords.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 """
+
+# Service worker « reseau seulement » : present pour l'installabilite, mais il ne
+# stocke aucune reponse (le jeton et les accords ne doivent jamais etre en cache).
+SW_JS = """
+'use strict';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', () => {});  // laisse passer au reseau, sans cache
+"""
+
+# Icone : un bouclier, lisible en clair comme en sombre, zone de securite centrale
+# (maskable). Aucune ressource externe.
+ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CSTL">
+<rect width="512" height="512" rx="104" fill="#1d2a4d"/>
+<path d="M256 96l120 44v104c0 86-54 150-120 176-66-26-120-90-120-176V140z" fill="#2f5bd3"/>
+<path d="M312 214l-74 82-34-36" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+
+
+def manifest(token):
+    """Manifest PWA, avec le chemin authentifie (le jeton) comme point de depart,
+    pour que l'icone installee ouvre directement la bonne page."""
+    base = f"/c/{token}/"
+    return json.dumps({
+        "id": "cstl-console",
+        "name": "Console de sécurité CSTL",
+        "short_name": "CSTL",
+        "description": "Approuver, arrêter, révoquer — la sécurité des agents CSTL.",
+        "lang": "fr",
+        "start_url": base,
+        "scope": base,
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#161615",
+        "theme_color": "#161615",
+        "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+    }, ensure_ascii=False)
 
 if __name__ == "__main__":
     cli()
