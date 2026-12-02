@@ -991,8 +991,8 @@ proof_body=body)`.
 Single use is per (agent, `request_id`), so an agent cannot burn another's
 request. Expired tokens are forgotten, so the record stays bounded. Amounts
 are compared as exact decimals. The server refuses an amount with more than
-15 significant digits. It can keep its record of used tokens in SQLite (`replay_db=`), so
-that record survives a restart. The Rust equivalent is
+15 significant digits. The guard can keep its record of used tokens in SQLite
+(`replay_db=`), so that record survives a restart. The Rust equivalent is
 `server_key::verify_authorization`. Live test:
 `sdk/python/test_mandatory_authorization_live.py`.
 
