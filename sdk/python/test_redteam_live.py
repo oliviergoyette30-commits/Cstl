@@ -274,3 +274,42 @@ def test_rewriting_a_stored_message_into_its_old_collision_is_detected(server):
     assert not up or proc.poll() is not None, "le serveur ne doit pas demarrer sur une base falsifiee"
     proc.wait(timeout=10)
     assert "INTEGRITE COMPROMISE" in proc.stderr.read()
+
+
+def test_an_exposed_server_speaks_tls_by_default(tmp_path, monkeypatch):
+    """TLS par defaut (2026-12-02) : en ecoute hors de la machine locale, sans
+    certificat fourni, le serveur cree son autorite et active TLS. Un client en
+    clair n'obtient rien ; un client qui epingle cstl_adn.db.tls_ca.crt passe."""
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin cstl_parser requis")
+    (tmp_path / "home").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    port = free_port()
+    env = {**os.environ, "HOME": str(tmp_path / "home"), "CSTL_PORT": str(port), "CSTL_REST_PORT": str(free_port()),
+           "CSTL_KB_VERIFY": "off", "CSTL_BIND_HOST": "0.0.0.0"}
+    for k in ("CSTL_TLS_CERT_PATH", "CSTL_TLS_KEY_PATH", "CSTL_ALLOW_PLAINTEXT", "CSTL_DEV_MODE"):
+        env.pop(k, None)
+    p = subprocess.Popen([str(BINARY)], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert wait_port(port, p)
+        ca = tmp_path / "cstl_adn.db.tls_ca.crt"
+        for _ in range(20):
+            if ca.exists():
+                break
+            time.sleep(0.1)
+        assert oct((tmp_path / "cstl_adn.db.tls.key").stat().st_mode & 0o777) == "0o600"
+        with socket.create_connection(("127.0.0.1", port), 5) as s:
+            s.sendall(b"#!CSTL v5.0.0 MODE=A\nMETA [encoder=a, produced_by=a]\n"
+                      b"INTENT_PAYLOAD [purpose=inform, sender=a, receiver=server]\n---END---\n")
+            s.settimeout(5)
+            try:
+                data = s.recv(200)
+            except OSError:
+                data = b""
+        assert b"INTENT_PAYLOAD" not in data, "un client en clair ne doit rien obtenir"
+        monkeypatch.setenv("CSTL_TLS_CA_PATH", str(ca))
+        (bot,) = agents(port, "tls_bot")
+        assert bot.registered
+    finally:
+        p.kill()
+        p.wait()

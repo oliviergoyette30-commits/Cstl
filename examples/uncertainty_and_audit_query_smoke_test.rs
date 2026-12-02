@@ -107,6 +107,9 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 #[tokio::main]
 async fn main() {
+    // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
+    const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
+    std::env::set_var("CSTL_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
@@ -223,7 +226,11 @@ async fn main() {
     println!("[2] /audit/query?hash=<hash> sur le message MEASURED ci-dessus...");
     let hash_field = extract_field(&resp_measured, "AUDIT", "hash").unwrap_or_default();
     println!("     hash envoye par le serveur: {}", hash_field);
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .default_headers(std::iter::once((reqwest::header::AUTHORIZATION,
+            reqwest::header::HeaderValue::from_str(&format!("Bearer {REST_TOKEN}")).unwrap())).collect())
+        .build()
+        .unwrap();
     let url = format!("http://127.0.0.1:{}/audit/query?hash={}", rest_port, hash_field);
     match client.post(&url).send().await {
         Ok(resp) => {

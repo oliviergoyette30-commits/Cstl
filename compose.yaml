@@ -28,6 +28,10 @@ services:
       CSTL_OWNER: ${CSTL_OWNER:-owner_ops}
       CSTL_POLICY_AUTHORS: ${CSTL_OWNER:-owner_ops}
       CSTL_ACTION_DEFAULT: ${CSTL_ACTION_DEFAULT:-deny}
+      # TLS automatique (2026-12-02) : le conteneur ecoute sur 0.0.0.0, donc le
+      # serveur cree /data/cstl_adn.db.tls_ca.crt a donner aux clients
+      # (CSTL_TLS_CA_PATH). Depuis l'hote : docker compose cp cstl:/data/cstl_adn.db.tls_ca.crt .
+      CSTL_TLS_SANS: cstl
       CSTL_DATA: /data
       CSTL_APPROVERS: ${CSTL_APPROVERS:-}
       CSTL_APPROVAL_ACTIONS: ${CSTL_APPROVAL_ACTIONS:-}
@@ -52,8 +56,11 @@ services:
       CSTL_PORT: "5050"
       CSTL_AGENT: ${CSTL_MCP_AGENT:-agent_claude}
       CSTL_MCP_TOKEN: ${CSTL_MCP_TOKEN:-}
+      CSTL_TLS_CA_PATH: /cstl-data/cstl_adn.db.tls_ca.crt
+      CSTL_TLS_SERVER_NAME: cstl
     volumes:
       - cstl-mcp-keys:/root/.cstl
+      - cstl-data:/cstl-data:ro
 
 volumes:
   cstl-mcp-keys:
