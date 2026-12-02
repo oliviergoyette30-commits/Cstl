@@ -727,6 +727,15 @@ never supplies SQL, a command or a URL:
   The A2A proxy and `A2AGuard` do the same above `CSTL_MAX_BODY` (8 MB).
 - **Limit:** the gate only protects what it alone can do. Removing the
   same access from the agent is part of the setup.
+- **The gate checks itself at start** (2026-12-02) and refuses to start
+  (`--allow-unsafe` to override) when:
+  - its config file, a SQLite database or its folder can be written by
+    other users;
+  - a PostgreSQL DSN holds a password;
+  - an HTTP header holds a secret in clear (use `env:NAME`).
+
+  It also warns when it runs as root. The full check, from the agent's
+  identity, stays `cstl doctor`.
 - **Check the setup with `cstl doctor`** (2026-11-30). Run it **as the
   agent** (`sudo -u agent_support cstl doctor --gate-config gate.json
   --data /srv/cstl-data --upstream http://127.0.0.1:9000/a2a`). It looks for
@@ -959,6 +968,31 @@ that performs the action (a database, an API, a tool) demand proof:
 - Give that public key to the target system out of band. Never trust the
   `server_key=` echoed in a response: a fake server would put its own key
   there.
+- **The server key in a vault** (2026-12-02). With
+  `CSTL_VAULT_TRANSIT_KEY`, the private key never leaves HashiCorp Vault
+  (Transit engine, an `ed25519` key). The server keeps only the public key,
+  and asks Vault for every signature: tokens, audit links, receipts.
+  - **Settings:**
+    - `CSTL_VAULT_ADDR`, https except to the machine itself;
+    - `CSTL_VAULT_TOKEN` or `CSTL_VAULT_TOKEN_FILE`;
+    - `CSTL_VAULT_TRANSIT_MOUNT`, `transit` by default;
+    - `CSTL_VAULT_KEY_VERSION`, otherwise the latest version at start,
+      then fixed;
+    - `CSTL_VAULT_CACERT`.
+  - **Closed by default:**
+    - Vault unreachable or a wrong token: the server does not start;
+    - every signature Vault returns is checked against the pinned public
+      key;
+    - after 3 failed tries, the server stops (exit 70) rather than issue an
+      unsigned token or write a wrong audit link.
+  - **Moving an existing server:** `cstl_parser --rotate-server-key`, with
+    the Vault variables set. The handover is signed by the old key and by
+    Vault, the old local private key is overwritten and deleted, and the
+    earlier links stay verifiable. With Vault configured, a leftover local
+    key stops the start.
+  - **Live test:** `sdk/python/test_vault_signer_live.py`. It runs against a
+    test vault written from the documented Transit API, not yet against a
+    real Vault.
 
 Then the agent and the target work like this:
 
@@ -1102,7 +1136,10 @@ an emergency stop must also stop the tokens already issued. Spec section
   `cstl-a2a-proxy` and `cstl-gate` without changing their config.
 
 **Abnormal behavior.** With `CSTL_ANOMALY_MAX_PER_MIN=30`, an agent that
-sends more than 30 action requests in 60 s is stopped automatically:
+sends more than 30 action requests in 60 s is stopped automatically.
+`cstl serve`, `cstl cloud` and `compose.yaml` turn it on at 60 per minute
+since 2026-12-02 (`"anomaly_max_per_min"` in `cstl.json` to change it).
+The stop is:
 `emergency_stop` on `agent:<name>`, set by `anomaly_detector`. It stays
 stopped until a policy author lifts the stop. Other agents carry on.
 

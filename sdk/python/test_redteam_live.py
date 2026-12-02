@@ -313,3 +313,32 @@ def test_an_exposed_server_speaks_tls_by_default(tmp_path, monkeypatch):
     finally:
         p.kill()
         p.wait()
+
+
+def test_the_gate_refuses_to_start_on_a_dangerous_setup(tmp_path):
+    """Contrôle de démarrage du gate (2026-12-02) : base modifiable par
+    d'autres, mot de passe dans le DSN, secret HTTP en clair -> refus."""
+    import cstl_gate
+    db = tmp_path / "billing.db"
+    db.write_bytes(b"")
+    os.chmod(db, 0o666)
+    cfg = {"databases": {"billing": {"driver": "sqlite", "path": str(db)},
+                         "pg": {"driver": "postgres", "dsn": "host=/run/pg user=gate password=hunter2"}},
+           "operations": {"notify": {"type": "http", "url": "https://x.example/h",
+                                     "headers": {"Authorization": "Bearer abcdefghijklmnop123456"}}}}
+    path = tmp_path / "gate.json"
+    path.write_text(json.dumps(cfg))
+    problems = cstl_gate.preflight(cfg, str(path))
+    assert any("billing" in p and "modifiable" in p for p in problems)
+    assert any("DSN" in p for p in problems)
+    assert any("Authorization" in p for p in problems)
+    (tmp_path / "k.pub").write_text("ab" * 32)
+    r = subprocess.run([sys.executable, str(SDK / "cstl_gate.py"), "--config", str(path),
+                        "--server-key", str(tmp_path / "k.pub"), "--listen", f"127.0.0.1:{free_port()}"],
+                       capture_output=True, text=True, timeout=20)
+    assert r.returncode != 0 and "demarrage refuse" in r.stderr
+    os.chmod(db, 0o600)
+    clean = {"databases": {"billing": {"driver": "sqlite", "path": str(db)}},
+             "operations": {"notify": {"type": "http", "url": "https://x.example/h",
+                                       "headers": {"Authorization": "env:CHAT_TOKEN"}}}}
+    assert cstl_gate.preflight(clean, str(path)) == []

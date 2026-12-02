@@ -28,6 +28,7 @@ services:
       CSTL_OWNER: ${CSTL_OWNER:-owner_ops}
       CSTL_POLICY_AUTHORS: ${CSTL_OWNER:-owner_ops}
       CSTL_ACTION_DEFAULT: ${CSTL_ACTION_DEFAULT:-deny}
+      CSTL_ANOMALY_MAX_PER_MIN: ${CSTL_ANOMALY_MAX_PER_MIN:-60}
       # TLS automatique (2026-12-02) : le conteneur ecoute sur 0.0.0.0, donc le
       # serveur cree /data/cstl_adn.db.tls_ca.crt a donner aux clients
       # (CSTL_TLS_CA_PATH). Depuis l'hote : docker compose cp cstl:/data/cstl_adn.db.tls_ca.crt .

@@ -292,6 +292,9 @@ def cmd_serve(args):
     env["CSTL_PORT"] = str(cfg["port"])
     env.setdefault("CSTL_POLICY_AUTHORS", cfg["owner"])
     env["CSTL_ACTION_DEFAULT"] = cfg["action_default"]
+    # Agent manipule (2026-12-02) : au-dela de 60 demandes d'action par minute,
+    # l'agent est arrete automatiquement, jusqu'a ce qu'un auteur leve l'arret.
+    env.setdefault("CSTL_ANOMALY_MAX_PER_MIN", str(cfg.get("anomaly_max_per_min", 60)))
     if cfg.get("approvers"):
         env.setdefault("CSTL_APPROVERS", cfg["approvers"])
     if cfg.get("approval_actions"):
@@ -319,6 +322,7 @@ def cmd_cloud(args):
     env.update({"CSTL_PORT": str(cfg["port"]), "CSTL_BIND_HOST": "127.0.0.1"})
     env.setdefault("CSTL_POLICY_AUTHORS", cfg["owner"])
     env["CSTL_ACTION_DEFAULT"] = cfg["action_default"]
+    env.setdefault("CSTL_ANOMALY_MAX_PER_MIN", str(cfg.get("anomaly_max_per_min", 60)))
     env.setdefault("CSTL_KB_VERIFY", "off")
     server = __import__("subprocess").Popen([str(binary)], cwd=data, env=env)
     for _ in range(240):

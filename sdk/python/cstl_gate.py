@@ -325,6 +325,42 @@ def call(agent, url, operation, params, *, action=None, amount=None, timeout=300
         return e.code, json.loads(e.read())
 
 
+def preflight(config, config_path):
+    """Ce que la garde peut verifier d'elle-meme avant de demarrer (2026-12-02).
+    Une garde n'est obligatoire que si ELLE SEULE detient le privilege ; ces
+    erreurs d'installation le donnent aussi a d'autres. Renvoie la liste des
+    problemes (vide si rien) ; `main` refuse alors de demarrer, sauf
+    `--allow-unsafe`. L'examen complet, sous l'identite de l'agent, reste
+    `cstl doctor`."""
+    import re
+    import stat
+    problems = []
+
+    def loose(path):
+        try:
+            return os.stat(path).st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+        except OSError:
+            return 0
+    if loose(config_path):
+        problems.append(f"{config_path} modifiable par d'autres utilisateurs : on pourrait y ajouter une operation")
+    for name, db in config.get("databases", {}).items():
+        if db.get("driver") == "sqlite":
+            path = Path(db.get("path", "")).resolve()
+            for target in (path, path.parent):
+                if target.exists() and loose(target):
+                    problems.append(f"base {name} : {target} modifiable par d'autres utilisateurs, sans jeton")
+        if db.get("driver") == "postgres" and re.search(r"(?i)password\s*=|://[^/@\s]+:[^/@\s]+@", str(db.get("dsn", ""))):
+            problems.append(f"base {name} : mot de passe en clair dans le DSN (utiliser password_env)")
+    import cstl_mcp_proxy
+    for name, op in config.get("operations", {}).items():
+        for h, v in (op.get("headers") or {}).items():
+            v = str(v)
+            if not v.startswith("env:") and (cstl_mcp_proxy.redact_text(f"{h}: {v}")[1]
+                                             or re.match(r"(?i)(bearer|basic|token)\s+\S{8,}", v)):
+                problems.append(f"operation {name} : secret en clair dans l'en-tete {h} (ecrire \"env:NOM\")")
+    return problems
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CSTL : la garde qui execute (SQL, shell, HTTP)")
     ap.add_argument("--config", required=True)
@@ -332,11 +368,21 @@ def main(argv=None):
     ap.add_argument("--server-key", default=os.environ.get("CSTL_SERVER_PUBLIC_KEY"),
                     help="cle publique du serveur CSTL (hex ou fichier .pub) -- obligatoire")
     ap.add_argument("--replay-db", help="fichier SQLite des jetons deja utilises (survit a un redemarrage)")
+    ap.add_argument("--allow-unsafe", action="store_true",
+                    help="demarrer malgre une installation qui laisse d'autres que la garde agir (deconseille)")
     args = ap.parse_args(argv)
     if not args.server_key:
         raise SystemExit("--server-key obligatoire")
     key = Path(args.server_key).read_text().strip() if Path(args.server_key).is_file() else args.server_key.strip()
     config = load_config(args.config)
+    problems = preflight(config, args.config)
+    for pb in problems:
+        print(f"cstl-gate : DANGER : {pb}", file=sys.stderr)
+    if problems and not args.allow_unsafe:
+        raise SystemExit("cstl-gate : demarrage refuse (installation dangereuse, voir ci-dessus ; "
+                         "verifier aussi sous l'identite de l'agent : cstl doctor). --allow-unsafe pour passer outre.")
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        print("cstl-gate : ATTENTION : la garde tourne en root ; un utilisateur dedie suffit", file=sys.stderr)
     httpd = serve(args.listen, config, key, args.replay_db)
     print(f"cstl-gate : {args.listen}, {len(config['operations'])} operation(s)", file=sys.stderr)
     httpd.serve_forever()
