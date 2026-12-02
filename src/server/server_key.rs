@@ -31,8 +31,15 @@ pub const AUDIT_VERSION_V2: &str = "cstl-audit-v2";
 const SINCE_VERSION: &str = "cstl-audit-since-v1";
 const MARKER_VERSION: &str = "cstl-audit-marker-v2";
 
+/// Ou vit la cle privee du serveur (2026-12-02) : dans un fichier local, ou
+/// dans un coffre (Vault Transit, `vault_signer.rs`) qu'elle ne quitte jamais.
+enum KeyHolder {
+    Local(Box<SigningKey>),
+    Vault(std::sync::Arc<super::vault_signer::VaultSigner>),
+}
+
 pub struct ServerKey {
-    signing: SigningKey,
+    signing: KeyHolder,
     pub path: Option<PathBuf>,
     /// Anciennes cles du serveur (2026-11-21, `rotate`), la plus recente
     /// d'abord. Chacune ne vaut que pour les maillons ecrits AVANT sa
@@ -112,16 +119,53 @@ fn load_past_keys(key_path: &Path, current_hex: &str) -> Result<Vec<PastKey>, St
 
 impl ServerKey {
     pub fn ephemeral() -> Self {
-        ServerKey { signing: crate::signing::generate_signing_key(), path: None, past: Vec::new() }
+        ServerKey { signing: KeyHolder::Local(Box::new(crate::signing::generate_signing_key())), path: None, past: Vec::new() }
     }
 
     /// Cle a cote de la base (`data_path`), ou `CSTL_SERVER_KEY_PATH`.
     pub fn for_data_path(data_path: &str) -> Result<Self, String> {
-        match std::env::var("CSTL_SERVER_KEY_PATH") {
-            Ok(p) if !p.is_empty() => Self::load_or_create(Path::new(&p)),
-            _ if data_path == ":memory:" => Ok(Self::ephemeral()),
-            _ => Self::load_or_create(Path::new(&format!("{data_path}.server_key"))),
+        let path = match std::env::var("CSTL_SERVER_KEY_PATH") {
+            Ok(p) if !p.is_empty() => PathBuf::from(p),
+            _ if data_path == ":memory:" => return Ok(Self::ephemeral()),
+            _ => PathBuf::from(format!("{data_path}.server_key")),
+        };
+        match super::vault_signer::VaultConfig::from_env() {
+            None => Self::load_or_create(&path),
+            Some(cfg) => {
+                let cfg = cfg?;
+                if path.exists() {
+                    // Passage d'une cle locale au coffre : `--rotate-server-key`
+                    // charge l'ancienne cle locale pour signer le relais.
+                    if std::env::var("CSTL_ROTATING_SERVER_KEY").as_deref() == Ok("1") {
+                        return Self::load_or_create(&path);
+                    }
+                    return Err(format!(
+                        "CSTL_VAULT_TRANSIT_KEY est defini, mais une cle privee locale existe encore ({}). \
+                         Pour passer au coffre en gardant l'historique verifiable : cstl_parser --rotate-server-key",
+                        path.display()
+                    ));
+                }
+                Self::from_vault(&path, cfg)
+            }
         }
+    }
+
+    /// Cle dans le coffre : aucun fichier de cle privee. `path` sert aux
+    /// fichiers publics (cle publique, marqueur, relais).
+    pub fn from_vault(path: &Path, cfg: super::vault_signer::VaultConfig) -> Result<Self, String> {
+        let vault = super::vault_signer::VaultSigner::connect(cfg)?;
+        let public = hex::encode(vault.public.to_bytes());
+        let pub_path = public_key_path(path);
+        std::fs::write(&pub_path, format!("{public}\n"))
+            .map_err(|e| format!("ecriture de '{}' impossible: {e}", pub_path.display()))?;
+        let past = load_past_keys(path, &public)?;
+        eprintln!("[ServerKey] cle du serveur dans le coffre ({}, version {}) ; publique {}", vault.label, vault.version, public);
+        Ok(ServerKey { signing: KeyHolder::Vault(std::sync::Arc::new(vault)), path: Some(path.to_path_buf()), past })
+    }
+
+    /// La cle privee est-elle dans un coffre ?
+    pub fn in_vault(&self) -> bool {
+        matches!(self.signing, KeyHolder::Vault(_))
     }
 
     pub fn load_or_create(path: &Path) -> Result<Self, String> {
@@ -144,7 +188,7 @@ impl ServerKey {
         std::fs::write(&pub_path, format!("{public}\n"))
             .map_err(|e| format!("ecriture de '{}' impossible: {e}", pub_path.display()))?;
         let past = load_past_keys(path, &public)?;
-        Ok(ServerKey { signing, path: Some(path.to_path_buf()), past })
+        Ok(ServerKey { signing: KeyHolder::Local(Box::new(signing)), path: Some(path.to_path_buf()), past })
     }
 
     pub fn past_keys(&self) -> &[PastKey] {
@@ -174,6 +218,35 @@ impl ServerKey {
     /// nouvelle cle. Le marqueur de chaine doit ensuite etre re-signe.
     pub fn rotate(&self, at_seq: u64) -> Result<ServerKey, String> {
         let Some(path) = &self.path else { return Err("cle ephemere : rien a remplacer".into()) };
+        // Vers le coffre (2026-12-02) : le relais est signe par l'ancienne cle
+        // et par le coffre ; le fichier de cle privee locale est ensuite efface.
+        if let Some(cfg) = super::vault_signer::VaultConfig::from_env() {
+            let cfg = cfg?;
+            if self.in_vault() {
+                return Err("la cle est deja dans le coffre : la rotation se fait dans Vault (nouvelle version), \
+                            puis CSTL_VAULT_KEY_VERSION".into());
+            }
+            let vault = super::vault_signer::VaultSigner::connect(cfg.clone())?;
+            let (old_hex, new_hex) = (self.public_hex(), hex::encode(vault.public.to_bytes()));
+            let msg = rotation_message(&old_hex, &new_hex, at_seq);
+            let record = serde_json::json!({
+                "old": old_hex, "new": new_hex, "at_seq": at_seq,
+                "sig_old": self.sign_hex(msg.as_bytes()),
+                "sig_new": hex::encode(vault.try_sign(msg.as_bytes())?),
+            });
+            let rot = rotations_path(path);
+            let mut text = if rot.exists() {
+                std::fs::read_to_string(&rot).map_err(|e| format!("'{}' illisible: {e}", rot.display()))?
+            } else {
+                String::new()
+            };
+            text.push_str(&format!("{record}\n"));
+            atomic_write(&rot, &text, false)?;
+            // Effacer l'ancienne cle privee locale : ecrasee, puis supprimee.
+            atomic_write(path, &"0".repeat(64), true)?;
+            std::fs::remove_file(path).map_err(|e| format!("suppression de '{}' : {e}", path.display()))?;
+            return ServerKey::from_vault(path, cfg);
+        }
         let new = crate::signing::generate_signing_key();
         let (old_hex, new_hex) = (self.public_hex(), hex::encode(new.verifying_key().to_bytes()));
         let msg = rotation_message(&old_hex, &new_hex, at_seq);
@@ -194,19 +267,29 @@ impl ServerKey {
         ServerKey::load_or_create(path)
     }
 
+    fn verifying_key(&self) -> VerifyingKey {
+        match &self.signing {
+            KeyHolder::Local(k) => k.verifying_key(),
+            KeyHolder::Vault(v) => v.public,
+        }
+    }
+
     pub fn public_hex(&self) -> String {
-        hex::encode(self.signing.verifying_key().to_bytes())
+        hex::encode(self.verifying_key().to_bytes())
     }
 
     pub fn sign_hex(&self, message: &[u8]) -> String {
-        hex::encode(self.signing.sign(message).to_bytes())
+        match &self.signing {
+            KeyHolder::Local(k) => hex::encode(k.sign(message).to_bytes()),
+            KeyHolder::Vault(v) => hex::encode(v.sign(message)),
+        }
     }
 
     pub fn verify_hex(&self, message: &[u8], signature_hex: &str) -> bool {
         let Some(bytes) = hex::decode(signature_hex).ok().and_then(|b| <[u8; 64]>::try_from(b).ok()) else {
             return false;
         };
-        self.signing.verifying_key().verify(message, &Signature::from_bytes(&bytes)).is_ok()
+        self.verifying_key().verify(message, &Signature::from_bytes(&bytes)).is_ok()
     }
 
     /// Marqueur de la chaine d'audit, stocke a cote de la cle

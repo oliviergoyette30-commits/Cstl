@@ -52,6 +52,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // maillons deja ecrits restent verifiables avec l'ancienne cle, les
     // suivants seront signes par la nouvelle.
     if std::env::args().any(|a| a == "--rotate-server-key") {
+        // Le passage d'une cle locale au coffre charge d'abord la cle locale.
+        std::env::set_var("CSTL_ROTATING_SERVER_KEY", "1");
         let server = match CstlNativeServer::try_with_data_path(0, "cstl_adn.db") {
             Ok(s) => s,
             Err(msg) => {

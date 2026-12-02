@@ -943,8 +943,12 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   Tout est corrigé et vérifié en direct.
 - TLS par défaut hors de la machine locale (certificat automatique, épinglé
   par les clients), en Python et en TypeScript.
+- Clé du serveur dans HashiCorp Vault (Transit), fermé par défaut, avec
+  migration depuis une clé locale. Contrôle de démarrage du gate. Arrêt
+  automatique sur comportement anormal activé par défaut (`cstl serve`).
 - Reste ouvert : un agent manipulé peut faire ce que sa politique permet ;
-  les clés sont des fichiers (pas encore de Vault, KMS ni module matériel).
+  les clés des agents sont des fichiers ; essayer le coffre contre un vrai
+  Vault ; audit externe.
 
 ## Le maillon faible : l'intégration (2026-11-30, `cstl doctor`)
 
