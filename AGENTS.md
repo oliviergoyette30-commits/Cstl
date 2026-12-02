@@ -1196,9 +1196,23 @@ carry a SPIFFE ID in its URI SAN: `spiffe://acme.org/ns/prod/sa/agent_support`.
   `.../ns/dev/sa/agent_support` speaks for `.../ns/prod/sa/agent_support`.
   The server warns at start when the prefix is missing.
 - `token_status` (the guard's unsigned check) is exempt.
-- Python agents reach a TLS server with `CSTL_TLS_CA_PATH`, and in mutual
-  TLS `CSTL_TLS_CLIENT_CERT_PATH` / `CSTL_TLS_CLIENT_KEY_PATH`
+- Python and TypeScript agents reach a TLS server with `CSTL_TLS_CA_PATH`,
+  and in mutual TLS `CSTL_TLS_CLIENT_CERT_PATH` / `CSTL_TLS_CLIENT_KEY_PATH`
   (`CSTL_TLS_SERVER_NAME`, default `localhost`).
+- **TLS by default** (2026-12-02). A server that listens beyond the local
+  machine (`CSTL_BIND_HOST=0.0.0.0`, the Docker image) speaks TLS 1.3 even
+  without a certificate. It creates a small authority and a server
+  certificate once, and reuses them:
+  - `cstl_adn.db.tls_ca.crt` is the file to give the clients, out of band,
+    like the server's public key;
+  - `cstl_adn.db.tls.key` is created with mode 0600;
+  - names: `localhost`, `127.0.0.1`, the listen host, and `CSTL_TLS_SANS`.
+
+  A plaintext client gets nothing, and a client that pins another
+  authority is refused. `CSTL_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly
+  and with a warning. `CSTL_TLS_AUTO=1` also turns it on for a local
+  listener. `compose.yaml` gives the authority to the `mcp-remote` service.
+  Live test: `test_an_exposed_server_speaks_tls_by_default`.
 - Limit: the JSON gateway presents its own certificate, so it speaks for
   one name only. Do not combine it with SPIFFE enforcement.
 

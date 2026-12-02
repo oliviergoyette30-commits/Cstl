@@ -618,7 +618,7 @@ since.
 | `CSTL_APPROVAL_ACTIONS` / `CSTL_APPROVERS` | Actions that need a human's signed approval, and who may approve. |
 | `CSTL_ANOMALY_MAX_PER_MIN` | Automatic stop of an agent above this rate. |
 | `CSTL_AUTHZ_TTL_SECS` | Token validity (60 s). |
-| `CSTL_TLS_CERT_PATH` / `CSTL_TLS_KEY_PATH` / `CSTL_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. |
+| `CSTL_TLS_CERT_PATH` / `CSTL_TLS_KEY_PATH` / `CSTL_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. Since 2026-12-02, a server that listens beyond the local machine uses TLS even without them: it creates `cstl_adn.db.tls_ca.crt` for clients to pin (`CSTL_TLS_CA_PATH`). `CSTL_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly. |
 | `CSTL_SPIFFE_TRUST_DOMAIN` / `CSTL_OIDC_ISSUER` / `CSTL_FEDERATION_PEERS` | Standard identities and federation. |
 | `CSTL_WITNESS_URL` / `CSTL_SERVER_PUBLIC_KEY` | External witness of the audit, pinned server key. |
 | `CSTL_BIND_HOST` | Listen address (`127.0.0.1` by default). |

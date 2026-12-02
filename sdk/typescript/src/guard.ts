@@ -1,7 +1,7 @@
 // Verification d'un jeton d'autorisation par le systeme qui execute
 // (specification controle v1, section 7.3). Equivalent de cstl_guard.CstlGuard.
 import { verifyHex, publicKeyFromHex } from "./signing.js";
-import { connect } from "node:net";
+import { openConnection } from "./agent.js";
 import { randomBytes, createHash } from "node:crypto";
 
 export const AUTHZ_VERSION = "cstl-authz-v1";
@@ -118,7 +118,7 @@ export class CstlGuard {
     const { host, port, timeoutMs = 5000 } = this.online;
     const raw = await new Promise<string | null>((resolve) => {
       let buf = "";
-      const s = connect({ host, port }, () => s.write(text));
+      const s = openConnection(host, port, () => s.write(text));
       s.setTimeout(timeoutMs, () => { s.destroy(); resolve(null); });
       s.on("data", (d) => { buf += d.toString("utf8"); if (buf.includes("---END---")) { s.end(); resolve(buf); } });
       s.on("error", () => resolve(null));

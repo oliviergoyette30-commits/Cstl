@@ -1,7 +1,8 @@
 // Agent CSTL : identite Ed25519, enregistrement, autorisation avant d'agir,
 // politique. Meme fichier de cle que le SDK Python (~/.cstl/agent_<nom>.key,
 // 32 octets bruts) : un agent garde la meme identite dans les deux langages.
-import { connect } from "node:net";
+import { connect, type Socket } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync } from "node:fs";
 import { homedir } from "node:os";
@@ -71,13 +72,32 @@ export interface AgentOptions {
   timeoutMs?: number;
 }
 
+/** Connexion au serveur CSTL : en TLS si `CSTL_TLS_CA_PATH` est defini (comme le
+ *  SDK Python, 2026-12-02), avec `CSTL_TLS_SERVER_NAME` (defaut localhost) et, en
+ *  TLS mutuel, `CSTL_TLS_CLIENT_CERT_PATH` / `CSTL_TLS_CLIENT_KEY_PATH`. Sinon TCP. */
+export function openConnection(host: string, port: number, onReady: () => void): Socket {
+  const ca = process.env.CSTL_TLS_CA_PATH;
+  if (!ca) {
+    const sock = connect({ host, port });
+    sock.on("connect", onReady);
+    return sock;
+  }
+  const cert = process.env.CSTL_TLS_CLIENT_CERT_PATH, key = process.env.CSTL_TLS_CLIENT_KEY_PATH;
+  const sock = tlsConnect({
+    host, port, ca: readFileSync(ca), servername: process.env.CSTL_TLS_SERVER_NAME ?? "localhost",
+    minVersion: "TLSv1.2", rejectUnauthorized: true,
+    ...(cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : {}),
+  });
+  sock.on("secureConnect", onReady);
+  return sock;
+}
+
 export function sendRaw(text: string, host = "127.0.0.1", port = 5050, timeoutMs = 30000): Promise<string> {
   return new Promise((resolve, reject) => {
-    const sock = connect({ host, port });
+    const sock = openConnection(host, port, () => sock.write(text));
     let buf = "";
     const timer = setTimeout(() => { sock.destroy(); reject(new Error("pas de reponse du serveur CSTL")); }, timeoutMs);
     sock.setEncoding("utf8");
-    sock.on("connect", () => sock.write(text));
     sock.on("data", (d: string) => {
       buf += d;
       if (buf.includes("---END---")) { clearTimeout(timer); sock.end(); resolve(buf); }

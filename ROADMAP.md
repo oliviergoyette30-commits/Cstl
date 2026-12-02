@@ -941,8 +941,10 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   chemin), jeton lié à la clé de l'agent avec preuve, routes REST avec
   jeton, anti-rejeu par agent, montants exacts, hash d'audit version 2.
   Tout est corrigé et vérifié en direct.
-- Reste ouvert : TLS n'est pas actif par défaut ; un agent manipulé peut
-  faire ce que sa politique permet ; les clés des agents sont des fichiers.
+- TLS par défaut hors de la machine locale (certificat automatique, épinglé
+  par les clients), en Python et en TypeScript.
+- Reste ouvert : un agent manipulé peut faire ce que sa politique permet ;
+  les clés sont des fichiers (pas encore de Vault, KMS ni module matériel).
 
 ## Le maillon faible : l'intégration (2026-11-30, `cstl doctor`)
 

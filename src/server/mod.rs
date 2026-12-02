@@ -547,8 +547,29 @@ impl CstlNativeServer {
                     Some(Arc::new(tls_server))
                 }
                 _ => {
-                    eprintln!("[CSTL-Native Server] TLS desactive (CSTL_TLS_CERT_PATH / CSTL_TLS_KEY_PATH absents) -- TCP brut");
-                    None
+                    // TLS par defaut hors de la machine locale (2026-12-02).
+                    // `CSTL_ALLOW_PLAINTEXT=1` garde le TCP brut, explicitement ;
+                    // `CSTL_TLS_AUTO=1` active aussi le certificat automatique en local.
+                    let plaintext_ok = std::env::var("CSTL_ALLOW_PLAINTEXT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+                    let auto = std::env::var("CSTL_TLS_AUTO").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+                    if (!is_loopback(&bind_host) && !plaintext_ok) || auto {
+                        let (cert_chain_pem, private_key_pem, ca_path) =
+                            tls::auto_server_tls("cstl_adn.db", tls::auto_server_names(&bind_host))
+                                .map_err(|e| format!("TLS automatique impossible : {e}"))?;
+                        let tls_server = tls::TlsServer::new(tls::TlsConfig {
+                            cert_chain_pem, private_key_pem, client_ca_pem: None, require_mutual_auth: false,
+                        }).map_err(|e| format!("TLS automatique invalide : {e}"))?;
+                        eprintln!("[CSTL-Native Server] TLS 1.3 actif (certificat automatique). Donnez {ca_path} aux clients \
+                                   (CSTL_TLS_CA_PATH), hors bande. Noms : {:?}", tls::auto_server_names(&bind_host));
+                        Some(Arc::new(tls_server))
+                    } else {
+                        if is_loopback(&bind_host) {
+                            eprintln!("[CSTL-Native Server] TLS desactive en ecoute locale ({bind_host}) -- TCP brut");
+                        } else {
+                            eprintln!("[CSTL-Native Server] ⚠️  TCP BRUT sur {bind_host} (CSTL_ALLOW_PLAINTEXT=1) : le reseau peut lire et bloquer les messages");
+                        }
+                        None
+                    }
                 }
             }
         };

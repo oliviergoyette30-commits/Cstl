@@ -29,6 +29,12 @@ En cas de désaccord entre ce texte et ces tests, c'est un bug à signaler.
   message en JSON (section 3.4), la réponse en JSON. Le traitement est le
   même qu'en TCP.
 - Le texte est en UTF-8.
+- **TLS (2026-12-02).** Un serveur qui écoute ailleurs que sur la machine
+  locale DOIT parler TLS. Sans certificat fourni (`CSTL_TLS_CERT_PATH`,
+  `CSTL_TLS_KEY_PATH`), il crée une autorité et un certificat
+  (`<base>.tls_ca.crt`, `<base>.tls.crt`, `<base>.tls.key` en 0600). Il les
+  réutilise ensuite. Le client épingle `<base>.tls_ca.crt`, obtenu hors bande.
+  `CSTL_ALLOW_PLAINTEXT=1` garde le TCP brut, explicitement.
 
 ## 2. Message
 
