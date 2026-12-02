@@ -77,6 +77,9 @@ fn make_test_server(tcp_port: u16) -> CstlNativeServer {
 
 #[tokio::main]
 async fn main() {
+    // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
+    const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
+    std::env::set_var("CSTL_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
@@ -102,7 +105,11 @@ async fn main() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     let mut failures = Vec::new();
-    let http = reqwest::Client::new();
+    let http = reqwest::Client::builder()
+        .default_headers(std::iter::once((reqwest::header::AUTHORIZATION,
+            reqwest::header::HeaderValue::from_str(&format!("Bearer {REST_TOKEN}")).unwrap())).collect())
+        .build()
+        .unwrap();
     let export_url = format!("http://127.0.0.1:{}/graphify/export", rest_port);
     let stats_url = format!("http://127.0.0.1:{}/graphify/stats", rest_port);
 
