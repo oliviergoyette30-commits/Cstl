@@ -618,6 +618,7 @@ since.
 | `CSTL_APPROVAL_ACTIONS` / `CSTL_APPROVERS` | Actions that need a human's signed approval, and who may approve. |
 | `CSTL_ANOMALY_MAX_PER_MIN` | Automatic stop of an agent above this rate. |
 | `CSTL_AUTHZ_TTL_SECS` | Token validity (60 s). |
+| `cstl config sign` | The security settings as a CSTL message signed by the owner's key (`cstl_adn.db.config.cstl`). Changed, older, signed by another key, or overridden by an environment variable: the server refuses to start. Each version goes into the audit. |
 | `CSTL_VAULT_TRANSIT_KEY` / `CSTL_VAULT_ADDR` / `CSTL_VAULT_TOKEN` | The server's private key stays in HashiCorp Vault (Transit, ed25519); the server asks Vault for every signature and stops rather than sign without it. `--rotate-server-key` moves an existing local key there. |
 | `CSTL_TLS_CERT_PATH` / `CSTL_TLS_KEY_PATH` / `CSTL_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. Since 2026-12-02, a server that listens beyond the local machine uses TLS even without them: it creates `cstl_adn.db.tls_ca.crt` for clients to pin (`CSTL_TLS_CA_PATH`). `CSTL_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly. |
 | `CSTL_SPIFFE_TRUST_DOMAIN` / `CSTL_OIDC_ISSUER` / `CSTL_FEDERATION_PEERS` | Standard identities and federation. |
