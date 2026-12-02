@@ -8,6 +8,13 @@
 //! une autre charge de travail. `CSTL_SPIFFE_REQUIRED=true` refuse aussi les
 //! connexions sans identifiant SPIFFE.
 //!
+//! `CSTL_SPIFFE_PATH_PREFIX` (2026-12-02, revue d'attaque) : le chemin doit
+//! etre EXACTEMENT `<prefixe><nom>` (par ex. `ns/prod/sa/`). Sans lui, seul le
+//! dernier segment compte : `spiffe://acme.org/ns/dev/sa/agent_support` et
+//! `.../ns/prod/sa/agent_support` donnent le meme agent, et une charge de
+//! travail de developpement peut parler au nom de l'agent de production. Le
+//! serveur le signale au demarrage.
+//!
 //! Exception : `token_status` (lecture seule, non signe, pour le systeme qui
 //! execute) n'a pas de nom d'agent a verifier.
 
@@ -43,12 +50,29 @@ fn valid_name(s: &str) -> bool {
 
 /// Nom d'agent d'un identifiant SPIFFE de `trust_domain`, ou None.
 pub fn agent_name(spiffe_id: &str, trust_domain: &str) -> Option<String> {
+    agent_name_with_prefix(spiffe_id, trust_domain, None)
+}
+
+/// Avec `prefix` (`ns/prod/sa/`), le chemin doit etre exactement
+/// `<prefix><nom>` : un autre espace de noms ne donne aucun agent.
+pub fn agent_name_with_prefix(spiffe_id: &str, trust_domain: &str, prefix: Option<&str>) -> Option<String> {
     let rest = spiffe_id.strip_prefix("spiffe://")?;
     let (domain, path) = rest.split_once('/')?;
-    if !domain.eq_ignore_ascii_case(trust_domain) || path.contains("//") || path.contains('?') || path.contains('#') {
+    if !domain.eq_ignore_ascii_case(trust_domain) || path.contains("//") || path.contains('?') || path.contains('#')
+        || path.contains('%') || path.split('/').any(|seg| seg == "." || seg == "..")
+    {
         return None;
     }
-    let last = path.rsplit('/').next()?;
+    let last = match prefix {
+        Some(p) => {
+            let name = path.strip_prefix(p)?;
+            if name.contains('/') {
+                return None;
+            }
+            name
+        }
+        None => path.rsplit('/').next()?,
+    };
     valid_name(last).then(|| last.to_string())
 }
 
@@ -56,6 +80,8 @@ pub fn agent_name(spiffe_id: &str, trust_domain: &str) -> Option<String> {
 pub struct SpiffePolicy {
     pub trust_domain: Option<String>,
     pub required: bool,
+    /// `ns/prod/sa/` : prefixe exact du chemin (barre finale ajoutee au besoin).
+    pub path_prefix: Option<String>,
 }
 
 impl SpiffePolicy {
@@ -63,6 +89,10 @@ impl SpiffePolicy {
         SpiffePolicy {
             trust_domain: std::env::var("CSTL_SPIFFE_TRUST_DOMAIN").ok().filter(|v| !v.is_empty()),
             required: std::env::var("CSTL_SPIFFE_REQUIRED").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false),
+            path_prefix: std::env::var("CSTL_SPIFFE_PATH_PREFIX").ok()
+                .map(|v| v.trim_matches('/').to_string())
+                .filter(|v| !v.is_empty())
+                .map(|v| format!("{v}/")),
         }
     }
 
@@ -71,7 +101,7 @@ impl SpiffePolicy {
         let Some(td) = &self.trust_domain else { return PeerIdentity::None };
         match ids.first() {
             None => PeerIdentity::None,
-            Some(id) => match agent_name(id, td) {
+            Some(id) => match agent_name_with_prefix(id, td, self.path_prefix.as_deref()) {
                 Some(name) if ids.len() == 1 => PeerIdentity::Agent(name),
                 _ => PeerIdentity::Foreign(id.clone()),
             },
@@ -108,8 +138,20 @@ mod tests {
     }
 
     #[test]
+    fn a_path_prefix_keeps_other_namespaces_out() {
+        let p = SpiffePolicy { trust_domain: Some("acme.org".into()), required: true, path_prefix: Some("ns/prod/sa/".into()) };
+        assert_eq!(p.identify(&["spiffe://acme.org/ns/prod/sa/agent_support".into()]), PeerIdentity::Agent("agent_support".into()));
+        for other in ["spiffe://acme.org/ns/dev/sa/agent_support", "spiffe://acme.org/ns/prod/sa/x/agent_support",
+                      "spiffe://acme.org/agent_support", "spiffe://acme.org/ns/prod/sa/../sa/agent_support"] {
+            assert!(matches!(p.identify(&[other.into()]), PeerIdentity::Foreign(_)), "{other}");
+        }
+        assert_eq!(agent_name("spiffe://acme.org/ns/./agent_x", "acme.org"), None);
+        assert_eq!(agent_name("spiffe://acme.org/ns/a%2Fb", "acme.org"), None);
+    }
+
+    #[test]
     fn the_connection_identity_binds_the_sender() {
-        let p = SpiffePolicy { trust_domain: Some("acme.org".into()), required: false };
+        let p = SpiffePolicy { trust_domain: Some("acme.org".into()), required: false, path_prefix: None };
         let me = p.identify(&["spiffe://acme.org/sa/bot".into()]);
         assert_eq!(me, PeerIdentity::Agent("bot".into()));
         assert_eq!(p.check(&me, "bot"), Ok(()));

@@ -936,9 +936,13 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - le gate et le proxy A2A lisaient un corps sans limite, avant le jeton ;
   - une action sans règle était permise : `cstl serve` refuse maintenant
     par défaut.
-- Reste à faire : une version 2 du hash d'audit (même échappement) ; dans
-  `CstlGuard`, l'anti-rejeu par (agent, `request_id`) et les montants
-  exacts ; l'authentification des routes REST de lecture.
+- Deuxième revue, le même jour : fédération sans faille ; OIDC (public
+  obligatoire, JWKS en https, jeton lié à la clé), SPIFFE (préfixe de
+  chemin), jeton lié à la clé de l'agent avec preuve, routes REST avec
+  jeton, anti-rejeu par agent, montants exacts, hash d'audit version 2.
+  Tout est corrigé et vérifié en direct.
+- Reste ouvert : TLS n'est pas actif par défaut ; un agent manipulé peut
+  faire ce que sa politique permet ; les clés des agents sont des fichiers.
 
 ## Le maillon faible : l'intégration (2026-11-30, `cstl doctor`)
 

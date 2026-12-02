@@ -297,7 +297,7 @@ def cmd_serve(args):
     if cfg.get("approval_actions"):
         env.setdefault("CSTL_APPROVAL_ACTIONS", cfg["approval_actions"])
     print(f"serveur CSTL : {binary}\n  donnees  {data}\n  port     {cfg['port']}\n"
-          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  sans regle  {env['CSTL_ACTION_DEFAULT']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard",
+          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  sans regle  {env['CSTL_ACTION_DEFAULT']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard?token=<jeton : {data}/cstl_adn.db.rest_token>",
           flush=True)
     os.chdir(data)
     os.execve(str(binary), [str(binary)], env)
@@ -383,7 +383,9 @@ def cmd_status(args):
         print(f"auteurs        {'imposes (CSTL_POLICY_AUTHORS)' if enforced else 'NON imposes : toute regle compte'}")
         default = pol.fields.get("default", "?")
         print(f"sans regle     {'refus (CSTL_ACTION_DEFAULT=deny)' if default == 'deny' else 'AUTORISE : tout ce qui n est pas interdit passe'}")
-    print("tableau        http://127.0.0.1:8000/v1/dashboard (sur la machine du serveur)")
+    tok = Path(cfg["data"]) / "cstl_adn.db.rest_token"
+    print("tableau        http://127.0.0.1:8000/v1/dashboard?token=<jeton> (sur la machine du serveur ; "
+          f"jeton : {tok if tok.is_file() else 'CSTL_REST_TOKEN ou cstl_adn.db.rest_token'})")
     return 0 if up else 1
 
 

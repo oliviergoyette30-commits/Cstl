@@ -213,10 +213,16 @@ Le serveur vérifie, dans cet ordre :
   (`CSTL_OIDC_JWKS_PATH` ou `CSTL_OIDC_JWKS_URL`). `none`, HS256 et un
   couple algorithme/clé incohérent sont refusés ;
 - `iss` égal à `CSTL_OIDC_ISSUER` ;
-- `aud` contenant `CSTL_OIDC_AUDIENCE`, s'il est configuré ;
+- `aud` contenant `CSTL_OIDC_AUDIENCE`, **obligatoire** depuis le
+  2026-12-02 (`oidc_audience_required`) ;
 - `exp` et `nbf`, avec 60 s de tolérance ;
 - la revendication `CSTL_OIDC_NAME_CLAIM` (défaut `sub`) égale au nom de
-  l'agent.
+  l'agent ;
+- avec `CSTL_OIDC_BIND_KEY=1`, `nonce` égal au sha256 hexadécimal de la clé
+  publique de l'agent, en minuscules (`oidc_key_not_bound`).
+
+`CSTL_OIDC_JWKS_URL` DOIT être en https, sauf vers la machine elle-même
+(`oidc_jwks_not_https`).
 
 Sinon : `agent_register_rejected`, `reason=oidc_token_required`,
 `oidc_signature_invalid`, `oidc_wrong_issuer`, `oidc_wrong_audience`,
@@ -232,6 +238,11 @@ la connexion. Tout message DOIT avoir `sender=<nom>`, sinon
 d'un autre domaine donne `spiffe_foreign_identity`. Avec
 `CSTL_SPIFFE_REQUIRED=true`, l'absence d'identifiant donne
 `spiffe_identity_required`. `token_status` en est exempté.
+
+`CSTL_SPIFFE_PATH_PREFIX=<préfixe>` (2026-12-02) exige le chemin exact
+`<préfixe><nom>`. Sans lui, seul le dernier segment compte, et deux espaces
+de noms du même domaine donnent le même agent. Un chemin avec `.`, `..` ou
+`%` est refusé.
 
 ### 5.8 Fédération entre serveurs (ajouté le 2026-11-25)
 
@@ -422,7 +433,24 @@ issued_at=<issued_at>
 expires_at=<expires_at>
 audit_hash=<audit_hash>
 amount=<amount>
+agent_key=<cle publique de l'agent>
 ```
+
+La ligne `agent_key` (2026-12-02) n'existe que si la demande portait
+`bind_key=true` : le jeton est alors **lié à la clé de l'agent**. Le système
+qui exécute exige en plus une preuve, signée par cette clé, sur le corps
+exact de la requête :
+
+```
+cstl-proof-v1
+agent=<agent>
+request_id=<request_id>
+audit_hash=<audit_hash>
+body_sha256=<sha256 hex du corps>
+```
+
+En HTTP, la preuve va dans `X-CSTL-Proof` (hexadécimal), une par jeton dans
+le même ordre que `X-CSTL-Authorization`.
 
 Le système qui exécute DOIT refuser, dans cet ordre :
 
@@ -431,9 +459,11 @@ Le système qui exécute DOIT refuser, dans cet ordre :
 | `bad_signature` | signature invalide sous la clé publique du serveur, **obtenue hors bande** (fichier `<base>.server_key.pub`) |
 | `wrong_action` | une autre action que celle du jeton |
 | `wrong_agent` | un autre agent, si l'agent est connu |
-| `wrong_amount` | le jeton ou l'exécution porte un montant, et les deux ne sont pas présents et numériquement égaux (`80` = `80.0`) |
+| `wrong_amount` | le jeton ou l'exécution porte un montant, et les deux ne sont pas présents et égaux en décimal exact (`80` = `80.0`, mais `9007199254740993` ≠ `9007199254740992`) |
+| `proof_required` / `bad_proof` | jeton lié sans preuve, ou preuve qui n'est pas signée par `agent_key` sur ce corps |
+| `unbound_token` | le système exige des jetons liés, et celui-ci ne l'est pas |
 | `not_yet_valid` / `expired` | hors de [`issued_at`, `expires_at`], à une tolérance d'horloge près |
-| `already_used` | un `request_id` déjà exécuté |
+| `already_used` | un (agent, `request_id`) déjà exécuté |
 
 Vecteurs : `conformance/vectors.json`, section `token`. Implémentations :
 `cstl_guard.CstlGuard` (Python) et `server_key::verify_authorization`
@@ -558,6 +588,20 @@ dans ces cas :
 - une signature est absente ;
 - la chaîne est plus courte que son marqueur signé ;
 - elle est plus ancienne que le témoin externe, quand il est configuré.
+
+**Hash d'audit version 2 (2026-12-02).** Le hash d'un nouveau maillon est
+le sha256 de la forme canonique précédée de `CANON|v2`, avec l'échappement
+de la section 4. Le maillon est signé avec le message `cstl-audit-v2`. Un
+maillon signé `cstl-audit-v1` garde le hash version 1. La version d'un
+maillon est donc celle de sa signature, qu'on ne peut pas changer sans la
+clé du serveur. En version 1, deux messages différents pouvaient avoir le
+même hash.
+
+**Routes REST de lecture (2026-12-02).** Le tableau de bord, le graphe,
+l'audit et la calibration exigent `Authorization: Bearer <jeton>` ou
+`?token=<jeton>`. Le jeton vient de `CSTL_REST_TOKEN`, sinon du fichier
+`cstl_adn.db.rest_token`, créé en mode 0600. `/v1/message` reste ouvert,
+puisque chaque message y est signé.
 
 Le détail est dans `AGENTS.md`, sections « The same server key also signs
 every link » et « Rollback ».

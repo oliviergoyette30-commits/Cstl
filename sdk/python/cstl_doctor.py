@@ -236,6 +236,13 @@ def check_server(rep, data_dir, env):
                     "dossier de donnees en 700, proprietaire = utilisateur du serveur")
         elif _exists(db) is not False:
             rep.add(OK, "serveur.base", f"{db} non modifiable par l'agent")
+        rest = Path(env.get("CSTL_REST_TOKEN_PATH") or Path(data_dir) / "cstl_adn.db.rest_token")
+        if _readable(rest):
+            rep.add(ATTENTION, "serveur.jeton_rest", f"l'agent peut lire {rest} : il peut lire le tableau de bord, "
+                    "le graphe et l'audit par l'API REST", "chmod 600, proprietaire = utilisateur du serveur")
+        if env.get("CSTL_REST_TOKEN"):
+            rep.add(ATTENTION, "serveur.jeton_rest", "CSTL_REST_TOKEN est dans l'environnement de l'agent",
+                    "le retirer de l'environnement de l'agent")
         stop = Path(env.get("CSTL_EMERGENCY_STOP_FILE") or Path(data_dir) / "cstl_adn.db.emergency_stop")
         if _dir_writable(stop):
             rep.add(ATTENTION, "serveur.arret_operateur", f"l'agent peut creer ou supprimer {stop} : il pourrait "

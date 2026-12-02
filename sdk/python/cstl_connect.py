@@ -248,7 +248,8 @@ def check_a2a(headers, body, name, guard):
         return 400, {"jsonrpc": "2.0", "id": None, "error": {
             "code": -32600, "message": f"Request payload validation error (1 a {cstl_a2a.MAX_BATCH} appels JSON-RPC)"}}, None
     mid = calls[0].get("id") if len(calls) == 1 else None
-    status, verdict, detail, caller = cstl_a2a.check_calls(guard, name, h.get(cstl_a2a.HEADER.lower()), calls)
+    status, verdict, detail, caller = cstl_a2a.check_calls(guard, name, h.get(cstl_a2a.HEADER.lower()), calls,
+                                                           h.get(cstl_a2a.PROOF_HEADER.lower()), body)
     if status != 200:
         return status, cstl_a2a.deny_body(mid, verdict, detail), None
     return 200, None, caller

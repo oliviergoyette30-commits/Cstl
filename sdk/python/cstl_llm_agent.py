@@ -541,6 +541,12 @@ class CstlAgent:
         )
         return self.client.send_raw(payload)
 
+    def oidc_nonce(self) -> str:
+        """`nonce` a demander au fournisseur d'identite quand le serveur a
+        CSTL_OIDC_BIND_KEY=1 (2026-12-02) : sha256 hex de la cle publique de
+        l'agent. Le jeton d'identite ne vaut alors que pour CETTE cle."""
+        return hashlib.sha256(self.pub_key.lower().encode()).hexdigest()
+
     def register(self, oidc_token: Optional[str] = None) -> bool:
         """Enregistre l'agent (agent_register auto-signe). True si accepte.
         `oidc_token` (ou CSTL_OIDC_TOKEN) : jeton d'identite du fournisseur de
@@ -645,7 +651,8 @@ class CstlAgent:
         return relation, self.send_relations(receiver, [relation])
 
     # -- Couche 9 : autorisation AVANT action (2026-11-20) --------------------
-    def request_action(self, action: str, amount=None, approval_id: Optional[str] = None) -> Tuple[bool, CstlResponse]:
+    def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
+                       bind_key: bool = False) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -659,6 +666,8 @@ class CstlAgent:
             intent["amount"] = str(amount)
         if approval_id:
             intent["approval_id"] = approval_id
+        if bind_key:
+            intent["bind_key"] = "true"
         resp = self._send_signed("action_request", "server", [], intent)
         return resp.fields.get("decision") == "allowed", resp
 
@@ -780,7 +789,7 @@ class CstlAgent:
         return out
 
     def authorize(self, action: str, amount=None, approval_id: Optional[str] = None,
-                  wait: float = 0, poll: float = 2.0):
+                  wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None):
         """Jeton d'autorisation SIGNE par le serveur pour `action` (et pour CE
         montant, s'il est donne), a presenter au systeme vise
         (`cstl_guard.CstlGuard.run`). Leve ActionDenied si l'action est
@@ -789,13 +798,17 @@ class CstlAgent:
         # Escalade vers un humain (2026-11-25) : `approval_id` presente un
         # accord deja donne ; `wait` > 0 attend jusqu'a `wait` secondes qu'un
         # approbateur decide, puis redemande avec l'accord.
-        allowed, resp = self.request_action(action, amount, approval_id)
+        # Jeton lie a la cle de l'agent (2026-12-02) : `bind_key=True`, ou
+        # CSTL_BIND_TOKENS=1. Presenter ensuite `agent.prove(token, corps)`.
+        if bind_key is None:
+            bind_key = os.environ.get("CSTL_BIND_TOKENS", "").lower() in ("1", "true")
+        allowed, resp = self.request_action(action, amount, approval_id, bind_key)
         deadline = time.time() + wait
         while not allowed and resp.fields.get("reason") in ("approval_required", "approval_pending") \
                 and time.time() < deadline:
             approval_id = resp.fields.get("approval_id") or approval_id
             time.sleep(poll)
-            allowed, resp = self.request_action(action, amount, approval_id)
+            allowed, resp = self.request_action(action, amount, approval_id, bind_key)
         token = AuthorizationToken.from_response(resp) if allowed else None
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)
@@ -803,6 +816,15 @@ class CstlAgent:
                 raise ApprovalRequired(action, reason, resp.fields.get("approval_id") or approval_id)
             raise ActionDenied(action, reason, resp.fields.get("rule"))
         return token
+
+    def prove(self, token, body: bytes = b"") -> str:
+        """Preuve de possession d'un jeton lie (2026-12-02) : signature, par la
+        cle de l'agent, du jeton et du corps de la requete. Le systeme vise la
+        verifie avec la cle inscrite DANS le jeton signe par le serveur."""
+        from cstl_guard import make_proof
+        if not self.priv_bytes:
+            raise RuntimeError("pas de cle privee : preuve impossible")
+        return make_proof(self.priv_bytes, token, body)
 
     # -- Federation (2026-11-25) ----------------------------------------------
     def identity_assertion(self) -> dict:

@@ -24,12 +24,24 @@ Verifie : signature, action, agent (optionnel), validite dans le temps, et
 usage unique (un request_id deja execute est refuse). Le registre d'usage
 est en memoire, ou dans un fichier SQLite (`replay_db=`) pour survivre a un
 redemarrage du systeme vise.
+
+Revue d'attaque du 2026-12-02 :
+- usage unique par (agent, request_id), et plus par request_id seul, que
+  l'agent choisit : un agent ne peut plus "griller" la demande d'un autre ;
+- le registre oublie les jetons expires (memoire et SQLite bornees) ;
+- montants compares en decimal exact (Decimal), plus en virgule flottante ;
+- jeton LIE a la cle de l'agent (`agent_key`, demande avec
+  `authorize(..., bind_key=True)`) : il ne vaut qu'avec une preuve signee par
+  cette cle sur le corps de la requete (`proof_message`). `require_proof=True`
+  refuse les jetons non lies. Un jeton intercepte ne sert plus a rien.
 """
+import hashlib
 import os
 import sqlite3
 import threading
 import time
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Callable, Optional
 
 from cryptography.exceptions import InvalidSignature
@@ -57,12 +69,16 @@ class AuthorizationToken:
     signature: str
     # Montant autorise (2026-11-21), tel qu'ecrit par le serveur, ou None.
     amount: Optional[str] = None
+    # Cle publique de l'agent (2026-12-02), si le jeton est lie a sa cle.
+    agent_key: Optional[str] = None
 
     def message(self) -> bytes:
         text = (f"{AUTHZ_VERSION}\nagent={self.agent}\naction={self.action}\nrequest_id={self.request_id}\n"
                 f"issued_at={self.issued_at}\nexpires_at={self.expires_at}\naudit_hash={self.audit_hash}")
         if self.amount is not None:
             text += f"\namount={self.amount}"
+        if self.agent_key is not None:
+            text += f"\nagent_key={self.agent_key}"
         return text.encode()
 
     @classmethod
@@ -75,15 +91,38 @@ class AuthorizationToken:
         try:
             return cls(agent=f["receiver"], action=f["action"], request_id=f["request_id"],
                        issued_at=int(f["issued_at"]), expires_at=int(f["expires_at"]),
-                       audit_hash=f["audit_hash"], signature=f["authorization"], amount=f.get("amount"))
+                       audit_hash=f["audit_hash"], signature=f["authorization"], amount=f.get("amount"),
+                       agent_key=f.get("agent_key"))
         except (KeyError, ValueError):
             return None
+
+
+def proof_message(token: AuthorizationToken, body: bytes) -> bytes:
+    """Ce que l'agent signe pour presenter un jeton lie (identique a
+    src/server/server_key.rs::proof_message)."""
+    return (f"cstl-proof-v1\nagent={token.agent}\nrequest_id={token.request_id}\n"
+            f"audit_hash={token.audit_hash}\nbody_sha256={hashlib.sha256(body).hexdigest()}").encode()
+
+
+def make_proof(priv_bytes: bytes, token: AuthorizationToken, body: bytes) -> str:
+    """Preuve de possession (hex) signee par la cle privee de l'agent."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    return Ed25519PrivateKey.from_private_bytes(priv_bytes).sign(proof_message(token, body)).hex()
+
+
+def _decimal(v) -> Optional[Decimal]:
+    try:
+        d = Decimal(str(v).strip())
+    except (InvalidOperation, ValueError):
+        return None
+    return d if d.is_finite() else None
 
 
 class CstlGuard:
     def __init__(self, server_public_key_hex: str, *, skew: int = 5,
                  replay_db: Optional[str] = None, clock: Callable[[], float] = time.time,
-                 online: Optional[tuple] = None, online_timeout: float = 5.0):
+                 online: Optional[tuple] = None, online_timeout: float = 5.0,
+                 require_proof: Optional[bool] = None):
         """`online=(hote, port)` (2026-11-25) : avant d'executer, demander au
         serveur CSTL si le jeton vaut ENCORE (purpose=token_status). Refus si
         la cle de l'agent a ete revoquee (`revoked`), si un arret d'urgence le
@@ -100,16 +139,21 @@ class CstlGuard:
             host, _, port = os.environ["CSTL_GUARD_ONLINE"].rpartition(":")
             online = (host or "127.0.0.1", int(port))
         self.online, self.online_timeout = online, online_timeout
+        if require_proof is None:
+            require_proof = os.environ.get("CSTL_REQUIRE_PROOF", "").lower() in ("1", "true")
+        self.require_proof = require_proof
         self._lock = threading.Lock()
-        self._used: set[str] = set()
+        # (agent, request_id) -> expires_at ; les jetons expires sont oublies.
+        self._used: dict[str, int] = {}
         self._db = None
         if replay_db:
             self._db = sqlite3.connect(replay_db, check_same_thread=False)
             self._db.execute("CREATE TABLE IF NOT EXISTS used_authorizations (request_id TEXT PRIMARY KEY, action TEXT, used_at INTEGER)")
+            self._db.execute("CREATE TABLE IF NOT EXISTS used_tokens_v2 (key TEXT PRIMARY KEY, expires_at INTEGER)")
             self._db.commit()
 
     def check(self, token: Optional[AuthorizationToken], action: str, agent: Optional[str] = None,
-              amount=None) -> None:
+              amount=None, proof: Optional[str] = None, body: bytes = b"") -> None:
         """Leve Unauthorized si le jeton ne permet pas `action` maintenant (et
         pour `amount`, si le systeme vise execute un montant). Ne consomme PAS
         le jeton (voir `run`)."""
@@ -127,12 +171,21 @@ class CstlGuard:
         # un autre montant, ou un montant avec un jeton qui n'en porte pas
         # (obtenu sans le declarer), est refuse.
         if amount is not None or token.amount is not None:
-            try:
-                same = amount is not None and token.amount is not None and float(amount) == float(token.amount)
-            except ValueError:
-                same = False
-            if not same:
+            a = None if amount is None else _decimal(amount)
+            b = None if token.amount is None else _decimal(token.amount)
+            if a is None or b is None or a != b:
                 raise Unauthorized("wrong_amount")
+        # Preuve de possession (2026-12-02).
+        if token.agent_key is not None:
+            if not proof:
+                raise Unauthorized("proof_required")
+            try:
+                Ed25519PublicKey.from_public_bytes(bytes.fromhex(token.agent_key)).verify(
+                    bytes.fromhex(proof), proof_message(token, body))
+            except (InvalidSignature, ValueError):
+                raise Unauthorized("bad_proof")
+        elif self.require_proof:
+            raise Unauthorized("unbound_token")
         now = self.clock()
         if token.issued_at > now + self.skew:
             raise Unauthorized("not_yet_valid")
@@ -182,24 +235,30 @@ class CstlGuard:
         return status if status in ("valid", "expired", "revoked", "stopped", "unknown") else "status_unavailable"
 
     def _consume(self, token: AuthorizationToken) -> None:
+        key = f"{token.agent}\n{token.request_id}"
         with self._lock:
-            if token.request_id in self._used:
+            now = int(self.clock())
+            if len(self._used) > 10000:
+                # Un jeton expire est refuse par `check` : inutile de s'en souvenir.
+                self._used = {k: e for k, e in self._used.items() if e + self.skew >= now}
+            if key in self._used:
                 raise Unauthorized("already_used")
             if self._db is not None:
                 try:
-                    self._db.execute("INSERT INTO used_authorizations VALUES (?, ?, ?)",
-                                     (token.request_id, token.action, int(self.clock())))
+                    self._db.execute("DELETE FROM used_tokens_v2 WHERE expires_at < ?", (now - self.skew,))
+                    self._db.execute("INSERT INTO used_tokens_v2 VALUES (?, ?)", (key, int(token.expires_at)))
                     self._db.commit()
                 except sqlite3.IntegrityError:
                     raise Unauthorized("already_used")
-            self._used.add(token.request_id)
+            self._used[key] = int(token.expires_at)
 
     def run(self, token: Optional[AuthorizationToken], action: str, func: Callable, *args,
-            agent: Optional[str] = None, amount=None, **kwargs):
+            agent: Optional[str] = None, amount=None, proof: Optional[str] = None, proof_body: bytes = b"",
+            **kwargs):
         """Execute `func` SEULEMENT avec un jeton valide, jamais utilise, pour
         `action` (et pour `amount` : le montant que `func` va reellement
         executer). Le jeton est consomme AVANT l'execution : une action qui
         echoue en cours de route demande un nouveau jeton."""
-        self.check(token, action, agent, amount)
+        self.check(token, action, agent, amount, proof, proof_body)
         self._consume(token)
         return func(*args, **kwargs)
