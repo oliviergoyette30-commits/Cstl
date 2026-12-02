@@ -9,6 +9,14 @@ __pycache__/
 *.server_key.audit_since
 *.server_key.rotations
 *.server_key.tmp
+# Jeton REST (2026-12-02), cles d'agents, secrets locaux, journal WAL de la base
+*.rest_token
+*.rest_token.tmp
+agent_*.key
+*.db-wal
+*.db-shm
+.env
+.env.*
 
 # Python venvs (graphify)
 .graphify-venv/
