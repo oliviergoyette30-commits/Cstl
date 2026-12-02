@@ -53,14 +53,35 @@ pub struct HashChain {
     pub entries: Vec<AuditEntry>,
 }
 
-/// Hash canonique deterministe: champs tries, aucune dependance a l'ordre d'arrivee.
+/// Hash d'audit, version 2 (2026-12-02, revue d'attaque) : la forme hachee
+/// echappe les separateurs (`esc`), comme les octets signes, et commence par
+/// `CANON|v2`. En version 1, deux messages differents (`reason="ok,role=false"`
+/// et `reason=ok, role=false`) avaient le meme hash : quelqu'un qui peut ecrire
+/// dans la base pouvait echanger l'un contre l'autre sans que la verification
+/// au demarrage le voie. Les maillons ecrits avant gardent la version 1 : la
+/// version d'un maillon est celle de sa signature serveur (`cstl-audit-v2` ou
+/// `cstl-audit-v1`), qu'un attaquant ne peut pas changer sans la cle.
 pub fn canonical_hash(payload: &CstlPayload) -> String {
+    canonical_hash_version(payload, true)
+}
+
+/// Hash d'audit version 1 (avant le 2026-12-02), pour verifier les anciens
+/// maillons et reconnaitre le renvoi d'un ancien message.
+pub fn canonical_hash_v1(payload: &CstlPayload) -> String {
+    canonical_hash_version(payload, false)
+}
+
+fn canonical_hash_version(payload: &CstlPayload, v2: bool) -> String {
+    let e = |s: &str| if v2 { esc(s) } else { s.to_string() };
     let mut canon = String::new();
+    if v2 {
+        canon.push_str("CANON|v2\n");
+    }
 
     canon.push_str("VERSION|");
-    canon.push_str(&nfc(&payload.version));
+    canon.push_str(&e(&nfc(&payload.version)));
     canon.push_str("\nMODE|");
-    canon.push_str(&nfc(&payload.mode));
+    canon.push_str(&e(&nfc(&payload.mode)));
 
     // BTreeMap => tri lexicographique garanti. Trie sur les cles BRUTES
     // (non normalisees) -- deux cles NFC-equivalentes mais bytes-differentes
@@ -75,18 +96,18 @@ pub fn canonical_hash(payload: &CstlPayload) -> String {
             continue;
         }
         canon.push('|');
-        canon.push_str(&nfc(k));
+        canon.push_str(&e(&nfc(k)));
         canon.push('=');
-        canon.push_str(&nfc(v));
+        canon.push_str(&e(&nfc(v)));
     }
 
     let intent: BTreeMap<_, _> = payload.intent.iter().collect();
     canon.push_str("\nINTENT");
     for (k, v) in intent {
         canon.push('|');
-        canon.push_str(&nfc(k));
+        canon.push_str(&e(&nfc(k)));
         canon.push('=');
-        canon.push_str(&nfc(v));
+        canon.push_str(&e(&nfc(v)));
     }
 
     // Relations: chaque bloc trie en interne, puis les blocs tries entre eux
@@ -97,7 +118,7 @@ pub fn canonical_hash(payload: &CstlPayload) -> String {
             let sorted: BTreeMap<_, _> = r.iter().collect();
             sorted
                 .iter()
-                .map(|(k, v)| format!("{}={}", nfc(k), nfc(v)))
+                .map(|(k, v)| format!("{}={}", e(&nfc(k)), e(&nfc(v))))
                 .collect::<Vec<_>>()
                 .join(",")
         })
@@ -262,6 +283,9 @@ impl HashChain {
     /// examples/adn_delta_smoke_test.rs, scenario 3).
     pub fn append_with_replay_flag(&mut self, payload: &CstlPayload) -> (AuditEntry, bool) {
         let hash = canonical_hash(payload);
+        // Un ancien message (ecrit en version 1) renvoye tel quel reste un
+        // renvoi (2026-12-02).
+        let hash_v1 = canonical_hash_v1(payload);
 
         // FIX 2026-10-28 (session Olivier, audit live multi-angle, db SQLite
         // fraiche et isolee) : `adn_store.rs::save_audit_entry` documente deja
@@ -285,7 +309,7 @@ impl HashChain {
         // memoire qu'au disque -- un hash deja present renvoie l'entree
         // EXISTANTE (meme seq/parent_hash), jamais une entree fantome que
         // le disque refusera de toute facon.
-        if let Some(existing) = self.entries.iter().find(|e| e.hash == hash) {
+        if let Some(existing) = self.entries.iter().find(|e| e.hash == hash || e.hash == hash_v1) {
             eprintln!(
                 "[Audit] replay detecte (hash={}) -- entree existante renvoyee (seq={}), aucune nouvelle entree creee",
                 &existing.hash[..23.min(existing.hash.len())],
@@ -389,6 +413,24 @@ mod tests {
 
     /// Revue d'attaque 2026-12-02 : une valeur qui contient `,k=v` ne doit
     /// plus donner les memes octets signes que deux attributs separes.
+    #[test]
+    fn audit_hash_v2_separates_what_v1_confused() {
+        let rel = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+        let mut a = mk("owner", "inform");
+        a.relations = vec![rel(&[("type", "POSSESSES"), ("subject", "bot"), ("object", "role:x"), ("reason", "ok,role=false")])];
+        let mut b = mk("owner", "inform");
+        b.relations = vec![rel(&[("type", "POSSESSES"), ("subject", "bot"), ("object", "role:x"), ("reason", "ok"), ("role", "false")])];
+        assert_eq!(canonical_hash_v1(&a), canonical_hash_v1(&b), "la faille de la version 1");
+        assert_ne!(canonical_hash(&a), canonical_hash(&b));
+        assert_ne!(canonical_hash(&a), canonical_hash_v1(&a));
+        // Un ancien message renvoye est reconnu comme un renvoi.
+        let mut chain = HashChain::new();
+        chain.entries.push(AuditEntry { hash: canonical_hash_v1(&a), parent_hash: "sha256:0".into(), sender: "owner".into(),
+                                        receiver: "bob".into(), purpose: "inform".into(), seq: 0 });
+        let (_, replay) = chain.append_with_replay_flag(&a);
+        assert!(replay);
+    }
+
     #[test]
     fn signing_bytes_are_injective_on_separators() {
         let rel = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();

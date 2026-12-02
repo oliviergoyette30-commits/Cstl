@@ -161,3 +161,116 @@ def test_cstl_serve_denies_actions_without_a_rule_by_default(tmp_path, monkeypat
     assert cfg["action_default"] == "deny"
     (tmp_path / "cstl.json").write_text(json.dumps({"action_default": "allow"}))
     assert cstl_cli.load_config()["action_default"] == "allow"
+
+
+# -- Deuxieme revue d'attaque (2026-12-02, soir) -------------------------------
+
+def _gate(tmp_path, server_key_hex, require_proof):
+    (tmp_path / "k.pub").write_text(server_key_hex)
+    (tmp_path / "gate.json").write_text(json.dumps({"require_proof": require_proof,
+                                                    "operations": {"noop": {"type": "shell", "argv": ["/bin/true"]}}}))
+    port = free_port()
+    p = subprocess.Popen([sys.executable, str(SDK / "cstl_gate.py"), "--config", str(tmp_path / "gate.json"),
+                          "--server-key", str(tmp_path / "k.pub"), "--listen", f"127.0.0.1:{port}"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert wait_port(port, p, 20)
+    return p, f"http://127.0.0.1:{port}"
+
+
+def _post(url, token, proof=None, body=None):
+    import urllib.error
+    import urllib.request
+    from cstl_a2a import HEADER, PROOF_HEADER, encode_token
+    body = body or json.dumps({"operation": "noop", "params": {}}).encode()
+    headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
+    if proof:
+        headers[PROOF_HEADER] = proof
+    req = urllib.request.Request(url + "/v1/run", data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_a_stolen_bound_token_is_useless(server, tmp_path):
+    """Jeton lie a la cle de l'agent : sans preuve, ou avec une preuve signee par
+    une autre cle (le voleur), le gate refuse ; l'agent, lui, passe."""
+    import cstl_guard
+    with contextlib.redirect_stdout(io.StringIO()):
+        owner, bot = agents(server["port"], "owner_ops", "bot")
+        owner.send_relations("server", [{"type": "PERFORM", "subject": "bot", "object": "noop", "modality": "MAY"}])
+    key = (server["data"] / "cstl_adn.db.server_key.pub").read_text().strip()
+    p, url = _gate(tmp_path, key, require_proof=True)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            stolen = bot.authorize("noop", bind_key=True)
+        assert stolen.agent_key == bot.pub_key.lower()
+        assert _post(url, stolen)[1]["error"] == "proof_required"
+        thief = os.urandom(32)
+        body = json.dumps({"operation": "noop", "params": {}}).encode()
+        assert _post(url, stolen, cstl_guard.make_proof(thief, stolen, body), body)[1]["error"] == "bad_proof"
+        # La preuve de l'agent ne vaut que pour CE corps.
+        assert _post(url, stolen, bot.prove(stolen, b"autre corps"), body)[1]["error"] == "bad_proof"
+        status, out = _post(url, stolen, bot.prove(stolen, body), body)
+        assert status == 200 and out["ok"], out
+        # require_proof : un jeton non lie est refuse.
+        with contextlib.redirect_stdout(io.StringIO()):
+            unbound = bot.authorize("noop", bind_key=False)
+        assert _post(url, unbound)[1]["error"] == "unbound_token"
+        # Le client du gate s'en charge seul.
+        import cstl_gate
+        with contextlib.redirect_stdout(io.StringIO()):
+            status, out = cstl_gate.call(bot, url, "noop", {}, bind_key=True)
+        assert status == 200, out
+    finally:
+        p.kill()
+        p.wait()
+
+
+def test_guard_replay_is_per_agent_and_amounts_are_exact():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    import cstl_guard
+    sk = Ed25519PrivateKey.generate()
+    pub = sk.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+
+    def tok(agent, rid, amount=None):
+        t = cstl_guard.AuthorizationToken(agent=agent, action="pay", request_id=rid, issued_at=1000, expires_at=1060,
+                                          audit_hash="sha256:" + "0" * 64, signature="", amount=amount)
+        return cstl_guard.AuthorizationToken(**{**t.__dict__, "signature": sk.sign(t.message()).hex()})
+    g = cstl_guard.CstlGuard(pub, clock=lambda: 1010)
+    g.run(tok("eve", "r1"), "pay", lambda: None)
+    g.run(tok("bob", "r1"), "pay", lambda: None)          # meme request_id, autre agent : accepte
+    with pytest.raises(cstl_guard.Unauthorized, match="already_used"):
+        g.run(tok("bob", "r1"), "pay", lambda: None)
+    g.check(tok("bob", "r2", "80"), "pay", amount="80.0")
+    with pytest.raises(cstl_guard.Unauthorized, match="wrong_amount"):
+        g.check(tok("bob", "r3", "9007199254740992"), "pay", amount="9007199254740993")
+
+
+def test_rewriting_a_stored_message_into_its_old_collision_is_detected(server):
+    """Hash d'audit v2 : le message stocke, remplace par la variante qui avait
+    le MEME hash en v1, est detecte au demarrage."""
+    import sqlite3
+    with contextlib.redirect_stdout(io.StringIO()):
+        (owner,) = agents(server["port"], "owner_ops")
+        owner.send_relations("server", [{"type": "POSSESSES", "subject": "bot", "object": "role:x",
+                                         "reason": "ok,role=false"}])
+    server["proc"].kill()
+    server["proc"].wait()
+    db = sqlite3.connect(server["data"] / "cstl_adn.db")
+    n = 0
+    for h, p, c in db.execute("SELECT hash, payload, payload_compressed FROM adn_store").fetchall():
+        text = p.decode() if isinstance(p, bytes) else p
+        if c == 0 and 'reason="ok,role=false"' in text:
+            forged = text.replace('reason="ok,role=false"', 'reason="ok", role=false')
+            db.execute("UPDATE adn_store SET payload=? WHERE hash=?", (forged.encode() if isinstance(p, bytes) else forged, h))
+            n += 1
+    db.commit()
+    db.close()
+    assert n == 1
+    proc, up = server["start"]()
+    assert not up or proc.poll() is not None, "le serveur ne doit pas demarrer sur une base falsifiee"
+    proc.wait(timeout=10)
+    assert "INTEGRITE COMPROMISE" in proc.stderr.read()

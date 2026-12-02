@@ -2427,13 +2427,27 @@ impl AdnStore {
                 )),
             }
         }
+        // Version du hash de chaque maillon, fixee par SA signature (2026-12-02) :
+        // `cstl-audit-v2` -> hash version 2 ; `cstl-audit-v1` -> version 1.
+        let mut hash_v1: std::collections::HashSet<u64> = std::collections::HashSet::new();
+        let mut hash_v2: std::collections::HashSet<u64> = std::collections::HashSet::new();
         for entry in &chain.entries {
             if let Some(AuditSigner { key, since, .. }) = &self.audit_signer {
                 let message = crate::server::server_key::audit_message(
                     entry.seq, &entry.hash, &entry.parent_hash, &entry.sender, &entry.receiver, &entry.purpose,
                 );
+                let message_v1 = crate::server::server_key::audit_message_v1(
+                    entry.seq, &entry.hash, &entry.parent_hash, &entry.sender, &entry.receiver, &entry.purpose,
+                );
                 match signatures.get(&entry.seq).cloned().flatten() {
-                    Some(sig) if key.verify_audit(entry.seq, message.as_bytes(), &sig) => report.signature_verified += 1,
+                    Some(sig) if key.verify_audit(entry.seq, message.as_bytes(), &sig) => {
+                        report.signature_verified += 1;
+                        hash_v2.insert(entry.seq);
+                    }
+                    Some(sig) if key.verify_audit(entry.seq, message_v1.as_bytes(), &sig) => {
+                        report.signature_verified += 1;
+                        hash_v1.insert(entry.seq);
+                    }
                     Some(_) => report.problems.push(format!(
                         "seq={} : signature du serveur invalide -- maillon reecrit (ou cle du serveur remplacee)",
                         entry.seq
@@ -2464,7 +2478,17 @@ impl AdnStore {
                     continue;
                 }
             };
-            let recomputed = crate::server::audit::canonical_hash(&parsed);
+            // Hash de la version de CE maillon ; un maillon sans signature
+            // serveur n'est verifiable que par ses liens : l'une ou l'autre.
+            let v2 = crate::server::audit::canonical_hash(&parsed);
+            let v1 = || crate::server::audit::canonical_hash_v1(&parsed);
+            let recomputed = if hash_v2.contains(&entry.seq) {
+                v2
+            } else if hash_v1.contains(&entry.seq) || v2 != entry.hash {
+                v1()
+            } else {
+                v2
+            };
             if recomputed != entry.hash {
                 report.problems.push(format!(
                     "seq={} : contenu modifie (hash recalcule {} != hash enregistre {})",

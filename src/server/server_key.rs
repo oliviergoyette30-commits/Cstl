@@ -23,7 +23,11 @@ use std::path::{Path, PathBuf};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 
 pub const AUTHZ_VERSION: &str = "cstl-authz-v1";
+/// Maillons ecrits avant le 2026-12-02 : hash d'audit version 1.
 pub const AUDIT_VERSION: &str = "cstl-audit-v1";
+/// Maillons ecrits depuis le 2026-12-02 : hash d'audit version 2
+/// (`audit::canonical_hash`). La version est donc fixee par la signature.
+pub const AUDIT_VERSION_V2: &str = "cstl-audit-v2";
 const SINCE_VERSION: &str = "cstl-audit-since-v1";
 const MARKER_VERSION: &str = "cstl-audit-marker-v2";
 
@@ -339,7 +343,16 @@ pub fn audit_since_path(key_path: &Path) -> PathBuf {
 /// change son hash, donc ce message : la signature ne tient plus, meme si
 /// l'attaquant recalcule tous les hash.
 pub fn audit_message(seq: u64, hash: &str, parent_hash: &str, sender: &str, receiver: &str, purpose: &str) -> String {
-    format!("{AUDIT_VERSION}\nseq={seq}\nhash={hash}\nparent_hash={parent_hash}\nsender={sender}\nreceiver={receiver}\npurpose={purpose}")
+    audit_message_version(AUDIT_VERSION_V2, seq, hash, parent_hash, sender, receiver, purpose)
+}
+
+/// Message d'un maillon ancien (hash version 1), pour le verifier.
+pub fn audit_message_v1(seq: u64, hash: &str, parent_hash: &str, sender: &str, receiver: &str, purpose: &str) -> String {
+    audit_message_version(AUDIT_VERSION, seq, hash, parent_hash, sender, receiver, purpose)
+}
+
+fn audit_message_version(version: &str, seq: u64, hash: &str, parent_hash: &str, sender: &str, receiver: &str, purpose: &str) -> String {
+    format!("{version}\nseq={seq}\nhash={hash}\nparent_hash={parent_hash}\nsender={sender}\nreceiver={receiver}\npurpose={purpose}")
 }
 
 /// Supprime les fichiers de cle crees a cote d'une base (`for_data_path`) :
@@ -408,6 +421,65 @@ pub struct Authorization {
     /// Montant autorise (2026-11-21), si la demande en portait un : le
     /// systeme vise doit executer CE montant, pas un autre.
     pub amount: Option<String>,
+    /// Cle publique Ed25519 de l'agent (2026-12-02), si la demande portait
+    /// `bind_key=true`. Le jeton ne vaut alors qu'avec une PREUVE signee par
+    /// cette cle (`proof_message`) : un jeton intercepte sur le lien ne sert
+    /// plus a celui qui l'a intercepte.
+    pub agent_key: Option<String>,
+}
+
+/// Message de preuve de possession (2026-12-02) : l'agent le signe avec SA
+/// cle pour presenter un jeton lie (`agent_key`). `body_sha256` : sha256 hex
+/// du corps de la requete envoyee au systeme vise.
+pub fn proof_message(auth: &Authorization, body_sha256: &str) -> String {
+    format!("cstl-proof-v1\nagent={}\nrequest_id={}\naudit_hash={}\nbody_sha256={body_sha256}",
+            auth.agent, auth.request_id, auth.audit_hash)
+}
+
+/// Verifie la preuve de possession d'un jeton lie. Un jeton sans
+/// `agent_key` n'a rien a prouver (Ok) ; `require` le refuse alors.
+pub fn verify_proof(auth: &Authorization, proof_hex: Option<&str>, body: &[u8], require: bool) -> Result<(), AuthzError> {
+    use sha2::{Digest, Sha256};
+    let Some(key_hex) = auth.agent_key.as_deref() else {
+        return if require { Err(AuthzError::UnboundToken) } else { Ok(()) };
+    };
+    let proof = proof_hex.ok_or(AuthzError::ProofRequired)?;
+    let key: [u8; 32] = hex::decode(key_hex).ok().and_then(|b| b.try_into().ok()).ok_or(AuthzError::BadProof)?;
+    let sig: [u8; 64] = hex::decode(proof).ok().and_then(|b| b.try_into().ok()).ok_or(AuthzError::BadProof)?;
+    let msg = proof_message(auth, &hex::encode(Sha256::digest(body)));
+    VerifyingKey::from_bytes(&key).map_err(|_| AuthzError::BadProof)?
+        .verify(msg.as_bytes(), &Signature::from_bytes(&sig))
+        .map_err(|_| AuthzError::BadProof)
+}
+
+/// Montant sous forme decimale exacte (2026-12-02) : (negatif, chiffres
+/// entiers sans zero de tete, chiffres decimaux sans zero final). Avant, les
+/// montants etaient compares en virgule flottante : au-dela de 2^53, deux
+/// montants differents pouvaient etre egaux.
+pub fn decimal(s: &str) -> Option<(bool, String, String)> {
+    let s = s.trim();
+    let (neg, s) = match s.strip_prefix('-') { Some(r) => (true, r), None => (false, s.strip_prefix('+').unwrap_or(s)) };
+    let (mant, exp) = match s.find(['e', 'E']) {
+        Some(i) => (&s[..i], s[i + 1..].parse::<i64>().ok().filter(|e| e.abs() <= 400)?),
+        None => (s, 0),
+    };
+    let (int, frac) = mant.split_once('.').unwrap_or((mant, ""));
+    if (int.is_empty() && frac.is_empty()) || !int.chars().chain(frac.chars()).all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let digits = format!("{int}{frac}");
+    let point = int.len() as i64 + exp;
+    let (i, f) = if point <= 0 {
+        (String::new(), format!("{}{digits}", "0".repeat((-point) as usize)))
+    } else if point as usize >= digits.len() {
+        (format!("{digits}{}", "0".repeat(point as usize - digits.len())), String::new())
+    } else {
+        (digits[..point as usize].to_string(), digits[point as usize..].to_string())
+    };
+    let i = i.trim_start_matches('0').to_string();
+    let f = f.trim_end_matches('0').to_string();
+    let neg = neg && !(i.is_empty() && f.is_empty());
+    Some((neg, i, f))
 }
 
 impl Authorization {
@@ -418,6 +490,7 @@ impl Authorization {
             "{AUTHZ_VERSION}\nagent={}\naction={}\nrequest_id={}\nissued_at={}\nexpires_at={}\naudit_hash={}",
             self.agent, self.action, self.request_id, self.issued_at, self.expires_at, self.audit_hash
         ) + &self.amount.as_deref().map(|a| format!("\namount={a}")).unwrap_or_default()
+          + &self.agent_key.as_deref().map(|k| format!("\nagent_key={k}")).unwrap_or_default()
     }
 }
 
@@ -432,6 +505,12 @@ pub enum AuthzError {
     NotYetValid,
     /// Le montant execute n'est pas celui du jeton (2026-11-25).
     WrongAmount,
+    /// Jeton lie a la cle de l'agent, presente sans preuve (2026-12-02).
+    ProofRequired,
+    /// Preuve illisible, ou pas signee par la cle de l'agent (2026-12-02).
+    BadProof,
+    /// Le systeme vise exige des jetons lies ; celui-ci ne l'est pas.
+    UnboundToken,
 }
 
 /// Verification cote systeme vise. `now` : secondes unix ; `skew` : tolerance
@@ -475,8 +554,7 @@ pub fn verify_authorization(
         return Err(AuthzError::WrongAgent);
     }
     if executed_amount.is_some() || auth.amount.is_some() {
-        let num = |x: Option<&str>| x.and_then(|v| v.trim().parse::<f64>().ok()).filter(|f| f.is_finite());
-        match (num(executed_amount), num(auth.amount.as_deref())) {
+        match (executed_amount.and_then(decimal), auth.amount.as_deref().and_then(decimal)) {
             (Some(a), Some(b)) if a == b => {}
             _ => return Err(AuthzError::WrongAmount),
         }
@@ -508,7 +586,39 @@ mod tests {
             expires_at: 1060,
             audit_hash: "sha256:abc".into(),
             amount: None,
+            agent_key: None,
         }
+    }
+
+    #[test]
+    fn amounts_are_compared_exactly() {
+        assert_eq!(decimal("80"), decimal("80.0"));
+        assert_eq!(decimal("8e1"), decimal("80"));
+        assert_eq!(decimal("0.5"), decimal(".50"));
+        assert_eq!(decimal("-0"), decimal("0"));
+        assert_ne!(decimal("9007199254740993"), decimal("9007199254740992"));
+        assert_ne!(decimal("80.0000000000000001"), decimal("80"));
+        assert_eq!(decimal("abc"), None);
+        assert_eq!(decimal("1e999"), None);
+    }
+
+    #[test]
+    fn a_bound_token_needs_a_proof_from_the_agent_key() {
+        use ed25519_dalek::Signer;
+        use sha2::{Digest, Sha256};
+        let agent = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]);
+        let a = Authorization { agent_key: Some(hex::encode(agent.verifying_key().to_bytes())), ..auth() };
+        assert!(a.message().ends_with(&format!("\nagent_key={}", hex::encode(agent.verifying_key().to_bytes()))));
+        let body = b"{\"operation\":\"wipe\"}";
+        let proof = hex::encode(agent.sign(proof_message(&a, &hex::encode(Sha256::digest(body))).as_bytes()).to_bytes());
+        assert_eq!(verify_proof(&a, Some(&proof), body, true), Ok(()));
+        assert_eq!(verify_proof(&a, None, body, false), Err(AuthzError::ProofRequired));
+        assert_eq!(verify_proof(&a, Some(&proof), b"autre corps", false), Err(AuthzError::BadProof));
+        let thief = ed25519_dalek::SigningKey::from_bytes(&[3u8; 32]);
+        let stolen = hex::encode(thief.sign(proof_message(&a, &hex::encode(Sha256::digest(body))).as_bytes()).to_bytes());
+        assert_eq!(verify_proof(&a, Some(&stolen), body, false), Err(AuthzError::BadProof));
+        assert_eq!(verify_proof(&auth(), None, body, false), Ok(()));
+        assert_eq!(verify_proof(&auth(), None, body, true), Err(AuthzError::UnboundToken));
     }
 
     #[test]

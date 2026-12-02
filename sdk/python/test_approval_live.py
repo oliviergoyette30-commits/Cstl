@@ -32,6 +32,9 @@ sys.path.insert(0, str(SDK))
 PORT = 6666
 
 
+REST_TOKEN = "r" * 40
+
+
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
@@ -39,7 +42,8 @@ def server():
     work = Path(tempfile.mkdtemp(prefix="cstl_approval_"))
     env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": "9696", "CSTL_KB_VERIFY": "off",
            "CSTL_POLICY_AUTHORS": "owner_*", "CSTL_APPROVERS": "human_*",
-           "CSTL_APPROVAL_ACTIONS": "wipe_*,refund_*", "CSTL_ANOMALY_MAX_PER_MIN": "30"}
+           "CSTL_APPROVAL_ACTIONS": "wipe_*,refund_*", "CSTL_ANOMALY_MAX_PER_MIN": "30",
+           "CSTL_REST_TOKEN": REST_TOKEN}
     for k in ("CSTL_DEV_MODE", "CSTL_EMERGENCY_STOP_FILE", "CSTL_GOVERNED_ACTIONS"):
         env.pop(k, None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -238,16 +242,23 @@ def test_burst_of_requests_trips_an_automatic_stop_that_only_an_author_lifts(m):
 
 def test_dashboard_shows_decisions_stops_and_pending_approvals(m):
     import json
+    import urllib.error
     import urllib.request
     owner, bot = agent(m, "owner"), agent(m, "bot")
     with pytest.raises(m.ApprovalRequired) as e:
         bot.authorize("wipe_tmp")
     owner.emergency_stop(f"agent:{bot.name}", reason="tableau")
     bot.request_action("read_logs")
-    d = json.loads(urllib.request.urlopen("http://127.0.0.1:9696/v1/dashboard.json", timeout=10).read())
+    # 2026-12-02 : le tableau de bord demande le jeton REST.
+    with pytest.raises(urllib.error.HTTPError) as no_token:
+        urllib.request.urlopen("http://127.0.0.1:9696/v1/dashboard.json", timeout=10)
+    assert no_token.value.code == 401
+    req = urllib.request.Request("http://127.0.0.1:9696/v1/dashboard.json",
+                                 headers={"Authorization": f"Bearer {REST_TOKEN}"})
+    d = json.loads(urllib.request.urlopen(req, timeout=10).read())
     assert any(a["approval_id"] == e.value.approval_id for a in d["pending_approvals"])
     assert any(s["scope"] == f"agent:{bot.name}" for s in d["emergency_stops"])
     assert d["recent_decisions"][0]["agent"] == bot.name and d["recent_decisions"][0]["reason"] == "emergency_stop"
-    html = urllib.request.urlopen("http://127.0.0.1:9696/v1/dashboard", timeout=10).read().decode()
+    html = urllib.request.urlopen(f"http://127.0.0.1:9696/v1/dashboard?token={REST_TOKEN}", timeout=10).read().decode()
     assert "tableau de bord" in html and bot.name in html
     owner.emergency_stop(f"agent:{bot.name}", on=False)

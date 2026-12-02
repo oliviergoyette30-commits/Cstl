@@ -970,7 +970,28 @@ guard.run(token, "wipe_db", do_it)                    # Unauthorized otherwise
 
 The guard refuses a missing token, a forged token, a token from another
 key, a token for another action or agent, an expired token and a reused
-token. It can keep its record of used tokens in SQLite (`replay_db=`), so
+token.
+
+**A token bound to the agent's key** (2026-12-02). A plain token works for
+whoever holds it: someone who reads it on the link can use it first. With
+`agent.authorize("wipe_db", bind_key=True)` (or `CSTL_BIND_TOKENS=1`), the
+signed token carries `agent_key`, and the target also demands a proof
+signed by that key over the exact request body:
+`guard.run(token, "wipe_db", do_it, proof=agent.prove(token, body),
+proof_body=body)`.
+- `cstl_gate.call(..., bind_key=True)` and `cstl_a2a.call` send the proof
+  in `X-CSTL-Proof` themselves.
+- The gate (`"require_proof": true` or `CSTL_REQUIRE_PROOF=1`) and the A2A
+  proxy then refuse an unbound token (`unbound_token`). A missing proof gives
+  `proof_required`, and a proof from another key or for another body gives
+  `bad_proof`.
+- Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
+  `guard.run(..., { proof, body })`.
+
+Single use is per (agent, `request_id`), so an agent cannot burn another's
+request. Expired tokens are forgotten, so the record stays bounded. Amounts
+are compared as exact decimals. The server refuses an amount with more than
+15 significant digits. It can keep its record of used tokens in SQLite (`replay_db=`), so
 that record survives a restart. The Rust equivalent is
 `server_key::verify_authorization`. Live test:
 `sdk/python/test_mandatory_authorization_live.py`.
@@ -984,7 +1005,14 @@ chain now stops before that link, its last links were deleted, and
 startup is refused. If the history is empty, the database was deleted or
 reset: the server logs a warning and starts over, signed from `seq=0`.
 Set `CSTL_SERVER_PUBLIC_KEY=<hex>` to pin the key, so that a swapped key
-file is caught too. Tests: `tests/audit_integrity_test.rs`.
+file is caught too.
+
+Since 2026-12-02, new links use the audit hash version 2. It escapes the
+separators, like the signed bytes, and each link is signed
+`cstl-audit-v2`. In version 1, two different messages could have the same
+hash, so someone able to write to the database could swap one for the
+other unseen. Older links stay version 1, so existing databases still
+start. The witness accepts both. Tests: `tests/audit_integrity_test.rs`.
 
 **Revoking a stolen agent key.** A key that leaked must stop working at
 once, and the thief must not be able to keep the name. Spec section 5.5.
@@ -1082,8 +1110,12 @@ Live test for all three: `sdk/python/test_approval_live.py`. It includes a
 fake server that answers `valid` without the real signature; the guard
 refuses it.
 
-**Dashboard.** `http://127.0.0.1:8000/v1/dashboard` (REST port,
-127.0.0.1 only; JSON at `/v1/dashboard.json`). It is read-only and
+**Dashboard.** `http://127.0.0.1:8000/v1/dashboard?token=<REST token>` (REST port,
+127.0.0.1 only; JSON at `/v1/dashboard.json` with `Authorization: Bearer
+<REST token>`). Since 2026-12-02, every REST read route asks for that token.
+It comes from `CSTL_REST_TOKEN` (32 characters or more), or from the file
+`cstl_adn.db.rest_token`, created with mode 0600 at first start.
+`/v1/message` stays open, since each message there is signed. It is read-only and
 refreshes every 10 s. It shows:
 - decisions allowed and denied in the last 24 h, and refusals by reason;
 - the emergency stops in force, and the operator stop;
@@ -1131,6 +1163,14 @@ agent.register(oidc_token=id_token)      # or CSTL_OIDC_TOKEN
 
 - The server checks the RS256 or ES256 signature against the JWKS, plus
   `iss`, `aud`, `exp` and `nbf`.
+- Since 2026-12-02, `CSTL_OIDC_AUDIENCE` is required
+  (`oidc_audience_required`). Without it, an ID token the same provider
+  issued for any other application of the company was accepted.
+- `CSTL_OIDC_JWKS_URL` must be https, except to the machine itself.
+- `CSTL_OIDC_BIND_KEY=1` binds the ID token to the agent's key: its `nonce`
+  must be `agent.oidc_nonce()`, the sha256 of the agent's public key. A
+  stolen ID token presented with another key is refused
+  (`oidc_key_not_bound`).
 - The `sub` claim (or `CSTL_OIDC_NAME_CLAIM`) must be the agent's name. So
   the Ed25519 key is bound to an identity the company manages and can
   remove.
@@ -1151,6 +1191,10 @@ carry a SPIFFE ID in its URI SAN: `spiffe://acme.org/ns/prod/sa/agent_support`.
 - A SPIFFE ID from another trust domain, or two IDs in one certificate, is
   refused (`spiffe_foreign_identity`).
 - `CSTL_SPIFFE_REQUIRED=true` also refuses connections without a SPIFFE ID.
+- `CSTL_SPIFFE_PATH_PREFIX=ns/prod/sa/` (2026-12-02) requires the exact path
+  `<prefix><name>`. Without it, only the last segment counts, so
+  `.../ns/dev/sa/agent_support` speaks for `.../ns/prod/sa/agent_support`.
+  The server warns at start when the prefix is missing.
 - `token_status` (the guard's unsigned check) is exempt.
 - Python agents reach a TLS server with `CSTL_TLS_CA_PATH`, and in mutual
   TLS `CSTL_TLS_CLIENT_CERT_PATH` / `CSTL_TLS_CLIENT_KEY_PATH`

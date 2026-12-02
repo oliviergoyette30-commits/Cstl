@@ -8,8 +8,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { KeyObject } from "node:crypto";
 import { render, parse, first, type Block, type Fields, type Message } from "./wire.js";
+import { sign } from "node:crypto";
 import { generatePrivateKey, privateKeyFromRaw, publicHex, rawPrivate, signMessage, signingBytes, verifyHex } from "./signing.js";
-import { tokenFromFields, type AuthorizationToken } from "./guard.js";
+import { tokenFromFields, proofMessage, type AuthorizationToken } from "./guard.js";
 import { treeToRelations, relationsToTree, treeHash, type Json } from "./tree.js";
 import { decode as decodeCompact, policyToCompact, policyToSymbols, type PolicyView } from "./compact.js";
 
@@ -150,25 +151,29 @@ export class CstlAgent {
   }
 
   /** Demande au serveur, AVANT d'agir, si `action` est permise. */
-  async requestAction(action: string, amount?: string | number, approvalId?: string): Promise<{ allowed: boolean; response: Response }> {
+  async requestAction(action: string, amount?: string | number, approvalId?: string,
+                      bindKey = false): Promise<{ allowed: boolean; response: Response }> {
     const intent: Fields = { action, request_id: randomUUID().replace(/-/g, "") };
     if (amount !== undefined) intent.amount = String(amount);
     if (approvalId) intent.approval_id = approvalId;
+    if (bindKey) intent.bind_key = "true";
     const response = await this.send("action_request", [], intent);
     return { allowed: response.intent.decision === "allowed", response };
   }
 
   /** Jeton signe par le serveur pour `action` (et ce montant) ; leve ActionDenied sinon. */
   async authorize(action: string, amount?: string | number,
-                  opts: { approvalId?: string; waitMs?: number; pollMs?: number } = {}): Promise<AuthorizationToken> {
+                  opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean } = {}): Promise<AuthorizationToken> {
     let approvalId = opts.approvalId;
-    let { allowed, response } = await this.requestAction(action, amount, approvalId);
+    // Jeton lie a la cle de l'agent (2026-12-02) : presenter ensuite `agent.prove(token, corps)`.
+    const bind = opts.bindKey ?? ["1", "true"].includes((process.env.CSTL_BIND_TOKENS ?? "").toLowerCase());
+    let { allowed, response } = await this.requestAction(action, amount, approvalId, bind);
     const deadline = Date.now() + (opts.waitMs ?? 0);
     const waiting = () => ["approval_required", "approval_pending"].includes(response.intent.reason ?? "");
     while (!allowed && waiting() && Date.now() < deadline) {
       approvalId = response.intent.approval_id ?? approvalId;
       await new Promise((r) => setTimeout(r, opts.pollMs ?? 2000));
-      ({ allowed, response } = await this.requestAction(action, amount, approvalId));
+      ({ allowed, response } = await this.requestAction(action, amount, approvalId, bind));
     }
     const token = allowed ? tokenFromFields(response.intent) : null;
     if (!token) {
@@ -177,6 +182,12 @@ export class CstlAgent {
       throw new ActionDenied(action, reason, response.intent.rule);
     }
     return token;
+  }
+
+  /** Preuve de possession d'un jeton lie (2026-12-02) : signature, par la cle de
+   *  l'agent, du jeton et du corps de la requete envoyee au systeme vise. */
+  prove(token: AuthorizationToken, body: Buffer | string = ""): string {
+    return sign(null, proofMessage(token, body), this.key).toString("hex");
   }
 
   /** Approbateur : demandes en attente. */

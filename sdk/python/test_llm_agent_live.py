@@ -127,7 +127,10 @@ def test_human_sees_agent_contradiction_in_obsidian_and_graphify(server, monkeyp
     note = (server / "vault" / "CSTL_Restricted_Council.md").read_text()
     assert "robot_g purge_logs: MUST vs MUST_NOT" in note, note[-500:]
 
-    with urllib.request.urlopen("http://127.0.0.1:8000/graphify/export", timeout=5) as r:
+    token = (server / "cstl_adn.db.rest_token").read_text().strip()   # 2026-12-02 : cree au demarrage, 0600
+    assert oct((server / "cstl_adn.db.rest_token").stat().st_mode & 0o777) == "0o600"
+    req = urllib.request.Request("http://127.0.0.1:8000/graphify/export", headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=5) as r:
         graph = json.load(r)
     conflicts = [e for e in graph["edges"] if e["type"] == "relation"
                  and e["source"] == "entity:robot_g" and e["metadata"].get("conflict") == "deontic"]

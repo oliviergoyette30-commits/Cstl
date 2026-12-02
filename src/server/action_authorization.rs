@@ -215,6 +215,15 @@ pub fn parse_time(v: &str) -> Option<u64> {
 
 /// Montant : nombre fini, positif ou nul.
 pub fn parse_amount(v: &str) -> Option<f64> {
+    // 2026-12-02 (revue d'attaque) : au plus 15 chiffres significatifs, la
+    // limite ou un f64 represente exactement un decimal. Au-dela, deux
+    // montants differents devenaient egaux (9007199254740993 == ...992), et
+    // une regle `amount_at_most` pouvait laisser passer un montant plus grand.
+    let (_, i, f) = super::server_key::decimal(v)?;
+    let significant = format!("{i}{f}").trim_start_matches('0').len();
+    if significant > 15 {
+        return None;
+    }
     v.trim().parse::<f64>().ok().filter(|a| a.is_finite() && *a >= 0.0)
 }
 

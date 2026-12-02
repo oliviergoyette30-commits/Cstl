@@ -44,9 +44,22 @@ FIELDS = ("server_key", "seq", "hash", "parent_hash", "sender", "receiver", "pur
 MAX_BODY = 16 * 1024
 
 
-def audit_message(cp: dict) -> bytes:
-    return (f"cstl-audit-v1\nseq={cp['seq']}\nhash={cp['hash']}\nparent_hash={cp['parent_hash']}\n"
+def audit_message(cp: dict, version: str = "cstl-audit-v2") -> bytes:
+    """Maillon signe par le serveur. Depuis le 2026-12-02, `cstl-audit-v2`
+    (hash d'audit version 2) ; les maillons plus anciens, `cstl-audit-v1`."""
+    return (f"{version}\nseq={cp['seq']}\nhash={cp['hash']}\nparent_hash={cp['parent_hash']}\n"
             f"sender={cp['sender']}\nreceiver={cp['receiver']}\npurpose={cp['purpose']}").encode()
+
+
+def _signed(key: str, cp: dict) -> bool:
+    pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(key))
+    for version in ("cstl-audit-v2", "cstl-audit-v1"):
+        try:
+            pub.verify(bytes.fromhex(cp["signature"]), audit_message(cp, version))
+            return True
+        except InvalidSignature:
+            continue
+    return False
 
 
 class WitnessStore:
@@ -76,8 +89,9 @@ class WitnessStore:
                     return 403, "cle du serveur non epinglee"
                 self.pinned.add(key)
             try:
-                Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(bytes.fromhex(cp["signature"]), audit_message(cp))
-            except (InvalidSignature, ValueError):
+                if not _signed(key, cp):
+                    return 403, "signature invalide"
+            except ValueError:
                 return 403, "signature invalide"
             prev = self.latest.get(key)
             if prev is not None:

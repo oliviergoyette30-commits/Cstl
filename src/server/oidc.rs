@@ -10,7 +10,20 @@
 //!   CSTL_OIDC_AUDIENCE   public attendu (`aud`), recommande ;
 //!   CSTL_OIDC_JWKS_PATH  fichier JWKS, ou CSTL_OIDC_JWKS_URL (lu a chaque
 //!                        enregistrement) ;
-//!   CSTL_OIDC_NAME_CLAIM revendication qui porte le nom (defaut `sub`).
+//!   CSTL_OIDC_NAME_CLAIM revendication qui porte le nom (defaut `sub`) ;
+//!   CSTL_OIDC_BIND_KEY   `1` : le jeton doit porter `nonce` = sha256 hex de
+//!                        la cle publique Ed25519 enregistree (2026-12-02).
+//!
+//! Revue d'attaque du 2026-12-02 :
+//! - `CSTL_OIDC_AUDIENCE` est OBLIGATOIRE. Sans lui, un jeton d'identite emis
+//!   par le meme fournisseur pour N'IMPORTE QUELLE autre application de
+//!   l'entreprise etait accepte.
+//! - `CSTL_OIDC_JWKS_URL` doit etre en https (sauf 127.0.0.1/localhost) : un
+//!   JWKS lu en clair peut etre remplace sur le reseau, et avec lui les cles
+//!   qui signent les jetons.
+//! - Sans `CSTL_OIDC_BIND_KEY`, le jeton n'est pas lie a la cle de l'agent :
+//!   qui obtient un jeton d'identite valide peut enregistrer le nom avec SA
+//!   cle (si le nom n'est pas deja enregistre). Avec, il faut aussi la cle.
 
 use base64::Engine;
 use serde_json::Value;
@@ -24,6 +37,7 @@ pub struct OidcConfig {
     pub jwks_path: Option<String>,
     pub jwks_url: Option<String>,
     pub name_claim: String,
+    pub bind_key: bool,
 }
 
 impl OidcConfig {
@@ -36,6 +50,7 @@ impl OidcConfig {
             jwks_path: get("CSTL_OIDC_JWKS_PATH"),
             jwks_url: get("CSTL_OIDC_JWKS_URL"),
             name_claim: get("CSTL_OIDC_NAME_CLAIM").unwrap_or_else(|| "sub".to_string()),
+            bind_key: get("CSTL_OIDC_BIND_KEY").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
         })
     }
 
@@ -46,10 +61,32 @@ impl OidcConfig {
             return serde_json::from_str(&text).map_err(|_| "oidc_jwks_unreadable");
         }
         let url = self.jwks_url.as_ref().ok_or("oidc_jwks_not_configured")?;
+        if !jwks_url_ok(url) {
+            return Err("oidc_jwks_not_https");
+        }
         let resp = reqwest::Client::new().get(url).timeout(std::time::Duration::from_secs(10)).send().await
             .map_err(|_| "oidc_jwks_unreachable")?;
         resp.json::<Value>().await.map_err(|_| "oidc_jwks_unreadable")
     }
+}
+
+/// https, ou http seulement vers la machine elle-meme.
+pub fn jwks_url_ok(url: &str) -> bool {
+    if url.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit_once('@').map(|(_, h)| h).unwrap_or(host);
+    let host = if host.starts_with('[') { host.split(']').next().map(|h| &h[1..]).unwrap_or("") } else { host.split(':').next().unwrap_or("") };
+    matches!(host, "127.0.0.1" | "localhost" | "::1")
+}
+
+/// `nonce` attendu avec CSTL_OIDC_BIND_KEY : sha256 hex de la cle publique
+/// Ed25519 (hex, minuscules) de l'agent qui s'enregistre.
+pub fn key_nonce(public_key_hex: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(public_key_hex.to_ascii_lowercase().as_bytes()))
 }
 
 fn b64(s: &str) -> Result<Vec<u8>, &'static str> {
@@ -57,7 +94,10 @@ fn b64(s: &str) -> Result<Vec<u8>, &'static str> {
 }
 
 /// Verifie `token` pour l'agent `name` ; Err : la raison du refus.
-pub fn verify(token: &str, name: &str, cfg: &OidcConfig, jwks: &Value, now: i64) -> Result<(), &'static str> {
+pub fn verify(token: &str, name: &str, public_key: &str, cfg: &OidcConfig, jwks: &Value, now: i64) -> Result<(), &'static str> {
+    let Some(audience) = cfg.audience.as_deref() else {
+        return Err("oidc_audience_required");
+    };
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 {
         return Err("oidc_token_malformed");
@@ -107,15 +147,13 @@ pub fn verify(token: &str, name: &str, cfg: &OidcConfig, jwks: &Value, now: i64)
     if claims["iss"].as_str() != Some(cfg.issuer.as_str()) {
         return Err("oidc_wrong_issuer");
     }
-    if let Some(aud) = &cfg.audience {
-        let has = match &claims["aud"] {
-            Value::String(s) => s == aud,
-            Value::Array(a) => a.iter().any(|v| v.as_str() == Some(aud.as_str())),
-            _ => false,
-        };
-        if !has {
-            return Err("oidc_wrong_audience");
-        }
+    let has = match &claims["aud"] {
+        Value::String(s) => s == audience,
+        Value::Array(a) => a.iter().any(|v| v.as_str() == Some(audience)),
+        _ => false,
+    };
+    if !has {
+        return Err("oidc_wrong_audience");
     }
     let exp = claims["exp"].as_i64().ok_or("oidc_token_malformed")?;
     if now > exp + SKEW {
@@ -126,6 +164,9 @@ pub fn verify(token: &str, name: &str, cfg: &OidcConfig, jwks: &Value, now: i64)
     }
     if claims[cfg.name_claim.as_str()].as_str() != Some(name) {
         return Err("oidc_name_mismatch");
+    }
+    if cfg.bind_key && claims["nonce"].as_str() != Some(key_nonce(public_key).as_str()) {
+        return Err("oidc_key_not_bound");
     }
     Ok(())
 }
@@ -147,7 +188,7 @@ mod tests {
         let jwks = serde_json::json!({"keys": [{"kty": "EC", "crv": "P-256", "kid": "k1", "use": "sig",
             "x": enc(&pk[1..33]), "y": enc(&pk[33..65])}]});
         let cfg = OidcConfig { issuer: "https://idp.acme.org".into(), audience: Some("cstl".into()), jwks_path: None,
-                               jwks_url: None, name_claim: "sub".into() };
+                               jwks_url: None, name_claim: "sub".into(), bind_key: false };
         (kp, jwks, cfg)
     }
 
@@ -157,30 +198,53 @@ mod tests {
         format!("{signed}.{}", enc(sig.as_ref()))
     }
 
+    const KEY: &str = "ab";
+
+    #[test]
+    fn audience_is_required_jwks_must_be_https_and_the_key_can_be_bound() {
+        let (kp, jwks, mut cfg) = setup();
+        let h = serde_json::json!({"alg": "ES256", "kid": "k1"});
+        let key = "cd".repeat(32);
+        let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": "cstl", "sub": "agent_a", "exp": 2000,
+                                      "nonce": key_nonce(&key)});
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &key, &cfg, &jwks, 1000), Ok(()));
+        cfg.bind_key = true;
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &key, &cfg, &jwks, 1000), Ok(()));
+        // Le meme jeton, presente avec une autre cle : refuse.
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &"ef".repeat(32), &cfg, &jwks, 1000),
+                   Err("oidc_key_not_bound"));
+        cfg.audience = None;
+        assert_eq!(verify(&token(&kp, h.clone(), good), "agent_a", &key, &cfg, &jwks, 1000), Err("oidc_audience_required"));
+        assert!(jwks_url_ok("https://login.acme.com/jwks"));
+        assert!(jwks_url_ok("http://127.0.0.1:9000/jwks") && jwks_url_ok("http://localhost/jwks") && jwks_url_ok("http://[::1]:8/j"));
+        assert!(!jwks_url_ok("http://login.acme.com/jwks") && !jwks_url_ok("http://127.0.0.1.evil.com/j"));
+        assert!(!jwks_url_ok("http://localhost@evil.com/j") && !jwks_url_ok("ftp://x"));
+    }
+
     #[test]
     fn a_valid_id_token_binds_the_agent_name_and_everything_else_is_refused() {
         let (kp, jwks, cfg) = setup();
         let h = serde_json::json!({"alg": "ES256", "kid": "k1"});
         let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": ["cstl", "x"], "sub": "agent_a", "exp": 2000});
-        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &cfg, &jwks, 1000), Ok(()));
-        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_b", &cfg, &jwks, 1000), Err("oidc_name_mismatch"));
-        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &cfg, &jwks, 3000), Err("oidc_token_expired"));
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", KEY, &cfg, &jwks, 1000), Ok(()));
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_b", KEY, &cfg, &jwks, 1000), Err("oidc_name_mismatch"));
+        assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", KEY, &cfg, &jwks, 3000), Err("oidc_token_expired"));
         let mut other = good.clone();
         other["iss"] = "https://evil".into();
-        assert_eq!(verify(&token(&kp, h.clone(), other), "agent_a", &cfg, &jwks, 1000), Err("oidc_wrong_issuer"));
+        assert_eq!(verify(&token(&kp, h.clone(), other), "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_wrong_issuer"));
         let mut other = good.clone();
         other["aud"] = "autre".into();
-        assert_eq!(verify(&token(&kp, h.clone(), other), "agent_a", &cfg, &jwks, 1000), Err("oidc_wrong_audience"));
+        assert_eq!(verify(&token(&kp, h.clone(), other), "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_wrong_audience"));
         // Revendications modifiees apres signature.
         let t = token(&kp, h.clone(), good.clone());
         let mut p: Vec<&str> = t.split('.').collect();
         let forged = enc(serde_json::json!({"iss": "https://idp.acme.org", "aud": "cstl", "sub": "admin", "exp": 2000}).to_string().as_bytes());
         p[1] = &forged;
-        assert_eq!(verify(&p.join("."), "admin", &cfg, &jwks, 1000), Err("oidc_signature_invalid"));
+        assert_eq!(verify(&p.join("."), "admin", KEY, &cfg, &jwks, 1000), Err("oidc_signature_invalid"));
         // alg=none, HS256, cle inconnue, jeton illisible.
-        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "none", "kid": "k1"}), good.clone()), "agent_a", &cfg, &jwks, 1000), Err("oidc_algorithm_refused"));
-        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "HS256", "kid": "k1"}), good.clone()), "agent_a", &cfg, &jwks, 1000), Err("oidc_algorithm_refused"));
-        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "ES256", "kid": "k9"}), good.clone()), "agent_a", &cfg, &jwks, 1000), Err("oidc_key_unknown"));
-        assert_eq!(verify("abc", "agent_a", &cfg, &jwks, 1000), Err("oidc_token_malformed"));
+        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "none", "kid": "k1"}), good.clone()), "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_algorithm_refused"));
+        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "HS256", "kid": "k1"}), good.clone()), "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_algorithm_refused"));
+        assert_eq!(verify(&token(&kp, serde_json::json!({"alg": "ES256", "kid": "k9"}), good.clone()), "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_key_unknown"));
+        assert_eq!(verify("abc", "agent_a", KEY, &cfg, &jwks, 1000), Err("oidc_token_malformed"));
     }
 }

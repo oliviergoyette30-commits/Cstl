@@ -126,3 +126,47 @@ def test_bad_or_missing_tokens_are_refused(server, monkeypatch, token, reason):
     ok, why, a = attempt(server, monkeypatch, token)
     assert not ok and why == reason
     assert not a.request_action("read_logs")[0], "jamais enregistre"
+
+
+@pytest.fixture(scope="module")
+def bound_server():
+    """CSTL_OIDC_BIND_KEY=1 (2026-12-02) : le jeton doit porter
+    nonce = sha256(cle publique de l'agent)."""
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin cstl_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="cstl_oidc_bound_"))
+    (work / "jwks.json").write_text(json.dumps(jwks()))
+    port = PORT + 7
+    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(REST + 7), "CSTL_KB_VERIFY": "off",
+           "CSTL_OIDC_ISSUER": ISS, "CSTL_OIDC_AUDIENCE": AUD, "CSTL_OIDC_JWKS_PATH": str(work / "jwks.json"),
+           "CSTL_OIDC_BIND_KEY": "1"}
+    env.pop("CSTL_DEV_MODE", None)
+    proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+            break
+        except OSError:
+            time.sleep(0.25)
+    yield work, port
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+def test_a_stolen_id_token_does_not_register_another_key(bound_server, monkeypatch):
+    work, port = bound_server
+    monkeypatch.setenv("HOME", str(work))
+    monkeypatch.delenv("CSTL_OIDC_TOKEN", raising=False)
+    import cstl_llm_agent as m
+    name = f"agent_{uuid.uuid4().hex[:6]}"
+    with contextlib.redirect_stdout(io.StringIO()):
+        owner = m.CstlAgent(name, "none", port=port)
+        token = jwt(claims(name, nonce=owner.oidc_nonce()))
+        # Un voleur a le jeton, mais pas la cle : il s'enregistre avec la sienne.
+        monkeypatch.setenv("HOME", str(work / "voleur"))
+        thief = m.CstlAgent(name, "none", port=port)
+        assert thief.pub_key != owner.pub_key
+        assert not thief.register(oidc_token=token)
+        assert thief.last_register_response.fields.get("reason") == "oidc_key_not_bound"
+        assert not m.CstlAgent(f"{name}x", "none", port=port).register(oidc_token=jwt(claims(f"{name}x")))
+        assert owner.register(oidc_token=token)

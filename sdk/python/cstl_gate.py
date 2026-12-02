@@ -76,7 +76,7 @@ from pathlib import Path
 
 SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
-from cstl_a2a import HEADER, decode_token, read_body  # noqa: E402  (meme encodage de jeton que le proxy A2A)
+from cstl_a2a import HEADER, PROOF_HEADER, decode_token, read_body  # noqa: E402  (meme encodage de jeton que le proxy A2A)
 
 # Les parametres d'une operation tiennent en peu d'octets (2026-12-02).
 MAX_BODY = int(os.environ.get("CSTL_GATE_MAX_BODY", 1 << 20))
@@ -281,7 +281,10 @@ def make_handler(config, guard):
                 return self._send(403, {"error": "agent_non_permis", "detail": token.agent})
             amount = params.get(op["amount_param"]) if op.get("amount_param") else None
             try:
-                guard.check(token, op["action"], None, amount)
+                # Jeton lie (2026-12-02) : preuve signee par la cle de l'agent sur
+                # CE corps ; `require_proof` (config ou CSTL_REQUIRE_PROOF=1)
+                # refuse les jetons non lies.
+                guard.check(token, op["action"], None, amount, self.headers.get(PROOF_HEADER), body)
                 guard._consume(token)                       # usage unique, AVANT l'execution
             except Unauthorized as e:
                 return self._send(403, {"error": e.reason, "action": op["action"]})
@@ -298,17 +301,23 @@ def make_handler(config, guard):
 def serve(listen, config, server_key, replay_db=None):
     from cstl_guard import CstlGuard
     host, port = listen.rsplit(":", 1)
-    return ThreadingHTTPServer((host, int(port)), make_handler(config, CstlGuard(server_key, replay_db=replay_db)))
+    require = True if config.get("require_proof") else None      # None : CSTL_REQUIRE_PROOF decide
+    return ThreadingHTTPServer((host, int(port)), make_handler(config, CstlGuard(server_key, replay_db=replay_db,
+                                                                                 require_proof=require)))
 
 
-def call(agent, url, operation, params, *, action=None, amount=None, timeout=300):
+def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None):
     """Cote agent : jeton pour l'action de l'operation, puis execution par la
-    garde. Retourne (statut HTTP, reponse JSON). ActionDenied si refuse."""
+    garde. Retourne (statut HTTP, reponse JSON). ActionDenied si refuse.
+    `bind_key=True` (ou CSTL_BIND_TOKENS=1) : jeton lie a la cle de l'agent,
+    presente avec sa preuve -- un jeton intercepte ne sert a rien."""
     from cstl_a2a import encode_token
-    token = agent.authorize(action or operation, amount=amount)
-    req = urllib.request.Request(url.rstrip("/") + "/v1/run", method="POST",
-                                 data=json.dumps({"operation": operation, "params": params}).encode(),
-                                 headers={"Content-Type": "application/json", HEADER: encode_token(token)})
+    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key)
+    body = json.dumps({"operation": operation, "params": params}).encode()
+    headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
+    if token.agent_key is not None:
+        headers[PROOF_HEADER] = agent.prove(token, body)
+    req = urllib.request.Request(url.rstrip("/") + "/v1/run", method="POST", data=body, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read())

@@ -52,6 +52,8 @@ SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
 
 HEADER = "X-CSTL-Authorization"
+# Preuve de possession d'un jeton lie (2026-12-02), une par jeton, dans l'ordre.
+PROOF_HEADER = "X-CSTL-Proof"
 AGENT_HEADER = "X-CSTL-Agent"
 # Taille maximale d'un corps de requete (2026-12-02, revue d'attaque) : avant,
 # le corps etait lu en entier, sans limite et AVANT la verification du jeton ;
@@ -110,6 +112,8 @@ def action_for(target, method):
 def encode_token(token):
     d = {k: getattr(token, k) for k in ("agent", "action", "request_id", "issued_at", "expires_at",
                                          "audit_hash", "signature", "amount")}
+    if getattr(token, "agent_key", None) is not None:
+        d["agent_key"] = token.agent_key
     return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
@@ -120,7 +124,8 @@ def decode_token(text):
     return AuthorizationToken(agent=str(d["agent"]), action=str(d["action"]), request_id=str(d["request_id"]),
                               issued_at=int(d["issued_at"]), expires_at=int(d["expires_at"]),
                               audit_hash=str(d["audit_hash"]), signature=str(d["signature"]),
-                              amount=None if d.get("amount") is None else str(d["amount"]))
+                              amount=None if d.get("amount") is None else str(d["amount"]),
+                              agent_key=None if d.get("agent_key") is None else str(d["agent_key"]))
 
 
 # -- Client ---------------------------------------------------------------------
@@ -130,6 +135,8 @@ def call(agent, url, target, method, params, *, version="1.0", request_id=1, tim
     token = agent.authorize(action_for(target, method))        # ActionDenied si refuse
     body = json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
+    if token.agent_key is not None:
+        headers[PROOF_HEADER] = agent.prove(token, body)
     if version:
         headers["A2A-Version"] = version
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
@@ -149,6 +156,8 @@ def call_batch(agent, url, target, calls, *, version="1.0", timeout=60):
     body = json.dumps([{"jsonrpc": "2.0", "id": i + 1, "method": m, "params": p}
                        for i, (m, p) in enumerate(calls)]).encode()
     headers = {"Content-Type": "application/json", HEADER: ",".join(encode_token(t) for t in tokens)}
+    if any(t.agent_key is not None for t in tokens):
+        headers[PROOF_HEADER] = ",".join(agent.prove(t, body) if t.agent_key is not None else "-" for t in tokens)
     if version:
         headers["A2A-Version"] = version
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
@@ -163,7 +172,7 @@ MAX_BATCH = 50
 
 
 # -- Proxy ----------------------------------------------------------------------
-def check_calls(guard, target, header_value, calls):
+def check_calls(guard, target, header_value, calls, proof_value=None, body=b""):
     """Verifie les jetons d'une requete A2A (un appel ou un lot), comme le
     proxy et le middleware embarque (`cstl_connect.A2AGuard`).
 
@@ -185,11 +194,15 @@ def check_calls(guard, target, header_value, calls):
         actions = [action_for(target, c["method"]) for c in calls]
     except ValueError as e:
         return 403, "bad_method", str(e), None
+    proofs = [p.strip() for p in proof_value.split(",")] if proof_value else [None] * len(tokens)
+    if len(proofs) != len(tokens):
+        return 403, "proof_count", f"{len(tokens)} jetons, {len(proofs)} preuves", None
+    proofs = [None if p in (None, "", "-") else p for p in proofs]
     try:
-        for t, a in zip(tokens, actions):
-            guard.check(t, a)                       # tout verifier avant de rien consommer
-        for t, a in zip(tokens, actions):
-            guard.run(t, a, lambda: None)           # signature, action, temps, usage unique
+        for t, a, p in zip(tokens, actions, proofs):
+            guard.check(t, a, proof=p, body=body)   # tout verifier avant de rien consommer
+        for t, a, p in zip(tokens, actions, proofs):
+            guard.run(t, a, lambda: None, proof=p, proof_body=body)   # signature, action, temps, usage unique
     except Unauthorized as e:
         return 403, e.reason, "lot refuse en entier", None
     return 200, "ok", "", tokens[0].agent
@@ -264,7 +277,8 @@ def make_handler(upstream, target, guard, public_url):
                 return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {
                     "code": -32600, "message": f"Request payload validation error (1 a {MAX_BATCH} appels JSON-RPC)"}})
             mid = calls[0].get("id") if len(calls) == 1 else None
-            status, verdict, detail, caller = check_calls(guard, target, self.headers.get(HEADER), calls)
+            status, verdict, detail, caller = check_calls(guard, target, self.headers.get(HEADER), calls,
+                                                          self.headers.get(PROOF_HEADER), body)
             if status != 200:
                 return self._deny(status, mid, verdict, detail)
             headers = {k: v for k, v in self.headers.items()

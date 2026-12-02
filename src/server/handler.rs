@@ -1418,6 +1418,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 expires_at: issued_at + super::server_key::ttl_from_env(),
                                 audit_hash: entry.hash.clone(),
                                 amount: amount.flatten().map(|a| a.to_string()),
+                                // 2026-12-02 : `bind_key=true` lie le jeton a la cle
+                                // enregistree de l'agent (preuve de possession).
+                                agent_key: payload.intent.get("bind_key")
+                                    .filter(|v| v.as_str() == "true" || v.as_str() == "1")
+                                    .and(registered_pubkey_for_sender.clone())
+                                    .map(|k| k.to_ascii_lowercase()),
                             };
                             let sig = ctx.server_key.sign_hex(auth.message().as_bytes());
                             // Pour la verification en direct (purpose=token_status).
@@ -1427,9 +1433,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 error!("[Handler] record_issued_token failed: {}", e);
                             }
                             format!(
-                                ", request_id={}, issued_at={}, expires_at={}, audit_hash={}{}, server_key={}, authorization={}",
+                                ", request_id={}, issued_at={}, expires_at={}, audit_hash={}{}{}, server_key={}, authorization={}",
                                 auth.request_id, auth.issued_at, auth.expires_at, auth.audit_hash,
                                 auth.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(),
+                                auth.agent_key.as_deref().map(|k| format!(", agent_key={k}")).unwrap_or_default(),
                                 ctx.server_key.public_hex(), sig
                             )
                         } else {
@@ -2020,7 +2027,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 (Some(cfg), SignatureCheck::Valid) => match payload.intent.get("oidc_token") {
                                     None => Some("oidc_token_required"),
                                     Some(t) => match cfg.jwks().await {
-                                        Ok(jwks) => super::oidc::verify(t, &name, &cfg, &jwks, chrono::Utc::now().timestamp()).err(),
+                                        Ok(jwks) => super::oidc::verify(t, &name, public_key.as_deref().unwrap_or(""), &cfg, &jwks, chrono::Utc::now().timestamp()).err(),
                                         Err(e) => Some(e),
                                     },
                                 },

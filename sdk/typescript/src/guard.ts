@@ -2,7 +2,7 @@
 // (specification controle v1, section 7.3). Equivalent de cstl_guard.CstlGuard.
 import { verifyHex, publicKeyFromHex } from "./signing.js";
 import { connect } from "node:net";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 
 export const AUTHZ_VERSION = "cstl-authz-v1";
 
@@ -15,11 +15,15 @@ export interface AuthorizationToken {
   audit_hash: string;
   signature: string;
   amount?: string | null;
+  /** Cle publique de l'agent (2026-12-02), si le jeton est lie a sa cle. */
+  agent_key?: string | null;
 }
 
 export type Verdict =
   | "no_token" | "bad_signature" | "wrong_action" | "wrong_agent" | "wrong_amount"
   | "not_yet_valid" | "expired" | "already_used"
+  // Jeton lie a la cle de l'agent (2026-12-02) :
+  | "proof_required" | "bad_proof" | "unbound_token"
   // Verification en direct (specification 7.6) :
   | "revoked" | "stopped" | "unknown" | "status_unavailable";
 
@@ -33,7 +37,14 @@ export function tokenMessage(t: AuthorizationToken): Buffer {
   let text = `${AUTHZ_VERSION}\nagent=${t.agent}\naction=${t.action}\nrequest_id=${t.request_id}\n` +
     `issued_at=${t.issued_at}\nexpires_at=${t.expires_at}\naudit_hash=${t.audit_hash}`;
   if (t.amount !== undefined && t.amount !== null) text += `\namount=${t.amount}`;
+  if (t.agent_key !== undefined && t.agent_key !== null) text += `\nagent_key=${t.agent_key}`;
   return Buffer.from(text, "utf8");
+}
+
+/** Ce que l'agent signe pour presenter un jeton lie (identique a server_key.rs::proof_message). */
+export function proofMessage(t: AuthorizationToken, body: Buffer | string): Buffer {
+  const digest = createHash("sha256").update(typeof body === "string" ? Buffer.from(body, "utf8") : body).digest("hex");
+  return Buffer.from(`cstl-proof-v1\nagent=${t.agent}\nrequest_id=${t.request_id}\naudit_hash=${t.audit_hash}\nbody_sha256=${digest}`, "utf8");
 }
 
 /** Jeton d'une reponse action_authorization (champs INTENT_PAYLOAD), ou null. */
@@ -44,15 +55,30 @@ export function tokenFromFields(f: Record<string, string>): AuthorizationToken |
   const issued = Number(f.issued_at), expires = Number(f.expires_at);
   if (!Number.isInteger(issued) || !Number.isInteger(expires)) return null;
   return { agent: f.receiver, action: f.action, request_id: f.request_id, issued_at: issued, expires_at: expires,
-           audit_hash: f.audit_hash, signature: f.authorization, amount: f.amount ?? null };
+           audit_hash: f.audit_hash, signature: f.authorization, amount: f.amount ?? null,
+           agent_key: f.agent_key ?? null };
 }
 
-function num(x: string | number | null | undefined): number | null {
+/** Montant en decimal exact (2026-12-02) : "80" = "80.0" = "8e1", mais
+ *  9007199254740993 != 9007199254740992 (plus de virgule flottante). */
+export function decimal(x: string | number | null | undefined): string | null {
   if (x === null || x === undefined) return null;
-  const s = String(x).trim();
-  if (s === "") return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  let s = String(x).trim();
+  let neg = false;
+  if (s.startsWith("-")) { neg = true; s = s.slice(1); } else if (s.startsWith("+")) s = s.slice(1);
+  const m = /^(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(s);
+  if (!m || (m[1] === "" && (m[2] ?? "") === "")) return null;
+  const exp = m[3] ? Number(m[3]) : 0;
+  if (Math.abs(exp) > 400) return null;
+  const digits = m[1] + (m[2] ?? "");
+  const point = m[1].length + exp;
+  let i: string, f: string;
+  if (point <= 0) { i = ""; f = "0".repeat(-point) + digits; }
+  else if (point >= digits.length) { i = digits + "0".repeat(point - digits.length); f = ""; }
+  else { i = digits.slice(0, point); f = digits.slice(point); }
+  i = i.replace(/^0+/, ""); f = f.replace(/0+$/, "");
+  if (i === "" && f === "") neg = false;
+  return `${neg ? "-" : ""}${i || "0"}.${f}`;
 }
 
 export interface GuardOptions {
@@ -60,13 +86,17 @@ export interface GuardOptions {
   clock?: () => number; // secondes unix
   /** Serveur CSTL a interroger avant d'executer (purpose=token_status). */
   online?: { host: string; port: number; timeoutMs?: number };
+  /** Refuser les jetons qui ne sont pas lies a la cle de l'agent (2026-12-02). */
+  requireProof?: boolean;
 }
 
 export class CstlGuard {
   private readonly key: string;
   private readonly skew: number;
   private readonly clock: () => number;
-  private readonly used = new Set<string>();
+  // (agent, request_id) -> expires_at ; les jetons expires sont oublies (2026-12-02).
+  private used = new Map<string, number>();
+  private readonly requireProof: boolean;
   private readonly online?: { host: string; port: number; timeoutMs?: number };
 
   /** `serverPublicKeyHex` : cle publique du serveur, obtenue HORS BANDE (<base>.server_key.pub). */
@@ -76,6 +106,7 @@ export class CstlGuard {
     this.skew = opts.skew ?? 5;
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.online = opts.online;
+    this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_PROOF ?? "").toLowerCase());
   }
 
   /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee. */
@@ -108,7 +139,8 @@ export class CstlGuard {
   }
 
   /** Leve Unauthorized si le jeton ne permet pas `action` maintenant ; ne le consomme pas. */
-  check(t: AuthorizationToken | null | undefined, action: string, agent?: string | null, amount?: string | number | null): void {
+  check(t: AuthorizationToken | null | undefined, action: string, agent?: string | null, amount?: string | number | null,
+        proof?: string | null, body: Buffer | string = ""): void {
     if (!t) throw new Unauthorized("no_token");
     if (!verifyHex(tokenMessage(t), t.signature, this.key)) throw new Unauthorized("bad_signature");
     if (t.action !== action) throw new Unauthorized("wrong_action");
@@ -116,8 +148,14 @@ export class CstlGuard {
     const tokenHas = t.amount !== undefined && t.amount !== null;
     const execHas = amount !== undefined && amount !== null;
     if (tokenHas || execHas) {
-      const a = num(amount), b = num(t.amount);
+      const a = decimal(amount), b = decimal(t.amount);
       if (a === null || b === null || a !== b) throw new Unauthorized("wrong_amount");
+    }
+    if (t.agent_key !== undefined && t.agent_key !== null) {
+      if (!proof) throw new Unauthorized("proof_required");
+      if (!verifyHex(proofMessage(t, body), proof, t.agent_key)) throw new Unauthorized("bad_proof");
+    } else if (this.requireProof) {
+      throw new Unauthorized("unbound_token");
     }
     const now = this.clock();
     if (t.issued_at > now + this.skew) throw new Unauthorized("not_yet_valid");
@@ -126,14 +164,19 @@ export class CstlGuard {
 
   /** Execute `fn` SEULEMENT avec un jeton valide jamais utilise ; le jeton est consomme avant. */
   async run<T>(t: AuthorizationToken | null | undefined, action: string, fn: () => T | Promise<T>,
-               opts: { agent?: string; amount?: string | number } = {}): Promise<T> {
-    this.check(t, action, opts.agent, opts.amount);
+               opts: { agent?: string; amount?: string | number; proof?: string; body?: Buffer | string } = {}): Promise<T> {
+    this.check(t, action, opts.agent, opts.amount, opts.proof, opts.body ?? "");
     if (this.online) {
       const status = await this.liveStatus(t!);
       if (status !== "valid") throw new Unauthorized(status);
     }
-    if (this.used.has(t!.request_id)) throw new Unauthorized("already_used");
-    this.used.add(t!.request_id);
+    const key = `${t!.agent}\n${t!.request_id}`;
+    const now = this.clock();
+    if (this.used.size > 10000) {
+      this.used = new Map([...this.used].filter(([, exp]) => exp + this.skew >= now));
+    }
+    if (this.used.has(key)) throw new Unauthorized("already_used");
+    this.used.set(key, t!.expires_at);
     return await fn();
   }
 }

@@ -600,6 +600,85 @@ pub fn create_router(
         .with_state(state)
 }
 
+/// Jeton d'acces aux routes REST de lecture (2026-12-02, revue d'attaque).
+/// Avant, le tableau de bord, le graphe, l'audit et la calibration etaient
+/// lisibles sans authentification par tout processus local -- y compris
+/// l'agent s'il tourne sur la meme machine. Source : `CSTL_REST_TOKEN` (32
+/// caracteres au moins), sinon le fichier `CSTL_REST_TOKEN_PATH` (defaut
+/// `cstl_adn.db.rest_token`, a cote de la base), cree au premier demarrage
+/// avec 32 octets aleatoires, en mode 0600.
+pub fn rest_token() -> Result<String, String> {
+    if let Ok(t) = std::env::var("CSTL_REST_TOKEN") {
+        if t.len() < 32 {
+            return Err("CSTL_REST_TOKEN doit faire 32 caracteres au moins".into());
+        }
+        return Ok(t);
+    }
+    let path = std::env::var("CSTL_REST_TOKEN_PATH").unwrap_or_else(|_| "cstl_adn.db.rest_token".to_string());
+    if let Ok(t) = std::fs::read_to_string(&path) {
+        let t = t.trim().to_string();
+        if t.len() >= 32 {
+            return Ok(t);
+        }
+    }
+    use rand::RngCore;
+    let mut bytes = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    let token = hex::encode(bytes);
+    let tmp = format!("{path}.tmp");
+    {
+        use std::io::Write;
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut f = opts.open(&tmp).map_err(|e| format!("{tmp} : {e}"))?;
+        f.write_all(token.as_bytes()).map_err(|e| format!("{tmp} : {e}"))?;
+    }
+    std::fs::rename(&tmp, &path).map_err(|e| format!("{path} : {e}"))?;
+    Ok(token)
+}
+
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// Routes ouvertes : `/v1/message` (chaque message est deja signe et verifie
+/// comme sur le port TCP), `/health` et `/`. Toutes les autres demandent le
+/// jeton : `Authorization: Bearer <jeton>`, ou `?token=<jeton>` pour ouvrir
+/// le tableau de bord dans un navigateur.
+pub fn require_token(router: Router, token: String) -> Router {
+    let token = Arc::new(token);
+    router.layer(axum::middleware::from_fn(move |req: axum::extract::Request, next: axum::middleware::Next| {
+        let token = token.clone();
+        async move {
+            let path = req.uri().path();
+            if matches!(path, "/v1/message" | "/health" | "/") {
+                return next.run(req).await;
+            }
+            let bearer = req.headers().get(axum::http::header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("Bearer "))
+                .map(str::to_string);
+            let query = req.uri().query().and_then(|q| {
+                q.split('&').find_map(|kv| kv.strip_prefix("token=")).map(str::to_string)
+            });
+            let ok = [bearer, query].into_iter().flatten().any(|t| same(t.as_bytes(), token.as_bytes()));
+            if ok {
+                next.run(req).await
+            } else {
+                (StatusCode::UNAUTHORIZED, Json(json!({
+                    "error": "jeton_requis",
+                    "detail": "Authorization: Bearer <jeton>, ou ?token=<jeton> (fichier cstl_adn.db.rest_token ou CSTL_REST_TOKEN)"
+                }))).into_response()
+            }
+        }
+    }))
+}
+
 /// Start REST API server on specified port
 pub async fn start_rest_api(
     adn_store: Arc<Mutex<AdnStore>>,
@@ -610,7 +689,8 @@ pub async fn start_rest_api(
     host: &str,
     port: u16,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let router = create_router(adn_store, chain, deontic, wai_registry, sigma_calibrator);
+    let token = rest_token()?;
+    let router = require_token(create_router(adn_store, chain, deontic, wai_registry, sigma_calibrator), token);
     let addr_str = format!("{}:{}", host, port);
     let addr: std::net::SocketAddr = addr_str.parse()?;
 

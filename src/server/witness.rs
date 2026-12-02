@@ -21,7 +21,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::server_key::{audit_message, ServerKey};
+use super::server_key::{audit_message, audit_message_v1, ServerKey};
 use crate::server::audit::AuditEntry;
 
 /// Un maillon signe, tel que transmis au temoin.
@@ -54,12 +54,18 @@ impl Checkpoint {
     fn message(&self) -> String {
         audit_message(self.seq, &self.hash, &self.parent_hash, &self.sender, &self.receiver, &self.purpose)
     }
+
+    /// Un maillon ecrit avant le 2026-12-02 (hash version 1).
+    fn message_v1(&self) -> String {
+        audit_message_v1(self.seq, &self.hash, &self.parent_hash, &self.sender, &self.receiver, &self.purpose)
+    }
 }
 
 /// Compare la chaine locale au dernier maillon vu par le temoin.
 pub fn check_against_witness(key: &ServerKey, local: &[AuditEntry], witnessed: &Checkpoint) -> Result<(), String> {
     // Cle actuelle, ou ancienne cle (rotation) encore en service a ce rang.
-    if !key.verify_audit_by(&witnessed.server_key, witnessed.seq, witnessed.message().as_bytes(), &witnessed.signature) {
+    let signed = |m: String| key.verify_audit_by(&witnessed.server_key, witnessed.seq, m.as_bytes(), &witnessed.signature);
+    if !signed(witnessed.message()) && !signed(witnessed.message_v1()) {
         return Err(format!(
             "le temoin renvoie un maillon (seq={}) qui n'est pas signe par la cle de ce serveur -- temoin mal configure ou compromis",
             witnessed.seq

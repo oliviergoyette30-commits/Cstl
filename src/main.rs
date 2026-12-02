@@ -24,6 +24,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         eprintln!("⚠️  Action sans regle : PERMISE. Pour la refuser (recommande) : CSTL_ACTION_DEFAULT=deny");
     }
+    let spiffe = cstl_parser::server::workload_identity::SpiffePolicy::from_env();
+    if spiffe.trust_domain.is_some() && spiffe.path_prefix.is_none() {
+        eprintln!("⚠️  SPIFFE sans CSTL_SPIFFE_PATH_PREFIX : seul le dernier segment du chemin donne le nom ; \
+                   un autre espace de noms du meme domaine peut parler au nom d'un agent.");
+    }
 
     // Create server with registry -- try_with_data_path plutot que new()/with_data_path
     // (qui paniquent avec un backtrace Rust brut) pour que le processus puisse sortir

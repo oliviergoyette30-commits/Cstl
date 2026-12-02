@@ -45,6 +45,7 @@ fn token_vectors_match_the_server() {
         expires_at: f["expires_at"].as_u64().unwrap(),
         audit_hash: s("audit_hash"),
         amount: f["amount"].as_str().map(String::from),
+        agent_key: None,
     };
     assert_eq!(base.message(), t["message"].as_str().unwrap());
     let key = t["server_public_key"].as_str().unwrap();
@@ -71,6 +72,9 @@ fn token_vectors_match_the_server() {
             Err(AuthzError::WrongAmount) => "wrong_amount",
             Err(AuthzError::Expired) => "expired",
             Err(AuthzError::NotYetValid) => "not_yet_valid",
+            Err(AuthzError::ProofRequired) => "proof_required",
+            Err(AuthzError::BadProof) => "bad_proof",
+            Err(AuthzError::UnboundToken) => "unbound_token",
         };
         assert_eq!(got, c["expect"].as_str().unwrap(), "verdict : {}", c["case"]);
     }
