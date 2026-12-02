@@ -15,6 +15,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     eprintln!("🚀 CSTL-Native Server v1.0");
     eprintln!("===========================");
+    // 2026-12-02 (revue d'attaque) : sans CSTL_ACTION_DEFAULT=deny, une action
+    // sans regle est permise. `cstl serve`, `cstl cloud` et compose.yaml
+    // refusent par defaut ; le binaire lance seul garde l'ancien comportement,
+    // mais le dit.
+    if cstl_parser::server::action_authorization::DefaultPolicy::from_env()
+        == cstl_parser::server::action_authorization::DefaultPolicy::Allow
+    {
+        eprintln!("⚠️  Action sans regle : PERMISE. Pour la refuser (recommande) : CSTL_ACTION_DEFAULT=deny");
+    }
 
     // Create server with registry -- try_with_data_path plutot que new()/with_data_path
     // (qui paniquent avec un backtrace Rust brut) pour que le processus puisse sortir

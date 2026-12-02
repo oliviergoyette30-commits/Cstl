@@ -173,7 +173,8 @@ def test_cloud_mode_one_container(tmp_path):
     env.update({"HOME": str(tmp_path / "home"), "CSTL_BINARY": str(BINARY), "CSTL_DATA": str(tmp_path / "data"),
                 "CSTL_PORT": "5889", "CSTL_REST_PORT": "8889", "PORT": str(port), "CSTL_MCP_TOKEN": token,
                 "CSTL_MCP_AGENT": "agent_claude", "CSTL_DEMO_TOOLS": "1", "CSTL_MCP_INIT_PER_MIN": "3",
-                "CSTL_POLICY": 'agent_claude MUST_NOT delete_repo "irreversible"\\nagent_claude MAY read_issues'})
+                "CSTL_POLICY": 'agent_claude MUST_NOT delete_repo "irreversible"\\nagent_claude MAY read_issues'
+                               '\\nagent_claude MAY send_payment <=50'})
     log = tmp_path / "cloud.log"
     p = subprocess.Popen([sys.executable, str(SDK / "cstl_cli.py"), "cloud"], cwd=tmp_path, env=env,
                          stdout=open(log, "w"), stderr=subprocess.STDOUT)
@@ -189,7 +190,13 @@ def test_cloud_mode_one_container(tmp_path):
                         {"Mcp-Session-Id": sid})
         out = json.loads(r["result"]["content"][0]["text"])
         assert out["allowed"] is False and out["reason"] == "forbidden", out
-        assert "politique publiee : 2 relation(s) par owner_ops" in log.read_text()
+        assert "politique publiee : 3 relation(s) par owner_ops" in log.read_text()
+        # 2026-12-02 : `cstl cloud` refuse une action sans regle.
+        st, _, r = post(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                              "params": {"name": "cstl_authorize", "arguments": {"action": "format_disk"}}},
+                        {"Mcp-Session-Id": sid})
+        out = json.loads(r["result"]["content"][0]["text"])
+        assert out["allowed"] is False and out["reason"] == "default_deny_no_explicit_permission", out
 
         # Le VRAI controle : Claude appelle directement l'outil, sans
         # cstl_authorize ; l'outil exige lui-meme le jeton signe.

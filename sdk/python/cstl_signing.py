@@ -20,6 +20,31 @@ def nfc_normalize(s: str) -> str:
     return unicodedata.normalize('NFC', s)
 
 
+
+def escape_separators(s: str) -> str:
+    """Echappement des separateurs dans les octets signes (2026-12-02, revue
+    d'attaque ; identique a src/server/audit.rs::esc). Sans lui, la valeur
+    `reason="ok,role=false"` donnait les memes octets que deux attributs
+    `reason=ok` et `role=false` : une signature valide couvrait deux messages.
+    Une valeur sans `\\ | , =` ni fin de ligne ne change pas."""
+    if not any(c in s for c in "\\|,=\n\r"):
+        return s
+    out = []
+    for c in s:
+        if c in "\\|,=":
+            out.append("\\" + c)
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\r":
+            out.append("\\r")
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def _canon(s) -> str:
+    return escape_separators(nfc_normalize(s))
+
 def signing_bytes(payload: Dict[str, Any]) -> bytes:
     """
     Canonicalisation déterministe pour signature Ed25519.
@@ -42,11 +67,11 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
 
     # VERSION
     version = payload.get("version", "")
-    canon += f"VERSION|{nfc_normalize(version)}\n"
+    canon += f"VERSION|{_canon(version)}\n"
 
     # MODE
     mode = payload.get("mode", "")
-    canon += f"MODE|{nfc_normalize(mode)}\n"
+    canon += f"MODE|{_canon(mode)}\n"
 
     # META (sorted, exclut PARENT_HASH)
     meta = payload.get("meta", {})
@@ -55,7 +80,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
         for k in sorted(meta.keys()):
             if k != "PARENT_HASH":  # Exclu délibérément
                 v = meta[k]
-                canon += f"|{nfc_normalize(k)}={nfc_normalize(v)}"
+                canon += f"|{_canon(k)}={_canon(v)}"
         canon += "\n"
 
     # INTENT (sorted, exclut signature et rotation_signature)
@@ -67,7 +92,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
             # et les deux signatures doivent porter sur EXACTEMENT le même message
             if k not in ("signature", "rotation_signature"):
                 v = intent[k]
-                canon += f"|{nfc_normalize(k)}={nfc_normalize(v)}"
+                canon += f"|{_canon(k)}={_canon(v)}"
         canon += "\n"
 
     # RELATIONS (triées)
@@ -79,7 +104,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
             if isinstance(rel, dict):
                 # Trier les clés dans chaque relation
                 rel_str = ",".join(
-                    f"{nfc_normalize(k)}={nfc_normalize(v)}"
+                    f"{_canon(k)}={_canon(v)}"
                     for k, v in sorted(rel.items())
                 )
                 rel_strings.append(rel_str)

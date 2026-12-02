@@ -28,6 +28,7 @@ services:
         value: |
           agent_claude MAY read_issues
           agent_claude MUST_NOT delete_repo "irreversible"
+          agent_claude MAY send_payment <=50
           agent_claude MUST_NOT send_payment >50 "above 50: a human decides"
           agent_claude MAY github_create_issue
           agent_claude MAY github_comment

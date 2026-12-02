@@ -1029,6 +1029,40 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         continue;
                     }
 
+                    // STEP 2-sans-relations (2026-12-02, revue d'attaque) : les
+                    // messages de controle et les demandes d'action ne portent
+                    // AUCUNE relation. Leurs chemins enregistrent le message sans
+                    // ses relations ; un tel message accepte rendait l'audit
+                    // incoherent, et le serveur refusait ensuite de redemarrer
+                    // ("relations derivees differentes du message signe"). Un agent
+                    // enregistre pouvait ainsi bloquer le serveur. Refus avant tout
+                    // stockage.
+                    if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
+                        matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision")
+                    }) {
+                        if !payload.relations.is_empty() {
+                            let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
+                            let who = if super::action_authorization::is_valid_action(who) { who } else { "invalid" };
+                            warn!("[Handler] {} from '{}' refused: relations_not_allowed", p, who);
+                            let response = if p == "action_request" {
+                                let action = payload.intent.get("action").map(String::as_str)
+                                    .filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or("invalid");
+                                format!(
+                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                     INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={who}, action={action}, \
+                                     decision=denied, reason=relations_not_allowed, rule=none]\n---END---\n"
+                                )
+                            } else {
+                                format!(
+                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                     INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={who}, request={p}, reason=relations_not_allowed]\n---END---\n"
+                                )
+                            };
+                            send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                            continue;
+                        }
+                    }
+
                     // STEP 2-controle (2026-11-25) : REVOCATION DES CLES et ARRET
                     // D'URGENCE. Messages signes, avec policy_seq (deja verifie en
                     // STEP 2-seq : un message rejoue ou plus ancien est refuse avant

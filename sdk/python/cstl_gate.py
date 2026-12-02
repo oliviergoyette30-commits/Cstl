@@ -76,7 +76,10 @@ from pathlib import Path
 
 SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
-from cstl_a2a import HEADER, decode_token  # noqa: E402  (meme encodage de jeton que le proxy A2A)
+from cstl_a2a import HEADER, decode_token, read_body  # noqa: E402  (meme encodage de jeton que le proxy A2A)
+
+# Les parametres d'une operation tiennent en peu d'octets (2026-12-02).
+MAX_BODY = int(os.environ.get("CSTL_GATE_MAX_BODY", 1 << 20))
 
 WORD = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]{0,63}")
 SQL_PARAM = re.compile(r"(?<![:\w]):([A-Za-z_]\w*)")
@@ -250,8 +253,12 @@ def make_handler(config, guard):
         def do_POST(self):
             if self.path != "/v1/run":
                 return self._send(404, {"error": "not_found"})
+            body = read_body(self, MAX_BODY)
+            if body is None:
+                self.close_connection = True
+                return self._send(413, {"error": "corps_invalide", "detail": f"Content-Length absent ou au-dessus de {MAX_BODY} octets"})
             try:
-                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                req = json.loads(body)
                 name, params = req["operation"], req.get("params", {})
             except (ValueError, KeyError, TypeError):
                 return self._send(400, {"error": "requete_invalide", "detail": 'attendu {"operation": ..., "params": {...}}'})

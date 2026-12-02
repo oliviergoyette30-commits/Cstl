@@ -166,7 +166,7 @@ deterministic Rust code.
 | **Policy authors** | Only rules from `CSTL_POLICY_AUTHORS`, signed with their registered key, count. |
 | **Conditions enforced by the server** | Roles, validity periods, amount limits, cumulative totals, facts (true, false or unknown), priorities for exceptions. |
 | **Prudence** | A condition the server cannot evaluate keeps a prohibition in force. |
-| **Closed modes** | `CSTL_ACTION_DEFAULT=deny`, or deny only for listed risky actions with no rule (`CSTL_GOVERNED_ACTIONS`). |
+| **Closed modes** | `CSTL_ACTION_DEFAULT=deny`, the default with `cstl serve`, `cstl cloud` and `compose.yaml` since 2026-12-02. Or deny only for listed risky actions with no rule (`CSTL_GOVERNED_ACTIONS`). |
 | **Order and receipts** | `policy_seq` refuses an older message from the same author. A signed receipt tells the author that its exact message is in force. |
 | **Effective policy** | `agent.policy()` returns what the server will decide, with reasons. A compact form is available for models. |
 

@@ -277,7 +277,7 @@ mod tests {
         let canon = String::from_utf8(signing_bytes(&p)).unwrap();
         assert_eq!(
             canon,
-            "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1\nINTENT|note=a, b [c]|purpose=inform|receiver=server|sender=a1\nRELATIONS|object=y=z,subject=x,type=STATE"
+            "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1\nINTENT|note=a\\, b [c]|purpose=inform|receiver=server|sender=a1\nRELATIONS|object=y\\=z,subject=x,type=STATE"
         );
     }
 

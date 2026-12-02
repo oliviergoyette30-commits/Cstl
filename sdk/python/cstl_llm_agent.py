@@ -83,8 +83,11 @@ def cstl_signing_bytes(version: str, mode: str, meta: dict, intent: dict, relati
     import unicodedata
 
     # NFC normalization (same as Rust)
+    from cstl_signing import escape_separators
+
     def nfc(s):
-        return unicodedata.normalize('NFC', str(s))
+        # NFC puis echappement des separateurs (2026-12-02), comme audit.rs.
+        return escape_separators(unicodedata.normalize('NFC', str(s)))
 
     canon = []
     canon.append(f"VERSION|{nfc(version)}")

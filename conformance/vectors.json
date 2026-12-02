@@ -42,7 +42,7 @@
      "purpose": "inform",
      "sender": "a1",
      "receiver": "server",
-     "signature": "29fa8e8d8144d38abd257c3babaf276e90d4081f26dd1b5c8eb08354cb893ede11d70d5ab2f9621e09fdf8a678c32211841f0a6279c496590cb278abe876860d"
+     "signature": "67a3aa009c4470768c01349f1a63df527fe0e4f9f827cecc2e29a9a61fec845aaa8cc2295e9c10ed91f744f761b5ddd1210ae309cf1a8634b179e17c41ba9409"
     },
     "relations": [
      {
@@ -59,7 +59,7 @@
      }
     ]
    },
-   "canonical": "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1|public_key=d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nINTENT|purpose=inform|receiver=server|sender=a1\nRELATIONS|modality=MUST_NOT,object=wipe_db,reason=prod, jamais,subject=a1,type=PERFORM|object=1,subject=z,type=STATE"
+   "canonical": "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1|public_key=d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nINTENT|purpose=inform|receiver=server|sender=a1\nRELATIONS|modality=MUST_NOT,object=wipe_db,reason=prod\\, jamais,subject=a1,type=PERFORM|object=1,subject=z,type=STATE"
   },
   {
    "name": "nfc",
@@ -108,6 +108,35 @@
     "relations": []
    },
    "canonical": "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1|public_key=d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nINTENT|action=x|purpose=action_request|receiver=server|request_id=r3|sender=a1\nRELATIONS"
+  },
+  {
+   "name": "separateurs",
+   "note": "2026-12-02 : `\\ | , =` precedes de `\\` dans les octets signes ; sinon `reason=ok,role=false` aurait les memes octets que deux attributs `reason=ok` et `role=false`",
+   "message": {
+    "version": "v5.0.0",
+    "mode": "A",
+    "meta": {
+     "encoder": "a1",
+     "produced_by": "a1",
+     "public_key": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737"
+    },
+    "intent": {
+     "purpose": "inform",
+     "sender": "a1",
+     "receiver": "server",
+     "reason": "a|b=c",
+     "signature": "cad2243c49f7b8586557a7319873cbec3a54c61bc44232bc96926a5cd3bc236776fdaa46cfefb202f3379c546721064f041b38b0b808ef42d5847b9d254da40d"
+    },
+    "relations": [
+     {
+      "type": "POSSESSES",
+      "subject": "bot",
+      "object": "role:x",
+      "reason": "ok,role=false\\fin"
+     }
+    ]
+   },
+   "canonical": "VERSION|v5.0.0\nMODE|A\nMETA|encoder=a1|produced_by=a1|public_key=d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nINTENT|purpose=inform|reason=a\\|b\\=c|receiver=server|sender=a1\nRELATIONS|object=role:x,reason=ok\\,role\\=false\\\\fin,subject=bot,type=POSSESSES"
   }
  ],
  "token": {
