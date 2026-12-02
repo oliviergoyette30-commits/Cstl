@@ -15,6 +15,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     eprintln!("🚀 CSTL-Native Server v1.0");
     eprintln!("===========================");
+    // Configuration signee par le proprietaire (2026-12-02), lue et appliquee
+    // AVANT tout le reste : voir server/signed_config.rs.
+    let signed_config = match cstl_parser::server::signed_config::load_and_apply("cstl_adn.db") {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("❌ Demarrage impossible (configuration signee) : {e}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(c) = &signed_config {
+        eprintln!("🔏 Configuration signee par {} (config_seq={}, {} reglage(s))", c.owner, c.seq, c.settings.len());
+    }
     // 2026-12-02 (revue d'attaque) : sans CSTL_ACTION_DEFAULT=deny, une action
     // sans regle est permise. `cstl serve`, `cstl cloud` et compose.yaml
     // refusent par defaut ; le binaire lance seul garde l'ancien comportement,
@@ -92,6 +104,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(1);
         }
     };
+    // Anti-retour en arriere, puis inscription d'une NOUVELLE configuration
+    // dans la chaine d'audit (2026-12-02).
+    if let Some(c) = &signed_config {
+        match cstl_parser::server::signed_config::confirm(c, &server.server_key, "cstl_adn.db") {
+            Err(e) => {
+                eprintln!("❌ Demarrage impossible (configuration signee) : {e}");
+                std::process::exit(1);
+            }
+            Ok(true) => {
+                let (entry, _) = server.chain.lock().await.append_with_replay_flag(&c.payload);
+                let store = server.adn_store.lock().await;
+                let raw = c.payload.raw.clone();
+                let recorded = store.save_audit_entry(&entry)
+                    .and_then(|_| store.put(&entry.hash, &raw, Some("cstl_config"), Some(&c.owner), 1.0,
+                                            Some(&entry.parent_hash), None, None))
+                    .and_then(|_| store.put_relations(&entry.hash, &c.payload.relations));
+                if let Err(e) = recorded {
+                    eprintln!("❌ Configuration non inscrite dans l'audit : {e}");
+                    std::process::exit(1);
+                }
+                eprintln!("🔏 Nouvelle configuration inscrite dans l'audit (seq={})", entry.seq);
+            }
+            Ok(false) => {}
+        }
+    }
     // Agents de demonstration, SEULEMENT en mode developpement (2026-11-21),
     // et AJOUTES au registre recharge depuis la base. Avant, ce bloc
     // REMPLACAIT ce registre : apres chaque redemarrage du binaire, tous les

@@ -946,6 +946,9 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - Clé du serveur dans HashiCorp Vault (Transit), fermé par défaut, avec
   migration depuis une clé locale. Contrôle de démarrage du gate. Arrêt
   automatique sur comportement anormal activé par défaut (`cstl serve`).
+- Configuration du serveur signée par son propriétaire (`cstl config sign`) :
+  modifiée, plus ancienne, autre clé ou réglage dans l'environnement, et le
+  serveur refuse de démarrer ; chaque version entre dans l'audit.
 - Reste ouvert : un agent manipulé peut faire ce que sa politique permet ;
   les clés des agents sont des fichiers ; essayer le coffre contre un vrai
   Vault ; audit externe.

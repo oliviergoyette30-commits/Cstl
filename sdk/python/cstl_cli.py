@@ -12,6 +12,8 @@ cstl_cli.py -- la commande unique `cstl` (2026-11-27) : CSTL cle en main.
   cstl stop [all|agent:X|action:Y] [--off]    arret d'urgence (auteur)
   cstl revoke <agent>            revoque la cle d'un agent (auteur)
   cstl tree encode|decode|validate|guide   arbre indente <-> JSON, sans serveur
+  cstl config sign conf.yaml     configuration du serveur, signee par le proprietaire
+  cstl config show               la configuration signee en vigueur
   cstl doctor [--gate-config gate.json] [--data DIR] [--upstream URL]
                                  l'agent peut-il contourner la garde ? (a lancer sous son identite)
 
@@ -283,6 +285,116 @@ def find_binary(explicit=None):
         raise CliError(str(e)) from None
 
 
+# ------------------------------------------------------------------ configuration signee
+# Configuration du serveur signee par son proprietaire (2026-12-02), lue par
+# src/server/signed_config.rs. Memes noms de reglages que la-bas.
+CONFIG_KEYS = {
+    "action_default", "policy_authors", "approvers", "approval_actions", "approval_ttl_secs", "governed_actions",
+    "anomaly_max_per_min", "authz_ttl_secs", "require_signatures", "bind_host", "allow_plaintext", "tls_auto",
+    "tls_require_mutual_auth", "oidc_issuer", "oidc_audience", "oidc_jwks_url", "oidc_bind_key",
+    "spiffe_trust_domain", "spiffe_required", "spiffe_path_prefix", "federation_peers", "server_name",
+    "witness_url", "vault_addr", "vault_transit_key", "vault_transit_mount", "vault_key_version",
+}
+
+
+def config_files(cfg):
+    data = Path(cfg["data"]).resolve()
+    return data / "cstl_adn.db.config.cstl", data / "cstl_adn.db.config_owner.pub"
+
+
+def _read_signed_config(path):
+    """(meta, intent, relations) du fichier de configuration signee, lu ligne par
+    ligne. Lecture seule, pour `show` et la sequence : c'est le serveur qui
+    verifie la signature."""
+    import re
+    blocks = {"META": {}, "INTENT_PAYLOAD": {}}
+    rels = []
+    for line in path.read_text().splitlines():
+        name, sep, body = line.partition(" [")
+        if not sep or name not in ("META", "INTENT_PAYLOAD", "RELATION"):
+            continue
+        fields = {}
+        for m in re.finditer(r'(\w+)=(?:"([^"]*)"|([^,\]]*))', body.rstrip("]")):
+            fields[m.group(1)] = m.group(2) if m.group(2) is not None else m.group(3).strip()
+        if name == "RELATION":
+            rels.append(fields)
+        else:
+            blocks[name].update(fields)
+    return blocks["META"], blocks["INTENT_PAYLOAD"], rels
+
+
+def cmd_config_sign(args):
+    """Signe la configuration du serveur avec la cle du proprietaire."""
+    cfg = load_config(args)
+    doc = _read_doc(args.file)
+    if not isinstance(doc, dict) or not doc:
+        raise CliError("configuration : un objet {reglage: valeur} attendu")
+    unknown = sorted(set(doc) - CONFIG_KEYS)
+    if unknown:
+        raise CliError(f"reglage(s) inconnu(s) : {', '.join(unknown)} (connus : {', '.join(sorted(CONFIG_KEYS))})")
+    owner = cfg["owner"]
+    if not key_file(owner).is_file():
+        raise CliError(f"pas de cle locale pour le proprietaire {owner!r} ({key_file(owner)}) : cstl init")
+    a = agent(cfg, owner)
+    conf_path, pin_path = config_files(cfg)
+    conf_path.parent.mkdir(parents=True, exist_ok=True)
+    if pin_path.is_file() and pin_path.read_text().strip().lower() != a.pub_key.lower():
+        raise CliError(f"{pin_path} epingle une autre cle que celle de {owner} : la configuration ne pourrait pas etre verifiee")
+    seq = 1
+    if conf_path.is_file():
+        _, intent, _ = _read_signed_config(conf_path)
+        seq = int(intent.get("config_seq", 0)) + 1
+    value = lambda v: ("true" if v else "false") if isinstance(v, bool) else str(v)  # noqa: E731
+    relations = [{"type": "CONFIG", "subject": k, "object": value(v)} for k, v in sorted(doc.items())]
+    import cstl_llm_agent as m
+    meta = {"encoder": m.ENCODER, "produced_by": m.ENCODER, "public_key": a.pub_key}
+    intent = {"purpose": "server_config", "sender": owner, "receiver": "server", "config_seq": str(seq)}
+    m.check_wire_values(intent, relations)
+    signature = m.sign_intent(a.priv_bytes, a.pub_key, version="v5.0.0", mode="A", meta=meta, intent=intent,
+                              relations=relations)
+    text = a.client.build_payload(encoder=m.ENCODER, produced_by=m.ENCODER, purpose="server_config", sender=owner,
+                                  receiver="server", relations=relations, extra_meta={"public_key": a.pub_key},
+                                  extra_intent={"config_seq": str(seq), "signature": signature})
+    tmp = conf_path.with_suffix(".tmp")
+    tmp.write_text(text)
+    tmp.replace(conf_path)
+    if not pin_path.is_file():
+        pin_path.write_text(a.pub_key.lower() + "\n")
+        print(f"cle du proprietaire epinglee : {pin_path}")
+    print(f"configuration signee : {conf_path} (config_seq={seq}, {len(relations)} reglage(s)).")
+    print("Redemarrez le serveur pour l'appliquer ; sans la cle de "
+          f"{owner}, personne ne peut la changer.")
+    return 0
+
+
+def cmd_config_show(args):
+    cfg = load_config(args)
+    conf_path, pin_path = config_files(cfg)
+    if not conf_path.is_file():
+        raise CliError(f"pas de configuration signee ({conf_path}) : cstl config sign <fichier>")
+    meta, intent, rels = _read_signed_config(conf_path)
+    pinned = pin_path.read_text().strip().lower() if pin_path.is_file() else None
+    print(f"configuration    {conf_path}")
+    print(f"signee par       {intent.get('sender')} ({meta.get('public_key', '')[:16]}...)")
+    print(f"cle epinglee     {'oui, la meme' if pinned == meta.get('public_key', '').lower() else 'NON CONCORDANTE' if pinned else 'aucune'}")
+    print(f"config_seq       {intent.get('config_seq')}")
+    for r in rels:
+        print(f"  {r.get('subject'):26} {r.get('object')}")
+    print("La signature est verifiee par le serveur au demarrage.")
+    return 0
+
+
+def _read_doc(path):
+    text = Path(path).read_text()
+    if path.endswith((".yaml", ".yml")):
+        try:
+            import yaml
+        except ImportError:
+            raise CliError("PyYAML requis pour un fichier YAML : pip install 'cstl-control[yaml]'") from None
+        return yaml.safe_load(text)
+    return json.loads(text)
+
+
 def cmd_serve(args):
     cfg = load_config(args)
     binary = find_binary(args.binary)
@@ -290,6 +402,13 @@ def cmd_serve(args):
     data.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env["CSTL_PORT"] = str(cfg["port"])
+    if config_files(cfg)[0].is_file():
+        # Configuration signee : le serveur prend ses reglages de securite
+        # d'elle seule, et refuse de les trouver dans l'environnement.
+        print(f"serveur CSTL : {binary}\n  donnees  {data}\n  port     {cfg['port']}\n"
+              "  reglages configuration signee (cstl config show)", flush=True)
+        os.chdir(data)
+        os.execve(str(binary), [str(binary)], env)
     env.setdefault("CSTL_POLICY_AUTHORS", cfg["owner"])
     env["CSTL_ACTION_DEFAULT"] = cfg["action_default"]
     # Agent manipule (2026-12-02) : au-dela de 60 demandes d'action par minute,
@@ -609,6 +728,12 @@ def parser():
     p = tr.add_parser("guide", help="le format avec une demo (pour un modele)")
     p.add_argument("--sample", help="fichier JSON exemple : en-tetes exacts de ce document")
     p.set_defaults(fn=cmd_tree_guide)
+    cf = sub.add_parser("config", help="configuration du serveur signee par le proprietaire").add_subparsers(dest="ccmd", required=True)
+    p = cf.add_parser("sign", parents=[common], help="signe la configuration (JSON ou YAML {reglage: valeur})")
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_config_sign)
+    p = cf.add_parser("show", parents=[common], help="montre la configuration signee")
+    p.set_defaults(fn=cmd_config_show)
     p = sub.add_parser("doctor", help="l'agent peut-il contourner la garde ? (lancer sous son identite)")
     import cstl_doctor
     cstl_doctor.add_arguments(p)

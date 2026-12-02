@@ -294,6 +294,38 @@ anyone else are ignored, and the response reports how many were ignored
 prohibition can never be lifted. That was the original behavior, and it
 refused 3 correct actions in `scripts/team_task_benchmark.py`.
 
+**The server's configuration, signed by its owner** (2026-12-02). The
+security settings (who writes rules, deny by default, approvers, TLS, OIDC,
+SPIFFE, federation, the vault, the anomaly stop...) can be a CSTL message
+signed by the owner's key, instead of environment variables anyone able to
+edit the start-up could change in silence:
+
+```bash
+cstl config sign conf.yaml    # {action_default: deny, policy_authors: owner_ops, ...}
+cstl config show
+```
+
+- This writes `cstl_adn.db.config.cstl` (`purpose=server_config`,
+  `config_seq`, one `RELATION [type=CONFIG, subject=<setting>,
+  object=<value>]` per setting), and pins the owner's public key in
+  `cstl_adn.db.config_owner.pub` (or `CSTL_CONFIG_OWNER_KEY`).
+- The server checks it before anything else and refuses to start when:
+  - it is not signed by the pinned key, or was changed after signing;
+  - a setting is unknown, badly typed or repeated;
+  - a security setting, or `CSTL_DEV_MODE` / `CSTL_ACCEPT_BROKEN_CHAIN`,
+    is also in the environment;
+  - it is older than the last one applied, or different at the same
+    `config_seq`. The last one applied is kept in
+    `cstl_adn.db.config_applied`, signed by the server key.
+- Settings left out take safe values: `action_default=deny`,
+  `require_signatures=true`, `anomaly_max_per_min=60`.
+- Each new configuration is written into the audit chain. `cstl serve`
+  passes no security setting when a signed configuration exists.
+- **Limit:** the pinned key is on the machine. Someone who controls the
+  machine can replace it. This stops silent changes and mistakes, not an
+  attacker who already owns the server.
+- Live test: `sdk/python/test_signed_config_live.py`.
+
 **An action with no rule** (2026-12-02): `cstl serve`, `cstl cloud` and
 `compose.yaml` start the server with `CSTL_ACTION_DEFAULT=deny`, so an
 action no author has allowed is refused (`default_deny_no_explicit_permission`).
