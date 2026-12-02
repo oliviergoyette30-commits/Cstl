@@ -45,10 +45,16 @@ from pathlib import Path
 SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
 
+# `action_default` (2026-12-02, revue d'attaque) : une action sans regle est
+# REFUSEE par `cstl serve` et `cstl cloud` (CSTL_ACTION_DEFAULT=deny). Avant,
+# tout ce qui n'etait pas interdit etait permis : une nouvelle action
+# dangereuse passait tant que personne ne l'avait interdite. "allow" reste
+# possible, explicitement.
 DEFAULTS = {"owner": "owner_ops", "host": "127.0.0.1", "port": 5050, "data": "cstl-data",
-            "approvers": "", "approval_actions": ""}
+            "approvers": "", "approval_actions": "", "action_default": "deny"}
 ENV = {"owner": "CSTL_OWNER", "host": "CSTL_HOST", "port": "CSTL_PORT", "data": "CSTL_DATA",
-       "approvers": "CSTL_APPROVERS", "approval_actions": "CSTL_APPROVAL_ACTIONS"}
+       "approvers": "CSTL_APPROVERS", "approval_actions": "CSTL_APPROVAL_ACTIONS",
+       "action_default": "CSTL_ACTION_DEFAULT"}
 
 EXAMPLE_POLICY = """\
 # Politique CSTL en compact : une regle par ligne, `#` pour un commentaire.
@@ -285,12 +291,13 @@ def cmd_serve(args):
     env = dict(os.environ)
     env["CSTL_PORT"] = str(cfg["port"])
     env.setdefault("CSTL_POLICY_AUTHORS", cfg["owner"])
+    env["CSTL_ACTION_DEFAULT"] = cfg["action_default"]
     if cfg.get("approvers"):
         env.setdefault("CSTL_APPROVERS", cfg["approvers"])
     if cfg.get("approval_actions"):
         env.setdefault("CSTL_APPROVAL_ACTIONS", cfg["approval_actions"])
     print(f"serveur CSTL : {binary}\n  donnees  {data}\n  port     {cfg['port']}\n"
-          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard",
+          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  sans regle  {env['CSTL_ACTION_DEFAULT']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard",
           flush=True)
     os.chdir(data)
     os.execve(str(binary), [str(binary)], env)
@@ -311,6 +318,7 @@ def cmd_cloud(args):
     env = dict(os.environ)
     env.update({"CSTL_PORT": str(cfg["port"]), "CSTL_BIND_HOST": "127.0.0.1"})
     env.setdefault("CSTL_POLICY_AUTHORS", cfg["owner"])
+    env["CSTL_ACTION_DEFAULT"] = cfg["action_default"]
     env.setdefault("CSTL_KB_VERIFY", "off")
     server = __import__("subprocess").Popen([str(binary)], cwd=data, env=env)
     for _ in range(240):
@@ -373,6 +381,8 @@ def cmd_status(args):
             pol = a._send_signed("policy_query", "server", [], {"request_id": f"status_{os.getpid()}"})
         enforced = pol.fields.get("authors_enforced") == "true"
         print(f"auteurs        {'imposes (CSTL_POLICY_AUTHORS)' if enforced else 'NON imposes : toute regle compte'}")
+        default = pol.fields.get("default", "?")
+        print(f"sans regle     {'refus (CSTL_ACTION_DEFAULT=deny)' if default == 'deny' else 'AUTORISE : tout ce qui n est pas interdit passe'}")
     print("tableau        http://127.0.0.1:8000/v1/dashboard (sur la machine du serveur)")
     return 0 if up else 1
 

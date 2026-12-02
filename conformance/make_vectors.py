@@ -67,6 +67,12 @@ def main():
         signing_case("exclusions", {**base(action="x", request_id="r3", rotation_signature="ab" * 64),
                                     "meta": {"encoder": "a1", "produced_by": "a1", "PARENT_HASH": "sha256:00"}},
                      "INTENT.signature, INTENT.rotation_signature et META.PARENT_HASH ne sont pas signes"),
+        signing_case("separateurs", {**base(), "intent": {"purpose": "inform", "sender": "a1", "receiver": "server",
+                                                          "reason": "a|b=c"},
+                                     "relations": [{"type": "POSSESSES", "subject": "bot", "object": "role:x",
+                                                    "reason": "ok,role=false\\fin"}]},
+                     "2026-12-02 : `\\ | , =` precedes de `\\` dans les octets signes ; sinon `reason=ok,role=false` "
+                     "aurait les memes octets que deux attributs `reason=ok` et `role=false`"),
     ]
     fields = {"agent": "bot", "action": "refund_order", "request_id": "r42", "issued_at": 1000,
               "expires_at": 1060, "audit_hash": "sha256:" + "ab" * 32, "amount": "80"}

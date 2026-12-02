@@ -115,9 +115,24 @@ RELATIONS|r1|r2...           (voir ci-dessous)
 - Chaque relation s'écrit `k1=v1,k2=v2`, clés triées. Les relations ainsi
   écrites sont triées entre elles, puis jointes par `|`.
 - Sans relation, la dernière ligne est `RELATIONS`.
+- **Échappement (amendement du 2026-12-02).** Après la normalisation NFC,
+  dans chaque clé et chaque valeur (version et mode compris), `\`, `|`,
+  `,` et `=` sont précédés de `\`, et une fin de ligne s'écrit `\n`
+  (`\r` pour un retour chariot). Les relations sont triées après cet
+  échappement.
+
+  Sans lui, la construction n'était pas injective : la valeur
+  `reason="ok,role=false"` donnait les mêmes octets que deux attributs
+  `reason=ok` et `role=false`. Une signature valide couvrait donc deux
+  messages différents. Un attaquant placé sur le lien pouvait changer le don
+  d'un rôle en retrait, et lever une interdiction (reproduit en direct, revue
+  d'attaque du 2026-12-02).
+
+  Une valeur sans ces caractères donne les mêmes octets qu'avant. Un message
+  dont une valeur en contient doit être signé par un client à jour.
 
 Vecteurs : `conformance/vectors.json`, section `signing` (base, relations
-triées, NFC, exclusions).
+triées, NFC, exclusions, séparateurs).
 
 ## 5. Identité
 
@@ -364,6 +379,14 @@ Sinon la demande est refusée (`decision=denied`,
 `request_id` DOIT être unique. Deux demandes identiques auraient le même
 contenu, et la seconde serait prise pour un renvoi.
 
+Une demande d'action ne porte **aucun bloc `RELATION`** (2026-12-02). Sinon
+elle est refusée avant tout stockage (`decision=denied`,
+`reason=relations_not_allowed`). Il en va de même pour `key_revoke`,
+`key_enroll`, `emergency_stop` et `approval_decision`
+(`purpose=control_denied`, `reason=relations_not_allowed`). Avant, un tel
+message était accepté sans ses relations, et le serveur refusait ensuite de
+redémarrer, en croyant son audit falsifié.
+
 ### 7.2 Réponse
 
 `INTENT_PAYLOAD [purpose=action_authorization, ...]`, avec :
@@ -561,7 +584,9 @@ Toutes ces réponses portent `META [status=error]`, et aucune n'est auditée :
 
 Ne changeront pas sans une v2 :
 - la syntaxe des sections 2 et 3 ;
-- les octets canoniques (section 4) ;
+- les octets canoniques (section 4). Seule exception, pour une faille de
+  sécurité : l'échappement des séparateurs (2026-12-02), qui ne change rien
+  pour une valeur sans `\ | , =` ni fin de ligne ;
 - les champs et l'ordre du message de jeton (`cstl-authz-v1`) ;
 - les valeurs de `purpose`, `decision` et des verdicts de jeton ;
 - le message du reçu (`cstl-receipt-v1`).

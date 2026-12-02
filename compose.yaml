@@ -27,6 +27,7 @@ services:
     environment:
       CSTL_OWNER: ${CSTL_OWNER:-owner_ops}
       CSTL_POLICY_AUTHORS: ${CSTL_OWNER:-owner_ops}
+      CSTL_ACTION_DEFAULT: ${CSTL_ACTION_DEFAULT:-deny}
       CSTL_DATA: /data
       CSTL_APPROVERS: ${CSTL_APPROVERS:-}
       CSTL_APPROVAL_ACTIONS: ${CSTL_APPROVAL_ACTIONS:-}

@@ -40,15 +40,24 @@ function byCodePoint(a: string, b: string): number {
 
 const nfc = (s: string) => s.normalize("NFC");
 
+/** Separateurs echappes dans les octets signes (2026-12-02, identique a
+ *  src/server/audit.rs::esc) : `\ | , =` precedes de `\`, fins de ligne
+ *  ecrites `\n` / `\r`. Sans lui, deux messages differents pouvaient avoir
+ *  la meme signature. Une valeur sans ces caracteres ne change pas. */
+export function escapeSeparators(s: string): string {
+  return s.replace(/[\\|,=\n\r]/g, (c) => (c === "\n" ? "\\n" : c === "\r" ? "\\r" : "\\" + c));
+}
+const c = (s: string) => escapeSeparators(nfc(s));
+
 /** Octets canoniques signes (section 4). */
 export function signingBytes(m: Message): Buffer {
   const kv = (o: Record<string, string>, skip: string[]) =>
-    Object.keys(o).filter((k) => !skip.includes(k)).sort(byCodePoint).map((k) => `|${nfc(k)}=${nfc(o[k])}`).join("");
+    Object.keys(o).filter((k) => !skip.includes(k)).sort(byCodePoint).map((k) => `|${c(k)}=${c(o[k])}`).join("");
   const rels = (m.relations ?? [])
-    .map((r) => Object.keys(r).sort(byCodePoint).map((k) => `${nfc(k)}=${nfc(r[k])}`).join(","))
+    .map((r) => Object.keys(r).sort(byCodePoint).map((k) => `${c(k)}=${c(r[k])}`).join(","))
     .sort(byCodePoint);
   const text =
-    `VERSION|${nfc(m.version)}\nMODE|${nfc(m.mode)}\nMETA${kv(m.meta, ["PARENT_HASH"])}` +
+    `VERSION|${c(m.version)}\nMODE|${c(m.mode)}\nMETA${kv(m.meta, ["PARENT_HASH"])}` +
     `\nINTENT${kv(m.intent, ["signature", "rotation_signature"])}\nRELATIONS` + rels.map((r) => `|${r}`).join("");
   return Buffer.from(text, "utf8");
 }

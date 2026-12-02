@@ -294,6 +294,15 @@ anyone else are ignored, and the response reports how many were ignored
 prohibition can never be lifted. That was the original behavior, and it
 refused 3 correct actions in `scripts/team_task_benchmark.py`.
 
+**An action with no rule** (2026-12-02): `cstl serve`, `cstl cloud` and
+`compose.yaml` start the server with `CSTL_ACTION_DEFAULT=deny`, so an
+action no author has allowed is refused (`default_deny_no_explicit_permission`).
+Set `"action_default": "allow"` in `cstl.json` to get the old behavior back,
+explicitly. The binary run on its own still allows, and says so at start.
+An `action_request` (and a control message) must carry no `RELATION`:
+otherwise it is refused before anything is stored (`relations_not_allowed`).
+Findings and fixes of the attack review: `docs/RED_TEAM_2026-12-02.md`.
+
 **Ask for your effective policy.** Send `purpose=policy_query`, signed,
 or call `agent.policy()` in the Python SDK. The server answers with what
 layer 9 will decide for you:
@@ -713,6 +722,9 @@ never supplies SQL, a command or a URL:
   - **HTTP:** `env:NAME` secrets come from the gate's environment, never
     from the file or the agent.
 - `GET /v1/operations` lists the operations.
+- A request body above `CSTL_GATE_MAX_BODY` (1 MB), or without a valid
+  `Content-Length`, is refused with 413 before anything else (2026-12-02).
+  The A2A proxy and `A2AGuard` do the same above `CSTL_MAX_BODY` (8 MB).
 - **Limit:** the gate only protects what it alone can do. Removing the
   same access from the agent is part of the setup.
 - **Check the setup with `cstl doctor`** (2026-11-30). Run it **as the

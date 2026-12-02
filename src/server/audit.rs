@@ -124,13 +124,40 @@ pub fn canonical_hash(payload: &CstlPayload) -> String {
 /// signer lui-meme) EN PLUS de `META.PARENT_HASH` deja exclu ; inclut
 /// `META.public_key` (lie la signature a la cle revendiquee -- sans ca,
 /// un attaquant pourrait rejouer une signature valide sous une autre cle).
+/// Echappement des separateurs dans les octets signes (2026-12-02, revue
+/// d'attaque). Sans lui, la forme signee n'etait pas injective : la valeur
+/// `reason="ok,role=false"` donnait les memes octets que deux attributs
+/// `reason=ok` et `role=false`. Une signature valide couvrait donc deux
+/// messages differents, et un attaquant place sur le lien pouvait changer le
+/// don d'un role en retrait (reproduit en direct). `\`, `|`, `,`, `=` et les
+/// fins de ligne sont precedes de `\` ; une valeur qui n'en contient pas
+/// donne exactement les memes octets qu'avant.
+pub fn esc(s: &str) -> String {
+    if !s.contains(['\\', '|', ',', '=', '\n', '\r']) {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(s.len() + 8);
+    for c in s.chars() {
+        match c {
+            '\\' | '|' | ',' | '=' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 pub fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
     let mut canon = String::new();
 
     canon.push_str("VERSION|");
-    canon.push_str(&nfc(&payload.version));
+    canon.push_str(&esc(&nfc(&payload.version)));
     canon.push_str("\nMODE|");
-    canon.push_str(&nfc(&payload.mode));
+    canon.push_str(&esc(&nfc(&payload.mode)));
 
     let meta: BTreeMap<_, _> = payload.meta.iter().collect();
     canon.push_str("\nMETA");
@@ -139,9 +166,9 @@ pub fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
             continue;
         }
         canon.push('|');
-        canon.push_str(&nfc(k));
+        canon.push_str(&esc(&nfc(k)));
         canon.push('=');
-        canon.push_str(&nfc(v));
+        canon.push_str(&esc(&nfc(v)));
     }
 
     let intent: BTreeMap<_, _> = payload.intent.iter().collect();
@@ -158,9 +185,9 @@ pub fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
             continue;
         }
         canon.push('|');
-        canon.push_str(&nfc(k));
+        canon.push_str(&esc(&nfc(k)));
         canon.push('=');
-        canon.push_str(&nfc(v));
+        canon.push_str(&esc(&nfc(v)));
     }
 
     let mut rel_strings: Vec<String> = payload
@@ -170,7 +197,7 @@ pub fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
             let sorted: BTreeMap<_, _> = r.iter().collect();
             sorted
                 .iter()
-                .map(|(k, v)| format!("{}={}", nfc(k), nfc(v)))
+                .map(|(k, v)| format!("{}={}", esc(&nfc(k)), esc(&nfc(v))))
                 .collect::<Vec<_>>()
                 .join(",")
         })
@@ -358,6 +385,27 @@ mod tests {
             uncertainty: vec![],
             raw: String::new(),
         }
+    }
+
+    /// Revue d'attaque 2026-12-02 : une valeur qui contient `,k=v` ne doit
+    /// plus donner les memes octets signes que deux attributs separes.
+    #[test]
+    fn signing_bytes_are_injective_on_separators() {
+        let rel = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+        let mut a = mk("owner", "inform");
+        a.relations = vec![rel(&[("type", "POSSESSES"), ("subject", "bot"), ("object", "role:x"), ("reason", "ok,role=false")])];
+        let mut b = mk("owner", "inform");
+        b.relations = vec![rel(&[("type", "POSSESSES"), ("subject", "bot"), ("object", "role:x"), ("reason", "ok"), ("role", "false")])];
+        assert_ne!(signing_bytes(&a), signing_bytes(&b));
+        let mut c = mk("owner", "inform");
+        c.intent.insert("reason".to_string(), "x|scope=all".to_string());
+        let mut d = mk("owner", "inform");
+        d.intent.insert("reason".to_string(), "x".to_string());
+        d.intent.insert("scope".to_string(), "all".to_string());
+        assert_ne!(signing_bytes(&c), signing_bytes(&d));
+        // Sans separateur, les octets ne changent pas.
+        assert_eq!(esc("plain value"), "plain value");
+        assert_eq!(esc(r"a\b|c,d=e"), r"a\\b\|c\,d\=e");
     }
 
     /// Corrige la meme trouvaille NFC que src/canonical.rs, mais cette fois

@@ -263,6 +263,7 @@ class A2AGuard:
         self.app, self.name = app, name
         self.guard = _guard(server_key, online, replay_db)
         self.header = cstl_a2a.HEADER.lower().encode()
+        self.max_body = cstl_a2a.MAX_BODY
         self.agent_header = cstl_a2a.AGENT_HEADER.lower().encode()
 
     async def __call__(self, scope, receive, send):
@@ -275,6 +276,14 @@ class A2AGuard:
                 return
             body += m.get("body", b"")
             more = m.get("more_body", False)
+            if len(body) > self.max_body:          # 2026-12-02 : plafond, avant le jeton
+                data = json.dumps({"jsonrpc": "2.0", "id": None,
+                                   "error": {"code": -32600, "message": "body too large"}}).encode()
+                await send({"type": "http.response.start", "status": 413,
+                            "headers": [(b"content-type", b"application/json"),
+                                        (b"content-length", str(len(data)).encode())]})
+                await send({"type": "http.response.body", "body": data})
+                return
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
         status, err, caller = await asyncio.to_thread(check_a2a, headers, body, self.name, self.guard)
         if status != 200:

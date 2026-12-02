@@ -53,6 +53,24 @@ sys.path.insert(0, str(SDK))
 
 HEADER = "X-CSTL-Authorization"
 AGENT_HEADER = "X-CSTL-Agent"
+# Taille maximale d'un corps de requete (2026-12-02, revue d'attaque) : avant,
+# le corps etait lu en entier, sans limite et AVANT la verification du jeton ;
+# 400 Mo envoyes sans jeton faisaient monter la memoire de 30 a 433 Mo.
+MAX_BODY = int(os.environ.get("CSTL_MAX_BODY", 8 << 20))
+
+
+def read_body(handler, limit=None):
+    """Corps d'une requete HTTP (BaseHTTPRequestHandler), ou None si sa
+    longueur est absente, illisible, negative ou au-dessus de `limit`. Un
+    `Content-Length` negatif faisait lire jusqu'a la fin de la connexion."""
+    limit = MAX_BODY if limit is None else limit
+    try:
+        length = int(handler.headers.get("Content-Length", ""))
+    except ValueError:
+        return None
+    if length < 0 or length > limit:
+        return None
+    return handler.rfile.read(length)
 CARD_PATH = "/.well-known/agent-card.json"
 ERROR_CODE = -32050
 
@@ -229,8 +247,11 @@ def make_handler(upstream, target, guard, public_url):
             self._send(200, card)
 
         def do_POST(self):
-            length = int(self.headers.get("Content-Length") or 0)
-            body = self.rfile.read(length)
+            body = read_body(self)
+            if body is None:
+                self.close_connection = True
+                return self._send(413, {"jsonrpc": "2.0", "id": None,
+                                        "error": {"code": -32600, "message": f"body missing or above {MAX_BODY} bytes"}})
             try:
                 msg = json.loads(body)
             except ValueError:

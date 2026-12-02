@@ -86,7 +86,13 @@ def first(blocks, name):
 
 # -- Section 4 : octets canoniques ----------------------------------------------
 def nfc(s):
-    return unicodedata.normalize("NFC", s)
+    """NFC, puis les separateurs `\\ | , =` precedes de `\\` et les fins
+    de ligne ecrites `\\n` / `\\r` (spec section 4, 2026-12-02)."""
+    s = unicodedata.normalize("NFC", s)
+    out = []
+    for c in s:
+        out.append("\\" + c if c in "\\|,=" else "\\n" if c == "\n" else "\\r" if c == "\r" else c)
+    return "".join(out)
 
 
 def canonical(msg):
