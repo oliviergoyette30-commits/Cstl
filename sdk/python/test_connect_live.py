@@ -250,17 +250,26 @@ def test_a2a_guard_middleware(server):
     status, r = asgi_post(app, body, {})
     assert status == 401 and r["error"]["code"] == -32050
 
-    tok = cstl_a2a.encode_token(caller.authorize(cstl_a2a.action_for("billing", "SendMessage")))
-    status, r = asgi_post(app, body, {"X-CSTL-Authorization": tok, "X-CSTL-Agent": "usurpateur"})
+    def bound(action, data):
+        t = caller.authorize(cstl_a2a.action_for("billing", action), bind_key=True)
+        return {"X-CSTL-Authorization": cstl_a2a.encode_token(t), cstl_a2a.PROOF_HEADER: caller.prove(t, data)}
+
+    hdr = bound("SendMessage", body)
+    status, r = asgi_post(app, body, {"X-CSTL-Authorization": hdr["X-CSTL-Authorization"]})
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_PROOF_REQUIRED", "jeton lu sur le lien"
+    status, r = asgi_post(app, body, {**hdr, "X-CSTL-Agent": "usurpateur"})
     assert status == 200 and r["result"] == {"ok": True}
     assert seen[-1] == (json.loads(body), caller.name, False), "appelant verifie ; jeton et faux en-tete retires"
 
-    status, r = asgi_post(app, body, {"X-CSTL-Authorization": tok})
+    status, r = asgi_post(app, body, hdr)
     assert status == 403 and "CSTL_" in r["error"]["data"][0]["reason"], "jeton deja utilise"
 
+    unbound = cstl_a2a.encode_token(caller.authorize(cstl_a2a.action_for("billing", "SendMessage"), bind_key=False))
+    status, r = asgi_post(app, body, {"X-CSTL-Authorization": unbound})
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_UNBOUND_TOKEN", "non lie : refuse par defaut"
+
     other = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "GetTask", "params": {}}).encode()
-    tok2 = cstl_a2a.encode_token(caller.authorize(cstl_a2a.action_for("billing", "SendMessage")))
-    status, r = asgi_post(app, other, {"X-CSTL-Authorization": tok2})
+    status, r = asgi_post(app, other, bound("SendMessage", other))
     assert status == 403, "un jeton pour SendMessage ne vaut pas pour GetTask"
 
     with pytest.raises(m.ActionDenied):

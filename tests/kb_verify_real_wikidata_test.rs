@@ -34,7 +34,7 @@ use cstl_parser::kb_verify::KbVerifier;
 #[tokio::test]
 #[ignore]
 async fn test_verify_relation_against_real_wikidata_curie_spouse() {
-    let verifier = KbVerifier::new();
+    let verifier = KbVerifier::enabled();
 
     let result = verifier
         .verify_relation("Marie Curie", "spouse", "Pierre Curie", "en", 4, 40)
@@ -68,7 +68,7 @@ async fn test_verify_relation_against_real_wikidata_curie_spouse() {
 #[tokio::test]
 #[ignore]
 async fn test_search_entity_resolves_marie_curie_on_real_wikidata() {
-    let verifier = KbVerifier::new();
+    let verifier = KbVerifier::enabled();
 
     // verify_relation avec un predicat inconnu et un objet identique au
     // sujet est le chemin le plus court pour exercer search_entity() sans

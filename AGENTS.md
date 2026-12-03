@@ -1071,12 +1071,17 @@ signed token carries `agent_key`, and the target also demands a proof
 signed by that key over the exact request body:
 `guard.run(token, "wipe_db", do_it, proof=agent.prove(token, body),
 proof_body=body)`.
-- `cstl_gate.call(..., bind_key=True)` and `cstl_a2a.call` send the proof
-  in `X-CSTL-Proof` themselves.
-- The gate (`"require_proof": true` or `CSTL_REQUIRE_PROOF=1`) and the A2A
-  proxy then refuse an unbound token (`unbound_token`). A missing proof gives
-  `proof_required`, and a proof from another key or for another body gives
-  `bad_proof`.
+- `cstl_gate.call` and `cstl_a2a.call` / `call_batch` bind the token and
+  send the proof in `X-CSTL-Proof` themselves. **By default since
+  2026-12-03**; `bind_key=False` or `CSTL_BIND_TOKENS=0` for an old gate.
+- The gate, the A2A proxy and `A2AGuard` **refuse an unbound token by
+  default** since 2026-12-03 (`unbound_token`). These are the guards that
+  receive tokens over the network. To accept old clients, set
+  `"require_proof": false` in the gate config, or `CSTL_REQUIRE_PROOF=0`.
+  `@guarded` and the MCP proxy check in the same process that got the
+  token, so nothing travels and they do not require it.
+- A missing proof gives `proof_required`, and a proof from another key or
+  for another body gives `bad_proof`.
 - Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
   `guard.run(..., { proof, body })`.
 
@@ -1084,7 +1089,12 @@ Single use is per (agent, `request_id`), so an agent cannot burn another's
 request. Expired tokens are forgotten, so the record stays bounded. Amounts
 are compared as exact decimals. The server refuses an amount with more than
 15 significant digits. The guard can keep its record of used tokens in SQLite
-(`replay_db=`), so that record survives a restart. The Rust equivalent is
+(`replay_db=`, or `CSTL_REPLAY_DB` for any guard), so that record survives a
+restart. Since 2026-12-03, the long-running guards do so by default, since a
+restart otherwise made still-valid tokens usable again:
+- `cstl-gate` keeps it in `<config>.replay.db`;
+- `cstl-a2a-proxy` keeps it in `~/.cstl/a2a_replay_<name>.db`;
+- `--replay-db none` keeps it in memory. The Rust equivalent is
 `server_key::verify_authorization`. Live test:
 `sdk/python/test_mandatory_authorization_live.py`.
 
@@ -1105,6 +1115,36 @@ separators, like the signed bytes, and each link is signed
 hash, so someone able to write to the database could swap one for the
 other unseen. Older links stay version 1, so existing databases still
 start. The witness accepts both. Tests: `tests/audit_integrity_test.rs`.
+
+**The agent's key file** (2026-12-03). `~/.cstl/agent_<name>.key` holds the
+private key.
+- **Before this date, the Python SDK created it with the default umask, so
+  it was usually readable by every user of the machine.** It is now created
+  with mode 0600, in a 0700 folder, and a key file that is too open is
+  tightened back to 0600 when it is read. TypeScript already used 0600.
+- With `CSTL_KEY_PASSPHRASE` (or `CSTL_KEY_PASSPHRASE_FILE`), a new key is
+  written encrypted (PKCS#8 PEM), so a copied file is not enough to speak
+  for the agent. `cstl agent protect <name>` encrypts an existing key and
+  keeps its identity.
+- Python and TypeScript read each other's encrypted keys. A wrong
+  passphrase, or none, stops the agent instead of creating a new key.
+- **Limit:** a passphrase in the environment of the same machine only
+  protects against a copied file, not against someone who controls that
+  machine. Keep it in a file only the agent's user can read, or in a secret
+  manager.
+
+**Registering new names** (2026-12-03). Without OIDC, anyone could register
+thousands of names with fresh keys (Sybil) and fill the registry. The server
+now bounds new names:
+- `CSTL_REGISTER_NEW_PER_MIN` (60) new names per minute and per source IP,
+  after a burst of `CSTL_REGISTER_NEW_BURST` (200);
+- `CSTL_MAX_AGENTS` (100,000) agents in total.
+
+Re-registering with the same key, or rotating it, does not count. A refusal
+is `agent_register_rejected, reason=registration_rate_limited` or
+`too_many_agents`. **Limit:** the JSON gateway relays from 127.0.0.1, so all
+its clients share one bound. Live test:
+`sdk/python/test_hardening_2026_12_03_live.py`.
 
 **Revoking a stolen agent key.** A key that leaked must stop working at
 once, and the thief must not be able to keep the name. Spec section 5.5.
@@ -1205,12 +1245,18 @@ Live test for all three: `sdk/python/test_approval_live.py`. It includes a
 fake server that answers `valid` without the real signature; the guard
 refuses it.
 
-**Dashboard.** `http://127.0.0.1:8000/v1/dashboard?token=<REST token>` (REST port,
+**Dashboard.** `http://127.0.0.1:8000/v1/dashboard#token=<REST token>` (REST port,
 127.0.0.1 only; JSON at `/v1/dashboard.json` with `Authorization: Bearer
 <REST token>`). Since 2026-12-02, every REST read route asks for that token.
 It comes from `CSTL_REST_TOKEN` (32 characters or more), or from the file
 `cstl_adn.db.rest_token`, created with mode 0600 at first start.
-`/v1/message` stays open, since each message there is signed. It is read-only and
+`/v1/message` stays open, since each message there is signed.
+Since 2026-12-03, the token is no longer accepted in the query (`?token=`),
+where it ended up in the browser history, proxy logs and the `Referer`
+header. The token goes in the URL fragment (`#token=`), which a browser never
+sends. The page then removes it from the address bar and trades it for an
+`HttpOnly`, `SameSite=Strict` cookie. That cookie is derived from the token,
+and it opens the dashboard only. The dashboard is read-only and
 refreshes every 10 s. It shows:
 - decisions allowed and denied in the last 24 h, and refusals by reason;
 - the emergency stops in force, and the operator stop;

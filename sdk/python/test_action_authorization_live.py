@@ -26,7 +26,11 @@ sys.path.insert(0, str(SDK))
 
 
 def start(port, rest_port, extra_env=None):
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest_port), **(extra_env or {})}
+    # Un fichier entier contre le meme serveur depasse 120 connexions par minute
+    # depuis que Wikidata est coupe par defaut (2026-12-03) : les reponses sont
+    # plus rapides. La limite par IP n'est pas ce que ces tests verifient.
+    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest_port),
+           "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "100000", **(extra_env or {})}
     workdir = tempfile.mkdtemp(prefix="cstl_action_")
     proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

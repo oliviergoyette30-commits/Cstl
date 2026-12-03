@@ -75,7 +75,7 @@ pub struct KbVerifier {
     /// messages. Ne contient que des resultats DEFINITIFS (QID trouve, ou
     /// "aucune entite"), jamais une erreur passagere (429, reseau).
     entity_cache: Mutex<EntityCache>,
-    /// `CSTL_KB_VERIFY=off` (2026-11-21) : aucune requete vers Wikidata.
+    /// Sans `CSTL_KB_VERIFY=on` (defaut depuis 2026-12-03) : aucune requete vers Wikidata.
     /// Pour un serveur sans acces reseau, ou un banc d'essai qui envoie des
     /// milliers de messages (chaque relation coutait 2 recherches et une
     /// pause de 300 ms, et Wikidata limite le debit). Les relations restent
@@ -83,8 +83,12 @@ pub struct KbVerifier {
     disabled: bool,
 }
 
+/// Desactivee PAR DEFAUT depuis 2026-12-03 : chaque relation verifiee envoyait
+/// son sujet et son objet a wikidata.org, donc le contenu des messages quittait
+/// la machine sans que l'operateur l'ait demande. `CSTL_KB_VERIFY=on` (ou `1`,
+/// `true`) la remet en marche, explicitement.
 fn kb_verify_disabled_from_env() -> bool {
-    std::env::var("CSTL_KB_VERIFY").map(|v| v.eq_ignore_ascii_case("off") || v == "0" || v.eq_ignore_ascii_case("false")).unwrap_or(false)
+    !std::env::var("CSTL_KB_VERIFY").map(|v| v.eq_ignore_ascii_case("on") || v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false)
 }
 
 /// (libelle normalise, langue) -> (QID eventuel, libelle trouve ou raison).
@@ -112,6 +116,14 @@ impl KbVerifier {
             entity_cache: Mutex::new(HashMap::new()),
             disabled: kb_verify_disabled_from_env(),
         }
+    }
+
+    /// Les vrais endpoints Wikidata, actifs quelle que soit `CSTL_KB_VERIFY`
+    /// (tests contre le vrai wikidata.org).
+    pub fn enabled() -> Self {
+        let mut v = Self::new();
+        v.disabled = false;
+        v
     }
 
     /// Comme `new()`, mais pointe vers des endpoints arbitraires au lieu des
@@ -573,6 +585,15 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn wikidata_is_off_unless_asked() {
+        // 2026-12-03 : sans CSTL_KB_VERIFY=on, aucun contenu ne part vers wikidata.org.
+        if std::env::var("CSTL_KB_VERIFY").is_err() {
+            assert!(KbVerifier::new().disabled);
+        }
+        assert!(!KbVerifier::enabled().disabled);
+    }
 
     #[test]
     fn test_predicate_mapping_matches_python_table() {

@@ -646,33 +646,82 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Valeur du cookie du tableau de bord : derivee du jeton, jamais le jeton
+/// lui-meme (un cookie vole ne donne pas acces aux autres routes).
+fn dashboard_cookie_value(token: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(format!("cstl-dashboard-v1\n{token}").as_bytes()))
+}
+
+const DASHBOARD_COOKIE: &str = "cstl_dashboard";
+
+/// Page servie sans jeton : lit le jeton dans le FRAGMENT de l'URL
+/// (`/v1/dashboard#token=...`), que le navigateur n'envoie jamais au serveur
+/// ni aux proxys, l'efface de la barre d'adresse et de l'historique, puis
+/// l'echange contre un cookie HttpOnly (POST /v1/dashboard/session, Bearer).
+const DASHBOARD_LOGIN: &str = r#"<!doctype html><meta charset=utf-8><title>CSTL</title>
+<meta name=referrer content=no-referrer>
+<p id=m>Ouvrez <code>/v1/dashboard#token=&lt;jeton&gt;</code> (fichier cstl_adn.db.rest_token).</p>
+<script>
+const t = new URLSearchParams(location.hash.slice(1)).get("token");
+history.replaceState(null, "", location.pathname);
+if (t) fetch("/v1/dashboard/session", {method: "POST", headers: {Authorization: "Bearer " + t}})
+  .then(r => r.ok ? location.replace("/v1/dashboard") : (document.getElementById("m").textContent = "Jeton refuse."));
+</script>"#;
+
 /// Routes ouvertes : `/v1/message` (chaque message est deja signe et verifie
 /// comme sur le port TCP), `/health` et `/`. Toutes les autres demandent le
-/// jeton : `Authorization: Bearer <jeton>`, ou `?token=<jeton>` pour ouvrir
-/// le tableau de bord dans un navigateur.
+/// jeton dans `Authorization: Bearer <jeton>`.
+///
+/// Le tableau de bord, dans un navigateur (2026-12-03) : le jeton n'est plus
+/// accepte dans la requete (`?token=`), ou il finissait dans l'historique, les
+/// journaux d'un proxy et l'en-tete Referer. Voir `DASHBOARD_LOGIN`.
 pub fn require_token(router: Router, token: String) -> Router {
     let token = Arc::new(token);
+    let cookie = Arc::new(dashboard_cookie_value(&token));
     router.layer(axum::middleware::from_fn(move |req: axum::extract::Request, next: axum::middleware::Next| {
         let token = token.clone();
+        let cookie = cookie.clone();
         async move {
-            let path = req.uri().path();
-            if matches!(path, "/v1/message" | "/health" | "/") {
+            let path = req.uri().path().to_string();
+            if matches!(path.as_str(), "/v1/message" | "/health" | "/") {
                 return next.run(req).await;
             }
             let bearer = req.headers().get(axum::http::header::AUTHORIZATION)
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.strip_prefix("Bearer "))
                 .map(str::to_string);
-            let query = req.uri().query().and_then(|q| {
-                q.split('&').find_map(|kv| kv.strip_prefix("token=")).map(str::to_string)
-            });
-            let ok = [bearer, query].into_iter().flatten().any(|t| same(t.as_bytes(), token.as_bytes()));
-            if ok {
+            let bearer_ok = bearer.as_deref().is_some_and(|t| same(t.as_bytes(), token.as_bytes()));
+            let no_store = [(axum::http::header::CACHE_CONTROL, "no-store"),
+                            (axum::http::header::REFERRER_POLICY, "no-referrer")];
+            if path == "/v1/dashboard/session" {
+                if req.method() != axum::http::Method::POST || !bearer_ok {
+                    return (StatusCode::UNAUTHORIZED, Json(json!({"error": "jeton_requis"}))).into_response();
+                }
+                let set = format!("{DASHBOARD_COOKIE}={}; HttpOnly; SameSite=Strict; Path=/v1/dashboard", cookie);
+                return (StatusCode::NO_CONTENT, [(axum::http::header::SET_COOKIE, set)], no_store).into_response();
+            }
+            if path == "/v1/dashboard" && !bearer_ok {
+                let has_cookie = req.headers().get_all(axum::http::header::COOKIE).iter()
+                    .filter_map(|v| v.to_str().ok())
+                    .flat_map(|v| v.split(';'))
+                    .filter_map(|kv| kv.trim().strip_prefix(&format!("{DASHBOARD_COOKIE}=")).map(str::to_string))
+                    .any(|v| same(v.as_bytes(), cookie.as_bytes()));
+                if !has_cookie {
+                    return (StatusCode::OK, [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                            no_store, DASHBOARD_LOGIN).into_response();
+                }
+                let mut resp = next.run(req).await;
+                resp.headers_mut().insert(axum::http::header::CACHE_CONTROL, "no-store".parse().unwrap());
+                resp.headers_mut().insert(axum::http::header::REFERRER_POLICY, "no-referrer".parse().unwrap());
+                return resp;
+            }
+            if bearer_ok {
                 next.run(req).await
             } else {
                 (StatusCode::UNAUTHORIZED, Json(json!({
                     "error": "jeton_requis",
-                    "detail": "Authorization: Bearer <jeton>, ou ?token=<jeton> (fichier cstl_adn.db.rest_token ou CSTL_REST_TOKEN)"
+                    "detail": "Authorization: Bearer <jeton> (fichier cstl_adn.db.rest_token ou CSTL_REST_TOKEN) ; navigateur : /v1/dashboard#token=<jeton>"
                 }))).into_response()
             }
         }

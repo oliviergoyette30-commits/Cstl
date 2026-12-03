@@ -419,7 +419,7 @@ def cmd_serve(args):
     if cfg.get("approval_actions"):
         env.setdefault("CSTL_APPROVAL_ACTIONS", cfg["approval_actions"])
     print(f"serveur CSTL : {binary}\n  donnees  {data}\n  port     {cfg['port']}\n"
-          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  sans regle  {env['CSTL_ACTION_DEFAULT']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard?token=<jeton : {data}/cstl_adn.db.rest_token>",
+          f"  auteurs  {env['CSTL_POLICY_AUTHORS']}\n  sans regle  {env['CSTL_ACTION_DEFAULT']}\n  tableau  http://127.0.0.1:{env.get('CSTL_REST_PORT', '8000')}/v1/dashboard#token=<jeton : {data}/cstl_adn.db.rest_token>",
           flush=True)
     os.chdir(data)
     os.execve(str(binary), [str(binary)], env)
@@ -507,7 +507,7 @@ def cmd_status(args):
         default = pol.fields.get("default", "?")
         print(f"sans regle     {'refus (CSTL_ACTION_DEFAULT=deny)' if default == 'deny' else 'AUTORISE : tout ce qui n est pas interdit passe'}")
     tok = Path(cfg["data"]) / "cstl_adn.db.rest_token"
-    print("tableau        http://127.0.0.1:8000/v1/dashboard?token=<jeton> (sur la machine du serveur ; "
+    print("tableau        http://127.0.0.1:8000/v1/dashboard#token=<jeton> (sur la machine du serveur ; "
           f"jeton : {tok if tok.is_file() else 'CSTL_REST_TOKEN ou cstl_adn.db.rest_token'})")
     return 0 if up else 1
 
@@ -537,6 +537,22 @@ def cmd_policy_show(args):
     with contextlib.redirect_stdout(io.StringIO()):
         text = a.policy_text(args.format)
     print(text)
+    return 0
+
+
+def cmd_agent_protect(args):
+    """Chiffre la cle locale d'un agent avec CSTL_KEY_PASSPHRASE (2026-12-03).
+    Un fichier copie ne suffit plus a parler au nom de l'agent."""
+    import cstl_llm_agent as m
+    f = key_file(args.name)
+    if not f.is_file():
+        raise CliError(f"pas de cle locale pour {args.name!r} ({f})")
+    pw = m.key_passphrase()
+    if pw is None:
+        raise CliError("definir CSTL_KEY_PASSPHRASE ou CSTL_KEY_PASSPHRASE_FILE")
+    priv = m.read_private_key(f)
+    m.write_private_key(f, priv, pw)
+    print(f"cle chiffree : {f} (PKCS#8, mode 0600). Gardez la phrase secrete hors de cette machine.")
     return 0
 
 
@@ -697,6 +713,9 @@ def parser():
     p = ag.add_parser("add", parents=[common], help="cree la cle d'un agent et l'enregistre")
     p.add_argument("name")
     p.set_defaults(fn=cmd_agent_add)
+    p = ag.add_parser("protect", help="chiffre la cle locale d'un agent (CSTL_KEY_PASSPHRASE)")
+    p.add_argument("name")
+    p.set_defaults(fn=cmd_agent_protect)
     p = sub.add_parser("check", parents=[common], help="demande une autorisation, comme le ferait l'agent")
     p.add_argument("agent")
     p.add_argument("action")

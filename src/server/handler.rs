@@ -2107,16 +2107,21 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         } else {
                                             Some(("key_revoked_enrollment_required", "the registered key of this name is revoked -- a policy author must enroll the new key (purpose=key_enroll)".to_string()))
                                         }
+                                    } else if existing_pubkey.is_none() {
+                                        // Nom neuf (2026-12-03, registration_limit.rs) : borne
+                                        // par IP et plafond total, contre les inscriptions en masse.
+                                        let registered = ctx.agent_registry.read().await.agents.len();
+                                        super::registration_limit::admit_new_name(registered).err()
                                     } else if !is_rotation {
                                         None
-                                    } else {
-                                        // unwrap() sur is_rotation: existing_pubkey est forcement Some ici.
-                                        let old_pubkey = existing_pubkey.as_ref().unwrap();
+                                    } else if let Some(old_pubkey) = existing_pubkey.as_ref() {
                                         match signing::check_rotation_signature(&payload, old_pubkey) {
                                             SignatureCheck::Valid => None,
                                             SignatureCheck::NotPresent => Some(("rotation_proof_required", "name already registered with a different public_key -- rotation_signature (signed with the OLD private key) is required".to_string())),
                                             SignatureCheck::Invalid(detail) => Some(("rotation_proof_invalid", detail)),
                                         }
+                                    } else {
+                                        None
                                     };
 
                                     if let Some((reason, detail)) = rotation_rejection {

@@ -650,8 +650,11 @@ clé du serveur. En version 1, deux messages différents pouvaient avoir le
 même hash.
 
 **Routes REST de lecture (2026-12-02).** Le tableau de bord, le graphe,
-l'audit et la calibration exigent `Authorization: Bearer <jeton>` ou
-`?token=<jeton>`. Le jeton vient de `CSTL_REST_TOKEN`, sinon du fichier
+l'audit et la calibration exigent `Authorization: Bearer <jeton>`. Depuis le 2026-12-03, le jeton
+n'est plus accepté dans la requête (`?token=`) : dans un navigateur, on
+ouvre `/v1/dashboard#token=<jeton>`. Le fragment ne part jamais vers le
+serveur ; la page l'efface et l'échange contre un cookie HttpOnly, dérivé
+du jeton, qui n'ouvre que le tableau de bord. Le jeton vient de `CSTL_REST_TOKEN`, sinon du fichier
 `cstl_adn.db.rest_token`, créé en mode 0600. `/v1/message` reste ouvert,
 puisque chaque message y est signé.
 

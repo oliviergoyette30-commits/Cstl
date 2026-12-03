@@ -129,10 +129,16 @@ def decode_token(text):
 
 
 # -- Client ---------------------------------------------------------------------
-def call(agent, url, target, method, params, *, version="1.0", request_id=1, timeout=60):
+def _bind(bind_key):
+    from cstl_guard import env_flag
+    return env_flag("CSTL_BIND_TOKENS", True) if bind_key is None else bind_key
+
+
+def call(agent, url, target, method, params, *, version="1.0", request_id=1, timeout=60, bind_key=None):
     """Appelle une methode A2A a travers le proxy, avec un jeton pour CETTE
-    methode sur CET agent. Retourne (statut HTTP, en-tetes, corps en octets)."""
-    token = agent.authorize(action_for(target, method))        # ActionDenied si refuse
+    methode sur CET agent. Retourne (statut HTTP, en-tetes, corps en octets).
+    Le jeton est lie a la cle de l'agent par defaut (2026-12-03)."""
+    token = agent.authorize(action_for(target, method), bind_key=_bind(bind_key))   # ActionDenied si refuse
     body = json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if token.agent_key is not None:
@@ -147,12 +153,13 @@ def call(agent, url, target, method, params, *, version="1.0", request_id=1, tim
         return e.code, dict(e.headers), e.read()
 
 
-def call_batch(agent, url, target, calls, *, version="1.0", timeout=60):
+def call_batch(agent, url, target, calls, *, version="1.0", timeout=60, bind_key=None):
     """Lot JSON-RPC (2026-11-25) : `calls` = [(methode, params), ...]. Un jeton
     par appel, dans l'ordre, dans le meme en-tete (separes par des virgules).
     Si UN appel est refuse par le serveur CSTL, ActionDenied est leve et rien
     n'est envoye ; si le proxy refuse UN jeton, il refuse tout le lot."""
-    tokens = [agent.authorize(action_for(target, m)) for m, _ in calls]
+    bind_key = _bind(bind_key)
+    tokens = [agent.authorize(action_for(target, m), bind_key=bind_key) for m, _ in calls]
     body = json.dumps([{"jsonrpc": "2.0", "id": i + 1, "method": m, "params": p}
                        for i, (m, p) in enumerate(calls)]).encode()
     headers = {"Content-Type": "application/json", HEADER: ",".join(encode_token(t) for t in tokens)}
@@ -309,11 +316,14 @@ def make_handler(upstream, target, guard, public_url):
     return Handler
 
 
-def serve(listen, upstream, target, server_key, public_url=None, replay_db=None):
-    from cstl_guard import CstlGuard
+def serve(listen, upstream, target, server_key, public_url=None, replay_db=None, require_proof=None):
+    from cstl_guard import CstlGuard, env_flag
     action_for(target, "SendMessage")          # nom d'agent valide dans une action
     host, port = listen.rsplit(":", 1)
-    guard = CstlGuard(server_key, replay_db=replay_db)
+    # 2026-12-03 : preuve de possession exigee par defaut (CSTL_REQUIRE_PROOF=0 pour l'ancien comportement).
+    if require_proof is None:
+        require_proof = env_flag("CSTL_REQUIRE_PROOF", True)
+    guard = CstlGuard(server_key, replay_db=replay_db, require_proof=require_proof)
     return ThreadingHTTPServer((host, int(port)), make_handler(
         upstream, target, guard, public_url or f"http://{host}:{port}/"))
 
@@ -326,12 +336,17 @@ def main(argv=None):
     ap.add_argument("--server-key", default=os.environ.get("CSTL_SERVER_PUBLIC_KEY"),
                     help="cle publique du serveur CSTL (hex ou fichier .pub) -- obligatoire")
     ap.add_argument("--public-url", help="adresse du proxy publiee dans la carte d'agent")
-    ap.add_argument("--replay-db", help="fichier SQLite des jetons deja utilises (survit a un redemarrage)")
+    ap.add_argument("--replay-db", help="fichier SQLite des jetons deja utilises (survit a un redemarrage) ; "
+                                        "defaut : ~/.cstl/a2a_replay_<nom>.db ; 'none' : en memoire")
     args = ap.parse_args(argv)
     if not args.server_key:
         raise SystemExit("--server-key obligatoire : sans elle, rien ne prouve qu'un jeton vient du serveur CSTL")
     key = Path(args.server_key).read_text().strip() if Path(args.server_key).is_file() else args.server_key.strip()
-    httpd = serve(args.listen, args.upstream, args.name, key, args.public_url, args.replay_db)
+    replay_db = args.replay_db or os.environ.get("CSTL_REPLAY_DB")
+    if not replay_db:
+        (Path.home() / ".cstl").mkdir(mode=0o700, parents=True, exist_ok=True)
+        replay_db = str(Path.home() / ".cstl" / f"a2a_replay_{args.name}.db")
+    httpd = serve(args.listen, args.upstream, args.name, key, args.public_url, replay_db)
     print(f"CSTL devant l'agent A2A {args.name!r} : {args.listen} -> {args.upstream}", file=sys.stderr)
     httpd.serve_forever()
 

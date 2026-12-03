@@ -5,6 +5,7 @@ CSTL LLM Agent — Ed25519 signatures + Hermes/Anthropic/Gemini providers
 Autonomous agent dialogue with peer-mode self (alice ↔ bob ↔ charlie)
 """
 
+import contextlib
 import sys
 import os
 import json
@@ -45,15 +46,83 @@ except ImportError:
 # Ed25519 Signing & Verification
 # ============================================================================
 
+def key_passphrase() -> Optional[bytes]:
+    """Phrase secrete des cles d'agent (2026-12-03) : CSTL_KEY_PASSPHRASE, ou
+    le contenu du fichier CSTL_KEY_PASSPHRASE_FILE. None : cle en clair."""
+    p = os.environ.get("CSTL_KEY_PASSPHRASE")
+    f = os.environ.get("CSTL_KEY_PASSPHRASE_FILE")
+    if not p and f:
+        p = Path(f).expanduser().read_text().strip()
+    return p.encode() if p else None
+
+
+def read_private_key(keyfile: Path) -> bytes:
+    """32 octets de la cle privee Ed25519, en clair (format historique) ou
+    chiffree (PEM PKCS#8 chiffre, `cstl key protect`). Resserre les droits
+    d'un fichier lisible par d'autres utilisateurs (0600)."""
+    _tighten(keyfile)
+    data = keyfile.read_bytes()
+    if data.startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"):
+        pw = key_passphrase()
+        if pw is None:
+            raise RuntimeError(f"{keyfile} est chiffree : definir CSTL_KEY_PASSPHRASE ou CSTL_KEY_PASSPHRASE_FILE")
+        try:
+            key = serialization.load_pem_private_key(data, password=pw)
+        except (ValueError, TypeError) as e:
+            raise RuntimeError(f"{keyfile} : phrase secrete refusee ({e})") from e
+        if not isinstance(key, ed25519.Ed25519PrivateKey):
+            raise RuntimeError(f"{keyfile} : pas une cle Ed25519")
+        return key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                 serialization.NoEncryption())
+    if len(data) != 32:
+        raise RuntimeError(f"{keyfile} : cle illisible ({len(data)} octets)")
+    return data
+
+
+def encode_private_key(priv_bytes: bytes, passphrase: Optional[bytes]) -> bytes:
+    if passphrase is None:
+        return priv_bytes
+    return ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(passphrase))
+
+
+def write_private_key(keyfile: Path, priv_bytes: bytes, passphrase: Optional[bytes] = None) -> None:
+    """Ecrit la cle en mode 0600 des sa creation (avant 2026-12-03 : `write_bytes`,
+    donc lisible par tous les utilisateurs de la machine avec l'umask courant)."""
+    keyfile.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(keyfile.parent, 0o700)
+    tmp = keyfile.with_name(keyfile.name + f".tmp{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(encode_private_key(priv_bytes, passphrase))
+        os.replace(tmp, keyfile)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def _tighten(keyfile: Path) -> None:
+    if os.name != "posix":
+        return
+    with contextlib.suppress(OSError):
+        mode = keyfile.stat().st_mode & 0o777
+        if mode & 0o077:
+            os.chmod(keyfile, 0o600)
+            print(f"[cstl] {keyfile} etait lisible par d'autres utilisateurs ({oct(mode)}) : droits ramenes a 0600",
+                  file=sys.stderr)
+
+
 def load_or_create_keypair(keyfile: Path) -> Tuple[Optional[bytes], str]:
     """Load or generate Ed25519 keypair"""
     if not HAS_CRYPTO:
         return None, "a" * 64
 
-    keyfile.parent.mkdir(parents=True, exist_ok=True)
-
     if keyfile.exists():
-        priv_bytes = keyfile.read_bytes()
+        priv_bytes = read_private_key(keyfile)
         priv_key = ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes)
     else:
         priv_key = ed25519.Ed25519PrivateKey.generate()
@@ -62,7 +131,7 @@ def load_or_create_keypair(keyfile: Path) -> Tuple[Optional[bytes], str]:
             format=serialization.PrivateFormat.Raw,
             encryption_algorithm=serialization.NoEncryption()
         )
-        keyfile.write_bytes(priv_bytes)
+        write_private_key(keyfile, priv_bytes, key_passphrase())
 
     pub_key = priv_key.public_key()
     pub_bytes = pub_key.public_bytes(

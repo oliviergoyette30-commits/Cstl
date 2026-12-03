@@ -90,9 +90,9 @@ def _server_key(explicit):
     return key.strip()
 
 
-def _guard(server_key, online=None, replay_db=None):
+def _guard(server_key, online=None, replay_db=None, require_proof=None):
     from cstl_guard import CstlGuard
-    return CstlGuard(_server_key(server_key), online=online, replay_db=replay_db)
+    return CstlGuard(_server_key(server_key), online=online, replay_db=replay_db, require_proof=require_proof)
 
 
 class Connector:
@@ -258,11 +258,16 @@ def check_a2a(headers, body, name, guard):
 class A2AGuard:
     """Middleware ASGI : CSTL devant VOTRE agent A2A, dans le meme processus."""
 
-    def __init__(self, app, name, server_key=None, online=None, replay_db=None):
+    def __init__(self, app, name, server_key=None, online=None, replay_db=None, require_proof=None):
         import cstl_a2a
+        from cstl_guard import env_flag
         cstl_a2a.action_for(name, "SendMessage")          # nom hors alphabet -> erreur des maintenant
         self.app, self.name = app, name
-        self.guard = _guard(server_key, online, replay_db)
+        # Les jetons arrivent par le reseau : preuve de possession exigee par
+        # defaut (2026-12-03), comme cstl-a2a-proxy. CSTL_REQUIRE_PROOF=0 sinon.
+        if require_proof is None:
+            require_proof = env_flag("CSTL_REQUIRE_PROOF", True)
+        self.guard = _guard(server_key, online, replay_db, require_proof)
         self.header = cstl_a2a.HEADER.lower().encode()
         self.max_body = cstl_a2a.MAX_BODY
         self.agent_header = cstl_a2a.AGENT_HEADER.lower().encode()

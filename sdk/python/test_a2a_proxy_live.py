@@ -121,9 +121,18 @@ def make_agent(env, monkeypatch, name):
     return m, a
 
 
-def post(url, msg, headers=None):
-    req = urllib.request.Request(url, data=json.dumps(msg).encode(),
-                                 headers={"Content-Type": "application/json", **(headers or {})}, method="POST")
+def post(url, msg, headers=None, tokens=None, agent=None):
+    """`tokens` : jetons (objets) a presenter, avec la preuve de `agent` pour
+    chaque jeton lie (exigee par defaut depuis 2026-12-03)."""
+    import cstl_a2a
+    data = json.dumps(msg).encode()
+    headers = dict(headers or {})
+    if tokens is not None:
+        headers[cstl_a2a.HEADER] = ",".join(cstl_a2a.encode_token(t) for t in tokens)
+        if agent is not None:
+            headers[cstl_a2a.PROOF_HEADER] = ",".join(agent.prove(t, data) if t.agent_key else "-" for t in tokens)
+    req = urllib.request.Request(url, data=data,
+                                 headers={"Content-Type": "application/json", **headers}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, json.loads(r.read())
@@ -178,9 +187,10 @@ def test_refused_calls_never_reach_the_agent(env, monkeypatch):
     assert status == 401 and r["error"]["code"] == cstl_a2a.ERROR_CODE and r["id"] == 7
 
     # 3. Jeton permis pour GetTask, presente pour SendMessage : 403 wrong_action.
-    tok = cstl_a2a.encode_token(eve.authorize(cstl_a2a.action_for("billing", "GetTask")))
+    tok_obj = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    tok = cstl_a2a.encode_token(tok_obj)
     status, r = post(env["url"], {"jsonrpc": "2.0", "id": 8, "method": "SendMessage", "params": SEND},
-                     {"X-CSTL-Authorization": tok})
+                     tokens=[tok_obj], agent=eve)
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_WRONG_ACTION"
 
     # 4. Jeton falsifie (action reecrite) : 403 bad_signature.
@@ -193,11 +203,19 @@ def test_refused_calls_never_reach_the_agent(env, monkeypatch):
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_BAD_SIGNATURE"
 
     # 5. Jeton valide rejoue : la premiere fois passe, la deuxieme 403 already_used.
-    good = cstl_a2a.encode_token(eve.authorize(cstl_a2a.action_for("billing", "GetTask")))
+    good = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
     get = {"jsonrpc": "2.0", "id": 10, "method": "GetTask", "params": {"id": "t1"}}
-    assert post(env["url"], get, {"X-CSTL-Authorization": good})[0] == 200
-    status, r = post(env["url"], get, {"X-CSTL-Authorization": good})
+    # Lu sur le lien, sans la cle de l'agent : 403 proof_required.
+    status, r = post(env["url"], get, tokens=[good])
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_PROOF_REQUIRED"
+    assert post(env["url"], get, tokens=[good], agent=eve)[0] == 200
+    status, r = post(env["url"], get, tokens=[good], agent=eve)
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_ALREADY_USED"
+
+    # 6. 2026-12-03 : un jeton non lie est refuse par defaut.
+    unbound = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=False)
+    status, r = post(env["url"], get, tokens=[unbound])
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_UNBOUND_TOKEN"
 
     assert CALLS == [("GetTask", eve.name, None)]          # seul l'appel autorise est arrive
 
@@ -213,23 +231,27 @@ def test_batch_needs_one_token_per_call_and_is_all_or_nothing(env, monkeypatch):
 
     batch = [{"jsonrpc": "2.0", "id": 1, "method": "GetTask", "params": {}},
              {"jsonrpc": "2.0", "id": 2, "method": "CancelTask", "params": {}}]
-    t_get = cstl_a2a.encode_token(bob.authorize(cstl_a2a.action_for("billing", "GetTask")))
-    t_get2 = cstl_a2a.encode_token(bob.authorize(cstl_a2a.action_for("billing", "GetTask")))
+    t_get = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    t_get2 = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
     CALLS.clear()
     # Un jeton par appel : il en manque un.
-    status, r = post(env["url"], batch, {"X-CSTL-Authorization": t_get})
+    status, r = post(env["url"], batch, tokens=[t_get], agent=bob)
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_TOKEN_COUNT"
     # Le second jeton est pour GetTask, pas CancelTask : tout le lot est refuse,
     # et le premier jeton n'est pas consomme (tout est verifie avant).
-    status, r = post(env["url"], batch, {"X-CSTL-Authorization": f"{t_get},{t_get2}"})
+    status, r = post(env["url"], batch, tokens=[t_get, t_get2], agent=bob)
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_WRONG_ACTION"
     # Le meme jeton deux fois dans le lot : refuse.
-    status, r = post(env["url"], [batch[0], batch[0]], {"X-CSTL-Authorization": f"{t_get},{t_get}"})
+    status, r = post(env["url"], [batch[0], batch[0]], tokens=[t_get, t_get], agent=bob)
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_ALREADY_USED"
     # Jetons de deux agents differents : refuse.
     _, eve = make_agent(env, monkeypatch, f"eve_{uuid.uuid4().hex[:6]}")
-    t_eve = cstl_a2a.encode_token(eve.authorize(cstl_a2a.action_for("billing", "GetTask")))
-    status, r = post(env["url"], [batch[0], batch[0]], {"X-CSTL-Authorization": f"{t_get2},{t_eve}"})
+    t_eve = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    import cstl_a2a as a2a
+    two = [batch[0], batch[0]]
+    data = json.dumps(two).encode()
+    status, r = post(env["url"], two, {a2a.HEADER: f"{a2a.encode_token(t_get2)},{a2a.encode_token(t_eve)}",
+                                        a2a.PROOF_HEADER: f"{bob.prove(t_get2, data)},{eve.prove(t_eve, data)}"})
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_MIXED_AGENTS"
     assert CALLS == [], "aucun appel d'un lot refuse n'arrive"
 

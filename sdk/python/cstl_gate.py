@@ -301,7 +301,11 @@ def make_handler(config, guard):
 def serve(listen, config, server_key, replay_db=None):
     from cstl_guard import CstlGuard
     host, port = listen.rsplit(":", 1)
-    require = True if config.get("require_proof") else None      # None : CSTL_REQUIRE_PROOF decide
+    # 2026-12-03 : la preuve de possession est EXIGEE par defaut. Un jeton lu sur
+    # le lien ne sert plus a rien. `"require_proof": false` ou CSTL_REQUIRE_PROOF=0
+    # accepte encore les jetons non lies (anciens clients).
+    from cstl_guard import env_flag
+    require = bool(config["require_proof"]) if "require_proof" in config else env_flag("CSTL_REQUIRE_PROOF", True)
     return ThreadingHTTPServer((host, int(port)), make_handler(config, CstlGuard(server_key, replay_db=replay_db,
                                                                                  require_proof=require)))
 
@@ -309,9 +313,13 @@ def serve(listen, config, server_key, replay_db=None):
 def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None):
     """Cote agent : jeton pour l'action de l'operation, puis execution par la
     garde. Retourne (statut HTTP, reponse JSON). ActionDenied si refuse.
-    `bind_key=True` (ou CSTL_BIND_TOKENS=1) : jeton lie a la cle de l'agent,
-    presente avec sa preuve -- un jeton intercepte ne sert a rien."""
+    Le jeton est lie a la cle de l'agent et presente avec sa preuve, par defaut
+    depuis 2026-12-03 -- un jeton intercepte ne sert a rien. `bind_key=False`
+    (ou CSTL_BIND_TOKENS=0) pour une garde ancienne."""
     from cstl_a2a import encode_token
+    from cstl_guard import env_flag
+    if bind_key is None:
+        bind_key = env_flag("CSTL_BIND_TOKENS", True)
     token = agent.authorize(action or operation, amount=amount, bind_key=bind_key)
     body = json.dumps({"operation": operation, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
@@ -367,7 +375,8 @@ def main(argv=None):
     ap.add_argument("--listen", default="127.0.0.1:9300")
     ap.add_argument("--server-key", default=os.environ.get("CSTL_SERVER_PUBLIC_KEY"),
                     help="cle publique du serveur CSTL (hex ou fichier .pub) -- obligatoire")
-    ap.add_argument("--replay-db", help="fichier SQLite des jetons deja utilises (survit a un redemarrage)")
+    ap.add_argument("--replay-db", help="fichier SQLite des jetons deja utilises (survit a un redemarrage) ; "
+                                        "defaut : <config>.replay.db ; 'none' : en memoire")
     ap.add_argument("--allow-unsafe", action="store_true",
                     help="demarrer malgre une installation qui laisse d'autres que la garde agir (deconseille)")
     args = ap.parse_args(argv)
@@ -383,7 +392,10 @@ def main(argv=None):
                          "verifier aussi sous l'identite de l'agent : cstl doctor). --allow-unsafe pour passer outre.")
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         print("cstl-gate : ATTENTION : la garde tourne en root ; un utilisateur dedie suffit", file=sys.stderr)
-    httpd = serve(args.listen, config, key, args.replay_db)
+    # 2026-12-03 : registre durable par defaut. En memoire, un redemarrage de la
+    # garde rendait reutilisables les jetons encore valides.
+    replay_db = args.replay_db or os.environ.get("CSTL_REPLAY_DB") or (str(Path(args.config).resolve()) + ".replay.db")
+    httpd = serve(args.listen, config, key, replay_db)
     print(f"cstl-gate : {args.listen}, {len(config['operations'])} operation(s)", file=sys.stderr)
     httpd.serve_forever()
 

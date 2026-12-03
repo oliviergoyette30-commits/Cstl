@@ -259,6 +259,24 @@ def test_dashboard_shows_decisions_stops_and_pending_approvals(m):
     assert any(a["approval_id"] == e.value.approval_id for a in d["pending_approvals"])
     assert any(s["scope"] == f"agent:{bot.name}" for s in d["emergency_stops"])
     assert d["recent_decisions"][0]["agent"] == bot.name and d["recent_decisions"][0]["reason"] == "emergency_stop"
-    html = urllib.request.urlopen(f"http://127.0.0.1:9696/v1/dashboard?token={REST_TOKEN}", timeout=10).read().decode()
+    # 2026-12-03 : plus de jeton dans la requete (historique, journaux, Referer).
+    leaked = urllib.request.urlopen(f"http://127.0.0.1:9696/v1/dashboard?token={REST_TOKEN}", timeout=10).read().decode()
+    assert bot.name not in leaked and "#token=" in leaked
+    with pytest.raises(urllib.error.HTTPError) as bad:
+        urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9696/v1/dashboard/session", method="POST",
+                                                      headers={"Authorization": "Bearer " + "x" * 64}), timeout=10)
+    assert bad.value.code == 401
+    r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9696/v1/dashboard/session", method="POST",
+                                                      headers={"Authorization": f"Bearer {REST_TOKEN}"}), timeout=10)
+    cookie = r.headers["Set-Cookie"]
+    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and REST_TOKEN not in cookie
+    page = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9696/v1/dashboard",
+                                                         headers={"Cookie": cookie.split(";")[0]}), timeout=10)
+    html = page.read().decode()
     assert "tableau de bord" in html and bot.name in html
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+    with pytest.raises(urllib.error.HTTPError) as other:        # le cookie n'ouvre que le tableau de bord
+        urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9696/v1/dashboard.json",
+                                                      headers={"Cookie": cookie.split(";")[0]}), timeout=10)
+    assert other.value.code == 401
     owner.emergency_stop(f"agent:{bot.name}", on=False)

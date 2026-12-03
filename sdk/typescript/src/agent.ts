@@ -3,8 +3,8 @@
 // 32 octets bruts) : un agent garde la meme identite dans les deux langages.
 import { connect, type Socket } from "node:net";
 import { connect as tlsConnect } from "node:tls";
-import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync } from "node:fs";
+import { randomBytes, randomUUID, createHash, createPrivateKey } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { KeyObject } from "node:crypto";
@@ -14,6 +14,36 @@ import { generatePrivateKey, privateKeyFromRaw, publicHex, rawPrivate, signMessa
 import { tokenFromFields, proofMessage, type AuthorizationToken } from "./guard.js";
 import { treeToRelations, relationsToTree, treeHash, type Json } from "./tree.js";
 import { decode as decodeCompact, policyToCompact, policyToSymbols, type PolicyView } from "./compact.js";
+
+// Cle d'agent chiffree (2026-12-03), meme format que le SDK Python : PEM
+// PKCS#8 chiffre avec CSTL_KEY_PASSPHRASE (ou le fichier
+// CSTL_KEY_PASSPHRASE_FILE). Sans phrase secrete : 32 octets bruts, mode 0600.
+export function keyPassphrase(): string | undefined {
+  const p = process.env.CSTL_KEY_PASSPHRASE;
+  if (p) return p;
+  const f = process.env.CSTL_KEY_PASSPHRASE_FILE;
+  return f ? readFileSync(f, "utf8").trim() || undefined : undefined;
+}
+
+export function readPrivateKeyFile(file: string): KeyObject {
+  try {
+    if ((statSync(file).mode & 0o077) !== 0) chmodSync(file, 0o600);
+  } catch { /* systeme sans droits POSIX */ }
+  const data = readFileSync(file);
+  if (data.subarray(0, 37).toString() === "-----BEGIN ENCRYPTED PRIVATE KEY-----") {
+    const passphrase = keyPassphrase();
+    if (!passphrase) throw new Error(`${file} est chiffree : definir CSTL_KEY_PASSPHRASE ou CSTL_KEY_PASSPHRASE_FILE`);
+    return createPrivateKey({ key: data, format: "pem", passphrase });
+  }
+  return privateKeyFromRaw(data);
+}
+
+export function encodePrivateKey(key: KeyObject): Buffer {
+  const passphrase = keyPassphrase();
+  if (!passphrase) return rawPrivate(key);
+  return Buffer.from(key.export({ format: "pem", type: "pkcs8", cipher: "aes-256-cbc", passphrase }) as string);
+}
+
 
 export interface Response {
   raw: string;
@@ -131,11 +161,11 @@ export class CstlAgent {
     } else {
       const file = opts.keyFile ?? join(homedir(), ".cstl", `agent_${name}.key`);
       if (existsSync(file)) {
-        this.key = privateKeyFromRaw(readFileSync(file));
+        this.key = readPrivateKeyFile(file);
       } else {
         this.key = generatePrivateKey();
-        mkdirSync(join(file, ".."), { recursive: true });
-        writeFileSync(file, rawPrivate(this.key), { mode: 0o600 });
+        mkdirSync(join(file, ".."), { recursive: true, mode: 0o700 });
+        writeFileSync(file, encodePrivateKey(this.key), { mode: 0o600 });
         chmodSync(file, 0o600);
       }
     }
