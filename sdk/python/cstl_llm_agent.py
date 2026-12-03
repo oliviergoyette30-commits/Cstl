@@ -438,12 +438,11 @@ def check_wire_values(intent, relations):
             if any(c in s for c in WIRE_FORBIDDEN) or "---END---" in s:
                 raise ValueError(f"{where}, champ {k!r} : valeur que le fil CSTL ne peut pas porter exactement "
                                  "(guillemet, saut de ligne, caractere nul ou ---END---)")
-            # Politique du vide (2026-12-03) : pas de valeur vide, ni d'espaces
-            # en tete ou en fin (le fil les retirerait apres la signature).
-            if not s.strip():
+            # Politique du vide (2026-12-03) : pas de valeur vide (le serveur la
+            # refuse). Les elements d'un arbre sont des donnees : un texte vide
+            # y est une valeur connue, pas un vide.
+            if not s.strip() and "tree" not in kv:
                 raise ValueError(f"{where}, champ {k!r} : valeur vide (politique du vide : le serveur la refuse)")
-            if s != s.strip():
-                raise ValueError(f"{where}, champ {k!r} : espaces en tete ou en fin, que le fil retirerait")
 
 
 class ActionDenied(Exception):

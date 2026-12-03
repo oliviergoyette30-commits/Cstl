@@ -401,6 +401,8 @@ Règles du serveur :
    `INTENT_PAYLOAD` ou une `RELATION`, refuse le message entier avant tout
    stockage : `purpose=void_rejected, detail=<champ>`. Une règle (relation
    avec `modality`) dont le sujet ou l'objet est `?` est refusée de même.
+   Les éléments d'un arbre (`tree=...`) sont des données : un texte vide y
+   est une valeur connue (`""`), pas un vide.
 2. **Un fait n'est vrai que s'il vaut `true`, et faux que s'il vaut `false`.**
    Toute autre valeur (`?`, `unknown`, ...) le rend inconnu, y compris
    après une déclaration antérieure : la dernière déclaration compte.

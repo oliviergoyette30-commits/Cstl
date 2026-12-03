@@ -1046,6 +1046,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         .find(|(_, v)| v.trim().is_empty())
                         .map(|(k, _)| format!("INTENT_PAYLOAD.{k} vide"))
                         .or_else(|| payload.relations.iter().enumerate().find_map(|(i, r)| {
+                            // Les elements d'un arbre (`tree=...`) sont des DONNEES : un
+                            // texte vide y est une valeur connue (""), pas un vide. La
+                            // politique du vide vise les regles, les faits et l'en-tete.
+                            if r.contains_key("tree") {
+                                return None;
+                            }
                             r.iter().find(|(_, v)| v.trim().is_empty())
                                 .map(|(k, _)| format!("RELATION[{i}].{k} vide"))
                                 .or_else(|| (r.contains_key("modality")
