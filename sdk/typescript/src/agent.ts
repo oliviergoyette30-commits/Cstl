@@ -150,6 +150,11 @@ export class CstlAgent {
       intent: { purpose, sender: this.name, receiver, ...intent },
       relations,
     };
+    // Identifiant unique (2026-12-03) : sans lui, un message identique a un
+    // ancien (fait redeclare) etait pris pour un renvoi et ignore.
+    if (m.intent.request_id === undefined && m.intent.msg_id === undefined) {
+      m.intent.msg_id = randomUUID().replace(/-/g, "");
+    }
     m.intent.signature = signMessage(m, this.key);
     return m;
   }
@@ -178,7 +183,8 @@ export class CstlAgent {
     if (approvalId) intent.approval_id = approvalId;
     if (bindKey) intent.bind_key = "true";
     const response = await this.send("action_request", [], intent);
-    return { allowed: response.intent.decision === "allowed", response };
+    // Politique du vide (2026-12-03) : un « allowed » sans son jeton signe n'en est pas un.
+    return { allowed: response.intent.decision === "allowed" && !!response.intent.authorization, response };
   }
 
   /** Jeton signe par le serveur pour `action` (et ce montant) ; leve ActionDenied sinon. */

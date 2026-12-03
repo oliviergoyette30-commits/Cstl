@@ -47,7 +47,7 @@ check it, `policy_query`, audit and errors.
   Python and Rust produce the same bytes and the same verdicts.
 - **Server test:** `conformance/run_server_conformance.py --port 5050
   --server-key cstl_adn.db.server_key.pub` is a black-box tester written
-  from the spec alone, without the SDK. This repo's server passes 18/18.
+  from the spec alone, without the SDK. This repo's server passes 22/22 (C19 to C22: the void, spec section 6.5).
 
 ## From TypeScript / Node.js
 
@@ -325,6 +325,32 @@ cstl config show
   machine can replace it. This stops silent changes and mistakes, not an
   attacker who already owns the server.
 - Live test: `sdk/python/test_signed_config_live.py`.
+
+**The void never grants a right** (2026-12-03, spec section 6.5). This
+is a rule of the format, not a server option:
+- three states the format never confuses: absent (not applicable), `null`
+  (known: no value), and unknown (`?`, with its uncertainty and plan);
+- an empty value, or a rule whose subject or object is `?`, refuses the
+  whole message before anything is stored (`void_rejected`);
+- a fact is true only when it says `true`, and false only when it says
+  `false`. Any other value (`?`, `unknown`) makes it unknown again, and an
+  unknown fact never lifts a prohibition. Before, any value but `false`
+  counted as true, so a consent of `?` lifted `unless_fact=consent_given`
+  (confirmed live);
+- a role is given only without a `role` attribute or with `role=true`;
+- a message identical to one already received is a replay: it is not stored
+  again, and the answer now says so (`replay=true, stored=false`) instead of
+  a silent acknowledgement. The SDKs add a unique `msg_id` to every message.
+  Before, declaring a fact back to an earlier value (incident open, closed,
+  open again) was silently ignored, and a prohibition tied to the incident
+  stayed lifted;
+- on the client side, an answer that is empty, cut, without `decision`, or
+  `allowed` without its signed token, allows nothing. `agent.act()` now
+  needs a full token, and checks its signature when `CSTL_SERVER_PUBLIC_KEY`
+  is set.
+
+Live tests: `sdk/python/test_void_policy_live.py`, and the black-box
+conformance tester (C19 to C22).
 
 **An action with no rule** (2026-12-02): `cstl serve`, `cstl cloud` and
 `compose.yaml` start the server with `CSTL_ACTION_DEFAULT=deny`, so an

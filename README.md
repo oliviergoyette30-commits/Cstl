@@ -503,7 +503,7 @@ a free debate and 700 for a single agent.
 
 **Conformance**:
 - `conformance/run_server_conformance.py` was written from the spec alone;
-  this server passes 18/18.
+  this server passes 22/22.
 - Python, Rust and TypeScript produce identical signing bytes, tokens, tree
   hashes and compact texts.
 

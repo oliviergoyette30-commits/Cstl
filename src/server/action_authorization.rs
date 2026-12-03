@@ -334,6 +334,25 @@ impl RequestContext {
         }
     }
 
+    /// Politique du vide (2026-12-03) : un fait declare avec une valeur qui
+    /// n'est ni `true` ni `false` (`?`, `unknown`, `peut-etre`...) redevient
+    /// INCONNU. Avant, toute valeur autre que `false` comptait comme vraie :
+    /// un consentement « ? » levait l'interdiction `unless_fact=consent_given`.
+    pub fn forget_fact(&mut self, name: &str) {
+        self.facts.remove(name);
+        self.false_facts.remove(name);
+    }
+
+    /// Valeur d'un fait declare : `Some(true)`, `Some(false)`, ou `None`
+    /// (inconnu) pour tout le reste. Le vide ne vaut jamais vrai.
+    pub fn fact_value(object: &str) -> Option<bool> {
+        match object.trim().to_ascii_lowercase().as_str() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        }
+    }
+
     pub fn now() -> Self {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         RequestContext { now, ..Default::default() }
@@ -892,6 +911,15 @@ mod tests {
         let h = vec![with(rel("bot", "refund", "MUST_NOT"), &[("unless_fact", "consent_given")])];
         let mut refused = now();
         refused.set_fact("consent_given", false);
+        // Politique du vide : une valeur ni vraie ni fausse rend le fait inconnu.
+        assert_eq!(RequestContext::fact_value("?"), None);
+        assert_eq!(RequestContext::fact_value("peut-etre"), None);
+        assert_eq!(RequestContext::fact_value(""), None);
+        assert_eq!(RequestContext::fact_value("TRUE"), Some(true));
+        let mut forgotten = RequestContext::default();
+        forgotten.set_fact("consent_given", true);
+        forgotten.forget_fact("consent_given");
+        assert_eq!(forgotten.fact("consent_given"), None);
         assert!(!decide("bot", Some("refund"), true, true, &h, DefaultPolicy::Allow, &ANY, &refused).allowed);
         let mut later = refused.clone();
         later.set_fact("consent_given", true);

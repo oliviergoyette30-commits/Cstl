@@ -949,6 +949,14 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - Configuration du serveur signée par son propriétaire (`cstl config sign`) :
   modifiée, plus ancienne, autre clé ou réglage dans l'environnement, et le
   serveur refuse de démarrer ; chaque version entre dans l'audit.
+- **Politique du vide** (2026-12-03, spec 6.5), fondement du format : le vide
+  ne donne jamais de droit. Trouvé et corrigé en l'attaquant :
+  - un fait `?` levait une interdiction (toute valeur autre que `false`
+    comptait comme vraie) ;
+  - une règle à sujet vide était acceptée ;
+  - `act()` exécutait sur un « allowed » sans jeton ;
+  - un fait redéclaré à une ancienne valeur était ignoré en silence (renvoi),
+    ce qui pouvait laisser une interdiction levée pendant un incident.
 - Reste ouvert : un agent manipulé peut faire ce que sa politique permet ;
   les clés des agents sont des fichiers ; essayer le coffre contre un vrai
   Vault ; audit externe.

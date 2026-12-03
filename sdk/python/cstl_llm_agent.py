@@ -438,6 +438,12 @@ def check_wire_values(intent, relations):
             if any(c in s for c in WIRE_FORBIDDEN) or "---END---" in s:
                 raise ValueError(f"{where}, champ {k!r} : valeur que le fil CSTL ne peut pas porter exactement "
                                  "(guillemet, saut de ligne, caractere nul ou ---END---)")
+            # Politique du vide (2026-12-03) : pas de valeur vide, ni d'espaces
+            # en tete ou en fin (le fil les retirerait apres la signature).
+            if not s.strip():
+                raise ValueError(f"{where}, champ {k!r} : valeur vide (politique du vide : le serveur la refuse)")
+            if s != s.strip():
+                raise ValueError(f"{where}, champ {k!r} : espaces en tete ou en fin, que le fil retirerait")
 
 
 class ActionDenied(Exception):
@@ -529,7 +535,15 @@ class CstlAgent:
         virgules sont retires cote serveur, donc les valeurs signees sont les
         valeurs brutes)."""
         meta = {"encoder": ENCODER, "produced_by": ENCODER, "public_key": self.pub_key}
-        intent = {"purpose": purpose, "sender": self.name, "receiver": receiver, **(extra_intent or {})}
+        # Identifiant unique (2026-12-03) : deux messages au meme contenu sont un
+        # renvoi, que le serveur n'enregistre pas. Sans lui, redeclarer un fait
+        # identique a une ancienne declaration (incident ouvert, ferme, ouvert)
+        # etait ignore. Un message capture et rejoue garde son identifiant : il
+        # reste un renvoi.
+        extra_intent = dict(extra_intent or {})
+        if "request_id" not in extra_intent and "msg_id" not in extra_intent:
+            extra_intent["msg_id"] = uuid.uuid4().hex
+        intent = {"purpose": purpose, "sender": self.name, "receiver": receiver, **extra_intent}
         check_wire_values(intent, relations)
         signature = sign_intent(self.priv_bytes, self.pub_key, version="v5.0.0", mode="A",
                                 meta=meta, intent=intent, relations=relations)
@@ -592,7 +606,7 @@ class CstlAgent:
         last = None
         for _ in range(max(1, attempts)):
             seq = cstl_receipt.next_seq(self.keyfile.with_suffix(".seq"))
-            intent_extra = {"policy_seq": str(seq)}
+            intent_extra = {"policy_seq": str(seq), "msg_id": uuid.uuid4().hex}
             meta = {"encoder": ENCODER, "produced_by": ENCODER, "public_key": self.pub_key}
             intent = {"purpose": "inform", "sender": self.name, "receiver": "server", **intent_extra}
             canon = signing_bytes({"version": "v5.0.0", "mode": "A", "meta": meta, "intent": intent,
@@ -669,7 +683,10 @@ class CstlAgent:
         if bind_key:
             intent["bind_key"] = "true"
         resp = self._send_signed("action_request", "server", [], intent)
-        return resp.fields.get("decision") == "allowed", resp
+        # Politique du vide (2026-12-03) : un « allowed » sans son jeton signe
+        # (reponse tronquee, faux serveur) n'est pas une autorisation.
+        allowed = resp.fields.get("decision") == "allowed" and bool(resp.fields.get("authorization"))
+        return allowed, resp
 
     def policy_text(self, fmt: str = "phrases") -> str:
         """Politique effective ecrite pour un MODELE (2026-11-22) :
@@ -879,9 +896,18 @@ class CstlAgent:
         """Execute `func` SEULEMENT si le serveur autorise `action` (pour ce
         `amount`, s'il est donne). Sinon leve ActionDenied (rien n'est
         execute)."""
-        allowed, resp = self.request_action(action, amount)
-        if not allowed:
-            raise ActionDenied(action, resp.fields.get("reason", resp.purpose), resp.fields.get("rule"))
+        # Politique du vide (2026-12-03) : il faut un jeton complet ; avec la cle
+        # publique du serveur (CSTL_SERVER_PUBLIC_KEY, hex ou fichier), sa
+        # signature est aussi verifiee. Avant, un « allowed » sans jeton suffisait.
+        token = self.authorize(action, amount)
+        key = os.environ.get("CSTL_SERVER_PUBLIC_KEY", "").strip()
+        if key:
+            from cstl_guard import CstlGuard, Unauthorized
+            key = Path(key).read_text().strip() if Path(key).is_file() else key
+            try:
+                CstlGuard(key).check(token, action, self.name, amount)
+            except Unauthorized as e:
+                raise ActionDenied(action, f"jeton_refuse:{e.reason}") from None
         return func(*args, **kwargs)
 
     def send_message(self, receiver: str, message: str) -> CstlResponse:

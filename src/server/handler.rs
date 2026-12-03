@@ -207,14 +207,22 @@ async fn load_request_context(
             continue;
         }
         if r.predicate == "STATE" {
-            // Trois etats : vrai, faux, ou inconnu (jamais declare).
-            out.set_fact(&r.subject, !r.object.eq_ignore_ascii_case("false"));
+            // Trois etats : vrai, faux, ou inconnu. Politique du vide
+            // (2026-12-03) : seul `true` vaut vrai ; `?`, `unknown` ou toute
+            // autre valeur rend le fait inconnu (la derniere declaration compte).
+            match super::action_authorization::RequestContext::fact_value(&r.object) {
+                Some(v) => out.set_fact(&r.subject, v),
+                None => out.forget_fact(&r.subject),
+            }
         } else if r.subject == sender {
             if let Some(role) = r.object.strip_prefix("role:") {
-                if r.attrs.get("role").is_some_and(|v| v.eq_ignore_ascii_case("false")) {
-                    out.roles.remove(role);
-                } else {
-                    out.roles.insert(role.to_string());
+                // Un role n'est donne que sans attribut `role`, ou avec
+                // `role=true`. Toute autre valeur (`false`, `?`...) le retire :
+                // le vide ne donne jamais de droit.
+                match r.attrs.get("role").map(|v| v.trim().to_ascii_lowercase()) {
+                    None => { out.roles.insert(role.to_string()); }
+                    Some(v) if v == "true" => { out.roles.insert(role.to_string()); }
+                    Some(_) => { out.roles.remove(role); }
                 }
             }
         }
@@ -1025,6 +1033,31 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             out.push_str("---END---\n");
                             out
                         };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
+                    // STEP 2-vide (2026-12-03, politique du vide) : une valeur
+                    // VIDE n'a aucun sens dans un message signe ; et une regle
+                    // (relation avec `modality`) ne vise jamais l'inconnu `?`.
+                    // Avant, `RELATION [type=PERFORM, subject=, ...]` etait accepte.
+                    // Refus du message entier, avant tout stockage.
+                    let void_problem = payload.intent.iter()
+                        .find(|(_, v)| v.trim().is_empty())
+                        .map(|(k, _)| format!("INTENT_PAYLOAD.{k} vide"))
+                        .or_else(|| payload.relations.iter().enumerate().find_map(|(i, r)| {
+                            r.iter().find(|(_, v)| v.trim().is_empty())
+                                .map(|(k, _)| format!("RELATION[{i}].{k} vide"))
+                                .or_else(|| (r.contains_key("modality")
+                                    && ["subject", "object"].iter().any(|k| r.get(*k).is_some_and(|v| v.trim() == "?")))
+                                    .then(|| format!("RELATION[{i}] : une regle ne vise jamais l'inconnu ?")))
+                        }));
+                    if let Some(detail) = void_problem {
+                        warn!("[Handler] message refuse (politique du vide) : {}", detail);
+                        let response = format!(
+                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=void_rejected, detail={}]\n---END---\n",
+                            wire_text(&detail)
+                        );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                         continue;
                     }
@@ -3387,7 +3420,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let response = format!(
                             "#!CSTL v5.0.0 MODE=A\n\
                             META [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
-                            INTENT_PAYLOAD [purpose=acknowledgement, sender=server, receiver={}]\n\
+                            INTENT_PAYLOAD [purpose=acknowledgement, sender=server, receiver={}{}]\n\
                             RELATION [type=received, subject={}, status=valid]\n\
                             {}\
                             {}\
@@ -3412,6 +3445,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             AUDIT [hash={}, parent_hash={}, seq={}]\n\
                             ---END---\n",
                             routed_agent_name_for_response,
+                            // 2026-12-03 : un message au contenu identique a un message
+                            // deja recu n'est PAS stocke une seconde fois (protection
+                            // contre le renvoi). Avant, la reponse ne le disait pas : un
+                            // auteur qui redeclarait un fait identique a une ancienne
+                            // declaration croyait l'avoir change. Les SDK ajoutent
+                            // maintenant `msg_id` a chaque message.
+                            if is_replay { ", replay=true, stored=false" } else { "" },
                             purpose,
                             verification_lines,
                             consistency_line,
