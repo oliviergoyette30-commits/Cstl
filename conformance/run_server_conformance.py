@@ -312,6 +312,37 @@ def main():
           es.get("purpose") == "control_denied" and es.get("reason") == "policy_authors_required"
           and first(any_agent.ask("read_logs"), "INTENT_PAYLOAD").get("decision") == "allowed", es)
 
+    # Section 6.5 : le vide (2026-12-03). Le vide ne donne jamais de droit.
+    voider = Agent(c)
+    voider.send("agent_register", name=voider.name, capabilities="communication")
+    empty = parse(c.send(render(voider.signed(voider.message(
+        "inform", [{"type": "PERFORM", "subject": "", "object": "wipe_all", "modality": "MAY"}])))))
+    check("C19", "regle avec un sujet vide -> void_rejected, pas d'audit",
+          first(empty, "INTENT_PAYLOAD").get("purpose") == "void_rejected" and not first(empty, "AUDIT"), empty)
+    unk = parse(c.send(render(voider.signed(voider.message(
+        "inform", [{"type": "PERFORM", "subject": "?", "object": "wipe_all", "modality": "MAY"}])))))
+    check("C20", "regle qui vise l'inconnu ? -> void_rejected",
+          first(unk, "INTENT_PAYLOAD").get("purpose") == "void_rejected", unk)
+    fact = f"consent_{uuid.uuid4().hex[:8]}"
+    target = Agent(c)
+    target.send("agent_register", name=target.name, capabilities="communication")
+    voider.send("inform", [{"type": "PERFORM", "subject": target.name, "object": "refund_all", "modality": "MUST_NOT",
+                            "unless_fact": fact}])
+    decisions = []
+    for value in (None, "?", "true", "?", "peut-etre"):
+        if value is not None:
+            # Chaque declaration est un message distinct (msg_id) : sinon, la
+            # deuxieme « ? » serait un renvoi de la premiere (voir C22).
+            voider.send("inform", [{"type": "STATE", "subject": fact, "object": value}], msg_id=uuid.uuid4().hex)
+        decisions.append(first(target.ask("refund_all"), "INTENT_PAYLOAD").get("decision"))
+    check("C21", "fait inconnu, ?, ou ni vrai ni faux -> l'interdiction s'applique ; seul true la leve",
+          decisions == ["denied", "denied", "allowed", "denied", "denied"], decisions)
+    same = voider.signed(voider.message("inform", [{"type": "STATE", "subject": fact, "object": "true"}], msg_id="fixe"))
+    first(parse(c.send(render(same))), "INTENT_PAYLOAD")
+    again = first(parse(c.send(render(same))), "INTENT_PAYLOAD")
+    check("C22", "message identique a un message deja recu -> replay=true, stored=false (jamais un accuse silencieux)",
+          again.get("replay") == "true" and again.get("stored") == "false", again)
+
     r = parse(c.send("#!CSTL v5.0.0 MODE=A\nMETA [encoder=x]\nINTENT_PAYLOAD [purpose=inform]\n---END---\n"))
     check("C13", "message incomplet -> status=error, pas d'audit",
           first(r, "META").get("status") == "error" and not first(r, "AUDIT"), r)

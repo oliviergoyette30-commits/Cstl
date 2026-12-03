@@ -137,7 +137,7 @@ Around the pipeline:
   dashboard `/v1/dashboard`.
 - **Optional outside pieces:** the witness (`cstl-witness`, on another
   machine, against rollback), Telegram for approvals, Wikidata fact checks
-  (off with `CSTL_KB_VERIFY=off`).
+  (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `CSTL_KB_VERIFY=on`).
 - **Executing side** (not in the server): `cstl-gate`, the MCP and A2A
   proxies, or `CstlGuard` in your code. They trust only the server's public
   key and check each token themselves.
@@ -503,7 +503,7 @@ a free debate and 700 for a single agent.
 
 **Conformance**:
 - `conformance/run_server_conformance.py` was written from the spec alone;
-  this server passes 18/18.
+  this server passes 22/22.
 - Python, Rust and TypeScript produce identical signing bytes, tokens, tree
   hashes and compact texts.
 
@@ -674,7 +674,7 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 
 CSTL started as a compact language for model-to-model messages, and several
 earlier components remain:
-- Wikidata fact verification (off with `CSTL_KB_VERIFY=off`), a signed
+- Wikidata fact verification (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `CSTL_KB_VERIFY=on`), a signed
   2/3 quorum, an arbitration channel, calibration, and the Graphify export.
 
 Their history, audit notes and measurements are in

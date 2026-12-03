@@ -381,6 +381,52 @@ republie alors avec une nouvelle séquence. Implémentation :
 `CstlAgent.publish_policy` (Python), qui lève `PolicyNotConfirmed` après
 plusieurs essais.
 
+### 6.5 Le vide (ajouté le 2026-12-03)
+
+**Principe : le vide ne donne jamais de droit.** Un absent, un inconnu ou un
+champ vide ne peut ni lever une interdiction, ni accorder une permission, ni
+compter comme zéro ou comme faux. Il fait toujours pencher vers la
+prudence. Une implémentation qui laisse passer un vide n'est pas conforme.
+
+Trois états distincts, que le format ne confond jamais :
+
+| État | Écriture | Sens |
+|---|---|---|
+| absent | le champ n'est pas là | non applicable |
+| nul | `null` (données) | connu : pas de valeur |
+| inconnu | `?`, ou `?{sigma:0.3,pending:...}` | on ne sait pas, avec l'incertitude et le plan |
+
+Règles du serveur :
+1. **Valeur vide refusée.** Un champ vide, ou fait seulement d'espaces, dans
+   `INTENT_PAYLOAD` ou une `RELATION`, refuse le message entier avant tout
+   stockage : `purpose=void_rejected, detail=<champ>`. Une règle (relation
+   avec `modality`) dont le sujet ou l'objet est `?` est refusée de même.
+   Les éléments d'un arbre (`tree=...`) sont des données : un texte vide y
+   est une valeur connue (`""`), pas un vide.
+2. **Un fait n'est vrai que s'il vaut `true`, et faux que s'il vaut `false`.**
+   Toute autre valeur (`?`, `unknown`, ...) le rend inconnu, y compris
+   après une déclaration antérieure : la dernière déclaration compte.
+3. **Un fait inconnu ou une condition illisible** (montant absent, date
+   invalide) font appliquer une interdiction, et ne font jamais appliquer
+   une obligation ni une permission (section 6.2).
+4. **Un rôle** n'est donné que sans attribut `role`, ou avec `role=true`.
+   Toute autre valeur le retire.
+5. **Une action sans règle** est refusée quand le serveur est en refus par
+   défaut, ce que fait `cstl serve`.
+6. **Un message identique à un message déjà reçu** est un renvoi : il n'est
+   pas enregistré une seconde fois, et la réponse le dit
+   (`replay=true, stored=false`), jamais par un accusé silencieux. Un client
+   qui veut redire la même chose y ajoute un identifiant unique (`msg_id`),
+   ce que font les SDK.
+
+Règles du client :
+7. Une réponse vide, coupée, sans `decision`, ou `decision=allowed` **sans**
+   jeton signé complet (`authorization`) n'autorise rien.
+8. Un client n'envoie pas de valeur vide ni entourée d'espaces.
+
+Tests : `conformance/run_server_conformance.py` (C19 à C22) et
+`sdk/python/test_void_policy_live.py`.
+
 ## 7. Autoriser avant d'agir
 
 ### 7.1 Demande
@@ -604,8 +650,11 @@ clé du serveur. En version 1, deux messages différents pouvaient avoir le
 même hash.
 
 **Routes REST de lecture (2026-12-02).** Le tableau de bord, le graphe,
-l'audit et la calibration exigent `Authorization: Bearer <jeton>` ou
-`?token=<jeton>`. Le jeton vient de `CSTL_REST_TOKEN`, sinon du fichier
+l'audit et la calibration exigent `Authorization: Bearer <jeton>`. Depuis le 2026-12-03, le jeton
+n'est plus accepté dans la requête (`?token=`) : dans un navigateur, on
+ouvre `/v1/dashboard#token=<jeton>`. Le fragment ne part jamais vers le
+serveur ; la page l'efface et l'échange contre un cookie HttpOnly, dérivé
+du jeton, qui n'ouvre que le tableau de bord. Le jeton vient de `CSTL_REST_TOKEN`, sinon du fichier
 `cstl_adn.db.rest_token`, créé en mode 0600. `/v1/message` reste ouvert,
 puisque chaque message y est signé.
 

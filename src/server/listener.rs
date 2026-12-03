@@ -69,7 +69,8 @@ pub async fn accept_connections(
                                 .map(|c| super::workload_identity::spiffe_ids(c.as_ref()))
                                 .unwrap_or_default();
                             let peer = super::workload_identity::SpiffePolicy::from_env().identify(&ids);
-                            if let Err(e) = handler::handle_connection_as(tls_stream, ctx, peer).await {
+                            let ip = addr.ip();
+                            if let Err(e) = super::registration_limit::PEER_IP.scope(ip, handler::handle_connection_as(tls_stream, ctx, peer)).await {
                                 eprintln!("[Server] Error handling TLS connection from {}: {}", addr, e);
                             }
                         }
@@ -82,7 +83,7 @@ pub async fn accept_connections(
             None => {
                 tokio::spawn(async move {
                     let _permit = permit; // garde le permit vivant pour toute la duree de la connexion
-                    if let Err(e) = handler::handle_connection(socket, ctx).await {
+                    if let Err(e) = super::registration_limit::PEER_IP.scope(addr.ip(), handler::handle_connection(socket, ctx)).await {
                         eprintln!("[Server] Error handling connection: {}", e);
                     }
                 });

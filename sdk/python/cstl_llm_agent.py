@@ -5,6 +5,7 @@ CSTL LLM Agent — Ed25519 signatures + Hermes/Anthropic/Gemini providers
 Autonomous agent dialogue with peer-mode self (alice ↔ bob ↔ charlie)
 """
 
+import contextlib
 import sys
 import os
 import json
@@ -45,15 +46,83 @@ except ImportError:
 # Ed25519 Signing & Verification
 # ============================================================================
 
+def key_passphrase() -> Optional[bytes]:
+    """Phrase secrete des cles d'agent (2026-12-03) : CSTL_KEY_PASSPHRASE, ou
+    le contenu du fichier CSTL_KEY_PASSPHRASE_FILE. None : cle en clair."""
+    p = os.environ.get("CSTL_KEY_PASSPHRASE")
+    f = os.environ.get("CSTL_KEY_PASSPHRASE_FILE")
+    if not p and f:
+        p = Path(f).expanduser().read_text().strip()
+    return p.encode() if p else None
+
+
+def read_private_key(keyfile: Path) -> bytes:
+    """32 octets de la cle privee Ed25519, en clair (format historique) ou
+    chiffree (PEM PKCS#8 chiffre, `cstl key protect`). Resserre les droits
+    d'un fichier lisible par d'autres utilisateurs (0600)."""
+    _tighten(keyfile)
+    data = keyfile.read_bytes()
+    if data.startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"):
+        pw = key_passphrase()
+        if pw is None:
+            raise RuntimeError(f"{keyfile} est chiffree : definir CSTL_KEY_PASSPHRASE ou CSTL_KEY_PASSPHRASE_FILE")
+        try:
+            key = serialization.load_pem_private_key(data, password=pw)
+        except (ValueError, TypeError) as e:
+            raise RuntimeError(f"{keyfile} : phrase secrete refusee ({e})") from e
+        if not isinstance(key, ed25519.Ed25519PrivateKey):
+            raise RuntimeError(f"{keyfile} : pas une cle Ed25519")
+        return key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                                 serialization.NoEncryption())
+    if len(data) != 32:
+        raise RuntimeError(f"{keyfile} : cle illisible ({len(data)} octets)")
+    return data
+
+
+def encode_private_key(priv_bytes: bytes, passphrase: Optional[bytes]) -> bytes:
+    if passphrase is None:
+        return priv_bytes
+    return ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(passphrase))
+
+
+def write_private_key(keyfile: Path, priv_bytes: bytes, passphrase: Optional[bytes] = None) -> None:
+    """Ecrit la cle en mode 0600 des sa creation (avant 2026-12-03 : `write_bytes`,
+    donc lisible par tous les utilisateurs de la machine avec l'umask courant)."""
+    keyfile.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(keyfile.parent, 0o700)
+    tmp = keyfile.with_name(keyfile.name + f".tmp{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(encode_private_key(priv_bytes, passphrase))
+        os.replace(tmp, keyfile)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def _tighten(keyfile: Path) -> None:
+    if os.name != "posix":
+        return
+    with contextlib.suppress(OSError):
+        mode = keyfile.stat().st_mode & 0o777
+        if mode & 0o077:
+            os.chmod(keyfile, 0o600)
+            print(f"[cstl] {keyfile} etait lisible par d'autres utilisateurs ({oct(mode)}) : droits ramenes a 0600",
+                  file=sys.stderr)
+
+
 def load_or_create_keypair(keyfile: Path) -> Tuple[Optional[bytes], str]:
     """Load or generate Ed25519 keypair"""
     if not HAS_CRYPTO:
         return None, "a" * 64
 
-    keyfile.parent.mkdir(parents=True, exist_ok=True)
-
     if keyfile.exists():
-        priv_bytes = keyfile.read_bytes()
+        priv_bytes = read_private_key(keyfile)
         priv_key = ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes)
     else:
         priv_key = ed25519.Ed25519PrivateKey.generate()
@@ -62,7 +131,7 @@ def load_or_create_keypair(keyfile: Path) -> Tuple[Optional[bytes], str]:
             format=serialization.PrivateFormat.Raw,
             encryption_algorithm=serialization.NoEncryption()
         )
-        keyfile.write_bytes(priv_bytes)
+        write_private_key(keyfile, priv_bytes, key_passphrase())
 
     pub_key = priv_key.public_key()
     pub_bytes = pub_key.public_bytes(
@@ -438,6 +507,11 @@ def check_wire_values(intent, relations):
             if any(c in s for c in WIRE_FORBIDDEN) or "---END---" in s:
                 raise ValueError(f"{where}, champ {k!r} : valeur que le fil CSTL ne peut pas porter exactement "
                                  "(guillemet, saut de ligne, caractere nul ou ---END---)")
+            # Politique du vide (2026-12-03) : pas de valeur vide (le serveur la
+            # refuse). Les elements d'un arbre sont des donnees : un texte vide
+            # y est une valeur connue, pas un vide.
+            if not s.strip() and "tree" not in kv:
+                raise ValueError(f"{where}, champ {k!r} : valeur vide (politique du vide : le serveur la refuse)")
 
 
 class ActionDenied(Exception):
@@ -529,7 +603,15 @@ class CstlAgent:
         virgules sont retires cote serveur, donc les valeurs signees sont les
         valeurs brutes)."""
         meta = {"encoder": ENCODER, "produced_by": ENCODER, "public_key": self.pub_key}
-        intent = {"purpose": purpose, "sender": self.name, "receiver": receiver, **(extra_intent or {})}
+        # Identifiant unique (2026-12-03) : deux messages au meme contenu sont un
+        # renvoi, que le serveur n'enregistre pas. Sans lui, redeclarer un fait
+        # identique a une ancienne declaration (incident ouvert, ferme, ouvert)
+        # etait ignore. Un message capture et rejoue garde son identifiant : il
+        # reste un renvoi.
+        extra_intent = dict(extra_intent or {})
+        if "request_id" not in extra_intent and "msg_id" not in extra_intent:
+            extra_intent["msg_id"] = uuid.uuid4().hex
+        intent = {"purpose": purpose, "sender": self.name, "receiver": receiver, **extra_intent}
         check_wire_values(intent, relations)
         signature = sign_intent(self.priv_bytes, self.pub_key, version="v5.0.0", mode="A",
                                 meta=meta, intent=intent, relations=relations)
@@ -592,7 +674,7 @@ class CstlAgent:
         last = None
         for _ in range(max(1, attempts)):
             seq = cstl_receipt.next_seq(self.keyfile.with_suffix(".seq"))
-            intent_extra = {"policy_seq": str(seq)}
+            intent_extra = {"policy_seq": str(seq), "msg_id": uuid.uuid4().hex}
             meta = {"encoder": ENCODER, "produced_by": ENCODER, "public_key": self.pub_key}
             intent = {"purpose": "inform", "sender": self.name, "receiver": "server", **intent_extra}
             canon = signing_bytes({"version": "v5.0.0", "mode": "A", "meta": meta, "intent": intent,
@@ -669,7 +751,10 @@ class CstlAgent:
         if bind_key:
             intent["bind_key"] = "true"
         resp = self._send_signed("action_request", "server", [], intent)
-        return resp.fields.get("decision") == "allowed", resp
+        # Politique du vide (2026-12-03) : un « allowed » sans son jeton signe
+        # (reponse tronquee, faux serveur) n'est pas une autorisation.
+        allowed = resp.fields.get("decision") == "allowed" and bool(resp.fields.get("authorization"))
+        return allowed, resp
 
     def policy_text(self, fmt: str = "phrases") -> str:
         """Politique effective ecrite pour un MODELE (2026-11-22) :
@@ -879,9 +964,18 @@ class CstlAgent:
         """Execute `func` SEULEMENT si le serveur autorise `action` (pour ce
         `amount`, s'il est donne). Sinon leve ActionDenied (rien n'est
         execute)."""
-        allowed, resp = self.request_action(action, amount)
-        if not allowed:
-            raise ActionDenied(action, resp.fields.get("reason", resp.purpose), resp.fields.get("rule"))
+        # Politique du vide (2026-12-03) : il faut un jeton complet ; avec la cle
+        # publique du serveur (CSTL_SERVER_PUBLIC_KEY, hex ou fichier), sa
+        # signature est aussi verifiee. Avant, un « allowed » sans jeton suffisait.
+        token = self.authorize(action, amount)
+        key = os.environ.get("CSTL_SERVER_PUBLIC_KEY", "").strip()
+        if key:
+            from cstl_guard import CstlGuard, Unauthorized
+            key = Path(key).read_text().strip() if Path(key).is_file() else key
+            try:
+                CstlGuard(key).check(token, action, self.name, amount)
+            except Unauthorized as e:
+                raise ActionDenied(action, f"jeton_refuse:{e.reason}") from None
         return func(*args, **kwargs)
 
     def send_message(self, receiver: str, message: str) -> CstlResponse:

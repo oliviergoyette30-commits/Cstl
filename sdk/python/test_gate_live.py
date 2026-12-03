@@ -172,12 +172,16 @@ def refunded(g):
         con.close()
 
 
-def raw_post(url, body, token=None):
+def raw_post(url, body, token=None, agent=None):
+    """`agent` : presenter la preuve de possession d'un jeton lie (exigee par defaut)."""
     import urllib.request
     import urllib.error
-    from cstl_a2a import HEADER, encode_token
+    from cstl_a2a import HEADER, PROOF_HEADER, encode_token
+    data = json.dumps(body).encode()
     headers = {"Content-Type": "application/json", **({HEADER: encode_token(token)} if token else {})}
-    req = urllib.request.Request(url + "/v1/run", data=json.dumps(body).encode(), headers=headers, method="POST")
+    if agent is not None and token is not None and token.agent_key is not None:
+        headers[PROOF_HEADER] = agent.prove(token, data)
+    req = urllib.request.Request(url + "/v1/run", data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, json.loads(r.read())
@@ -195,14 +199,20 @@ def test_sql_only_with_the_right_token_and_amount(gate, monkeypatch):
     with pytest.raises(m.ActionDenied):                     # au-dela du plafond : pas de jeton
         cstl_gate.call(bot, gate["url"], "refund_order", {"order_id": 1, "amount": 500}, amount=500)
 
-    tok = bot.authorize("refund_order", amount=50)          # jeton de 50, execution demandee a 5000
-    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 2, "amount": 5000}}, tok) == \
+    tok = bot.authorize("refund_order", amount=50, bind_key=True)    # jeton de 50, execution demandee a 5000
+    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 2, "amount": 5000}}, tok, bot) == \
         (403, {"error": "wrong_amount", "action": "refund_order"})
-    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 2, "amount": 50}}, tok)[0] == 200
-    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 2, "amount": 50}}, tok)[1]["error"] == "already_used"
+    good = {"operation": "refund_order", "params": {"order_id": 2, "amount": 50}}
+    assert raw_post(gate["url"], good, tok)[1]["error"] == "proof_required"          # jeton lu sur le lien
+    assert raw_post(gate["url"], good, tok, bot)[0] == 200
+    assert raw_post(gate["url"], good, tok, bot)[1]["error"] == "already_used"
 
-    tok = bot.authorize("list_refunds")                     # jeton d'une autre operation
-    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 1, "amount": 1}}, tok)[1]["error"] == "wrong_action"
+    # 2026-12-03 : un jeton NON lie est refuse par defaut.
+    unbound = bot.authorize("refund_order", amount=50, bind_key=False)
+    assert raw_post(gate["url"], good, unbound)[1]["error"] == "unbound_token"
+
+    tok = bot.authorize("list_refunds", bind_key=True)                     # jeton d'une autre operation
+    assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 1, "amount": 1}}, tok, bot)[1]["error"] == "wrong_action"
     assert raw_post(gate["url"], {"operation": "refund_order", "params": {"order_id": 1, "amount": 1}})[0] == 401
     assert refunded(gate) == {1: 0, 2: 50, 42: 50}          # rien d'autre n'a ete execute
 

@@ -110,6 +110,16 @@ def make_proof(priv_bytes: bytes, token: AuthorizationToken, body: bytes) -> str
     return Ed25519PrivateKey.from_private_bytes(priv_bytes).sign(proof_message(token, body)).hex()
 
 
+def env_flag(name: str, default: bool) -> bool:
+    """Interrupteur d'environnement : 1/true/yes/on ou 0/false/no/off, sinon `default`."""
+    v = os.environ.get(name, "").strip().lower()
+    if v in ("1", "true", "yes", "on"):
+        return True
+    if v in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
 def _decimal(v) -> Optional[Decimal]:
     try:
         d = Decimal(str(v).strip())
@@ -140,12 +150,17 @@ class CstlGuard:
             online = (host or "127.0.0.1", int(port))
         self.online, self.online_timeout = online, online_timeout
         if require_proof is None:
-            require_proof = os.environ.get("CSTL_REQUIRE_PROOF", "").lower() in ("1", "true")
+            require_proof = env_flag("CSTL_REQUIRE_PROOF", False)
         self.require_proof = require_proof
         self._lock = threading.Lock()
         # (agent, request_id) -> expires_at ; les jetons expires sont oublies.
         self._used: dict[str, int] = {}
         self._db = None
+        if replay_db is None:
+            # 2026-12-03 : CSTL_REPLAY_DB rend le registre durable sans toucher au code.
+            replay_db = os.environ.get("CSTL_REPLAY_DB") or None
+        if replay_db in ("none", ":memory:"):
+            replay_db = None
         if replay_db:
             self._db = sqlite3.connect(replay_db, check_same_thread=False)
             self._db.execute("CREATE TABLE IF NOT EXISTS used_authorizations (request_id TEXT PRIMARY KEY, action TEXT, used_at INTEGER)")

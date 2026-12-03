@@ -10,6 +10,7 @@
 
 pub mod listener;
 pub mod connection_limits;
+pub mod registration_limit;
 pub mod handler;
 pub mod quorum;
 pub mod quorum_wire;
