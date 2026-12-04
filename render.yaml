@@ -5,9 +5,24 @@ services:
     name: cstl
     runtime: docker
     dockerfilePath: ./Dockerfile.cloud
-    plan: free
+    # Offre payante « starter » (environ 7 $ US/mois) : elle seule garde un
+    # disque. Sans lui, les cles des clients, la base et l'audit repartent de
+    # zero a chaque redemarrage. Elle ne s'endort pas non plus, donc les
+    # webhooks de Stripe arrivent toujours.
+    plan: starter
     healthCheckPath: /healthz
+    disk:
+      name: cstl-data
+      mountPath: /data
+      sizeGB: 1
     envVars:
+      # Acces payant (cstl_billing) : la base des clients, sur le disque.
+      - key: CSTL_MCP_BILLING_DB
+        value: /data/billing.db
+      # Le secret du webhook Stripe (whsec_...), a remplir dans Render
+      # (Environment) une fois le webhook declare dans Stripe.
+      - key: CSTL_STRIPE_WEBHOOK_SECRET
+        sync: false
       - key: CSTL_MCP_TOKEN
         generateValue: true
       - key: CSTL_MCP_AGENT

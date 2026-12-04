@@ -509,7 +509,8 @@ def make_handler(remote):
                                   "<p>La cle de cet abonnement a deja ete affichee. Pour votre securite, "
                                   "elle ne l'est qu'une fois. Si vous l'avez perdue, ecrivez-nous avec votre "
                                   f"recu Stripe (client <code>{escape(who['id'])}</code>).</p>")
-            base = (os.environ.get("CSTL_MCP_PUBLIC_URL") or f"https://{self.headers.get('Host', '')}").rstrip("/")
+            base = (os.environ.get("CSTL_MCP_PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+                    or f"https://{self.headers.get('Host', '')}").rstrip("/")
             url = f"{base}/mcp/{key}"
             plan = remote.billing.plans.get(who["plan"], {})
             n = plan.get("agents")
