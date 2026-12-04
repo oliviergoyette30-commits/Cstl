@@ -38,6 +38,13 @@ Paiement -- Stripe, sans cle secrete Stripe sur ce serveur :
   3. Une cle inactive recoit 402 (paiement requis) ; un quota epuise rend une
      erreur d'outil lisible par le modele, et rien n'est execute.
 
+Inscription automatique (sans `create`) : le client paie par le lien Stripe,
+dont la page « Apres le paiement » renvoie vers
+  https://<votre-domaine>/merci?session_id={CHECKOUT_SESSION_ID}
+Le webhook cree le client, actif, avec la formule reconnue A SON PRIX (hors
+taxes) ; la page /merci lui remet sa cle UNE fois (7 jours au plus). Une cle
+perdue : `cstl-mcp-keys reissue <id>`.
+
 Chaque client agit sous SA propre identite CSTL (`client_<id>`) : ses regles,
 son audit et ses refus sont les siens.
 
@@ -61,13 +68,18 @@ import sys
 import threading
 import time
 
+# `price` : le prix mensuel HORS TAXES dans Stripe, en cents US. C'est par lui
+# que le serveur reconnait la formule payee (voir plan_for_price) : ce qu'on
+# paie est ce qu'on recoit, quel que soit le lien utilise.
 DEFAULT_PLANS = {
     "communaute": {"calls_per_month": 1000, "agents": 1, "paid": False},
-    "solo": {"calls_per_month": 10000, "agents": 3, "paid": True},
-    "pro": {"calls_per_month": 50000, "agents": 10, "paid": True},
-    "master": {"calls_per_month": 500000, "agents": 50, "paid": True},
+    "solo": {"calls_per_month": 10000, "agents": 3, "paid": True, "price": 999, "currency": "usd"},
+    "pro": {"calls_per_month": 50000, "agents": 10, "paid": True, "price": 1999, "currency": "usd"},
+    "master": {"calls_per_month": 500000, "agents": 50, "paid": True, "price": 9999, "currency": "usd"},
     "entreprise": {"calls_per_month": None, "agents": None, "paid": True},
 }
+CHECKOUT_SESSION = re.compile(r"cs_(test|live)_[A-Za-z0-9]{10,200}")
+CLAIM_WINDOW = 7 * 24 * 3600          # la cle se recupere dans les 7 jours suivant le paiement
 MAIN_AGENT = "principal"
 AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 KEY_PREFIX = "cstlk_"
@@ -83,7 +95,7 @@ def plans():
     for name, v in p.items():
         if not isinstance(v, dict) or "calls_per_month" not in v:
             raise SystemExit(f"CSTL_MCP_PLANS : formule {name!r} sans calls_per_month")
-        for field in ("calls_per_month", "agents"):
+        for field in ("calls_per_month", "agents", "price"):
             n = v.get(field)
             if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 0):
                 raise SystemExit(f"CSTL_MCP_PLANS : formule {name!r}, {field} doit etre un entier >= 0 ou null")
@@ -111,6 +123,11 @@ class Billing:
             self.db.execute("CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, at INTEGER)")
             self.db.execute("CREATE TABLE IF NOT EXISTS agents (sid TEXT, name TEXT, created INTEGER, "
                             "PRIMARY KEY (sid, name))")
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(subscribers)")}
+            if "checkout_session" not in cols:      # base d'avant l'inscription automatique
+                self.db.execute("ALTER TABLE subscribers ADD COLUMN checkout_session TEXT")
+            self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS subscribers_checkout "
+                            "ON subscribers(checkout_session)")
             self.db.commit()
         if os.name == "posix":
             os.chmod(path, 0o600)
@@ -123,7 +140,8 @@ class Billing:
         key = KEY_PREFIX + secrets.token_urlsafe(32)
         status = "pending" if self.plans[plan].get("paid") else "active"
         with self.lock:
-            self.db.execute("INSERT INTO subscribers VALUES (?,?,?,?,?,NULL,NULL,?,0,?)",
+            self.db.execute("INSERT INTO subscribers (id, key_hash, plan, status, note, period, calls, created) "
+                            "VALUES (?,?,?,?,?,?,0,?)",
                             (sid, key_hash(key), plan, status, note, month(), int(time.time())))
             self.db.commit()
         return sid, key
@@ -191,6 +209,49 @@ class Billing:
             return [r[0] for r in self.db.execute(
                 "SELECT name FROM agents WHERE sid=? ORDER BY name != ?, created, rowid", (sid, MAIN_AGENT))]
 
+    def plan_for_price(self, amount, currency):
+        """La formule dont le prix Stripe (hors taxes, en cents) est celui-ci,
+        ou None."""
+        if not isinstance(amount, int) or isinstance(amount, bool):
+            return None
+        hits = [p for p, v in self.plans.items() if v.get("paid") and v.get("price") == amount
+                and (v.get("currency") or "usd") == (currency or "").lower()]
+        return hits[0] if len(hits) == 1 else None
+
+    def claim(self, checkout_session, now=None):
+        """La page de remerciement : remet la cle d'un abonnement paye, UNE
+        fois. ("key", cle, client) ; ("pending", None, None) tant que Stripe
+        n'a pas confirme ; ("claimed", None, client) si deja remise ;
+        ("expired", None, None) apres CLAIM_WINDOW ; ("invalid", None, None)."""
+        if not CHECKOUT_SESSION.fullmatch(checkout_session or ""):
+            return "invalid", None, None
+        now = now if now is not None else time.time()
+        with self.lock:
+            row = self.db.execute("SELECT id, plan, status, key_hash, created FROM subscribers "
+                                  "WHERE checkout_session=?", (checkout_session,)).fetchone()
+            if row is None:
+                return "pending", None, None
+            sid, plan, status, kh, created = row
+            who = {"id": sid, "plan": plan, "status": status}
+            if kh is not None:
+                return "claimed", None, who
+            if now - created > CLAIM_WINDOW:
+                return "expired", None, None
+            key = KEY_PREFIX + secrets.token_urlsafe(32)
+            self.db.execute("UPDATE subscribers SET key_hash=? WHERE id=? AND key_hash IS NULL",
+                            (key_hash(key), sid))
+            self.db.commit()
+        return "key", key, who
+
+    def reissue(self, sid):
+        """Nouvelle cle pour un client (cle perdue ou volee) : l'ancienne cesse
+        de marcher. La nouvelle cle, ou None si le client n'existe pas."""
+        key = KEY_PREFIX + secrets.token_urlsafe(32)
+        with self.lock:
+            cur = self.db.execute("UPDATE subscribers SET key_hash=? WHERE id=?", (key_hash(key), sid))
+            self.db.commit()
+        return key if cur.rowcount == 1 else None
+
     def set_status(self, sid, status, **stripe):
         with self.lock:
             cur = self.db.execute(
@@ -235,14 +296,41 @@ class Billing:
             except sqlite3.IntegrityError:
                 return 200, "deja applique"
         if etype == "checkout.session.completed":
+            paid = obj.get("payment_status") in ("paid", "no_payment_required")
+            plan = (self.plan_for_price(obj.get("amount_subtotal"), obj.get("currency"))
+                    or (obj.get("metadata") or {}).get("plan"))
             sid = obj.get("client_reference_id")
-            plan = (obj.get("metadata") or {}).get("plan")
-            if plan:
-                self.set_plan(sid, plan)
-            if obj.get("payment_status") not in ("paid", "no_payment_required"):
+            if sid:                                   # cle creee d'avance (cstl-mcp-keys create)
+                if plan:
+                    self.set_plan(sid, plan)
+                if not paid:
+                    return 200, "paiement non confirme"
+                ok = self.set_status(sid, "active", customer=obj.get("customer"),
+                                     subscription=obj.get("subscription"))
+                return 200, "active" if ok else "client inconnu"
+            # Inscription automatique : un paiement par lien Stripe, sans cle
+            # creee d'avance. Le client est cree, actif ; sa cle sera remise
+            # une fois, sur la page de remerciement (claim).
+            if not paid:
                 return 200, "paiement non confirme"
-            ok = self.set_status(sid, "active", customer=obj.get("customer"), subscription=obj.get("subscription"))
-            return 200, "active" if ok else "client inconnu"
+            if plan not in self.plans or not self.plans[plan].get("paid"):
+                return 200, f"aucune formule a ce prix ({obj.get('amount_subtotal')} {obj.get('currency')})"
+            cs = obj.get("id") or ""
+            if not CHECKOUT_SESSION.fullmatch(cs):
+                return 400, "session de paiement illisible"
+            new_sid = secrets.token_hex(6)
+            with self.lock:
+                try:
+                    self.db.execute(
+                        "INSERT INTO subscribers (id, key_hash, plan, status, note, stripe_customer, "
+                        "stripe_subscription, period, calls, created, checkout_session) "
+                        "VALUES (?,NULL,?,'active',?,?,?,?,0,?,?)",
+                        (new_sid, plan, "inscription automatique", obj.get("customer"),
+                         obj.get("subscription"), month(), int(time.time()), cs))
+                    self.db.commit()
+                except sqlite3.IntegrityError:
+                    return 200, "deja inscrit"
+            return 200, "inscrit"
         if etype in ("customer.subscription.updated", "customer.subscription.deleted"):
             sub = obj.get("id")
             with self.lock:
@@ -253,7 +341,10 @@ class Billing:
                 status = "canceled"
             else:
                 status = "active" if obj.get("status") in ACTIVE_STRIPE else "suspended"
-                plan = (obj.get("metadata") or {}).get("plan")
+                items = ((obj.get("items") or {}).get("data") or [{}])
+                price = (items[0] or {}).get("price") or {}
+                plan = (self.plan_for_price(price.get("unit_amount"), price.get("currency"))
+                        or (obj.get("metadata") or {}).get("plan"))
                 if plan:
                     self.set_plan(row[0], plan)
             self.set_status(row[0], status)
@@ -294,6 +385,8 @@ def main(argv=None):
     sub.add_parser("list", help="liste les clients")
     r = sub.add_parser("revoke", help="revoque la cle d'un client")
     r.add_argument("id")
+    ri = sub.add_parser("reissue", help="nouvelle cle pour un client (l'ancienne cesse de marcher)")
+    ri.add_argument("id")
     args = ap.parse_args(argv)
     try:
         b = Billing(args.db)
@@ -322,6 +415,13 @@ def main(argv=None):
         for sid, plan, status, period, calls, note, subid in b.rows():
             print(f"{sid}  {plan:<11} {status:<10} {period} {calls:>7} appels  "
                   f"{len(b.agents(sid)):>3} agents  {note or ''}")
+        return 0
+    if args.cmd == "reissue":
+        key = b.reissue(args.id)
+        if key is None:
+            print(f"client inconnu : {args.id}", file=sys.stderr)
+            return 1
+        print(f"client   {args.id}\ncle      {key}   (affichee une seule fois ; l'ancienne ne marche plus)")
         return 0
     if args.cmd == "revoke":
         if not b.revoke(args.id):

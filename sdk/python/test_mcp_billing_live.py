@@ -12,6 +12,7 @@ test_mcp_billing_live.py -- l'acces payant au serveur MCP distant
 Saute si target/debug/cstl_parser n'est pas compile.
 """
 import json
+import re
 import os
 import socket
 import subprocess
@@ -63,7 +64,7 @@ def env():
     assert wait(port)
     db = str(work / "billing.db")
     plans = {"communaute": {"calls_per_month": 3, "agents": 1, "paid": False},
-             "solo": {"calls_per_month": 100, "agents": 2, "paid": True}}
+             "solo": {"calls_per_month": 100, "agents": 2, "paid": True, "price": 999, "currency": "usd"}}
     menv = {**base, "CSTL_AGENT": "agent_owner", "CSTL_MCP_TOKEN": TOKEN, "CSTL_MCP_BILLING_DB": db,
             "CSTL_STRIPE_WEBHOOK_SECRET": SECRET, "CSTL_MCP_PLANS": json.dumps(plans)}
     os.environ["CSTL_MCP_PLANS"] = json.dumps(plans)
@@ -171,6 +172,36 @@ def test_each_agent_has_its_own_identity_within_the_plan_limit(env):
     assert st == 200
     assert post(f"{base}/mcp/{key}/Bad%20Name", {"jsonrpc": "2.0", "id": 1, "method": "initialize"})[0] == 403
     assert bill.agents(sid_c) == ["principal", "bot-ventes"]
+
+
+def get(url):
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return r.status, dict(r.headers), r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode()
+
+
+def test_self_signup_pays_then_gets_its_key_once_on_the_thanks_page(env):
+    base, bill, _ = env
+    cs = "cs_test_" + uuid.uuid4().hex + uuid.uuid4().hex
+    st, h, page = get(f"{base}/merci?session_id={cs}")
+    assert st == 200 and "confirmation" in page and 'http-equiv="refresh"' in page
+    obj = {"id": cs, "amount_subtotal": 999, "currency": "usd", "payment_status": "paid",
+           "subscription": "sub_" + cs[-12:]}
+    st, _, r = webhook(base, "checkout.session.completed", obj)
+    assert st == 200 and r["result"] == "inscrit", r
+    st, h, page = get(f"{base}/merci?session_id={cs}")
+    assert st == 200 and h.get("Cache-Control") == "no-store" and h.get("Referrer-Policy") == "no-referrer"
+    key = re.search(r"cstlk_[A-Za-z0-9_-]{40,}", page).group(0)
+    assert f"/mcp/{key}" in page and "solo" in page
+    st, sid = session(f"{base}/mcp/{key}")
+    assert st == 200 and not call(f"{base}/mcp/{key}", sid, 2, "cstl_compact_guide")[1]["result"].get("isError")
+    st, _, page = get(f"{base}/merci?session_id={cs}")
+    assert st == 200 and key not in page and "deja" in page
+    assert get(f"{base}/merci?session_id=cs_test_%3Cscript%3E")[0] == 400
+    assert webhook(base, "customer.subscription.deleted", {"id": obj["subscription"]})[2]["result"] == "canceled"
+    assert session(f"{base}/mcp/{key}")[0] == 402
 
 
 def test_owner_token_unchanged_and_unknown_keys_refused(env):

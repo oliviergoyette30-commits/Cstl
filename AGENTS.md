@@ -1001,6 +1001,24 @@ cstl-mcp-keys --db billing.db revoke <id>
   is shared by all agents of a key and restarts each month. A key whose plan
   is not in `CSTL_MCP_PLANS` gets nothing (no call, no agent), never
   unlimited access.
+- **Self-signup, with nobody in the loop** (2026-12-04). The customer pays
+  with the plan's Stripe payment link. Its "After payment" page redirects to
+  `https://<your-domain>/merci?session_id={CHECKOUT_SESSION_ID}` (Stripe
+  fills in the session id).
+  1. The webhook (`checkout.session.completed`, no `client_reference_id`)
+     creates the customer, active. Its plan is the one **whose price is the
+     amount paid before tax** (`price`, in US cents, in each plan: 999, 1999,
+     9999). So what is paid is what is given, whatever link was used. A price
+     that matches no plan creates nothing.
+  2. `/merci` shows the key **once**, with the claude.ai connector URL
+     (`CSTL_MCP_PUBLIC_URL`, otherwise the `Host` header), within 7 days of
+     the payment. Before the webhook arrives, the page says so and reloads
+     itself. A second visit says the key was already given. The page is
+     `no-store`, `no-referrer`, with a strict CSP and no external resource.
+  3. A changed subscription price (`customer.subscription.updated`) changes
+     the plan; a cancellation stops the key.
+  4. A lost key: `cstl-mcp-keys reissue <id>` gives a new one, and the old
+     one stops working.
 - **Payment, with no Stripe secret key on the server.**
   1. `create` gives the payment link `<Stripe payment link>?client_reference_id=<id>`
      (`CSTL_STRIPE_PAYMENT_LINKS={"solo": "https://buy.stripe.com/...", "pro": ..., "master": ...}`).

@@ -150,3 +150,85 @@ def test_plans_from_the_environment_are_checked(monkeypatch, tmp_path):
     monkeypatch.setenv("CSTL_MCP_PLANS", json.dumps({"x": {"calls_per_month": "5"}}))
     with pytest.raises(SystemExit):
         b.Billing(str(tmp_path / "y.db"))
+
+
+def checkout(cs, amount, paid=True, sub="sub_auto", currency="usd"):
+    return event("checkout.session.completed", {"id": cs, "amount_subtotal": amount, "currency": currency,
+                                                "payment_status": "paid" if paid else "unpaid",
+                                                "customer": "cus_1", "subscription": sub})
+
+
+def test_self_signup_recognizes_the_plan_by_its_price_and_hands_the_key_once(bill):
+    cs = "cs_test_" + "a" * 40
+    assert bill.claim(cs)[0] == "pending", "avant le webhook : en attente"
+    body = checkout(cs, 1999)
+    assert bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET) == (200, "inscrit")
+    state, key, who = bill.claim(cs)
+    assert state == "key" and key.startswith("cstlk_") and who["plan"] == "pro" and who["status"] == "active"
+    assert bill.lookup(key)["id"] == who["id"]
+    assert bill.claim(cs)[:2] == ("claimed", None), "la cle ne se montre qu'une fois"
+    # Le meme paiement rejoue (autre id d'evenement) ne cree pas un 2e client.
+    again = checkout(cs, 1999)
+    assert bill.stripe_event(again, b.sign_stripe(again, SECRET), SECRET) == (200, "deja inscrit")
+    # Annulation par Stripe : la cle cesse de marcher.
+    gone = event("customer.subscription.deleted", {"id": "sub_auto"})
+    assert bill.stripe_event(gone, b.sign_stripe(gone, SECRET), SECRET) == (200, "canceled")
+    assert bill.lookup(key)["status"] == "canceled"
+
+
+def test_self_signup_refuses_unknown_prices_unpaid_and_bad_ids(bill):
+    for cs, amount, paid, cur in (("cs_test_" + "b" * 40, 1234, True, "usd"),
+                                  ("cs_test_" + "c" * 40, 999, True, "cad"),
+                                  ("cs_test_" + "d" * 40, 999, False, "usd")):
+        body = checkout(cs, amount, paid, currency=cur)
+        status, msg = bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET)
+        assert status == 200 and msg != "inscrit", (amount, cur, paid, msg)
+        assert bill.claim(cs)[0] == "pending"
+    body = checkout("pas_une_session", 999)
+    assert bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET)[0] == 400
+    for bad in ("", "cs_test_x", "cs_test_" + "a" * 40 + "'--", None):
+        assert bill.claim(bad)[0] == "invalid"
+
+
+def test_the_key_must_be_claimed_within_seven_days(bill):
+    cs = "cs_live_" + "e" * 40
+    body = checkout(cs, 999)
+    bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET)
+    assert bill.claim(cs, now=time.time() + b.CLAIM_WINDOW + 60)[0] == "expired"
+    assert bill.claim(cs)[0] == "key"
+
+
+def test_paying_another_price_changes_the_plan(bill):
+    sid, key = bill.create("solo")
+    body = event("checkout.session.completed", {"id": "cs_test_" + "f" * 40, "client_reference_id": sid,
+                                                "amount_subtotal": 9999, "currency": "usd",
+                                                "payment_status": "paid", "subscription": "sub_m"})
+    assert bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET) == (200, "active")
+    assert bill.lookup(key)["plan"] == "master", "ce qu'on paie est ce qu'on recoit"
+    up = event("customer.subscription.updated", {"id": "sub_m", "status": "active",
+                                                 "items": {"data": [{"price": {"unit_amount": 1999,
+                                                                               "currency": "usd"}}]}})
+    assert bill.stripe_event(up, b.sign_stripe(up, SECRET), SECRET) == (200, "active")
+    assert bill.lookup(key)["plan"] == "pro"
+
+
+def test_reissue_replaces_a_lost_key(bill):
+    sid, old = bill.create("communaute")
+    new = bill.reissue(sid)
+    assert new and new != old and bill.lookup(old) is None and bill.lookup(new)["id"] == sid
+    assert bill.reissue("inconnu") is None
+
+
+def test_a_database_from_before_self_signup_is_upgraded(tmp_path, monkeypatch):
+    monkeypatch.delenv("CSTL_MCP_PLANS", raising=False)
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE subscribers (id TEXT PRIMARY KEY, key_hash TEXT UNIQUE, plan TEXT, status TEXT, "
+                "note TEXT, stripe_customer TEXT, stripe_subscription TEXT, period TEXT, calls INTEGER, "
+                "created INTEGER)")
+    con.execute("INSERT INTO subscribers VALUES ('abc', 'h', 'solo', 'active', '', NULL, NULL, '2026-12', 0, 0)")
+    con.commit()
+    con.close()
+    bill = b.Billing(str(db))
+    assert bill.charge("abc")[0]
+    assert bill.claim("cs_test_" + "g" * 40)[0] == "pending"

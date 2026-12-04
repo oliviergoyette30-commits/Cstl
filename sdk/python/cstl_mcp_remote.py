@@ -246,6 +246,17 @@ class GitHub:
 
 OWNER = "owner"
 
+# La page de remerciement : autonome (aucune ressource externe, CSP stricte).
+THANKS_PAGE = """<!doctype html><html lang=fr><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">{refresh}<title>{title}</title>
+<style>:root{{color-scheme:light dark}}body{{margin:0;font:16px/1.55 system-ui,sans-serif;
+background:light-dark(#f4f4f5,#151517);color:light-dark(#111,#eee)}}main{{max-width:640px;margin:0 auto;
+padding:40px 16px}}h1{{font-size:28px;margin:0 0 16px}}h2{{font-size:19px;margin:28px 0 8px}}
+.k{{font:15px ui-monospace,monospace;background:light-dark(#fff,#222);border:1px solid #ff4f00;
+border-radius:8px;padding:12px;overflow-wrap:anywhere;user-select:all}}code{{overflow-wrap:anywhere}}
+.s{{font-size:14px;opacity:.75;margin-top:28px}}</style></head>
+<body><main><h1>{title}</h1>{body}</main></body></html>"""
+
 
 class Remote:
     def __init__(self, token, origins=DEFAULT_ORIGINS, billing=None):
@@ -462,9 +473,66 @@ def make_handler(remote):
                                                           os.environ.get("CSTL_STRIPE_WEBHOOK_SECRET"))
             self._send(status, {"result": message})
 
+        def _page(self, status, title, body, refresh=False):
+            html = THANKS_PAGE.format(title=title, body=body,
+                                      refresh='<meta http-equiv="refresh" content="4">' if refresh else "")
+            data = html.encode()
+            self.send_response(status)
+            for k, v in (("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(data))),
+                         ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"),
+                         ("X-Frame-Options", "DENY"), ("X-Content-Type-Options", "nosniff"),
+                         ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _thanks(self):
+            """GET /merci?session_id=cs_... : la page ou Stripe renvoie le client
+            apres le paiement. Elle remet SA cle, une seule fois."""
+            from html import escape
+            from urllib.parse import parse_qs, urlsplit
+            if not remote.rate.allow():
+                return self._page(429, "Trop de requetes", "<p>Reessayez dans une minute.</p>")
+            cs = (parse_qs(urlsplit(self.path).query).get("session_id") or [""])[0]
+            state, key, who = remote.billing.claim(cs)
+            if state == "invalid":
+                return self._page(400, "Lien invalide", "<p>Ce lien ne correspond a aucun paiement.</p>")
+            if state == "pending":
+                return self._page(200, "Paiement en cours de confirmation",
+                                  "<p>Stripe confirme votre paiement. Cette page se recharge toute seule "
+                                  "dans quelques secondes.</p>", refresh=True)
+            if state == "expired":
+                return self._page(410, "Lien expire", "<p>Ce lien n'est plus valable. Ecrivez-nous avec "
+                                  "votre recu Stripe : nous vous remettrons une nouvelle cle.</p>")
+            if state == "claimed":
+                return self._page(200, "Cle deja remise",
+                                  "<p>La cle de cet abonnement a deja ete affichee. Pour votre securite, "
+                                  "elle ne l'est qu'une fois. Si vous l'avez perdue, ecrivez-nous avec votre "
+                                  f"recu Stripe (client <code>{escape(who['id'])}</code>).</p>")
+            base = (os.environ.get("CSTL_MCP_PUBLIC_URL") or f"https://{self.headers.get('Host', '')}").rstrip("/")
+            url = f"{base}/mcp/{key}"
+            plan = remote.billing.plans.get(who["plan"], {})
+            n = plan.get("agents")
+            calls = plan.get("calls_per_month")
+            return self._page(200, "Bienvenue sur CSTL", (
+                f"<p>Votre formule <b>{escape(who['plan'])}</b> est active : "
+                f"{'agents illimites' if n is None else f'{n} agent(s)'}, "
+                f"{'appels illimites' if calls is None else f'{calls:,}'.replace(',', ' ') + ' appels par mois'}.</p>"
+                "<p><b>Copiez votre cle maintenant : elle ne sera plus jamais affichee.</b></p>"
+                f"<p class=k>{escape(key)}</p>"
+                "<h2>Brancher claude.ai</h2>"
+                "<p>Reglages, Connecteurs, Ajouter un connecteur personnalise, puis collez cette adresse :</p>"
+                f"<p class=k>{escape(url)}</p>"
+                "<p>Pour un autre agent, ajoutez son nom a la fin : "
+                f"<code>{escape(url)}/mon-agent</code>.</p>"
+                f"<p class=s>Client {escape(who['id'])}. Gardez votre cle secrete : qui la possede agit en votre nom. "
+                "Annulation et factures : le lien recu par courriel de Stripe.</p>"))
+
         def do_GET(self):
             if self.path == "/healthz":                   # pour l'hebergeur ; ne dit rien d'autre
                 return self._send(200, {"ok": True})
+            if self.path.split("?")[0] == "/merci" and remote.billing is not None:
+                return self._thanks()
             if self._guard() is not None:
                 self._send(405, None, {"Allow": "POST, DELETE"})
 
