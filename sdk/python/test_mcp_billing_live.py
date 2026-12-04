@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""
+test_mcp_billing_live.py -- l'acces payant au serveur MCP distant
+(cstl_billing, 2026-12-04), contre le VRAI serveur CSTL et le vrai pont MCP :
+
+- une cle gratuite marche tout de suite, sous SA propre identite CSTL ;
+- une cle payante recoit 402 tant que Stripe n'a pas confirme le paiement ;
+- un webhook mal signe ne change rien, un webhook signe l'active ;
+- le quota epuise rend une erreur d'outil, et l'action n'est pas demandee ;
+- l'annulation coupe l'acces (402) ;
+- la cle d'un client ne reprend pas la session d'un autre.
+Saute si target/debug/cstl_parser n'est pas compile.
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+import pytest
+
+SDK = Path(__file__).resolve().parent
+BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+sys.path.insert(0, str(SDK))
+import cstl_billing  # noqa: E402
+
+SECRET = "whsec_" + uuid.uuid4().hex
+TOKEN = "o" * 8 + uuid.uuid4().hex + uuid.uuid4().hex[:8]
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait(port):
+    for _ in range(120):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+            return True
+        except OSError:
+            time.sleep(0.25)
+    return False
+
+
+@pytest.fixture(scope="module")
+def env():
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin cstl_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="cstl_mcp_billing_"))
+    (work / "home").mkdir()
+    port, mcp = free_port(), free_port()
+    base = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
+    base.update({"HOME": str(work / "home"), "CSTL_PORT": str(port), "CSTL_REST_PORT": str(free_port())})
+    srv = subprocess.Popen([str(BINARY)], cwd=work, env=base, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert wait(port)
+    db = str(work / "billing.db")
+    plans = {"communaute": {"calls_per_month": 3, "paid": False},
+             "equipe": {"calls_per_month": 100, "paid": True}}
+    menv = {**base, "CSTL_AGENT": "agent_owner", "CSTL_MCP_TOKEN": TOKEN, "CSTL_MCP_BILLING_DB": db,
+            "CSTL_STRIPE_WEBHOOK_SECRET": SECRET, "CSTL_MCP_PLANS": json.dumps(plans)}
+    os.environ["CSTL_MCP_PLANS"] = json.dumps(plans)
+    bill = cstl_billing.Billing(db)
+    p = subprocess.Popen([sys.executable, str(SDK / "cstl_mcp_remote.py"), "--listen", f"127.0.0.1:{mcp}"],
+                         env=menv, stdout=subprocess.DEVNULL, stderr=open(work / "mcp.log", "w"))
+    assert wait(mcp)
+    yield f"http://127.0.0.1:{mcp}", bill, work
+    os.environ.pop("CSTL_MCP_PLANS", None)
+    for x in (p, srv):
+        x.terminate()
+        x.wait(timeout=10)
+
+
+def post(url, body, headers=None, raw=None):
+    data = raw if raw is not None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method="POST",
+                                 headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            b = r.read()
+            return r.status, dict(r.headers), json.loads(b) if b else None
+    except urllib.error.HTTPError as e:
+        b = e.read()
+        return e.code, dict(e.headers), json.loads(b) if b else None
+
+
+def session(url):
+    st, h, r = post(url, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                          "params": {"protocolVersion": "2025-06-18", "capabilities": {}}})
+    return st, (h.get("Mcp-Session-Id") if st == 200 else None)
+
+
+def call(url, sid, i, name, **args):
+    st, _, r = post(url, {"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                          "params": {"name": name, "arguments": args}}, {"Mcp-Session-Id": sid})
+    return st, r
+
+
+def webhook(base, etype, obj, secret=SECRET):
+    body = json.dumps({"id": "evt_" + uuid.uuid4().hex, "type": etype, "data": {"object": obj}}).encode()
+    return post(f"{base}/stripe/webhook", None, {"Stripe-Signature": cstl_billing.sign_stripe(body, secret)}, raw=body)
+
+
+def test_free_key_works_under_its_own_identity_and_is_capped(env):
+    base, bill, _ = env
+    sid_c, key = bill.create("communaute")
+    url = f"{base}/mcp/{key}"
+    st, sid = session(url)
+    assert st == 200
+    st, r = call(url, sid, 2, "cstl_authorize", action="read_logs")
+    out = json.loads(r["result"]["content"][0]["text"])
+    assert st == 200 and out.get("agent", f"client_{sid_c}") == f"client_{sid_c}", out
+    for i in (3, 4):
+        assert not call(url, sid, i, "cstl_compact_guide")[1]["result"].get("isError")
+    st, r = call(url, sid, 5, "cstl_authorize", action="read_logs")
+    assert st == 200 and r["result"]["isError"] and "quota" in r["result"]["content"][0]["text"]
+    # La session de ce client ne sert pas a un autre.
+    _, other = bill.create("communaute")
+    assert call(f"{base}/mcp/{other}", sid, 6, "cstl_compact_guide")[0] == 404
+
+
+def test_paid_key_needs_a_signed_payment_and_stops_when_canceled(env):
+    base, bill, _ = env
+    sid_c, key = bill.create("equipe")
+    url = f"{base}/mcp/{key}"
+    assert session(url)[0] == 402
+    paid = {"client_reference_id": sid_c, "payment_status": "paid", "subscription": "sub_" + sid_c}
+    assert webhook(base, "checkout.session.completed", paid, secret="faux")[0] == 400
+    assert session(url)[0] == 402
+    st, _, r = webhook(base, "checkout.session.completed", paid)
+    assert st == 200 and r["result"] == "active"
+    st, sid = session(url)
+    assert st == 200 and not call(url, sid, 2, "cstl_compact_guide")[1]["result"].get("isError")
+    assert webhook(base, "customer.subscription.deleted", {"id": "sub_" + sid_c})[2]["result"] == "canceled"
+    assert call(url, sid, 3, "cstl_compact_guide")[0] == 402
+    assert session(url)[0] == 402
+
+
+def test_owner_token_unchanged_and_unknown_keys_refused(env):
+    base, _, work = env
+    assert session(f"{base}/mcp/{TOKEN}")[0] == 200
+    assert session(f"{base}/mcp/cstlk_{'a' * 43}")[0] == 401
+    assert key_not_in_db(work)
+
+
+def key_not_in_db(work):
+    return b"cstlk_" not in (work / "billing.db").read_bytes()

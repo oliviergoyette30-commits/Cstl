@@ -87,9 +87,9 @@ TOOLS = [
 
 
 class Bridge:
-    def __init__(self):
+    def __init__(self, name=None):
         import cstl_llm_agent as m
-        name = os.environ.get("CSTL_AGENT")
+        name = name or os.environ.get("CSTL_AGENT")
         if not name:
             raise SystemExit("CSTL_AGENT manquant : nom de l'agent CSTL")
         self.agent = m.CstlAgent(name, "none", host=os.environ.get("CSTL_HOST", "127.0.0.1"),

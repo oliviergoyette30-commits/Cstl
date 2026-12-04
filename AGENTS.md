@@ -960,6 +960,57 @@ claude.ai custom connectors and any HTTP MCP client.
 
 Live test: `sdk/python/test_mcp_remote_live.py`.
 
+**Paid access to the remote MCP server (2026-12-04, `cstl_billing.py`).**
+With `CSTL_MCP_BILLING_DB` (or `--billing-db`), each customer gets their own
+access key, and pays for it through Stripe.
+
+```bash
+cstl-mcp-keys --db billing.db create --plan equipe --note "Acme"   # key shown once
+cstl-mcp-keys --db billing.db list
+cstl-mcp-keys --db billing.db revoke <id>
+```
+
+- **The key.** A key (`cstlk_...`) goes where the owner's token goes: in the
+  path (`/mcp/<key>`, the claude.ai connector URL) or as `Authorization:
+  Bearer`. Only its SHA-256 is stored, so a stolen database gives no usable
+  key.
+- **Its own identity.** Each customer acts as their own CSTL agent,
+  `client_<id>`, with their own rules, audit and refusals. A customer's key
+  cannot reuse another customer's session. The demo and GitHub tools stay
+  reserved to the owner's token, which has no quota.
+- **Plans** (`CSTL_MCP_PLANS`, JSON, to change them):
+
+  | Plan | Tool calls per month | Active |
+  |---|---|---|
+  | `communaute` | 1,000 | at once (free) |
+  | `equipe` | 50,000 | once Stripe confirms the payment |
+  | `entreprise` | unlimited | once Stripe confirms the payment |
+
+  The count restarts each month.
+- **Payment, with no Stripe secret key on the server.**
+  1. `create` gives the payment link `<Stripe payment link>?client_reference_id=<id>`
+     (`CSTL_STRIPE_PAYMENT_LINKS={"equipe": "https://buy.stripe.com/..."}`).
+  2. Stripe calls `POST /stripe/webhook`. The `Stripe-Signature` (HMAC-SHA256
+     with `CSTL_STRIPE_WEBHOOK_SECRET`) is checked, within 5 minutes, and
+     each event is applied once.
+  3. The events:
+     - `checkout.session.completed`, paid: the key becomes active;
+     - `customer.subscription.updated`: `active`, `trialing` and `past_due`
+       keep access; `unpaid` and `canceled` suspend it;
+     - `customer.subscription.deleted`: access ends.
+- **Refusals.** A key whose subscription is not active gets HTTP 402 and
+  nothing runs. A spent quota returns a tool error the model can read, and
+  the action is not even requested.
+- **Limit:** the server trusts the signed events Stripe sends; it never
+  calls the Stripe API. Prices, taxes and invoices live in Stripe. Not yet
+  tried against a real Stripe account: the tests sign events the way Stripe
+  documents it.
+
+Tests: `sdk/python/test_billing.py` (signature forged, too old, tampered or
+replayed; quota; plan changes) and `sdk/python/test_mcp_billing_live.py`
+(the real server and bridge: 402 before payment, activation by a signed
+webhook, quota, cancellation).
+
 **Conditions the server enforces.** A rule can carry extra attributes,
 which layer 9 checks itself (not just their text):
 

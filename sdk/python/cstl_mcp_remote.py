@@ -34,6 +34,15 @@ Le serveur CSTL lui-meme reste sur 127.0.0.1 : seul ce pont est expose.
   cstl-mcp-remote --new-token                      # affiche un jeton
   CSTL_AGENT=agent_claude CSTL_MCP_TOKEN=... cstl-mcp-remote --listen 127.0.0.1:8765
 
+Acces payant (2026-12-04, cstl_billing.py) : avec CSTL_MCP_BILLING_DB (ou
+--billing-db), chaque client a SA cle (`cstlk_...`, `cstl-mcp-keys create`),
+dans le chemin ou en Bearer comme le jeton. Il agit sous sa propre identite
+CSTL (`client_<id>`), chaque appel d'outil est compte sur le quota de sa
+formule, et une cle dont l'abonnement n'est pas actif recoit 402. Stripe
+confirme les paiements sur POST /stripe/webhook (signature verifiee avec
+CSTL_STRIPE_WEBHOOK_SECRET). Le jeton CSTL_MCP_TOKEN reste celui du
+proprietaire, sans quota.
+
 Limites : pas d'OAuth (le jeton dans l'URL donne l'acces a qui la connait :
 traitez-la comme un mot de passe, et changez-la si elle fuit) ; une seule
 identite CSTL par serveur. Test en direct : test_mcp_remote_live.py.
@@ -233,14 +242,19 @@ class GitHub:
             raise RuntimeError(f"REFUSE par CSTL, GitHub n'a pas ete appele : {e}") from None
 
 
+OWNER = "owner"
+
+
 class Remote:
-    def __init__(self, token, origins=DEFAULT_ORIGINS):
+    def __init__(self, token, origins=DEFAULT_ORIGINS, billing=None):
         if not token or len(token) < 32:
             raise SystemExit("jeton requis (CSTL_MCP_TOKEN ou --token), 32 caracteres au moins : "
                              "cstl-mcp-remote --new-token")
         self.token = token.encode()
         self.origins = set(origins)
         self.bridge = local.Bridge()
+        self.billing = billing                           # cstl_billing.Billing, ou None
+        self.client_bridges = {}                         # id du client -> son identite CSTL
         self.extras = []                                 # groupes d'outils proteges par @guarded
         if os.environ.get("CSTL_DEMO_TOOLS") == "1":
             self.extras.append(Demo())
@@ -255,9 +269,11 @@ class Remote:
         self.send_tools = os.environ.get("CSTL_MCP_SEND_TOOLS") == "1"
         self.sessions = {}
 
-    def authorized(self, path, header):
-        """Le jeton du chemin (/mcp/<jeton>, tout ce qui suit /mcp/, decode :
-        un jeton en base64 peut contenir « / ») ou de l'en-tete Bearer."""
+    def identify(self, path, header):
+        """Qui parle : OWNER (le jeton du proprietaire), le client d'une cle
+        payante (dict), ou None. Le secret vient du chemin (/mcp/<secret>, tout
+        ce qui suit /mcp/, decode : un jeton en base64 peut contenir « / ») ou
+        de l'en-tete Bearer."""
         from urllib.parse import unquote
         p = path.split("?")[0]
         given = None
@@ -265,32 +281,59 @@ class Remote:
             given = unquote(p[5:])
         elif p.rstrip("/") == "/mcp" and header and header.startswith("Bearer "):
             given = header[7:].strip()
-        return given is not None and hmac.compare_digest(given.encode(), self.token)
+        if given is None:
+            return None
+        if hmac.compare_digest(given.encode(), self.token):
+            return OWNER
+        return self.billing.lookup(given) if self.billing is not None else None
 
-    def new_session(self, version):
-        now = time.time()
+    def authorized(self, path, header):
+        return self.identify(path, header) is not None
+
+    def bridge_for(self, who):
+        if who == OWNER or who is None:
+            return self.bridge
         with self.lock:
-            for sid in [s for s, (_, t) in self.sessions.items() if now - t > SESSION_TTL]:
+            b = self.client_bridges.get(who["id"])
+            if b is None:
+                b = self.client_bridges[who["id"]] = local.Bridge(f"client_{who['id']}")
+            return b
+
+    def new_session(self, version, who=OWNER):
+        now = time.time()
+        owner_id = who if who == OWNER else who["id"]
+        with self.lock:
+            for sid in [s for s, (_, t, _o) in self.sessions.items() if now - t > SESSION_TTL]:
                 del self.sessions[sid]
             if len(self.sessions) >= MAX_SESSIONS:
                 oldest = min(self.sessions, key=lambda s: self.sessions[s][1])
                 del self.sessions[oldest]
             sid = uuid.uuid4().hex
-            self.sessions[sid] = (version, now)
+            self.sessions[sid] = (version, now, owner_id)
             return sid
 
-    def session(self, sid):
+    def session(self, sid, who=OWNER):
+        """La session, si elle existe ET appartient a celui qui parle : la cle
+        d'un client ne reprend pas la session d'un autre."""
+        owner_id = who if who == OWNER else who["id"]
         with self.lock:
             s = self.sessions.get(sid)
-            if s:
-                self.sessions[sid] = (s[0], time.time())
-            return s
+            if s and s[2] == owner_id:
+                self.sessions[sid] = (s[0], time.time(), s[2])
+                return s
+            return None
 
     def end(self, sid):
         with self.lock:
             return self.sessions.pop(sid, None) is not None
 
-    def answer(self, msg):
+    def answer(self, msg, who=OWNER):
+        disabled = not self.send_tools and (msg.get("params") or {}).get("name") in SEND_TOOLS
+        if who != OWNER and msg.get("method") == "tools/call" and not disabled:
+            ok, why = self.billing.charge(who["id"])
+            if not ok:
+                return {"jsonrpc": "2.0", "id": msg.get("id"), "result": {"content": [{"type": "text", "text":
+                        f"appel refuse : {why}. Rien n'a ete execute."}], "isError": True}}, None
         if not self.send_tools and msg.get("method") in ("tools/list", "tools/call"):
             name = (msg.get("params") or {}).get("name")
             if msg["method"] == "tools/call" and name in SEND_TOOLS:
@@ -298,23 +341,26 @@ class Remote:
                         f"outil {name} desactive sur ce serveur (CSTL_MCP_SEND_TOOLS=1 pour l'activer)"}],
                         "isError": True}}, None
             if msg["method"] == "tools/list":
-                reply, v = self._answer(msg)
+                reply, v = self._answer(msg, who)
                 reply["result"]["tools"] = [t for t in reply["result"]["tools"] if t["name"] not in SEND_TOOLS]
                 return reply, v
-        return self._answer(msg)
+        return self._answer(msg, who)
 
-    def _answer(self, msg):
+    def _answer(self, msg, who=OWNER):
+        bridge = self.bridge_for(who)
         if msg.get("method") == "initialize":
             asked = (msg.get("params") or {}).get("protocolVersion")
             version = asked if asked in SUPPORTED_VERSIONS else SUPPORTED_VERSIONS[0]
-            reply = local.handle(self.bridge, msg)
+            reply = local.handle(bridge, msg)
             reply["result"]["protocolVersion"] = version
             reply["result"]["instructions"] = (
                 "Serveur de controle CSTL. Avant toute action qui a un effet (rembourser, supprimer, envoyer, "
                 "payer...), appelez cstl_authorize et n'agissez que si allowed=true. cstl_policy donne vos "
                 "obligations et interdictions.")
             return reply, version
-        if self.extras and msg.get("method") in ("tools/list", "tools/call"):
+        # Les outils supplementaires (demo, GitHub) agissent sous l'identite du
+        # proprietaire : jamais pour une cle de client.
+        if self.extras and who == OWNER and msg.get("method") in ("tools/list", "tools/call"):
             mid, params = msg.get("id"), msg.get("params") or {}
             if msg["method"] == "tools/list":
                 with self.lock:
@@ -331,7 +377,7 @@ class Remote:
                 return {"jsonrpc": "2.0", "id": mid,
                         "result": {"content": [{"type": "text", "text": text}], "isError": err}}, None
         with self.lock:
-            return local.handle(self.bridge, msg), None
+            return local.handle(bridge, msg), None
 
 
 def make_handler(remote):
@@ -358,35 +404,53 @@ def make_handler(remote):
             self._send(status, {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
 
         def _guard(self):
-            """Chemin, origine, puis jeton. True si la requete peut continuer.
-            Hors de /mcp : 404 (et non 401), sinon un client croit a de
-            l'OAuth (claude.ai sondait /.well-known/oauth-*)."""
+            """Chemin, origine, puis jeton ou cle. Retourne qui parle, ou None
+            (reponse deja envoyee). Hors de /mcp : 404 (et non 401), sinon un
+            client croit a de l'OAuth (claude.ai sondait /.well-known/oauth-*)."""
             p = self.path.split("?")[0]
             if p != "/mcp" and not p.startswith("/mcp/"):
                 self._send(404, {"error": "introuvable"})
-                return False
+                return None
             origin = self.headers.get("Origin")
             if origin and origin not in remote.origins:
                 self._err(403, -32000, "origine refusee")
-                return False
-            if not remote.authorized(self.path, self.headers.get("Authorization")):
+                return None
+            who = remote.identify(self.path, self.headers.get("Authorization"))
+            if who is None:
                 self._send(401, {"error": "jeton absent ou invalide"}, {"WWW-Authenticate": "Bearer"})
-                return False
-            return True
+                return None
+            if who != OWNER and who["status"] != "active":
+                self._err(402, -32002, f"abonnement {who['status']} : paiement requis pour utiliser cette cle")
+                return None
+            return who
+
+        def _webhook(self):
+            """POST /stripe/webhook : evenement signe par Stripe (cstl_billing)."""
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > MAX_BODY:
+                return self._send(413 if length > MAX_BODY else 400, {"error": "corps absent ou trop gros"})
+            body = self.rfile.read(length)
+            status, message = remote.billing.stripe_event(body, self.headers.get("Stripe-Signature"),
+                                                          os.environ.get("CSTL_STRIPE_WEBHOOK_SECRET"))
+            self._send(status, {"result": message})
 
         def do_GET(self):
             if self.path == "/healthz":                   # pour l'hebergeur ; ne dit rien d'autre
                 return self._send(200, {"ok": True})
-            if self._guard():
+            if self._guard() is not None:
                 self._send(405, None, {"Allow": "POST, DELETE"})
 
         def do_DELETE(self):
-            if self._guard():
+            who = self._guard()
+            if who is not None:
                 sid = self.headers.get("Mcp-Session-Id")
-                self._send(200 if sid and remote.end(sid) else 404)
+                self._send(200 if sid and remote.session(sid, who) and remote.end(sid) else 404)
 
         def do_POST(self):
-            if not self._guard():
+            if self.path.split("?")[0] == "/stripe/webhook" and remote.billing is not None:
+                return self._webhook()
+            who = self._guard()
+            if who is None:
                 return
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0 or length > MAX_BODY:
@@ -402,20 +466,20 @@ def make_handler(remote):
                 return self._send(429, {"jsonrpc": "2.0", "id": msg.get("id"), "error": {
                     "code": -32000, "message": "trop de requetes, reessayez dans une minute"}}, {"Retry-After": "60"})
             if msg.get("method") == "initialize":
-                reply, version = remote.answer(msg)
-                sid = remote.new_session(version)
+                reply, version = remote.answer(msg, who)
+                sid = remote.new_session(version, who)
                 return self._send(200, reply, {"Mcp-Session-Id": sid})
             sid = self.headers.get("Mcp-Session-Id")
             if not sid:
                 return self._err(400, -32600, "en-tete Mcp-Session-Id manquant (appelez initialize)", msg.get("id"))
-            if remote.session(sid) is None:
+            if remote.session(sid, who) is None:
                 return self._err(404, -32001, "session inconnue ou expiree", msg.get("id"))
             pv = self.headers.get("MCP-Protocol-Version")
             if pv and pv not in SUPPORTED_VERSIONS:
                 return self._err(400, -32600, f"version du protocole non prise en charge : {pv}", msg.get("id"))
             if "method" not in msg or "id" not in msg:   # notification ou reponse du client
                 return self._send(202)
-            reply, _ = remote.answer(msg)
+            reply, _ = remote.answer(msg, who)
             self._send(200, reply)
 
     return Handler
@@ -428,13 +492,22 @@ def main(argv=None):
     ap.add_argument("--new-token", action="store_true", help="affiche un nouveau jeton et quitte")
     ap.add_argument("--tls-cert")
     ap.add_argument("--tls-key")
+    ap.add_argument("--billing-db", default=os.environ.get("CSTL_MCP_BILLING_DB"),
+                    help="base des cles payantes (cstl_billing) ; sans elle, seul le jeton du proprietaire")
     ap.add_argument("--allow-origin", action="append", default=[],
                     help="origine navigateur acceptee en plus de claude.ai et claude.com")
     args = ap.parse_args(argv)
     if args.new_token:
         sys.stdout.write(secrets.token_urlsafe(32) + "\n")
         return 0
-    remote = Remote(args.token, DEFAULT_ORIGINS + tuple(args.allow_origin))
+    billing = None
+    if args.billing_db:
+        import cstl_billing
+        billing = cstl_billing.Billing(args.billing_db)
+        if not os.environ.get("CSTL_STRIPE_WEBHOOK_SECRET"):
+            sys.stderr.write("[cstl-mcp-remote] ATTENTION : CSTL_STRIPE_WEBHOOK_SECRET absent : "
+                             "seules les cles gratuites peuvent devenir actives\n")
+    remote = Remote(args.token, DEFAULT_ORIGINS + tuple(args.allow_origin), billing)
     host, _, port = args.listen.rpartition(":")
     httpd = ThreadingHTTPServer((host or "127.0.0.1", int(port)), make_handler(remote))
     scheme = "http"
