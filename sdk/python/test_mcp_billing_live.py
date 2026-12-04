@@ -12,8 +12,8 @@ test_mcp_billing_live.py -- l'acces payant au serveur MCP distant
 Saute si target/debug/cstl_parser n'est pas compile.
 """
 import json
-import re
 import os
+import re
 import socket
 import subprocess
 import sys
