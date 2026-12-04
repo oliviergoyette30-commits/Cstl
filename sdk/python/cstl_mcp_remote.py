@@ -37,7 +37,9 @@ Le serveur CSTL lui-meme reste sur 127.0.0.1 : seul ce pont est expose.
 Acces payant (2026-12-04, cstl_billing.py) : avec CSTL_MCP_BILLING_DB (ou
 --billing-db), chaque client a SA cle (`cstlk_...`, `cstl-mcp-keys create`),
 dans le chemin ou en Bearer comme le jeton. Il agit sous sa propre identite
-CSTL (`client_<id>`), chaque appel d'outil est compte sur le quota de sa
+CSTL (`client_<id>`, et `client_<id>_<agent>` pour ses autres agents :
+/mcp/<cle>/<agent>, dans la limite de sa formule), chaque appel d'outil est
+compte sur le quota de sa
 formule, et une cle dont l'abonnement n'est pas actif recoit 402. Stripe
 confirme les paiements sur POST /stripe/webhook (signature verifiee avec
 CSTL_STRIPE_WEBHOOK_SECRET). Le jeton CSTL_MCP_TOKEN reste celui du
@@ -269,11 +271,13 @@ class Remote:
         self.send_tools = os.environ.get("CSTL_MCP_SEND_TOOLS") == "1"
         self.sessions = {}
 
-    def identify(self, path, header):
+    def identify(self, path, header, agent_header=None):
         """Qui parle : OWNER (le jeton du proprietaire), le client d'une cle
-        payante (dict), ou None. Le secret vient du chemin (/mcp/<secret>, tout
-        ce qui suit /mcp/, decode : un jeton en base64 peut contenir « / ») ou
-        de l'en-tete Bearer."""
+        payante (dict, avec l'agent choisi), ou None. Le secret vient du chemin
+        (/mcp/<secret>, tout ce qui suit /mcp/, decode : un jeton en base64 peut
+        contenir « / ») ou de l'en-tete Bearer. Une cle de client (cstlk_...,
+        sans « / ») peut etre suivie de /<agent> ; sinon l'en-tete X-CSTL-Agent,
+        sinon l'agent principal."""
         from urllib.parse import unquote
         p = path.split("?")[0]
         given = None
@@ -285,18 +289,37 @@ class Remote:
             return None
         if hmac.compare_digest(given.encode(), self.token):
             return OWNER
-        return self.billing.lookup(given) if self.billing is not None else None
+        if self.billing is None:
+            return None
+        import cstl_billing
+        key, agent = given, None
+        if given.startswith(cstl_billing.KEY_PREFIX) and "/" in given:
+            key, agent = given.split("/", 1)
+        who = self.billing.lookup(key)
+        if who is None:
+            return None
+        who["agent"] = agent or (agent_header or "").strip() or cstl_billing.MAIN_AGENT
+        return who
 
     def authorized(self, path, header):
         return self.identify(path, header) is not None
 
+    @staticmethod
+    def agent_name(who):
+        """L'identite CSTL d'un agent de client : client_<id> pour l'agent
+        principal (inchange), client_<id>_<agent> pour les autres."""
+        import cstl_billing
+        agent = who.get("agent") or cstl_billing.MAIN_AGENT
+        return f"client_{who['id']}" if agent == cstl_billing.MAIN_AGENT else f"client_{who['id']}_{agent}"
+
     def bridge_for(self, who):
         if who == OWNER or who is None:
             return self.bridge
+        name = self.agent_name(who)
         with self.lock:
-            b = self.client_bridges.get(who["id"])
+            b = self.client_bridges.get(name)
             if b is None:
-                b = self.client_bridges[who["id"]] = local.Bridge(f"client_{who['id']}")
+                b = self.client_bridges[name] = local.Bridge(name)
             return b
 
     def new_session(self, version, who=OWNER):
@@ -415,13 +438,18 @@ def make_handler(remote):
             if origin and origin not in remote.origins:
                 self._err(403, -32000, "origine refusee")
                 return None
-            who = remote.identify(self.path, self.headers.get("Authorization"))
+            who = remote.identify(self.path, self.headers.get("Authorization"), self.headers.get("X-CSTL-Agent"))
             if who is None:
                 self._send(401, {"error": "jeton absent ou invalide"}, {"WWW-Authenticate": "Bearer"})
                 return None
             if who != OWNER and who["status"] != "active":
                 self._err(402, -32002, f"abonnement {who['status']} : paiement requis pour utiliser cette cle")
                 return None
+            if who != OWNER:
+                ok, why = remote.billing.admit_agent(who["id"], who["agent"])
+                if not ok:
+                    self._err(403, -32003, f"agent {who['agent']} refuse : {why}")
+                    return None
             return who
 
         def _webhook(self):

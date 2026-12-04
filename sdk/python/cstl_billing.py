@@ -7,15 +7,27 @@ quota d'appels d'outils par mois. Le serveur ne garde que l'empreinte SHA-256
 de la cle : une base volee ne donne aucune cle utilisable.
 
 Formules (CSTL_MCP_PLANS, JSON, pour les changer) :
-  communaute   1 000 appels d'outils par mois, gratuite, active tout de suite
-  equipe      50 000 appels par mois, active des que Stripe confirme le paiement
-  entreprise  sans limite, idem
+  formule      prix US/mois   agents   appels d'outils par mois
+  communaute   gratuit             1        1 000   (active tout de suite)
+  solo         9,99 $              3       10 000   (active des que Stripe
+  pro          19,99 $            10       50 000    confirme le paiement)
+  master       99,99 $            50      500 000
+  entreprise   sur devis       illimite  illimite
+Le prix vit dans Stripe ; ce module ne connait que les limites. Une formule
+inconnue (une cle d'une formule retiree de CSTL_MCP_PLANS) ne donne RIEN :
+aucun appel, aucun agent -- jamais un acces illimite par defaut.
+
+Agents : une cle porte plusieurs agents, chacun avec SA propre identite CSTL
+(ses regles, son audit). L'agent se choisit dans l'adresse
+(/mcp/<cle>/<agent>) ou par l'en-tete X-CSTL-Agent ; sans rien, c'est
+l'agent principal. Le quota d'appels est commun a tous les agents de la cle.
+Un nouvel agent au-dela de la limite de la formule est refuse.
 
 Paiement -- Stripe, sans cle secrete Stripe sur ce serveur :
-  1. `cstl-mcp-keys create --plan equipe` cree la cle (affichee UNE fois) en
+  1. `cstl-mcp-keys create --plan solo` cree la cle (affichee UNE fois) en
      attente de paiement, et donne le lien de paiement :
      <lien de paiement Stripe>?client_reference_id=<id du client>
-     (CSTL_STRIPE_PAYMENT_LINKS={"equipe": "https://buy.stripe.com/..."}).
+     (CSTL_STRIPE_PAYMENT_LINKS={"solo": "https://buy.stripe.com/...", "pro": ...}).
   2. Stripe appelle POST /stripe/webhook. La signature (en-tete
      Stripe-Signature, HMAC-SHA256 avec CSTL_STRIPE_WEBHOOK_SECRET) est
      verifiee, a 5 minutes pres, et chaque evenement n'est applique qu'une
@@ -35,13 +47,14 @@ son audit et ses refus sont les siens.
 
 Limite : ce module ne parle pas a l'API Stripe ; il croit les evenements
 signes que Stripe lui envoie. Le prix, les taxes et les factures sont geres
-dans Stripe. Test : test_billing.py, test_mcp_remote_live.py.
+dans Stripe. Test : test_billing.py, test_mcp_billing_live.py.
 """
 import argparse
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
@@ -49,10 +62,14 @@ import threading
 import time
 
 DEFAULT_PLANS = {
-    "communaute": {"calls_per_month": 1000, "paid": False},
-    "equipe": {"calls_per_month": 50000, "paid": True},
-    "entreprise": {"calls_per_month": None, "paid": True},
+    "communaute": {"calls_per_month": 1000, "agents": 1, "paid": False},
+    "solo": {"calls_per_month": 10000, "agents": 3, "paid": True},
+    "pro": {"calls_per_month": 50000, "agents": 10, "paid": True},
+    "master": {"calls_per_month": 500000, "agents": 50, "paid": True},
+    "entreprise": {"calls_per_month": None, "agents": None, "paid": True},
 }
+MAIN_AGENT = "principal"
+AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 KEY_PREFIX = "cstlk_"
 STRIPE_TOLERANCE = 300
 ACTIVE_STRIPE = {"active", "trialing", "past_due"}     # past_due : delai de grace de Stripe
@@ -66,6 +83,10 @@ def plans():
     for name, v in p.items():
         if not isinstance(v, dict) or "calls_per_month" not in v:
             raise SystemExit(f"CSTL_MCP_PLANS : formule {name!r} sans calls_per_month")
+        for field in ("calls_per_month", "agents"):
+            n = v.get(field)
+            if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 0):
+                raise SystemExit(f"CSTL_MCP_PLANS : formule {name!r}, {field} doit etre un entier >= 0 ou null")
     return p
 
 
@@ -88,6 +109,8 @@ class Billing:
                             "plan TEXT, status TEXT, note TEXT, stripe_customer TEXT, stripe_subscription TEXT, "
                             "period TEXT, calls INTEGER, created INTEGER)")
             self.db.execute("CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, at INTEGER)")
+            self.db.execute("CREATE TABLE IF NOT EXISTS agents (sid TEXT, name TEXT, created INTEGER, "
+                            "PRIMARY KEY (sid, name))")
             self.db.commit()
         if os.name == "posix":
             os.chmod(path, 0o600)
@@ -124,14 +147,49 @@ class Billing:
             plan, status, period, calls = row
             if status != "active":
                 return False, f"abonnement {status}"
+            if plan not in self.plans:
+                return False, f"formule {plan} inconnue sur ce serveur"
             if period != m:
                 calls = 0
-            limit = self.plans.get(plan, {}).get("calls_per_month")
+            limit = self.plans[plan].get("calls_per_month")
             if limit is not None and calls >= limit:
                 return False, f"quota de la formule {plan} atteint ({limit} appels ce mois-ci)"
             self.db.execute("UPDATE subscribers SET period=?, calls=? WHERE id=?", (m, calls + 1, sid))
             self.db.commit()
         return True, None if limit is None else limit - calls - 1
+
+    def admit_agent(self, sid, name):
+        """Un agent de ce client : deja connu, ou nouveau sous la limite de sa
+        formule. (True, None) ou (False, raison)."""
+        if not AGENT_NAME.fullmatch(name or ""):
+            return False, "nom d'agent invalide (a-z, 0-9, _ et -, 32 caracteres au plus)"
+        with self.lock:
+            row = self.db.execute("SELECT plan FROM subscribers WHERE id=?", (sid,)).fetchone()
+            if row is None:
+                return False, "cle inconnue"
+            plan = row[0]
+            if plan not in self.plans:
+                return False, f"formule {plan} inconnue sur ce serveur"
+            limit = self.plans[plan].get("agents")
+            known = [r[0] for r in self.db.execute(
+                "SELECT name FROM agents WHERE sid=? ORDER BY name != ?, created, rowid", (sid, MAIN_AGENT))]
+            # Apres un passage a une formule plus petite, seuls les premiers
+            # agents (par date de creation) restent utilisables.
+            if name in known and (limit is None or known.index(name) < limit):
+                return True, None
+            if limit is not None and (name in known or len(known) >= limit):
+                bigger = [p for p, v in self.plans.items()
+                          if v.get("agents") is None or v["agents"] > limit]
+                hint = f" ; formules plus grandes : {', '.join(bigger)}" if bigger else ""
+                return False, f"limite de {limit} agent(s) de la formule {plan} atteinte{hint}"
+            self.db.execute("INSERT INTO agents VALUES (?,?,?)", (sid, name, int(time.time())))
+            self.db.commit()
+        return True, None
+
+    def agents(self, sid):
+        with self.lock:
+            return [r[0] for r in self.db.execute(
+                "SELECT name FROM agents WHERE sid=? ORDER BY name != ?, created, rowid", (sid, MAIN_AGENT))]
 
     def set_status(self, sid, status, **stripe):
         with self.lock:
@@ -256,11 +314,14 @@ def main(argv=None):
             print(f"paiement {link}?client_reference_id={sid}" if link else
                   f"paiement ajoutez ?client_reference_id={sid} a votre lien de paiement Stripe "
                   "(CSTL_STRIPE_PAYMENT_LINKS)")
-        print("adresse  https://<votre-domaine>/mcp/<cle>   (connecteur claude.ai)")
+        print("adresse  https://<votre-domaine>/mcp/<cle>   (connecteur claude.ai, agent principal)")
+        n = b.plans[args.plan].get("agents")
+        print(f"agents   {'illimites' if n is None else n} : https://<votre-domaine>/mcp/<cle>/<nom-agent>")
         return 0
     if args.cmd == "list":
         for sid, plan, status, period, calls, note, subid in b.rows():
-            print(f"{sid}  {plan:<11} {status:<10} {period} {calls:>7} appels  {note or ''}")
+            print(f"{sid}  {plan:<11} {status:<10} {period} {calls:>7} appels  "
+                  f"{len(b.agents(sid)):>3} agents  {note or ''}")
         return 0
     if args.cmd == "revoke":
         if not b.revoke(args.id):

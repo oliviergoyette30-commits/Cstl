@@ -62,8 +62,8 @@ def env():
     srv = subprocess.Popen([str(BINARY)], cwd=work, env=base, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait(port)
     db = str(work / "billing.db")
-    plans = {"communaute": {"calls_per_month": 3, "paid": False},
-             "equipe": {"calls_per_month": 100, "paid": True}}
+    plans = {"communaute": {"calls_per_month": 3, "agents": 1, "paid": False},
+             "solo": {"calls_per_month": 100, "agents": 2, "paid": True}}
     menv = {**base, "CSTL_AGENT": "agent_owner", "CSTL_MCP_TOKEN": TOKEN, "CSTL_MCP_BILLING_DB": db,
             "CSTL_STRIPE_WEBHOOK_SECRET": SECRET, "CSTL_MCP_PLANS": json.dumps(plans)}
     os.environ["CSTL_MCP_PLANS"] = json.dumps(plans)
@@ -128,7 +128,7 @@ def test_free_key_works_under_its_own_identity_and_is_capped(env):
 
 def test_paid_key_needs_a_signed_payment_and_stops_when_canceled(env):
     base, bill, _ = env
-    sid_c, key = bill.create("equipe")
+    sid_c, key = bill.create("solo")
     url = f"{base}/mcp/{key}"
     assert session(url)[0] == 402
     paid = {"client_reference_id": sid_c, "payment_status": "paid", "subscription": "sub_" + sid_c}
@@ -141,6 +141,36 @@ def test_paid_key_needs_a_signed_payment_and_stops_when_canceled(env):
     assert webhook(base, "customer.subscription.deleted", {"id": "sub_" + sid_c})[2]["result"] == "canceled"
     assert call(url, sid, 3, "cstl_compact_guide")[0] == 402
     assert session(url)[0] == 402
+
+
+def test_each_agent_has_its_own_identity_within_the_plan_limit(env):
+    base, bill, work = env
+    sid_c, key = bill.create("solo")
+    bill.set_status(sid_c, "active")
+    keys = work / "home" / ".cstl"
+    # Agent principal, puis un 2e agent par l'adresse : deux identites CSTL.
+    for url in (f"{base}/mcp/{key}", f"{base}/mcp/{key}/bot-ventes"):
+        st, sid = session(url)
+        assert st == 200
+        st, r = call(url, sid, 2, "cstl_authorize", action="read_logs")
+        assert st == 200 and not r["result"].get("isError"), r
+    assert (keys / f"agent_client_{sid_c}.key").exists()
+    assert (keys / f"agent_client_{sid_c}_bot-ventes.key").exists()
+    # La formule permet 2 agents : un 3e est refuse, par l'adresse ou par l'en-tete.
+    st, _, r = post(f"{base}/mcp/{key}/troisieme", {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                                    "params": {"protocolVersion": "2025-06-18"}})
+    assert st == 403 and "limite de 2 agent" in r["error"]["message"], r
+    st, _, r = post(f"{base}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                    "params": {"protocolVersion": "2025-06-18"}},
+                    {"Authorization": f"Bearer {key}", "X-CSTL-Agent": "troisieme"})
+    assert st == 403
+    # Un agent deja connu passe toujours, aussi par l'en-tete.
+    st, _, _ = post(f"{base}/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                    "params": {"protocolVersion": "2025-06-18"}},
+                    {"Authorization": f"Bearer {key}", "X-CSTL-Agent": "bot-ventes"})
+    assert st == 200
+    assert post(f"{base}/mcp/{key}/Bad%20Name", {"jsonrpc": "2.0", "id": 1, "method": "initialize"})[0] == 403
+    assert bill.agents(sid_c) == ["principal", "bot-ventes"]
 
 
 def test_owner_token_unchanged_and_unknown_keys_refused(env):
