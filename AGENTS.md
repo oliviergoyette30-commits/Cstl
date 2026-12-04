@@ -965,7 +965,7 @@ With `CSTL_MCP_BILLING_DB` (or `--billing-db`), each customer gets their own
 access key, and pays for it through Stripe.
 
 ```bash
-cstl-mcp-keys --db billing.db create --plan equipe --note "Acme"   # key shown once
+cstl-mcp-keys --db billing.db create --plan solo --note "Acme"   # key shown once
 cstl-mcp-keys --db billing.db list
 cstl-mcp-keys --db billing.db revoke <id>
 ```
@@ -978,18 +978,50 @@ cstl-mcp-keys --db billing.db revoke <id>
   `client_<id>`, with their own rules, audit and refusals. A customer's key
   cannot reuse another customer's session. The demo and GitHub tools stay
   reserved to the owner's token, which has no quota.
-- **Plans** (`CSTL_MCP_PLANS`, JSON, to change them):
+- **Several agents per key** (2026-12-04). The agent is chosen in the path
+  (`/mcp/<key>/<agent>`) or with the `X-CSTL-Agent` header; with neither, it
+  is the main agent (`principal`, identity `client_<id>`). Each other agent
+  has its own identity, `client_<id>_<agent>`, with its own rules and audit.
+  Names: `a-z`, `0-9`, `_`, `-`, 32 characters at most. A new agent beyond
+  the plan's limit is refused with HTTP 403, and the message names the bigger
+  plans. After a move to a smaller plan, only the first agents stay usable,
+  the main agent first. `cstl-mcp-keys list` shows each customer's agents.
+- **Plans** (`CSTL_MCP_PLANS`, JSON, to change them). The price lives in
+  Stripe; the server only knows the limits:
 
-  | Plan | Tool calls per month | Active |
-  |---|---|---|
-  | `communaute` | 1,000 | at once (free) |
-  | `equipe` | 50,000 | once Stripe confirms the payment |
-  | `entreprise` | unlimited | once Stripe confirms the payment |
+  | Plan | Price (US$/month) | Agents | Tool calls per month |
+  |---|---|---|---|
+  | `communaute` | free, active at once | 1 | 1,000 |
+  | `solo` | 9.99 | 3 | 10,000 |
+  | `pro` | 19.99 | 10 | 50,000 |
+  | `master` | 99.99 | 50 | 500,000 |
+  | `entreprise` | on request | unlimited | unlimited |
 
-  The count restarts each month.
+  Paid plans become active once Stripe confirms the payment. The call count
+  is shared by all agents of a key and restarts each month. A key whose plan
+  is not in `CSTL_MCP_PLANS` gets nothing (no call, no agent), never
+  unlimited access.
+- **Self-signup, with nobody in the loop** (2026-12-04). The customer pays
+  with the plan's Stripe payment link. Its "After payment" page redirects to
+  `https://<your-domain>/merci?session_id={CHECKOUT_SESSION_ID}` (Stripe
+  fills in the session id).
+  1. The webhook (`checkout.session.completed`, no `client_reference_id`)
+     creates the customer, active. Its plan is the one **whose price is the
+     amount paid before tax** (`price`, in US cents, in each plan: 999, 1999,
+     9999). So what is paid is what is given, whatever link was used. A price
+     that matches no plan creates nothing.
+  2. `/merci` shows the key **once**, with the claude.ai connector URL
+     (`CSTL_MCP_PUBLIC_URL`, otherwise the `Host` header), within 7 days of
+     the payment. Before the webhook arrives, the page says so and reloads
+     itself. A second visit says the key was already given. The page is
+     `no-store`, `no-referrer`, with a strict CSP and no external resource.
+  3. A changed subscription price (`customer.subscription.updated`) changes
+     the plan; a cancellation stops the key.
+  4. A lost key: `cstl-mcp-keys reissue <id>` gives a new one, and the old
+     one stops working.
 - **Payment, with no Stripe secret key on the server.**
   1. `create` gives the payment link `<Stripe payment link>?client_reference_id=<id>`
-     (`CSTL_STRIPE_PAYMENT_LINKS={"equipe": "https://buy.stripe.com/..."}`).
+     (`CSTL_STRIPE_PAYMENT_LINKS={"solo": "https://buy.stripe.com/...", "pro": ..., "master": ...}`).
   2. Stripe calls `POST /stripe/webhook`. The `Stripe-Signature` (HMAC-SHA256
      with `CSTL_STRIPE_WEBHOOK_SECRET`) is checked, within 5 minutes, and
      each event is applied once.

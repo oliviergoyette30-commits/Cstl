@@ -34,13 +34,27 @@ seul conteneur qui fait tourner le serveur, la politique et le connecteur.
    `CSTL_POLICY`, une règle par ligne. Après une modification, Render
    redémarre le service et republie la politique.
 6. **Tester** comme à la section 6.
+7. **Vendre l'accès** (Stripe, inscription automatique, 2026-12-04) :
+   - dans Stripe, **Développeurs → Webhooks → Ajouter une destination**,
+     adresse `https://cstl-xxxx.onrender.com/stripe/webhook`, événements
+     `checkout.session.completed`, `customer.subscription.updated` et
+     `customer.subscription.deleted` ;
+   - copie le secret de signature (`whsec_...`) dans Render,
+     **Environment**, variable `CSTL_STRIPE_WEBHOOK_SECRET`, puis **Save** ;
+   - pour chaque lien de paiement, onglet **Après le paiement** →
+     **Rediriger vers votre site** :
+     `https://cstl-xxxx.onrender.com/merci?session_id={CHECKOUT_SESSION_ID}`.
+   Le client paie, puis la page `/merci` lui montre sa clé une fois.
 
-Ce qu'il faut savoir sur l'offre gratuite de Render :
-- **Le service s'endort** après 15 minutes sans usage. Le premier appel
-  suivant prend environ une minute.
-- **Rien n'est gardé.** Sans disque persistant (payant), la base, les clés
-  et l'audit repartent de zéro à chaque redémarrage. C'est bien pour
-  essayer, pas pour un vrai usage.
+Ce qu'il faut savoir sur l'hébergement Render :
+- **`render.yaml` demande l'offre « starter »** (environ 7 $ US par mois)
+  et un disque de 1 Go monté sur `/data` (environ 0,25 $ US par mois). Ce
+  disque garde la base, l'audit, les clés des agents (`HOME=/data/home`)
+  et la base des clients payants. Sans lui, tout repartirait de zéro à
+  chaque redémarrage, clés des clients comprises.
+- **L'offre gratuite** reste possible pour un essai : change `plan:
+  starter` en `plan: free` et retire le bloc `disk`. Le service s'endort
+  alors après 15 minutes, et rien n'est gardé : ne vends pas d'accès ainsi.
 - **La construction n'a pas été essayée chez Render.** Elle a été vérifiée
   avec Docker dans l'environnement de développement. Si elle échoue chez
   Render (mémoire, temps), envoie le message d'erreur.
