@@ -178,6 +178,79 @@ async fn load_policy_rules(
         .collect()
 }
 
+/// Paquet de politique d'un agent pour le mode integre (embedded.rs) : ce
+/// que `action_request` lirait pour lui, maintenant.
+async fn build_policy_bundle(
+    ctx: &ServerContext,
+    authors: &super::action_authorization::PolicyAuthors,
+    agent: &str,
+) -> super::embedded::Bundle {
+    use super::action_authorization::{DefaultPolicy, GovernedActions, PolicyAuthors};
+    let rows = {
+        let store = ctx.adn_store.lock().await;
+        store.deontic_rules_for(agent).unwrap_or_default()
+    };
+    let revoked = revoked_keys(ctx).await;
+    let req_ctx = load_request_context(ctx, authors, agent, None).await;
+    let only = matches!(authors, PolicyAuthors::Only(_));
+    let rules: Vec<super::embedded::BundleRule> = {
+        let reg = ctx.agent_registry.read().await;
+        rows.into_iter()
+            .filter_map(|r| {
+                let authorized = why_not_authorized(&r, authors, &reg, &revoked).is_none();
+                // En mode `Only`, une regle d'un non-auteur ne compte pas : inutile de l'envoyer.
+                if only && !authorized {
+                    return None;
+                }
+                let targets = r.subject == agent
+                    || r.subject.strip_prefix("role:").is_some_and(|x| req_ctx.roles.contains(x))
+                    || r.subject.strip_prefix("group:").is_some_and(|x| req_ctx.groups.contains(x));
+                targets.then(|| super::embedded::BundleRule {
+                    subject: r.subject, object: r.object, modality: r.modality, authorized,
+                    reason: r.reason, attrs: r.attrs.into_iter().collect(),
+                })
+            })
+            .collect()
+    };
+    let mut stops: Vec<String> = ctx.adn_store.lock().await.emergency_stops().unwrap_or_default()
+        .into_iter().map(|s| s.0)
+        .filter(|sc| super::emergency::applies(sc, agent, None))
+        .collect();
+    if super::emergency::operator_stop(super::emergency::stop_file(ctx.server_key.path.as_deref()).as_deref()).is_some() {
+        stops.insert(0, "operator".to_string());
+    }
+    let mut server_only = super::approval::ApprovalPolicy::from_env().actions;
+    server_only.extend(std::env::var("CSTL_INTENT_ACTIONS").ok().unwrap_or_default()
+        .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+    let blocked = if super::mandate::lifecycle::required() {
+        match ctx.adn_store.lock().await.agent_lifecycle(agent) {
+            Ok(Some((_, _, exp))) if exp >= chrono::Utc::now().timestamp() => None,
+            Ok(Some(_)) => Some("agent_expired".to_string()),
+            _ => Some("agent_unsponsored".to_string()),
+        }
+    } else {
+        None
+    };
+    let sorted = |set: &std::collections::HashSet<String>| {
+        let mut v: Vec<String> = set.iter().cloned().collect();
+        v.sort();
+        v
+    };
+    let now = chrono::Utc::now().timestamp().max(0) as u64;
+    let ttl = std::env::var("CSTL_BUNDLE_TTL_SECS").ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0).unwrap_or(60).min(3600);
+    let audit_seq = ctx.chain.lock().await.entries.last().map(|e| e.seq).unwrap_or(0);
+    super::embedded::Bundle {
+        version: super::embedded::BUNDLE_VERSION.to_string(),
+        agent: agent.to_string(), issued_at: now, expires_at: now + ttl, audit_seq,
+        default: match DefaultPolicy::from_env() { DefaultPolicy::Allow => "allow", DefaultPolicy::Deny => "deny" }.to_string(),
+        authors: if only { "only" } else { "anyone" }.to_string(),
+        rules,
+        facts_true: sorted(&req_ctx.facts), facts_false: sorted(&req_ctx.false_facts),
+        roles: sorted(&req_ctx.roles), groups: sorted(&req_ctx.groups),
+        stops, governed: GovernedActions::from_env().patterns().to_vec(), server_only, blocked,
+    }
+}
+
 /// Contexte d'evaluation des conditions (2026-11-21) : maintenant, montant
 /// demande, faits enregistres et roles de `sender`. En mode `Only`, seuls
 /// comptent les faits et roles poses par un auteur de politique prouve -- un
@@ -1106,6 +1179,41 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             }
                             out.push_str("---END---\n");
                             out
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
+                    // Mode integre (2026-12-05, embedded.rs) : le paquet de politique
+                    // SIGNE d'un agent, pour decider dans son propre processus. Un agent
+                    // pour lui-meme ; un auteur de politique, pour tout agent.
+                    if payload.intent.get("purpose").map(String::as_str) == Some("policy_bundle") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let is_author = matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(&sender);
+                        let agent = payload.intent.get("agent").cloned().unwrap_or_else(|| sender.clone());
+                        let refusal = if !identity_proven { Some("signature_required") }
+                            else if !super::action_authorization::is_valid_action(&agent) { Some("invalid_agent") }
+                            else if agent != sender && !is_author { Some("not_authorized") }
+                            else { None };
+                        let response = if let Some(why) = refusal {
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_bundle, reason={why}]\n---END---\n",
+                                wire_name(Some(&sender))
+                            )
+                        } else {
+                            let bundle = build_policy_bundle(&ctx, &authors, &agent).await;
+                            let (json, b64) = bundle.encode();
+                            let sig = ctx.server_key.sign_hex(&super::embedded::Bundle::signing_bytes(&json));
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=policy_bundle, sender=server, receiver={}, agent={}, rules={}, audit_seq={}, expires_at={}, bundle={b64}, bundle_sig={sig}]\n---END---\n",
+                                wire_name(Some(&sender)), agent, bundle.rules.len(), bundle.audit_seq, bundle.expires_at
+                            )
                         };
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                         continue;

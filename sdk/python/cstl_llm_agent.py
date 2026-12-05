@@ -763,6 +763,19 @@ class CstlAgent:
             raise ControlDenied("policy_verify", resp.fields.get("reason", resp.purpose), resp)
         return dict(resp.fields)
 
+    def policy_bundle(self, agent: Optional[str] = None) -> tuple:
+        """Mode integre (2026-12-05) : le paquet de politique SIGNE de `agent`
+        (soi-meme par defaut ; un autre agent pour un auteur de politique).
+        Renvoie (bundle_b64, bundle_sig). A charger dans
+        `cstl_local.LocalPolicy`, qui verifie la signature avant tout."""
+        intent = {"request_id": uuid.uuid4().hex}
+        if agent:
+            intent["agent"] = agent
+        resp = self._send_signed("policy_bundle", "server", [], intent)
+        if resp.purpose != "policy_bundle" or not resp.fields.get("bundle"):
+            raise ControlDenied("policy_bundle", resp.fields.get("reason", resp.purpose), resp)
+        return resp.fields["bundle"], resp.fields.get("bundle_sig", "")
+
     def simulate_policy(self, rules: list, agent: Optional[str] = None, any_roles: bool = False) -> list:
         """Simulateur (2026-12-05, spec 8.2) : que changeraient ces regles
         CANDIDATES (relations avec `modality`) ? Rien n'est enregistre. Pour
