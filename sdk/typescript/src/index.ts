@@ -5,3 +5,4 @@ export { CstlAgent, ActionDenied, ApprovalRequired, PolicyNotConfirmed, ControlD
 export { treeToRelations, relationsToTree, treeHash, TreeError, WIRE_CHUNK, type Json, type Relation } from "./tree.js";
 export { encode, encodeSymbols, decode, decodeReport, policyToCompact, policyToSymbols, checkValue, CompactError, MODALITIES, type Rel, type PolicyView } from "./compact.js";
 export { encodeTreeIndented, decodeTreeIndented, treeHeaders, unknown, isUnknown, UNKNOWN, TreeIndentedError, type Counts, type DecodeOptions } from "./tree_indented.js";
+export { LocalPolicy, BundleError, BUNDLE_VERSION, parseTime, parseAmount, type LocalDecision, type Bundle } from "./local.js";

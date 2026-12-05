@@ -404,6 +404,39 @@ export class CstlAgent {
     return this.sendRelations(decodeCompact(text), receiver);
   }
 
+  /** Preuve sur la politique (section 8.1) : `agent` peut-il faire `action` ? never | always | sometimes. */
+  async verifyPolicy(action: string, opts: { agent?: string; anyRoles?: boolean } = {}): Promise<Fields> {
+    const intent: Fields = { action, request_id: randomUUID().replace(/-/g, "") };
+    if (opts.agent) intent.agent = opts.agent;
+    if (opts.anyRoles) intent.any_roles = "true";
+    const r = await this.send("policy_verify", [], intent);
+    if (r.intent.purpose !== "policy_verified") throw new ControlDenied("policy_verify", r.intent.reason ?? r.intent.purpose ?? "?", r);
+    return r.intent;
+  }
+
+  /**
+   * Simulateur (section 8.2) : ce que changeraient ces regles CANDIDATES, sans
+   * rien enregistrer. Un bloc par (agent, action) : before, after, changed,
+   * max_amount_before / _after, exemples. Reserve aux auteurs de politique.
+   */
+  async simulatePolicy(rules: Fields[], opts: { agent?: string; anyRoles?: boolean } = {}): Promise<Fields[]> {
+    const intent: Fields = { request_id: randomUUID().replace(/-/g, "") };
+    if (opts.agent) intent.agent = opts.agent;
+    if (opts.anyRoles) intent.any_roles = "true";
+    const r = await this.send("policy_simulate", rules, intent);
+    if (r.intent.purpose !== "policy_simulated") throw new ControlDenied("policy_simulate", r.intent.reason ?? r.intent.purpose ?? "?", r);
+    return r.blocks.filter((b) => b.name === "SIMULATION").map((b) => b.fields);
+  }
+
+  /** Mode integre : le paquet de politique SIGNE de `agent` (soi-meme par defaut), pour `LocalPolicy`. */
+  async policyBundle(agent?: string): Promise<{ bundle: string; signature: string }> {
+    const intent: Fields = { request_id: randomUUID().replace(/-/g, "") };
+    if (agent) intent.agent = agent;
+    const r = await this.send("policy_bundle", [], intent);
+    if (r.intent.purpose !== "policy_bundle" || !r.intent.bundle) throw new ControlDenied("policy_bundle", r.intent.reason ?? r.intent.purpose ?? "?", r);
+    return { bundle: r.intent.bundle, signature: r.intent.bundle_sig ?? "" };
+  }
+
   /** Politique effective (section 8) : resume et regles. */
   async policy(): Promise<{ summary: Fields; rules: Fields[]; ignored: Fields[] }> {
     const r = await this.send("policy_query", [], { request_id: randomUUID().replace(/-/g, "") });
