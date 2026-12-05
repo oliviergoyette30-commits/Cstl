@@ -268,3 +268,72 @@ def test_the_server_proves_what_an_agent_can_never_do(server, mk):
     with pytest.raises(m.ControlDenied) as e:
         bot.verify_policy("wipe_db", agent=owner.name)
     assert e.value.reason == "not_authorized"
+
+
+def test_decisions_are_exported_to_an_opentelemetry_collector(monkeypatch):
+    """Quotas et observabilite (2026-12-05) : chaque decision devient un span
+    OTLP/HTTP JSON `cstl.decision`, relie a son maillon d'audit."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    got = []
+
+    class Collector(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            got.append((self.path, self.headers.get("x-api-key"), json.loads(body)))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+    col = ThreadingHTTPServer(("127.0.0.1", 0), Collector)
+    threading.Thread(target=col.serve_forever, daemon=True).start()
+    proc, work, port = start({"CSTL_OTEL_ENDPOINT": f"http://127.0.0.1:{col.server_address[1]}",
+                              "CSTL_OTEL_HEADERS": "x-api-key=k1", "CSTL_OTEL_SERVICE_NAME": "cstl-test"})
+    try:
+        monkeypatch.setenv("HOME", str(work))
+        import cstl_llm_agent as m
+        with redirect_stdout(io.StringIO()):
+            owner = m.CstlAgent("owner_ops", "none", port=port)
+            bot = m.CstlAgent("bot_otel", "none", port=port)
+            assert owner.register() and bot.register()
+            owner.send_relations("server", [
+                {"type": "PERFORM", "subject": "bot_otel", "object": "refund_order", "modality": "MAY", "amount_at_most": "100"}])
+        assert bot.authorize("refund_order", amount=80)
+        assert denied(m, bot, "refund_order", amount=500) == "conditions_not_met"
+        spans = []
+        for _ in range(40):
+            spans = [s for _, _, b in got for r in b["resourceSpans"] for sc in r["scopeSpans"] for s in sc["spans"]]
+            if len(spans) >= 2:
+                break
+            time.sleep(0.25)
+        assert {p for p, _, _ in got} == {"/v1/traces"} and {k for _, k, _ in got} == {"k1"}
+        res = got[0][2]["resourceSpans"][0]["resource"]["attributes"][0]
+        assert res == {"key": "service.name", "value": {"stringValue": "cstl-test"}}
+
+        def attrs(s):
+            return {a["key"]: next(iter(a["value"].values())) for a in s["attributes"]}
+        by = sorted((attrs(s) for s in spans), key=lambda a: a["cstl.amount"])
+        assert [(a["cstl.decision"], a["cstl.amount"]) for a in by] == [("allowed", 80.0), ("denied", 500.0)]
+        assert all(a["cstl.agent"] == "bot_otel" and a["cstl.action"] == "refund_order"
+                   and a["cstl.audit_hash"].startswith("sha256:") for a in by)
+        assert by[1]["cstl.reason"] == "conditions_not_met"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=15)
+        col.shutdown()
+
+
+def test_otel_endpoint_must_be_https_beyond_this_machine():
+    proc, work, port = None, None, None
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin cstl_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="cstl_gaps_"))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
+    env.update({"CSTL_PORT": str(free_port()), "CSTL_REST_PORT": str(free_port()), "CSTL_KB_VERIFY": "off",
+                "CSTL_OTEL_ENDPOINT": "http://otel.example.com:4318"})
+    p = subprocess.run([str(BINARY)], cwd=work, env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode != 0 and "https" in (p.stderr + p.stdout)

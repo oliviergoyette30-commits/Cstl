@@ -1507,6 +1507,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
                     if payload.intent.get("purpose").map(String::as_str) == Some("action_request") {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let otel_start = super::otel::now_ns();
                         let action = payload.intent.get("action").cloned();
                         // Renvoi d'une demande deja recue (2026-12-05) : refus, SANS
                         // jeton. Avant, un message signe capture puis rejoue recevait
@@ -1822,6 +1823,11 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             ) {
                                 error!("[Handler] record_decision failed: {}", e);
                             }
+                            super::otel::record(&super::otel::Decision {
+                                agent: &sender, action: a, allowed: decision.allowed, reason: decision.reason,
+                                rule: decision.rule.as_deref(), amount: amount.flatten(), audit_hash: &entry.hash,
+                                start_ns: otel_start, end_ns: super::otel::now_ns(),
+                            });
                         }
                         info!(
                             "[Handler] action_request sender={} action={:?} -> {} ({})",
