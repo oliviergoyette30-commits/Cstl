@@ -41,10 +41,12 @@ export function tokenMessage(t: AuthorizationToken): Buffer {
   return Buffer.from(text, "utf8");
 }
 
-/** Ce que l'agent signe pour presenter un jeton lie (identique a server_key.rs::proof_message). */
+/** Ce que l'agent signe pour presenter un jeton lie (identique a server_key.rs::proof_message).
+ * Version 2 (2026-12-05) : couvre aussi issued_at et expires_at, donc CE jeton-la. */
 export function proofMessage(t: AuthorizationToken, body: Buffer | string): Buffer {
   const digest = createHash("sha256").update(typeof body === "string" ? Buffer.from(body, "utf8") : body).digest("hex");
-  return Buffer.from(`cstl-proof-v1\nagent=${t.agent}\nrequest_id=${t.request_id}\naudit_hash=${t.audit_hash}\nbody_sha256=${digest}`, "utf8");
+  return Buffer.from(`cstl-proof-v2\nagent=${t.agent}\nrequest_id=${t.request_id}\naudit_hash=${t.audit_hash}\n`
+    + `issued_at=${t.issued_at}\nexpires_at=${t.expires_at}\nbody_sha256=${digest}`, "utf8");
 }
 
 /** Jeton d'une reponse action_authorization (champs INTENT_PAYLOAD), ou null. */
@@ -109,12 +111,15 @@ export class CstlGuard {
     this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_PROOF ?? "").toLowerCase());
   }
 
-  /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee. */
-  async liveStatus(t: AuthorizationToken): Promise<Verdict | "valid"> {
+  /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee.
+   * consume=true (2026-12-05) : le serveur MARQUE le jeton utilise, de facon atomique,
+   * et le signe (`consume=true`) : usage unique partage par tous les gardes ; un jeton
+   * deja utilise ailleurs donne "already_used". */
+  async liveStatus(t: AuthorizationToken, consume = false): Promise<Verdict | "valid"> {
     if (!this.online) return "valid";
     const nonce = randomBytes(16).toString("hex");
     const text = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_guard, produced_by=cstl_guard]\n" +
-      `INTENT_PAYLOAD [purpose=token_status, sender=cstl_guard, receiver=server, audit_hash=${t.audit_hash}, nonce=${nonce}]\n---END---\n`;
+      `INTENT_PAYLOAD [purpose=token_status, sender=cstl_guard, receiver=server, audit_hash=${t.audit_hash}, nonce=${nonce}${consume ? ", consume=true" : ""}]\n---END---\n`;
     const { host, port, timeoutMs = 5000 } = this.online;
     const raw = await new Promise<string | null>((resolve) => {
       let buf = "";
@@ -133,8 +138,11 @@ export class CstlGuard {
       if (i > 0) f[part.slice(0, i).trim()] = part.slice(i + 1).trim();
     }
     if (f.purpose !== "token_status" || f.nonce !== nonce || f.audit_hash !== t.audit_hash) return "status_unavailable";
-    const msg = Buffer.from(`cstl-token-status-v1\naudit_hash=${t.audit_hash}\nstatus=${f.status}\nnonce=${nonce}\nchecked_at=${f.checked_at}`, "utf8");
+    if (consume && f.consume !== "true") return "status_unavailable";
+    const msg = Buffer.from(`cstl-token-status-v1\naudit_hash=${t.audit_hash}\nstatus=${f.status}\nnonce=${nonce}\nchecked_at=${f.checked_at}`
+      + (consume ? "\nconsume=true" : ""), "utf8");
     if (!verifyHex(msg, f.signature ?? "", this.key)) return "status_unavailable";
+    if (f.status === "used") return "already_used";
     return (["valid", "expired", "revoked", "stopped", "unknown"] as const).find((v) => v === f.status) ?? "status_unavailable";
   }
 
@@ -166,10 +174,6 @@ export class CstlGuard {
   async run<T>(t: AuthorizationToken | null | undefined, action: string, fn: () => T | Promise<T>,
                opts: { agent?: string; amount?: string | number; proof?: string; body?: Buffer | string } = {}): Promise<T> {
     this.check(t, action, opts.agent, opts.amount, opts.proof, opts.body ?? "");
-    if (this.online) {
-      const status = await this.liveStatus(t!);
-      if (status !== "valid") throw new Unauthorized(status);
-    }
     const key = `${t!.agent}\n${t!.request_id}`;
     const now = this.clock();
     if (this.used.size > 10000) {
@@ -177,6 +181,11 @@ export class CstlGuard {
     }
     if (this.used.has(key)) throw new Unauthorized("already_used");
     this.used.set(key, t!.expires_at);
+    if (this.online) {
+      // Consomme aussi aupres du serveur : usage unique partage (2026-12-05).
+      const status = await this.liveStatus(t!, true);
+      if (status !== "valid") throw new Unauthorized(status);
+    }
     return await fn();
   }
 }

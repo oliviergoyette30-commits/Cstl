@@ -424,7 +424,7 @@ Règles du client :
    jeton signé complet (`authorization`) n'autorise rien.
 8. Un client n'envoie pas de valeur vide ni entourée d'espaces.
 
-Tests : `conformance/run_server_conformance.py` (C19 à C22) et
+Tests : `conformance/run_server_conformance.py` (C19 à C23) et
 `sdk/python/test_void_policy_live.py`.
 
 ## 7. Autoriser avant d'agir
@@ -441,6 +441,14 @@ Sinon la demande est refusée (`decision=denied`,
 
 `request_id` DOIT être unique. Deux demandes identiques auraient le même
 contenu, et la seconde serait prise pour un renvoi.
+
+**Renvoi (2026-12-05).** Une demande identique à une demande déjà reçue
+(même contenu canonique, section 9) est refusée **sans jeton**, avant tout
+compteur et tout montant :
+`decision=denied, reason=replay, replay=true, stored=false`. Avant, un
+message signé capturé puis rejoué recevait un nouveau jeton (même
+`request_id`, nouvelle expiration) : une fois l'ancien jeton expiré et oublié
+du système qui exécute, l'action s'exécutait une seconde fois. Test : C23.
 
 Une demande d'action ne porte **aucun bloc `RELATION`** (2026-12-02). Sinon
 elle est refusée avant tout stockage (`decision=denied`,
@@ -494,12 +502,20 @@ qui exécute exige en plus une preuve, signée par cette clé, sur le corps
 exact de la requête :
 
 ```
-cstl-proof-v1
+cstl-proof-v2
 agent=<agent>
 request_id=<request_id>
 audit_hash=<audit_hash>
+issued_at=<issued_at>
+expires_at=<expires_at>
 body_sha256=<sha256 hex du corps>
 ```
+
+Version 2 depuis le 2026-12-05 : la preuve couvre aussi `issued_at` et
+`expires_at`, donc **ce** jeton et pas un autre délivré pour la même
+demande. La version 1 (`cstl-proof-v1`, sans ces deux lignes) n'est plus
+acceptée : un client et un système qui exécute doivent passer ensemble à la
+version 2.
 
 En HTTP, la preuve va dans `X-CSTL-Proof` (hexadécimal), une par jeton dans
 le même ordre que `X-CSTL-Authorization`.
@@ -516,6 +532,12 @@ Le système qui exécute DOIT refuser, dans cet ordre :
 | `unbound_token` | le système exige des jetons liés, et celui-ci ne l'est pas |
 | `not_yet_valid` / `expired` | hors de [`issued_at`, `expires_at`], à une tolérance d'horloge près |
 | `already_used` | un (agent, `request_id`) déjà exécuté |
+
+L'usage unique est local au système qui exécute. Pour qu'il soit partagé par
+plusieurs systèmes (plusieurs copies d'une gate, deux services qui exposent
+la même action), il les fait tenir par le serveur avec `token_status` et
+`consume=true` (section 7.6). En Rust, `server_key::UsedTokens` tient le
+registre local (2026-12-05).
 
 Vecteurs : `conformance/vectors.json`, section `token`. Implémentations :
 `cstl_guard.CstlGuard` (Python) et `server_key::verify_authorization`
@@ -596,10 +618,26 @@ nonce=<nonce>
 checked_at=<secondes unix>
 ```
 
-`status` : `valid`, `expired`, `revoked` (la clé de l'agent a été
-révoquée), `stopped` (un arrêt d'urgence couvre l'agent ou l'action) ou
-`unknown`. Le système DOIT refuser tout ce qui n'est pas `valid` avec une
-signature correcte et son propre nonce, y compris une absence de réponse.
+`status` : `valid`, `used` (déjà consommé, voir plus bas), `expired`,
+`revoked` (la clé de l'agent a été révoquée), `stopped` (un arrêt d'urgence
+couvre l'agent ou l'action) ou `unknown`. Le système DOIT refuser tout ce qui
+n'est pas `valid` avec une signature correcte et son propre nonce, y compris
+une absence de réponse.
+
+**Consommer le jeton (2026-12-05).** Avec `consume=true` dans la demande, le
+serveur marque le jeton **utilisé**, de façon atomique, s'il est valide :
+`valid` veut alors dire « valide, et vous êtes le seul à l'utiliser ». Une
+seconde demande, de n'importe quel système, reçoit `used`. La réponse porte
+`consume=true`, et le message signé a alors une ligne de plus, à la fin :
+
+```
+consume=true
+```
+
+Un système qui a demandé `consume=true` DOIT refuser une réponse sans cette
+ligne signée : un intermédiaire qui l'aurait retirée de la demande obtient
+un `valid` sans consommation. Usage : `CstlGuard(..., online=(hôte, port))`
+consomme ainsi chaque jeton qu'il exécute (Python et TypeScript).
 
 ### 7.7 Comportement anormal (ajouté le 2026-11-25)
 

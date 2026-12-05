@@ -281,6 +281,14 @@ impl HashChain {
     /// annonce au client comme un changement (`severity=Moderate`) alors
     /// qu'aucun contenu nouveau n'avait ete recu (trouve via
     /// examples/adn_delta_smoke_test.rs, scenario 3).
+    /// Vrai si ce payload est deja dans la chaine (meme contenu canonique,
+    /// version 2 ou 1) : un renvoi. Ne modifie rien (2026-12-05).
+    pub fn is_replay(&self, payload: &CstlPayload) -> bool {
+        let hash = canonical_hash(payload);
+        let hash_v1 = canonical_hash_v1(payload);
+        self.entries.iter().any(|e| e.hash == hash || e.hash == hash_v1)
+    }
+
     pub fn append_with_replay_flag(&mut self, payload: &CstlPayload) -> (AuditEntry, bool) {
         let hash = canonical_hash(payload);
         // Un ancien message (ecrit en version 1) renvoye tel quel reste un

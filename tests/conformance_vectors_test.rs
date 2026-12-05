@@ -75,6 +75,7 @@ fn token_vectors_match_the_server() {
             Err(AuthzError::ProofRequired) => "proof_required",
             Err(AuthzError::BadProof) => "bad_proof",
             Err(AuthzError::UnboundToken) => "unbound_token",
+            Err(AuthzError::AlreadyUsed) => "already_used",
         };
         assert_eq!(got, c["expect"].as_str().unwrap(), "verdict : {}", c["case"]);
     }

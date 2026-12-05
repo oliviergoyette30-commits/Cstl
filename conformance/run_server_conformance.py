@@ -343,6 +343,16 @@ def main():
     check("C22", "message identique a un message deja recu -> replay=true, stored=false (jamais un accuse silencieux)",
           again.get("replay") == "true" and again.get("stored") == "false", again)
 
+    # Section 7.1 (2026-12-05) : une demande d'action identique a une demande
+    # deja recue est un renvoi -> denied, reason=replay, et AUCUN jeton.
+    req = bot.signed(bot.message("action_request", action="read_logs", request_id=uuid.uuid4().hex))
+    first_answer = first(parse(c.send(render(req))), "INTENT_PAYLOAD")
+    replayed = first(parse(c.send(render(req))), "INTENT_PAYLOAD")
+    check("C23", "demande d'action rejouee -> denied, reason=replay, replay=true, sans jeton",
+          first_answer.get("decision") == "allowed" and replayed.get("decision") == "denied"
+          and replayed.get("reason") == "replay" and replayed.get("replay") == "true"
+          and not replayed.get("authorization"), (first_answer, replayed))
+
     r = parse(c.send("#!CSTL v5.0.0 MODE=A\nMETA [encoder=x]\nINTENT_PAYLOAD [purpose=inform]\n---END---\n"))
     check("C13", "message incomplet -> status=error, pas d'audit",
           first(r, "META").get("status") == "error" and not first(r, "AUDIT"), r)

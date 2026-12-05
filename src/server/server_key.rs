@@ -23,6 +23,8 @@ use std::path::{Path, PathBuf};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 
 pub const AUTHZ_VERSION: &str = "cstl-authz-v1";
+/// Preuve de possession d'un jeton lie (version 2 depuis le 2026-12-05).
+pub const PROOF_VERSION: &str = "cstl-proof-v2";
 /// Maillons ecrits avant le 2026-12-02 : hash d'audit version 1.
 pub const AUDIT_VERSION: &str = "cstl-audit-v1";
 /// Maillons ecrits depuis le 2026-12-02 : hash d'audit version 2
@@ -514,9 +516,14 @@ pub struct Authorization {
 /// Message de preuve de possession (2026-12-02) : l'agent le signe avec SA
 /// cle pour presenter un jeton lie (`agent_key`). `body_sha256` : sha256 hex
 /// du corps de la requete envoyee au systeme vise.
+///
+/// Version 2 (2026-12-05) : la preuve couvre aussi `issued_at` et
+/// `expires_at`, donc CE jeton-la et pas un autre. En version 1, un jeton
+/// redelivre pour la meme demande (meme agent, request_id et audit_hash)
+/// etait valide avec l'ancienne preuve capturee.
 pub fn proof_message(auth: &Authorization, body_sha256: &str) -> String {
-    format!("cstl-proof-v1\nagent={}\nrequest_id={}\naudit_hash={}\nbody_sha256={body_sha256}",
-            auth.agent, auth.request_id, auth.audit_hash)
+    format!("{PROOF_VERSION}\nagent={}\nrequest_id={}\naudit_hash={}\nissued_at={}\nexpires_at={}\nbody_sha256={body_sha256}",
+            auth.agent, auth.request_id, auth.audit_hash, auth.issued_at, auth.expires_at)
 }
 
 /// Verifie la preuve de possession d'un jeton lie. Un jeton sans
@@ -594,6 +601,38 @@ pub enum AuthzError {
     BadProof,
     /// Le systeme vise exige des jetons lies ; celui-ci ne l'est pas.
     UnboundToken,
+    /// (agent, request_id) deja execute (`UsedTokens`, 2026-12-05).
+    AlreadyUsed,
+}
+
+/// Registre d'usage unique pour un systeme vise ecrit en Rust (2026-12-05),
+/// comme celui de `cstl_guard.CstlGuard` : cle (agent, request_id), les
+/// jetons expires sont oublies. A appeler APRES `verify_authorization` et
+/// AVANT d'executer. Il ne vit qu'en memoire, dans ce processus : pour un
+/// usage unique partage entre plusieurs systemes, ou qui survit a un
+/// redemarrage, demander `token_status` avec `consume=true` au serveur.
+#[derive(Debug, Default)]
+pub struct UsedTokens {
+    used: std::collections::HashMap<(String, String), u64>,
+}
+
+impl UsedTokens {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Marque le jeton utilise ; `AlreadyUsed` s'il l'etait deja.
+    pub fn consume(&mut self, auth: &Authorization, now: u64, skew: u64) -> Result<(), AuthzError> {
+        if self.used.len() > 10_000 {
+            self.used.retain(|_, exp| *exp + skew >= now);
+        }
+        let key = (auth.agent.clone(), auth.request_id.clone());
+        if self.used.contains_key(&key) {
+            return Err(AuthzError::AlreadyUsed);
+        }
+        self.used.insert(key, auth.expires_at);
+        Ok(())
+    }
 }
 
 /// Verification cote systeme vise. `now` : secondes unix ; `skew` : tolerance
@@ -683,6 +722,30 @@ mod tests {
         assert_ne!(decimal("80.0000000000000001"), decimal("80"));
         assert_eq!(decimal("abc"), None);
         assert_eq!(decimal("1e999"), None);
+    }
+
+    #[test]
+    fn used_tokens_refuse_a_second_use_and_proof_covers_this_token_only() {
+        let a = auth();
+        let mut used = UsedTokens::new();
+        assert_eq!(used.consume(&a, 150, 5), Ok(()));
+        assert_eq!(used.consume(&a, 151, 5), Err(AuthzError::AlreadyUsed));
+        let mut other = a.clone();
+        other.request_id = "r2".into();
+        assert_eq!(used.consume(&other, 151, 5), Ok(()));
+        // Preuve v2 : un jeton redelivre (autres dates) n'accepte pas l'ancienne preuve.
+        use ed25519_dalek::Signer;
+        use sha2::{Digest, Sha256};
+        let agent = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]);
+        let mut bound = a.clone();
+        bound.agent_key = Some(hex::encode(agent.verifying_key().to_bytes()));
+        let body = b"{}";
+        let proof = hex::encode(agent.sign(proof_message(&bound, &hex::encode(Sha256::digest(body))).as_bytes()).to_bytes());
+        assert_eq!(verify_proof(&bound, Some(&proof), body, false), Ok(()));
+        let mut reissued = bound.clone();
+        reissued.issued_at += 9;
+        reissued.expires_at += 9;
+        assert_eq!(verify_proof(&reissued, Some(&proof), body, false), Err(AuthzError::BadProof));
     }
 
     #[test]
