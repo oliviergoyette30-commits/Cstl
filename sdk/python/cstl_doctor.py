@@ -185,6 +185,25 @@ def check_gate(rep, config_path, env, probe=True, timeout=5):
                     rep.add(OK, where, "connexion PostgreSQL refusee a l'agent (essai reel avec psql)")
             elif probe:
                 rep.add(A_VERIFIER, where, "psql absent : connexion non essayee", "installer psql ou essayer a la main")
+    import cstl_secrets
+    uses_vault = any(r.startswith("vault:") for op in config.get("operations", {}).values()
+                     for v in (op.get("headers") or {}).values() for r in cstl_secrets.refs_in(v)) or \
+        any(str(db.get("password_secret", "")).startswith("vault:") for db in config.get("databases", {}).values())
+    if uses_vault:
+        where = "garde.vault"
+        leaked = [k for k in ("CSTL_VAULT_TOKEN", "VAULT_TOKEN") if env.get(k)]
+        if leaked:
+            rep.add(CRITIQUE, where, f"le jeton Vault ({', '.join(leaked)}) est dans l'environnement de l'agent : "
+                    "il lit les secrets sans la garde", "ne donner le jeton Vault qu'a l'utilisateur de la garde")
+        tf = env.get("CSTL_VAULT_TOKEN_FILE")
+        if tf and os.access(tf, os.R_OK):
+            rep.add(CRITIQUE, where, f"l'agent peut lire {tf}, le jeton Vault de la garde",
+                    "chmod 600 et proprietaire = utilisateur de la garde")
+        if (Path.home() / ".vault-token").exists():
+            rep.add(ATTENTION, where, "~/.vault-token existe pour l'agent : verifier ce que ce jeton ouvre",
+                    "retirer ce fichier ou borner sa politique Vault")
+        if not leaked and not (tf and os.access(tf, os.R_OK)):
+            rep.add(OK, where, "jeton Vault de la garde hors de portee de l'agent (environnement, fichier)")
     for name, op in config.get("operations", {}).items():
         where = f"garde.operation.{name}"
         if op.get("type") == "http":

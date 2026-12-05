@@ -56,7 +56,10 @@ Configuration (JSON) :
     remplace dans un argument (une valeur ne peut donc ni ajouter un
     argument, ni enchainer une commande).
   - HTTP : `env:NOM` lit un secret dans l'environnement de la garde, jamais
-    dans le fichier ni dans la requete de l'agent.
+    dans le fichier ni dans la requete de l'agent. `vault:<montage>/<chemin>#<champ>`
+    (2026-12-05) le lit dans HashiCorp Vault (KV v2) au moment de l'appel,
+    apres le jeton ; aussi en gabarit : `Bearer {vault:secret/chat#token}`.
+    Base PostgreSQL : `password_secret` (`env:` ou `vault:`). Voir cstl_secrets.py.
 
 Limite : la garde ne protege que ce qu'elle seule peut faire. Si l'agent a
 aussi le mot de passe de la base ou un shell avec les memes droits, il peut
@@ -176,6 +179,9 @@ def run_sql(db, sql, values, spec):
         env = dict(os.environ)
         if db.get("password_env"):
             env["PGPASSWORD"] = os.environ.get(db["password_env"], "")
+        if db.get("password_secret"):
+            import cstl_secrets
+            env["PGPASSWORD"] = cstl_secrets.resolve(db["password_secret"])
         p = subprocess.run(args, input=script + ";\n", capture_output=True, text=True, timeout=120, env=env)
         if p.returncode != 0:
             raise RuntimeError(p.stderr.strip()[:500])
@@ -192,7 +198,9 @@ def execute(config, op, values):
         p = subprocess.run(argv, capture_output=True, text=True, timeout=op.get("timeout", 300), shell=False)
         return {"exit_code": p.returncode, "stdout": p.stdout[-20000:], "stderr": p.stderr[-5000:]}
     if kind == "http":
-        headers = {k: (os.environ.get(v[4:], "") if v.startswith("env:") else v) for k, v in op.get("headers", {}).items()}
+        import cstl_secrets
+        # Secrets lus MAINTENANT (env: / vault:), jamais stockes ; illisible -> rien ne part.
+        headers = {k: cstl_secrets.resolve(v) for k, v in op.get("headers", {}).items()}
         body = None
         if "json" in op:
             body = json.dumps(fill(op["json"], values)).encode()
@@ -225,6 +233,20 @@ def load_config(path):
             raise SystemExit(f"operation {name} : argv (liste) attendu")
         if op.get("amount_param") and op["amount_param"] not in op.get("params", {}):
             raise SystemExit(f"operation {name} : amount_param absent des parametres")
+        import cstl_secrets
+        for h, v in (op.get("headers") or {}).items():
+            for ref in cstl_secrets.refs_in(v):
+                try:
+                    cstl_secrets.check_ref(ref)
+                except cstl_secrets.SecretError as e:
+                    raise SystemExit(f"operation {name}, en-tete {h} : {e}")
+            if str(v).startswith(("env:", "vault:")) and not cstl_secrets.REF.match(str(v)):
+                raise SystemExit(f"operation {name}, en-tete {h} : reference de secret invalide {v!r}")
+    for name, db in config.get("databases", {}).items():
+        if db.get("password_secret"):
+            import cstl_secrets
+            if not cstl_secrets.REF.match(str(db["password_secret"])):
+                raise SystemExit(f"base {name} : password_secret doit etre env:NOM ou vault:<montage>/<chemin>#<champ>")
     return config
 
 
@@ -293,6 +315,10 @@ def make_handler(config, guard):
             try:
                 result = execute(config, op, values)
             except Exception as e:  # noqa: BLE001
+                import cstl_secrets
+                if isinstance(e, cstl_secrets.SecretError):
+                    # Ferme par defaut : sans le secret, l'operation ne part pas.
+                    return self._send(502, {"error": "secret_indisponible", "detail": str(e)[:300]})
                 return self._send(500, {"error": "execution_echouee", "detail": str(e)[:500]})
             self._send(200, {"ok": True, "operation": name, "agent": token.agent, "audit_hash": token.audit_hash,
                              "result": result})
@@ -359,6 +385,9 @@ def preflight(config, config_path):
             return 0
     if loose(config_path):
         problems.append(f"{config_path} modifiable par d'autres utilisateurs : on pourrait y ajouter une operation")
+    tf = os.environ.get("CSTL_VAULT_TOKEN_FILE")
+    if tf and os.path.exists(tf) and os.stat(tf).st_mode & (stat.S_IRGRP | stat.S_IROTH):
+        problems.append(f"{tf} (jeton Vault de la garde) lisible par d'autres utilisateurs")
     for name, db in config.get("databases", {}).items():
         if db.get("driver") == "sqlite":
             path = Path(db.get("path", "")).resolve()
@@ -371,7 +400,15 @@ def preflight(config, config_path):
     for name, op in config.get("operations", {}).items():
         for h, v in (op.get("headers") or {}).items():
             v = str(v)
-            if not v.startswith("env:") and (cstl_mcp_proxy.redact_text(f"{h}: {v}")[1]
+            import cstl_secrets
+            if cstl_secrets.is_reference(v):
+                if any(r.startswith("vault:") for r in cstl_secrets.refs_in(v)):
+                    try:
+                        cstl_secrets.default_vault().check_config()
+                    except (cstl_secrets.SecretError, OSError) as e:
+                        problems.append(f"operation {name} : en-tete {h} lu dans Vault, mais {e}")
+                continue
+            if (cstl_mcp_proxy.redact_text(f"{h}: {v}")[1]
                                              or re.match(r"(?i)(bearer|basic|token)\s+\S{8,}", v)):
                 problems.append(f"operation {name} : secret en clair dans l'en-tete {h} (ecrire \"env:NOM\")")
     return problems
