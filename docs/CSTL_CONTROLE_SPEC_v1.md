@@ -432,8 +432,11 @@ Tests : `conformance/run_server_conformance.py` (C19 à C23) et
 ### 7.1 Demande
 
 ```
-INTENT_PAYLOAD [purpose=action_request, sender=<agent>, receiver=server, action=<action>, request_id=<unique>, amount=<facultatif>, signature=...]
+INTENT_PAYLOAD [purpose=action_request, sender=<agent>, receiver=server, action=<action>, request_id=<unique>, amount=<facultatif>, args_sha256=<facultatif>, args_b64=<facultatif>, signature=...]
 ```
+
+`args_sha256` et `args_b64` (2026-12-05) fixent les **arguments exacts** de
+l'action (section 7.8).
 
 `action` DOIT être fait de 1 à 128 caractères parmi `A-Z a-z 0-9 _ . -`.
 Sinon la demande est refusée (`decision=denied`,
@@ -474,6 +477,7 @@ Si `decision=allowed`, elle porte aussi le **jeton** :
 - `request_id`, `issued_at`, `expires_at` (secondes unix) ;
 - `audit_hash` : le `hash` du bloc `AUDIT` de cette décision ;
 - `amount` : seulement si la demande en portait un ;
+- `args_sha256` : seulement si la demande en portait un (section 7.8) ;
 - `authorization` : la signature du serveur, 128 caractères hexadécimaux.
 
 Le champ `server_key` renvoyé dans la réponse est indicatif. NE DOIT PAS
@@ -494,7 +498,11 @@ expires_at=<expires_at>
 audit_hash=<audit_hash>
 amount=<amount>
 agent_key=<cle publique de l'agent>
+args_sha256=<empreinte des arguments>
 ```
+
+La ligne `args_sha256` (2026-12-05) n'existe que si la demande la portait
+(section 7.8). Elle vient après `agent_key`.
 
 La ligne `agent_key` (2026-12-02) n'existe que si la demande portait
 `bind_key=true` : le jeton est alors **lié à la clé de l'agent**. Le système
@@ -530,6 +538,8 @@ Le système qui exécute DOIT refuser, dans cet ordre :
 | `wrong_amount` | le jeton ou l'exécution porte un montant, et les deux ne sont pas présents et égaux en décimal exact (`80` = `80.0`, mais `9007199254740993` ≠ `9007199254740992`) |
 | `proof_required` / `bad_proof` | jeton lié sans preuve, ou preuve qui n'est pas signée par `agent_key` sur ce corps |
 | `unbound_token` | le système exige des jetons liés, et celui-ci ne l'est pas |
+| `wrong_args` | le jeton porte `args_sha256`, et l'empreinte des arguments exécutés (section 7.8) est différente ou absente |
+| `unbound_args` | le système exige des arguments fixés, et le jeton n'en porte pas |
 | `not_yet_valid` / `expired` | hors de [`issued_at`, `expires_at`], à une tolérance d'horloge près |
 | `already_used` | un (agent, `request_id`) déjà exécuté |
 
@@ -584,11 +594,13 @@ INTENT_PAYLOAD [purpose=emergency_stop, sender=<auteur>, receiver=server, scope=
   demandé), `approval_not_pending`, `approval_expired`, `approval_unknown`.
 - Liste des demandes en attente, pour un approbateur :
   `purpose=approval_list` → `purpose=approvals`, un bloc
-  `APPROVAL [approval_id, agent, action, amount, requested_at, expires_at]`
-  par demande.
+  `APPROVAL [approval_id, agent, action, amount, requested_at, expires_at, args_sha256, args_b64]`
+  par demande. `args_b64` montre à l'approbateur les arguments exacts qu'il
+  approuve (section 7.8) ; il DOIT vérifier leur empreinte avant de décider.
 - L'agent redemande avec `approval_id=<id>`. Les règles et l'arrêt
   d'urgence sont réévalués. L'accord doit porter sur le même agent, la même
-  action et le même montant (`approval_mismatch`), être donné
+  action, le même montant et les mêmes arguments, `args_sha256` présent des
+deux côtés et égal ou absent des deux (`approval_mismatch`), être donné
   (`approval_pending`, `approval_rejected`), dans le délai
   `CSTL_APPROVAL_TTL_SECS` compté depuis la demande (3600 par défaut,
   `approval_expired`), et n'avoir jamais servi (`approval_used`). Le jeton
@@ -645,6 +657,53 @@ Avec `CSTL_ANOMALY_MAX_PER_MIN=N`, un agent qui envoie plus de `N`
 `action_request` en 60 s déclenche un arrêt d'urgence `agent:<nom>`, posé
 par `anomaly_detector` (section 7.4). Il reste en vigueur jusqu'à ce qu'un
 auteur de politique le lève ; le compteur de l'agent repart alors de zéro.
+
+### 7.8 Arguments exacts (ajouté le 2026-12-05)
+
+Sans cette section, un jeton pour `refund_order` (80) vaut pour n'importe
+quelle commande au même montant : un agent détourné obtient un jeton
+légitime pour la commande 42 et l'exécute sur la 43 (substitution entre
+autorisation et exécution). Et un humain approuve « `refund_order`, 80 »
+sans voir quelle commande.
+
+**JSON canonique des arguments** (style RFC 8785) :
+- objets : clés triées par unités de code UTF-16, sans doublon ;
+- aucun espace ;
+- nombres écrits comme `Number.prototype.toString` en ECMAScript (`80.0` →
+  `80`, `1e21` → `1e+21`, `-0` → `0`) ; NaN et infinis refusés ; un client
+  dont les entiers sont exacts (Python) refuse un entier de valeur absolue
+  supérieure à 2^53 ;
+- textes comme `JSON.stringify` : seuls `"`, `\` et les caractères de
+  contrôle sont échappés, un demi-caractère UTF-16 isolé est refusé ;
+- encodé en UTF-8.
+
+`args_sha256` est le SHA-256 de ces octets, en 64 caractères hexadécimaux
+minuscules. `args_b64` est ces octets en base64url sans remplissage, au plus
+16 Kio ; le client PEUT l'omettre au-delà.
+
+**Serveur.** Avant toute décision, il refuse sans jeton
+(`decision=denied, stored=false`) :
+
+| `reason` | Cas |
+|---|---|
+| `args_hash_missing` | `args_b64` sans `args_sha256` |
+| `invalid_args_sha256` | pas 64 caractères hexadécimaux minuscules |
+| `invalid_args_b64` | base64url illisible |
+| `args_too_large` | `args_b64` décodé au-delà de 16 Kio |
+| `args_mismatch` | le SHA-256 de `args_b64` décodé n'est pas `args_sha256` |
+
+Sinon, il signe `args_sha256` dans le jeton (section 7.3) et le garde avec
+une demande d'accord (section 7.5).
+
+**Système qui exécute.** Il calcule lui-même l'empreinte des arguments
+qu'il va exécuter, et refuse `wrong_args` si elle diffère de celle du jeton.
+Les gardes qui reçoivent des jetons par le réseau (la gate, le proxy A2A,
+`A2AGuard`) exigent par défaut un jeton qui fixe ses arguments
+(`unbound_args`) ; `CSTL_REQUIRE_ARGS=0`, ou `"require_args": false` dans la
+config de la gate, accepte d'anciens clients.
+
+Vecteurs : `sdk/typescript/test/args_vectors.json` (mêmes octets en Python
+et en TypeScript).
 
 ## 8. Politique effective
 

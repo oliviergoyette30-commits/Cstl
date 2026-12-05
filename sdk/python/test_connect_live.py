@@ -251,7 +251,7 @@ def test_a2a_guard_middleware(server):
     assert status == 401 and r["error"]["code"] == -32050
 
     def bound(action, data):
-        t = caller.authorize(cstl_a2a.action_for("billing", action), bind_key=True)
+        t = caller.authorize(cstl_a2a.action_for("billing", action), bind_key=True, args=json.loads(data)["params"])
         return {"X-CSTL-Authorization": cstl_a2a.encode_token(t), cstl_a2a.PROOF_HEADER: caller.prove(t, data)}
 
     hdr = bound("SendMessage", body)

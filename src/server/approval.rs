@@ -57,13 +57,16 @@ impl ApprovalPolicy {
     }
 
     /// Un accord peut-il servir pour CETTE demande ? Err : la raison du refus.
-    pub fn check(&self, row: &ApprovalRow, agent: &str, action: &str, amount: Option<f64>, now: i64) -> Result<(), &'static str> {
+    /// `args_sha256` (2026-12-05) : un accord donne pour certains arguments ne
+    /// vaut que pour EUX (et un accord sans arguments, que sans arguments).
+    pub fn check(&self, row: &ApprovalRow, agent: &str, action: &str, amount: Option<f64>, args_sha256: Option<&str>,
+                 now: i64) -> Result<(), &'static str> {
         let same_amount = match (row.amount.as_deref().and_then(|a| a.parse::<f64>().ok()), amount) {
             (None, None) => true,
             (Some(a), Some(b)) => a == b,
             _ => false,
         };
-        if row.agent != agent || row.action != action || !same_amount {
+        if row.agent != agent || row.action != action || !same_amount || row.args_sha256.as_deref() != args_sha256 {
             Err("approval_mismatch")
         } else if now > row.requested_at + self.ttl_secs {
             Err("approval_expired")
@@ -87,6 +90,7 @@ mod tests {
         ApprovalRow {
             id: "a".into(), agent: "bot".into(), action: "wipe_db".into(), amount: Some("80".into()),
             requested_at: 100, status: status.into(), decided_by: Some("alice".into()), reason: None, consumed,
+            args_sha256: None, args_b64: None,
         }
     }
 
@@ -95,15 +99,25 @@ mod tests {
         let p = ApprovalPolicy { actions: vec!["wipe_*".into()], approvers: vec!["human_*".into()], ttl_secs: 60 };
         assert!(p.requires("wipe_db") && !p.requires("read_logs"));
         assert!(p.is_approver("human_alice") && !p.is_approver("bot"));
-        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), 120), Ok(()));
-        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(8000.0), 120), Err("approval_mismatch"));
-        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", None, 120), Err("approval_mismatch"));
-        assert_eq!(p.check(&row("approved", false), "other", "wipe_db", Some(80.0), 120), Err("approval_mismatch"));
-        assert_eq!(p.check(&row("approved", false), "bot", "drop_db", Some(80.0), 120), Err("approval_mismatch"));
-        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), 161), Err("approval_expired"));
-        assert_eq!(p.check(&row("pending", false), "bot", "wipe_db", Some(80.0), 120), Err("approval_pending"));
-        assert_eq!(p.check(&row("rejected", false), "bot", "wipe_db", Some(80.0), 120), Err("approval_rejected"));
-        assert_eq!(p.check(&row("approved", true), "bot", "wipe_db", Some(80.0), 120), Err("approval_used"));
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), None, 120), Ok(()));
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(8000.0), None, 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", None, None, 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&row("approved", false), "other", "wipe_db", Some(80.0), None, 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&row("approved", false), "bot", "drop_db", Some(80.0), None, 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), None, 161), Err("approval_expired"));
+        assert_eq!(p.check(&row("pending", false), "bot", "wipe_db", Some(80.0), None, 120), Err("approval_pending"));
+        assert_eq!(p.check(&row("rejected", false), "bot", "wipe_db", Some(80.0), None, 120), Err("approval_rejected"));
+        assert_eq!(p.check(&row("approved", true), "bot", "wipe_db", Some(80.0), None, 120), Err("approval_used"));
+        // Arguments exacts (2026-12-05) : un accord pour la commande 42 ne vaut
+        // ni pour la 43, ni sans arguments ; un accord sans arguments ne vaut
+        // pas pour des arguments.
+        let h42 = "a".repeat(64);
+        let h43 = "b".repeat(64);
+        let bound = ApprovalRow { args_sha256: Some(h42.clone()), ..row("approved", false) };
+        assert_eq!(p.check(&bound, "bot", "wipe_db", Some(80.0), Some(&h42), 120), Ok(()));
+        assert_eq!(p.check(&bound, "bot", "wipe_db", Some(80.0), Some(&h43), 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&bound, "bot", "wipe_db", Some(80.0), None, 120), Err("approval_mismatch"));
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), Some(&h42), 120), Err("approval_mismatch"));
     }
 
     #[test]

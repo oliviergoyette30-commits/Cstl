@@ -166,6 +166,10 @@ pub struct ApprovalRow {
     pub decided_by: Option<String>,
     pub reason: Option<String>,
     pub consumed: bool,
+    /// Empreinte des arguments exacts demandes (2026-12-05), et leur JSON
+    /// canonique en base64url, pour que l'approbateur voie ce qu'il approuve.
+    pub args_sha256: Option<String>,
+    pub args_b64: Option<String>,
 }
 
 impl ApprovalRow {
@@ -173,6 +177,7 @@ impl ApprovalRow {
         Ok(ApprovalRow {
             id: r.get(0)?, agent: r.get(1)?, action: r.get(2)?, amount: r.get(3)?, requested_at: r.get(4)?,
             status: r.get(5)?, decided_by: r.get(6)?, reason: r.get(7)?, consumed: r.get::<_, i64>(8)? != 0,
+            args_sha256: r.get(9)?, args_b64: r.get(10)?,
         })
     }
 }
@@ -466,7 +471,9 @@ impl AdnStore {
                 decided_by TEXT,
                 decided_at INTEGER,
                 reason TEXT,
-                consumed INTEGER NOT NULL DEFAULT 0
+                consumed INTEGER NOT NULL DEFAULT 0,
+                args_sha256 TEXT,
+                args_b64 TEXT
             );
             CREATE TABLE IF NOT EXISTS issued_tokens (
                 audit_hash TEXT PRIMARY KEY,
@@ -752,6 +759,15 @@ impl AdnStore {
         // anciennes. L'ajouter au CREATE TABLE ci-dessus ne suffit pas pour les
         // bases existantes -- ADD COLUMN est idempotent (echoue silencieusement si
         // la colonne existe deja).
+        // Accords lies aux arguments exacts (2026-12-05), meme patron.
+        for col in ["args_sha256", "args_b64"] {
+            if let Err(e) = conn.execute(&format!("ALTER TABLE approvals ADD COLUMN {col} TEXT"), []) {
+                let msg = e.to_string();
+                if !msg.contains("duplicate column name") && !msg.contains("no such table") {
+                    eprintln!("[AdnStore] ⚠️  migration approvals.{col} echouee (inattendu): {}", msg);
+                }
+            }
+        }
         // Usage unique tenu par le serveur (2026-12-05), meme patron.
         if let Err(e) = conn.execute("ALTER TABLE issued_tokens ADD COLUMN used_at INTEGER", []) {
             let msg = e.to_string();
@@ -1931,10 +1947,13 @@ impl AdnStore {
 
     /// Escalade vers un humain (2026-11-25) : une demande en attente
     /// d'accord. `amount` : le montant normalise, ou None.
-    pub fn create_approval(&self, id: &str, agent: &str, action: &str, amount: Option<&str>, at: i64) -> Result<(), rusqlite::Error> {
+    /// `args_sha256` / `args_b64` (2026-12-05) : les arguments exacts.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_approval(&self, id: &str, agent: &str, action: &str, amount: Option<&str>, at: i64,
+                           args_sha256: Option<&str>, args_b64: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT INTO approvals (id, agent, action, amount, requested_at, status) VALUES (?1, ?2, ?3, ?4, ?5, 'pending')",
-            params![id, agent, action, amount, at],
+            "INSERT INTO approvals (id, agent, action, amount, requested_at, status, args_sha256, args_b64) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7)",
+            params![id, agent, action, amount, at, args_sha256, args_b64],
         )?;
         Ok(())
     }
@@ -1942,7 +1961,7 @@ impl AdnStore {
     pub fn get_approval(&self, id: &str) -> Result<Option<ApprovalRow>, rusqlite::Error> {
         self.conn
             .query_row(
-                "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed FROM approvals WHERE id = ?1",
+                "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64 FROM approvals WHERE id = ?1",
                 [id],
                 ApprovalRow::from_row,
             )
@@ -1968,7 +1987,7 @@ impl AdnStore {
     /// Demandes en attente, les plus anciennes d'abord.
     pub fn pending_approvals(&self, since: i64, limit: usize) -> Result<Vec<ApprovalRow>, rusqlite::Error> {
         let mut st = self.conn.prepare(
-            "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed FROM approvals \
+            "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64 FROM approvals \
              WHERE status = 'pending' AND requested_at >= ?1 ORDER BY requested_at, id LIMIT ?2",
         )?;
         let rows = st.query_map(params![since, limit as i64], ApprovalRow::from_row)?;
@@ -3551,7 +3570,7 @@ mod tests {
     #[test]
     fn test_approvals_are_decided_once_and_used_once() {
         let s = AdnStore::open(":memory:").unwrap();
-        s.create_approval("a1", "bot", "wipe_db", None, 10).unwrap();
+        s.create_approval("a1", "bot", "wipe_db", None, 10, None, None).unwrap();
         assert_eq!(s.pending_approvals(0, 10).unwrap().len(), 1);
         assert!(!s.consume_approval("a1").unwrap(), "en attente : pas utilisable");
         assert!(s.decide_approval("a1", true, "alice", Some("ok"), 11).unwrap());

@@ -11,7 +11,7 @@ import type { KeyObject } from "node:crypto";
 import { render, parse, first, type Block, type Fields, type Message } from "./wire.js";
 import { sign } from "node:crypto";
 import { generatePrivateKey, privateKeyFromRaw, publicHex, rawPrivate, signMessage, signingBytes, verifyHex } from "./signing.js";
-import { tokenFromFields, proofMessage, type AuthorizationToken } from "./guard.js";
+import { tokenFromFields, proofMessage, canonicalArgs, type AuthorizationToken } from "./guard.js";
 import { treeToRelations, relationsToTree, treeHash, type Json } from "./tree.js";
 import { decode as decodeCompact, policyToCompact, policyToSymbols, type PolicyView } from "./compact.js";
 
@@ -207,11 +207,17 @@ export class CstlAgent {
 
   /** Demande au serveur, AVANT d'agir, si `action` est permise. */
   async requestAction(action: string, amount?: string | number, approvalId?: string,
-                      bindKey = false): Promise<{ allowed: boolean; response: Response }> {
+                      bindKey = false, args?: unknown): Promise<{ allowed: boolean; response: Response }> {
     const intent: Fields = { action, request_id: randomUUID().replace(/-/g, "") };
     if (amount !== undefined) intent.amount = String(amount);
     if (approvalId) intent.approval_id = approvalId;
     if (bindKey) intent.bind_key = "true";
+    if (args !== undefined) {
+      // Arguments exacts (2026-12-05, spec 7.8) : le jeton ne vaudra que pour eux.
+      const canon = canonicalArgs(args);
+      intent.args_sha256 = createHash("sha256").update(canon).digest("hex");
+      if (canon.length <= 16384) intent.args_b64 = canon.toString("base64url");
+    }
     const response = await this.send("action_request", [], intent);
     // Politique du vide (2026-12-03) : un « allowed » sans son jeton signe n'en est pas un.
     return { allowed: response.intent.decision === "allowed" && !!response.intent.authorization, response };
@@ -219,17 +225,17 @@ export class CstlAgent {
 
   /** Jeton signe par le serveur pour `action` (et ce montant) ; leve ActionDenied sinon. */
   async authorize(action: string, amount?: string | number,
-                  opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean } = {}): Promise<AuthorizationToken> {
+                  opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean; args?: unknown } = {}): Promise<AuthorizationToken> {
     let approvalId = opts.approvalId;
     // Jeton lie a la cle de l'agent (2026-12-02) : presenter ensuite `agent.prove(token, corps)`.
     const bind = opts.bindKey ?? ["1", "true"].includes((process.env.CSTL_BIND_TOKENS ?? "").toLowerCase());
-    let { allowed, response } = await this.requestAction(action, amount, approvalId, bind);
+    let { allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args);
     const deadline = Date.now() + (opts.waitMs ?? 0);
     const waiting = () => ["approval_required", "approval_pending"].includes(response.intent.reason ?? "");
     while (!allowed && waiting() && Date.now() < deadline) {
       approvalId = response.intent.approval_id ?? approvalId;
       await new Promise((r) => setTimeout(r, opts.pollMs ?? 2000));
-      ({ allowed, response } = await this.requestAction(action, amount, approvalId, bind));
+      ({ allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args));
     }
     const token = allowed ? tokenFromFields(response.intent) : null;
     if (!token) {

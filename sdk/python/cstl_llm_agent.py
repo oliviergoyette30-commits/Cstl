@@ -549,6 +549,10 @@ class PolicyNotConfirmed(Exception):
         super().__init__(f"politique non confirmee : {reason}")
 
 
+# Pas d'arguments a lier au jeton (`None` est, lui, un argument : JSON null).
+NO_ARGS = object()
+
+
 class CstlAgent:
     def __init__(self, name: str, provider_name: str = "none",
                  host: str = "127.0.0.1", port: int = 5050, strict_history: bool = False):
@@ -740,7 +744,7 @@ class CstlAgent:
 
     # -- Couche 9 : autorisation AVANT action (2026-11-20) --------------------
     def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
-                       bind_key: bool = False) -> Tuple[bool, CstlResponse]:
+                       bind_key: bool = False, args=NO_ARGS) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -756,6 +760,16 @@ class CstlAgent:
             intent["approval_id"] = approval_id
         if bind_key:
             intent["bind_key"] = "true"
+        if args is not NO_ARGS:
+            # Arguments exacts (2026-12-05, spec 7.8) : le jeton ne vaudra que
+            # pour eux. Leur JSON canonique part aussi en clair (base64url),
+            # pour qu'un approbateur humain voie ce qu'il approuve.
+            import base64
+            from cstl_guard import canonical_args
+            raw = canonical_args(args)
+            intent["args_sha256"] = hashlib.sha256(raw).hexdigest()
+            if len(raw) <= 16 * 1024:
+                intent["args_b64"] = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
         resp = self._send_signed("action_request", "server", [], intent)
         # Politique du vide (2026-12-03) : un « allowed » sans son jeton signe
         # (reponse tronquee, faux serveur) n'est pas une autorisation.
@@ -880,7 +894,7 @@ class CstlAgent:
         return out
 
     def authorize(self, action: str, amount=None, approval_id: Optional[str] = None,
-                  wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None):
+                  wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None, args=NO_ARGS):
         """Jeton d'autorisation SIGNE par le serveur pour `action` (et pour CE
         montant, s'il est donne), a presenter au systeme vise
         (`cstl_guard.CstlGuard.run`). Leve ActionDenied si l'action est
@@ -893,13 +907,17 @@ class CstlAgent:
         # CSTL_BIND_TOKENS=1. Presenter ensuite `agent.prove(token, corps)`.
         if bind_key is None:
             bind_key = os.environ.get("CSTL_BIND_TOKENS", "").lower() in ("1", "true")
-        allowed, resp = self.request_action(action, amount, approval_id, bind_key)
+        # Arguments exacts (2026-12-05) : `args` = les arguments de l'action
+        # (dict JSON). Le jeton, et l'accord humain s'il en faut un, ne vaudront
+        # que pour eux : le systeme vise les verifie (`CstlGuard.run(...,
+        # call_args=...)`).
+        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args)
         deadline = time.time() + wait
         while not allowed and resp.fields.get("reason") in ("approval_required", "approval_pending") \
                 and time.time() < deadline:
             approval_id = resp.fields.get("approval_id") or approval_id
             time.sleep(poll)
-            allowed, resp = self.request_action(action, amount, approval_id, bind_key)
+            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args)
         token = AuthorizationToken.from_response(resp) if allowed else None
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)

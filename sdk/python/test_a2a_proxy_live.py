@@ -203,8 +203,15 @@ def test_refused_calls_never_reach_the_agent(env, monkeypatch):
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_BAD_SIGNATURE"
 
     # 5. Jeton valide rejoue : la premiere fois passe, la deuxieme 403 already_used.
-    good = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    good = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True, args={"id": "t1"})
     get = {"jsonrpc": "2.0", "id": 10, "method": "GetTask", "params": {"id": "t1"}}
+    # 2026-12-05 : le jeton fixe les params exacts ; pour t1, il ne vaut pas pour t2.
+    other_task = {"jsonrpc": "2.0", "id": 11, "method": "GetTask", "params": {"id": "t2"}}
+    status, r = post(env["url"], other_task, tokens=[good], agent=eve)
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_WRONG_ARGS"
+    loose = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    status, r = post(env["url"], get, tokens=[loose], agent=eve)
+    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_UNBOUND_ARGS"
     # Lu sur le lien, sans la cle de l'agent : 403 proof_required.
     status, r = post(env["url"], get, tokens=[good])
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_PROOF_REQUIRED"
@@ -231,8 +238,8 @@ def test_batch_needs_one_token_per_call_and_is_all_or_nothing(env, monkeypatch):
 
     batch = [{"jsonrpc": "2.0", "id": 1, "method": "GetTask", "params": {}},
              {"jsonrpc": "2.0", "id": 2, "method": "CancelTask", "params": {}}]
-    t_get = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
-    t_get2 = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    t_get = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True, args={})
+    t_get2 = bob.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True, args={})
     CALLS.clear()
     # Un jeton par appel : il en manque un.
     status, r = post(env["url"], batch, tokens=[t_get], agent=bob)
@@ -246,7 +253,7 @@ def test_batch_needs_one_token_per_call_and_is_all_or_nothing(env, monkeypatch):
     assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_ALREADY_USED"
     # Jetons de deux agents differents : refuse.
     _, eve = make_agent(env, monkeypatch, f"eve_{uuid.uuid4().hex[:6]}")
-    t_eve = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True)
+    t_eve = eve.authorize(cstl_a2a.action_for("billing", "GetTask"), bind_key=True, args={})
     import cstl_a2a as a2a
     two = [batch[0], batch[0]]
     data = json.dumps(two).encode()

@@ -511,6 +511,11 @@ pub struct Authorization {
     /// cette cle (`proof_message`) : un jeton intercepte sur le lien ne sert
     /// plus a celui qui l'a intercepte.
     pub agent_key: Option<String>,
+    /// Empreinte des arguments exacts (2026-12-05) : sha256 hex de leur JSON
+    /// canonique (spec 7.8). Le systeme vise n'execute qu'avec CES arguments.
+    /// Sans elle, un jeton pour `refund_order` (80, commande 42) valait aussi
+    /// pour la commande 43 : « substitution entre autorisation et execution ».
+    pub args_sha256: Option<String>,
 }
 
 /// Message de preuve de possession (2026-12-02) : l'agent le signe avec SA
@@ -581,6 +586,7 @@ impl Authorization {
             self.agent, self.action, self.request_id, self.issued_at, self.expires_at, self.audit_hash
         ) + &self.amount.as_deref().map(|a| format!("\namount={a}")).unwrap_or_default()
           + &self.agent_key.as_deref().map(|k| format!("\nagent_key={k}")).unwrap_or_default()
+          + &self.args_sha256.as_deref().map(|h| format!("\nargs_sha256={h}")).unwrap_or_default()
     }
 }
 
@@ -603,6 +609,28 @@ pub enum AuthzError {
     UnboundToken,
     /// (agent, request_id) deja execute (`UsedTokens`, 2026-12-05).
     AlreadyUsed,
+    /// Arguments executes differents de ceux du jeton (2026-12-05).
+    WrongArgs,
+    /// Le systeme vise exige des jetons lies aux arguments ; celui-ci ne l'est pas.
+    UnboundArgs,
+}
+
+/// Vrai si `h` est une empreinte sha256 hex minuscule (64 caracteres).
+pub fn is_sha256_hex(h: &str) -> bool {
+    h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Verifie que les arguments REELLEMENT executes sont ceux du jeton
+/// (2026-12-05). `executed_args_sha256` : sha256 hex du JSON canonique des
+/// arguments que le systeme vise va executer (spec 7.8). A appeler apres
+/// `verify_authorization`. `require` : refuser un jeton sans `args_sha256`.
+pub fn verify_args(auth: &Authorization, executed_args_sha256: Option<&str>, require: bool) -> Result<(), AuthzError> {
+    match (auth.args_sha256.as_deref(), executed_args_sha256) {
+        (Some(t), Some(e)) if t == e => Ok(()),
+        (Some(_), _) => Err(AuthzError::WrongArgs),
+        (None, _) if require => Err(AuthzError::UnboundArgs),
+        (None, _) => Ok(()),
+    }
 }
 
 /// Registre d'usage unique pour un systeme vise ecrit en Rust (2026-12-05),
@@ -709,7 +737,22 @@ mod tests {
             audit_hash: "sha256:abc".into(),
             amount: None,
             agent_key: None,
+            args_sha256: None,
         }
+    }
+
+    #[test]
+    fn a_token_bound_to_arguments_runs_only_with_those_arguments() {
+        let h42 = "a".repeat(64);
+        let h43 = "b".repeat(64);
+        let a = Authorization { args_sha256: Some(h42.clone()), ..auth() };
+        assert!(a.message().ends_with(&format!("\nargs_sha256={h42}")));
+        assert_eq!(verify_args(&a, Some(&h42), true), Ok(()));
+        assert_eq!(verify_args(&a, Some(&h43), false), Err(AuthzError::WrongArgs));
+        assert_eq!(verify_args(&a, None, false), Err(AuthzError::WrongArgs));
+        assert_eq!(verify_args(&auth(), None, true), Err(AuthzError::UnboundArgs));
+        assert_eq!(verify_args(&auth(), Some(&h43), false), Ok(()));
+        assert!(is_sha256_hex(&h42) && !is_sha256_hex("ABC") && !is_sha256_hex(&"A".repeat(64)));
     }
 
     #[test]

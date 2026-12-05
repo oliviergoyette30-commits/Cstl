@@ -114,6 +114,8 @@ def encode_token(token):
                                          "audit_hash", "signature", "amount")}
     if getattr(token, "agent_key", None) is not None:
         d["agent_key"] = token.agent_key
+    if getattr(token, "args_sha256", None) is not None:
+        d["args_sha256"] = token.args_sha256
     return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
@@ -125,7 +127,8 @@ def decode_token(text):
                               issued_at=int(d["issued_at"]), expires_at=int(d["expires_at"]),
                               audit_hash=str(d["audit_hash"]), signature=str(d["signature"]),
                               amount=None if d.get("amount") is None else str(d["amount"]),
-                              agent_key=None if d.get("agent_key") is None else str(d["agent_key"]))
+                              agent_key=None if d.get("agent_key") is None else str(d["agent_key"]),
+                              args_sha256=None if d.get("args_sha256") is None else str(d["args_sha256"]))
 
 
 # -- Client ---------------------------------------------------------------------
@@ -137,8 +140,9 @@ def _bind(bind_key):
 def call(agent, url, target, method, params, *, version="1.0", request_id=1, timeout=60, bind_key=None):
     """Appelle une methode A2A a travers le proxy, avec un jeton pour CETTE
     methode sur CET agent. Retourne (statut HTTP, en-tetes, corps en octets).
-    Le jeton est lie a la cle de l'agent par defaut (2026-12-03)."""
-    token = agent.authorize(action_for(target, method), bind_key=_bind(bind_key))   # ActionDenied si refuse
+    Le jeton est lie a la cle de l'agent par defaut (2026-12-03), et aux
+    `params` exacts de l'appel (2026-12-05)."""
+    token = agent.authorize(action_for(target, method), bind_key=_bind(bind_key), args=params)   # ActionDenied si refuse
     body = json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if token.agent_key is not None:
@@ -159,7 +163,7 @@ def call_batch(agent, url, target, calls, *, version="1.0", timeout=60, bind_key
     Si UN appel est refuse par le serveur CSTL, ActionDenied est leve et rien
     n'est envoye ; si le proxy refuse UN jeton, il refuse tout le lot."""
     bind_key = _bind(bind_key)
-    tokens = [agent.authorize(action_for(target, m), bind_key=bind_key) for m, _ in calls]
+    tokens = [agent.authorize(action_for(target, m), bind_key=bind_key, args=p) for m, p in calls]
     body = json.dumps([{"jsonrpc": "2.0", "id": i + 1, "method": m, "params": p}
                        for i, (m, p) in enumerate(calls)]).encode()
     headers = {"Content-Type": "application/json", HEADER: ",".join(encode_token(t) for t in tokens)}
@@ -206,10 +210,12 @@ def check_calls(guard, target, header_value, calls, proof_value=None, body=b""):
         return 403, "proof_count", f"{len(tokens)} jetons, {len(proofs)} preuves", None
     proofs = [None if p in (None, "", "-") else p for p in proofs]
     try:
-        for t, a, p in zip(tokens, actions, proofs):
-            guard.check(t, a, proof=p, body=body)   # tout verifier avant de rien consommer
-        for t, a, p in zip(tokens, actions, proofs):
-            guard.run(t, a, lambda: None, proof=p, proof_body=body)   # signature, action, temps, usage unique
+        # Arguments exacts (2026-12-05) : chaque jeton ne vaut que pour les
+        # `params` de SON appel.
+        for t, a, p, c in zip(tokens, actions, proofs, calls):
+            guard.check(t, a, proof=p, body=body, call_args=c.get("params"))   # tout verifier avant de rien consommer
+        for t, a, p, c in zip(tokens, actions, proofs, calls):
+            guard.run(t, a, lambda: None, proof=p, proof_body=body, call_args=c.get("params"))   # signature, action, temps, usage unique
     except Unauthorized as e:
         return 403, e.reason, "lot refuse en entier", None
     return 200, "ok", "", tokens[0].agent
@@ -323,7 +329,10 @@ def serve(listen, upstream, target, server_key, public_url=None, replay_db=None,
     # 2026-12-03 : preuve de possession exigee par defaut (CSTL_REQUIRE_PROOF=0 pour l'ancien comportement).
     if require_proof is None:
         require_proof = env_flag("CSTL_REQUIRE_PROOF", True)
-    guard = CstlGuard(server_key, replay_db=replay_db, require_proof=require_proof)
+    # 2026-12-05 : jetons lies aux params exacts exiges par defaut
+    # (CSTL_REQUIRE_ARGS=0 pour d'anciens clients).
+    guard = CstlGuard(server_key, replay_db=replay_db, require_proof=require_proof,
+                      require_args=env_flag("CSTL_REQUIRE_ARGS", True))
     return ThreadingHTTPServer((host, int(port)), make_handler(
         upstream, target, guard, public_url or f"http://{host}:{port}/"))
 

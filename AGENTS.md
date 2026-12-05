@@ -1183,6 +1183,30 @@ proof_body=body)`.
     Rust: `server_key::UsedTokens` for a local registry.
 
   Live test: `sdk/python/test_replay_reissue_live.py`.
+- **The exact arguments** (2026-12-05, spec section 7.8). A token carried
+  the action and the amount, but not the other arguments. So a token for
+  order 42 also ran order 43, at the same amount, and a human approved
+  "`wire_transfer`, 500" without seeing the IBAN. Now:
+  - `agent.authorize("refund_order", amount=80, args={"order_id": 42,
+    "amount": 80})` sends `args_sha256`, the sha256 of the canonical JSON of
+    the arguments, and `args_b64`, that JSON in clear. The server checks
+    that they match (`args_mismatch`), and signs the hash into the token;
+  - the guard hashes the arguments it is about to run
+    (`guard.run(..., call_args=...)`), and refuses `wrong_args` if they
+    differ;
+  - `cstl_gate.call` and `cstl_a2a.call` / `call_batch` bind the arguments
+    themselves. The gate, the A2A proxy and `A2AGuard` refuse a token
+    without them by default (`unbound_args`; `CSTL_REQUIRE_ARGS=0` for old
+    clients);
+  - an approval carries the hash. `cstl-approve list` shows the exact
+    arguments, checked against it, and the approval is valid for them only;
+  - the canonical JSON (RFC 8785 style) is the same in Python and in
+    TypeScript (`canonicalArgs`, `argsSha256`). Shared vectors:
+    `sdk/typescript/test/args_vectors.json`.
+
+  Limit: `@guarded` and the MCP proxy do not bind arguments yet; there,
+  `--args-schema` bounds them. Live test:
+  `sdk/python/test_args_binding_live.py`.
 - Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
   `guard.run(..., { proof, body })`.
 

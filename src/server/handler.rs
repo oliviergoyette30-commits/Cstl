@@ -1045,9 +1045,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             );
                             for r in rows.iter().filter(|r| r.agent != sender) {
                                 out.push_str(&format!(
-                                    "APPROVAL [approval_id={}, agent={}, action={}{}, requested_at={}, expires_at={}]\n",
+                                    "APPROVAL [approval_id={}, agent={}, action={}{}{}, requested_at={}, expires_at={}]\n",
                                     r.id, wire_name(Some(&r.agent)), wire_name(Some(&r.action)),
                                     r.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(),
+                                    // Arguments exacts (2026-12-05) : l'approbateur voit ce qu'il approuve.
+                                    r.args_sha256.as_deref().map(|h| format!(", args_sha256={h}{}",
+                                        r.args_b64.as_deref().map(|b| format!(", args_b64={b}")).unwrap_or_default())).unwrap_or_default(),
                                     r.requested_at, r.requested_at + approvals.ttl_secs,
                                 ));
                             }
@@ -1301,6 +1304,39 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                             continue;
                         }
+                        // Arguments exacts (2026-12-05, spec 7.8) : `args_sha256` = sha256
+                        // hex du JSON canonique des arguments ; `args_b64`, facultatif, ces
+                        // memes octets en base64url, pour que l'approbateur voie ce qu'il
+                        // approuve. Les deux doivent concorder ; sinon refus, sans jeton.
+                        let args_sha256 = payload.intent.get("args_sha256").cloned();
+                        let args_b64 = payload.intent.get("args_b64").cloned();
+                        let args_problem: Option<&'static str> = match (args_sha256.as_deref(), args_b64.as_deref()) {
+                            (None, None) => None,
+                            (None, Some(_)) => Some("args_hash_missing"),
+                            (Some(h), _) if !super::server_key::is_sha256_hex(h) => Some("invalid_args_sha256"),
+                            (Some(_), None) => None,
+                            (Some(h), Some(b)) => {
+                                use base64::Engine;
+                                use sha2::{Digest, Sha256};
+                                match base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b) {
+                                    Ok(bytes) if bytes.len() > 16 * 1024 => Some("args_too_large"),
+                                    Ok(bytes) if hex::encode(Sha256::digest(&bytes)) == h => None,
+                                    Ok(_) => Some("args_mismatch"),
+                                    Err(_) => Some("invalid_args_b64"),
+                                }
+                            }
+                        };
+                        if let Some(why) = args_problem {
+                            let shown_sender = if super::action_authorization::is_valid_action(&sender) { sender.clone() } else { "invalid".to_string() };
+                            let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
+                            warn!("[Handler] action_request from '{}' refused: {}", sender, why);
+                            let response = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={shown_sender}, action={shown_action}, decision=denied, reason={why}, stored=false]\n---END---\n"
+                            );
+                            send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                            continue;
+                        }
                         let sender_registered = registered_pubkey_for_sender.is_some();
                         let identity_proven = sender_registered
                             && sig_check == SignatureCheck::Valid
@@ -1399,7 +1435,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Some(id) => {
                                             approval_note = format!(", approval_id={id}");
                                             let checked = match store.get_approval(id) {
-                                                Ok(Some(row)) => approvals.check(&row, &sender, a, amount.flatten(), now).map(|_| row),
+                                                Ok(Some(row)) => approvals.check(&row, &sender, a, amount.flatten(), args_sha256.as_deref(), now).map(|_| row),
                                                 Ok(None) => Err("approval_unknown"),
                                                 Err(e) => { error!("[Handler] get_approval failed: {}", e); Err("store_error") }
                                             };
@@ -1417,15 +1453,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
                                             let id = hex::encode(b);
                                             let amt = amount.flatten().map(|x| x.to_string());
-                                            match store.create_approval(&id, &sender, a, amt.as_deref(), now) {
+                                            match store.create_approval(&id, &sender, a, amt.as_deref(), now, args_sha256.as_deref(), args_b64.as_deref()) {
                                                 Ok(()) => {
                                                     approval_note = format!(", approval_id={id}");
                                                     if approvals.approvers.is_empty() {
                                                         approval_note.push_str(", approvers=none");
                                                     }
                                                     new_approval = Some(format!(
-                                                        "CSTL : accord demande -- agent {sender}, action {a}{}, id {id}",
-                                                        amt.as_deref().map(|x| format!(", montant {x}")).unwrap_or_default()
+                                                        "CSTL : accord demande -- agent {sender}, action {a}{}{}, id {id}",
+                                                        amt.as_deref().map(|x| format!(", montant {x}")).unwrap_or_default(),
+                                                        args_sha256.as_deref().map(|h| format!(", arguments sha256 {}", &h[..16])).unwrap_or_default()
                                                     ));
                                                     deny("approval_required", d)
                                                 }
@@ -1503,6 +1540,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     .filter(|v| v.as_str() == "true" || v.as_str() == "1")
                                     .and(registered_pubkey_for_sender.clone())
                                     .map(|k| k.to_ascii_lowercase()),
+                                // 2026-12-05 : le jeton ne vaut que pour CES arguments.
+                                args_sha256: args_sha256.clone(),
                             };
                             let sig = ctx.server_key.sign_hex(auth.message().as_bytes());
                             // Pour la verification en direct (purpose=token_status).
@@ -1515,7 +1554,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 ", request_id={}, issued_at={}, expires_at={}, audit_hash={}{}{}, server_key={}, authorization={}",
                                 auth.request_id, auth.issued_at, auth.expires_at, auth.audit_hash,
                                 auth.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(),
-                                auth.agent_key.as_deref().map(|k| format!(", agent_key={k}")).unwrap_or_default(),
+                                auth.agent_key.as_deref().map(|k| format!(", agent_key={k}")).unwrap_or_default()
+                                    + &auth.args_sha256.as_deref().map(|h| format!(", args_sha256={h}")).unwrap_or_default(),
                                 ctx.server_key.public_hex(), sig
                             )
                         } else {
