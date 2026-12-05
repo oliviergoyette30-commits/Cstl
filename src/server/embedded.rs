@@ -252,6 +252,48 @@ impl LocalDecider {
     }
 }
 
+/// `cstl_parser --decide-bundle` : lit sur l'entree standard
+/// `{"server_key", "agent", "bundle", "bundle_sig", "load_now", "queries":
+/// [{"action", "amount", "now"}]}` et ecrit les decisions en JSON. Sert aux
+/// autres langages (et aux tests croises : le moteur Python doit rendre
+/// exactement les memes decisions).
+pub fn cli() -> i32 {
+    use std::io::Read;
+    let mut input = String::new();
+    if std::io::stdin().read_to_string(&mut input).is_err() {
+        return 2;
+    }
+    let v: serde_json::Value = match serde_json::from_str(&input) {
+        Ok(v) => v,
+        Err(e) => {
+            println!("{}", serde_json::json!({"error": format!("entree illisible : {e}")}));
+            return 2;
+        }
+    };
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
+    let mut d = match LocalDecider::new(&s("server_key"), &s("agent")) {
+        Ok(d) => d,
+        Err(e) => {
+            println!("{}", serde_json::json!({"error": e}));
+            return 2;
+        }
+    };
+    let load_now = v.get("load_now").and_then(|x| x.as_u64()).unwrap_or(0);
+    if let Err(e) = d.load(&s("bundle"), &s("bundle_sig"), load_now) {
+        println!("{}", serde_json::json!({"error": e.to_string()}));
+        return 1;
+    }
+    let out: Vec<serde_json::Value> = v.get("queries").and_then(|q| q.as_array()).cloned().unwrap_or_default().iter().map(|q| {
+        let action = q.get("action").and_then(|x| x.as_str()).unwrap_or_default();
+        let amount = q.get("amount").and_then(|x| x.as_f64());
+        let now = q.get("now").and_then(|x| x.as_u64()).unwrap_or(load_now);
+        let r = d.decide(action, amount, now);
+        serde_json::json!({"allowed": r.allowed, "reason": r.reason, "rule": r.rule})
+    }).collect();
+    println!("{}", serde_json::Value::Array(out));
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,46 +390,4 @@ mod tests {
         d.load(&sb64, &ssig, 1010).unwrap();
         assert_eq!(d.decide("refund_order", Some(80.0), 1011).reason, "emergency_stop");
     }
-}
-
-/// `cstl_parser --decide-bundle` : lit sur l'entree standard
-/// `{"server_key", "agent", "bundle", "bundle_sig", "load_now", "queries":
-/// [{"action", "amount", "now"}]}` et ecrit les decisions en JSON. Sert aux
-/// autres langages (et aux tests croises : le moteur Python doit rendre
-/// exactement les memes decisions).
-pub fn cli() -> i32 {
-    use std::io::Read;
-    let mut input = String::new();
-    if std::io::stdin().read_to_string(&mut input).is_err() {
-        return 2;
-    }
-    let v: serde_json::Value = match serde_json::from_str(&input) {
-        Ok(v) => v,
-        Err(e) => {
-            println!("{}", serde_json::json!({"error": format!("entree illisible : {e}")}));
-            return 2;
-        }
-    };
-    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
-    let mut d = match LocalDecider::new(&s("server_key"), &s("agent")) {
-        Ok(d) => d,
-        Err(e) => {
-            println!("{}", serde_json::json!({"error": e}));
-            return 2;
-        }
-    };
-    let load_now = v.get("load_now").and_then(|x| x.as_u64()).unwrap_or(0);
-    if let Err(e) = d.load(&s("bundle"), &s("bundle_sig"), load_now) {
-        println!("{}", serde_json::json!({"error": e.to_string()}));
-        return 1;
-    }
-    let out: Vec<serde_json::Value> = v.get("queries").and_then(|q| q.as_array()).cloned().unwrap_or_default().iter().map(|q| {
-        let action = q.get("action").and_then(|x| x.as_str()).unwrap_or_default();
-        let amount = q.get("amount").and_then(|x| x.as_f64());
-        let now = q.get("now").and_then(|x| x.as_u64()).unwrap_or(load_now);
-        let r = d.decide(action, amount, now);
-        serde_json::json!({"allowed": r.allowed, "reason": r.reason, "rule": r.rule})
-    }).collect();
-    println!("{}", serde_json::Value::Array(out));
-    0
 }
