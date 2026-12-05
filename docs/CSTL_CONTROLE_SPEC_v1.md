@@ -852,6 +852,30 @@ Limite : la preuve porte sur les règles telles qu'elles sont. Elle ne dit
 rien des mandats, des accords humains ni des arrêts d'urgence, qui
 s'ajoutent au moment de la demande.
 
+### 8.2 Simulateur de politique (ajouté le 2026-12-05)
+
+```
+INTENT_PAYLOAD [purpose=policy_simulate, sender=<auteur>, receiver=server, agent=<agent facultatif>, any_roles=true|false, request_id=..., signature=...]
+RELATION [type=PERFORM, subject=<agent|role:x|group:y>, object=<action>, modality=MAY|MUST|MUST_NOT, <conditions>...]
+```
+
+Les relations sont des règles **candidates** : rien n'est enregistré. Pour
+chaque paire (agent, action) qu'elles touchent (au plus 16), le serveur
+rejoue la preuve de la section 8.1 sans elles, puis avec elles, comme si
+l'émetteur les avait publiées. `agent=` est requis quand une candidate porte
+sur `role:` ou `group:`.
+
+Réponse : `purpose=policy_simulated, pairs, candidates, stored=false`, puis
+un bloc par paire :
+
+```
+SIMULATION [agent, action, before, after, changed=true|false, allowed_cases_before, allowed_cases_after, cases, max_amount_before, max_amount_after, complete, allowed_example_after, denied_example_after]
+```
+
+Refus (`control_denied`) : `signature_required`, `not_authorized` (seul un
+auteur de politique simule), `one_to_64_candidate_rules`, `too_many_pairs`,
+`give_agent_for_role_or_group_rules`, `invalid_candidate_rule`.
+
 ## 9. Audit
 
 - Chaque message traité et chaque décision d'autorisation DOIT produire un
@@ -888,6 +912,19 @@ puisque chaque message y est signé.
 
 Le détail est dans `AGENTS.md`, sections « The same server key also signs
 every link » et « Rollback ».
+
+### 9.1 Réplique de secours (ajouté le 2026-12-05)
+
+`GET /v1/replica/snapshot` (port REST, jeton REST) renvoie une copie
+cohérente de la base (`VACUUM INTO`) ; les en-têtes `X-CSTL-Audit-Marker`
+et `X-CSTL-Key-Rotations` portent, en base64, le marqueur signé de la
+chaîne et les passages de relais de clé, lus sous le même verrou.
+
+Une réplique vérifie la copie avec la seule clé publique du serveur, reçue
+hors bande : liens, contenus, signature de chaque maillon, marqueur. Elle
+exige que chaque copie contienne, à l'identique, le dernier maillon de la
+copie précédente ; sinon la copie est refusée (retour en arrière ou
+historique divergent). Implémentation : `cstl_parser --verify-replica`.
 
 ## 10. Erreurs
 
