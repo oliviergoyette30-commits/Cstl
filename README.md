@@ -78,7 +78,7 @@ The demo runs against the real server, in a temporary folder:
 from cstl_llm_agent import CstlAgent
 from cstl_guard import CstlGuard
 
-bot = CstlAgent("agent_support", "none", port=5050)
+bot = CstlAgent("agent_support", port=5050)              # no model needed (default since 2026-12-05)
 bot.register()
 token = bot.authorize("refund_order", amount=80)        # ActionDenied if refused
 
@@ -86,6 +86,11 @@ token = bot.authorize("refund_order", amount=80)        # ActionDenied if refuse
 guard = CstlGuard(open("cstl_adn.db.server_key.pub").read())
 guard.run(token, "refund_order", do_refund, amount=80)  # Unauthorized otherwise
 ```
+
+`CstlAgent` needs no model for the control layer. Only `tell()` and
+`generate_response()` use one: pass `"hermes"` (Ollama), `"anthropic"` or
+`"gemini"` as the second argument. Before 2026-12-05 the default was
+`"hermes"`, so `CstlAgent("name")` failed without an Ollama server.
 
 A policy author writes the rules, signed with their own key:
 

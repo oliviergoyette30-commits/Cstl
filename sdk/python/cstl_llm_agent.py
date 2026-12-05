@@ -550,9 +550,15 @@ class PolicyNotConfirmed(Exception):
 
 
 class CstlAgent:
-    def __init__(self, name: str, provider_name: str = "hermes",
+    def __init__(self, name: str, provider_name: str = "none",
                  host: str = "127.0.0.1", port: int = 5050, strict_history: bool = False):
-        """strict_history=True (2026-11-20) : chaque envoi demande au serveur de
+        """provider_name (2026-12-05) : "none" par defaut, sans modele. La
+        couche de controle (register, authorize, act, policy, send_relations,
+        arbres...) n'en a pas besoin. Avant, le defaut etait "hermes", et
+        `CstlAgent("nom")` echouait sans serveur Ollama. Pour `tell()` et
+        `generate_response()`, choisir "hermes", "anthropic" ou "gemini".
+
+        strict_history=True (2026-11-20) : chaque envoi demande au serveur de
         REJETER une contradiction deontique avec l'historique
         (INTENT_PAYLOAD.strict_deontic_history=true) au lieu de seulement la
         signaler. A utiliser quand l'agent agit sur ce qu'il envoie : un
@@ -727,7 +733,7 @@ class CstlAgent:
         """Le modele formule UNE relation sur `subject`, l'agent l'envoie signee.
         Retourne (relation, reponse) ; (None, None) si le modele n'a pas produit
         de relation exploitable -- jamais d'envoi silencieux de texte libre."""
-        relation = self.llm.generate_relation(subject, peer_message)
+        relation = self._require_llm("tell").generate_relation(subject, peer_message)
         if relation is None:
             return None, None
         return relation, self.send_relations(receiver, [relation])
@@ -987,7 +993,14 @@ class CstlAgent:
 
     def generate_response(self, prompt: str) -> str:
         """Generate LLM response"""
-        return self.llm.generate(prompt)
+        return self._require_llm("generate_response").generate(prompt)
+
+    def _require_llm(self, method: str):
+        """Le modele de l'agent, ou une erreur claire s'il n'en a pas."""
+        if self.llm is None:
+            raise RuntimeError(f"{method}() a besoin d'un modele : CstlAgent(nom, \"hermes\"), "
+                               f"\"anthropic\" ou \"gemini\" (cet agent a ete cree sans modele)")
+        return self.llm
 
 
 def policy_to_text(p: dict) -> str:
