@@ -2468,6 +2468,13 @@ impl AdnStore {
     /// Active la signature des maillons par la cle du serveur, d'apres le
     /// marqueur signe (`ServerKey::init_audit_marker`) : `since` = premier
     /// `seq` qui doit etre signe, `head` = dernier maillon attendu.
+    /// Copie coherente de la base dans `dest` (2026-12-05, replique de
+    /// secours) : `VACUUM INTO`, un fichier neuf, sans journal WAL a part.
+    pub fn snapshot_to(&self, dest: &std::path::Path) -> Result<(), rusqlite::Error> {
+        self.conn.execute("VACUUM INTO ?1", params![dest.to_string_lossy()])?;
+        Ok(())
+    }
+
     pub fn set_audit_signer(&mut self, key: std::sync::Arc<crate::server::server_key::ServerKey>, marker: crate::server::server_key::AuditMarker) {
         self.audit_signer = Some(AuditSigner { key, since: marker.since, expected_head: marker.head, checkpoints: None });
     }

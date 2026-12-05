@@ -29,6 +29,7 @@ pub mod workload_identity;
 pub mod oidc;
 pub mod federation;
 pub mod witness;
+pub mod replica;
 pub mod otel;
 pub mod arbitrage;
 pub mod castle;

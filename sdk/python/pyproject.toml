@@ -23,6 +23,7 @@ cstl-mcp-server = "cstl_mcp_server:cli"
 cstl-mcp-remote = "cstl_mcp_remote:cli"
 cstl-mcp-keys = "cstl_billing:main"
 cstl-witness = "cstl_witness:main"
+cstl-replica = "cstl_replica:main"
 cstl-a2a-proxy = "cstl_a2a:main"
 cstl-gate = "cstl_gate:main"
 cstl-approve = "cstl_approve:cli"
@@ -30,4 +31,4 @@ cstl-deliberate = "cstl_deliberation:cli"
 
 [tool.setuptools]
 py-modules = ["cstl_approve", "cstl_cli", "cstl_connect", "cstl_mcp_remote", "cstl_client", "cstl_deliberation", "cstl_compact", "cstl_formes", "cstl_guard", "cstl_llm_agent",
-              "cstl_signing", "cstl_mcp_proxy", "cstl_mcp_server", "cstl_witness", "cstl_demo", "cstl_a2a", "cstl_gate", "cstl_receipt", "cstl_shield", "cstl_doctor", "cstl_billing"]
+              "cstl_signing", "cstl_mcp_proxy", "cstl_mcp_server", "cstl_witness", "cstl_demo", "cstl_a2a", "cstl_gate", "cstl_receipt", "cstl_shield", "cstl_doctor", "cstl_billing", "cstl_secrets", "cstl_replica"]

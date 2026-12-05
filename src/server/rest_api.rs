@@ -554,6 +554,44 @@ async fn dashboard_html(State(state): State<ApiState>) -> impl IntoResponse {
     ([(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")], crate::server::dashboard::render_html(&v))
 }
 
+/// Copie coherente pour une replique de secours (2026-12-05,
+/// `server/replica.rs`). Sous le verrou de la base : la base (`VACUUM INTO`),
+/// puis le marqueur signe de la chaine (mis a jour a chaque maillon, sous ce
+/// meme verrou) et les passages de relais de cle. Corps : la base ; en-tetes
+/// `X-CSTL-Audit-Marker` et `X-CSTL-Key-Rotations` (base64). Jeton REST
+/// requis, comme toute lecture : la copie contient tout l'historique.
+async fn replica_snapshot(State(state): State<ApiState>) -> axum::response::Response {
+    use base64::Engine;
+    let key = std::env::var("CSTL_SERVER_KEY_PATH").unwrap_or_else(|_| "cstl_adn.db.server_key".to_string());
+    let key = std::path::PathBuf::from(key);
+    let mut name = [0u8; 12];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut name);
+    let tmp = std::env::temp_dir().join(format!("cstl_snapshot_{}.db", hex::encode(name)));
+    let read = |p: std::path::PathBuf| std::fs::read(p).ok();
+    let taken = {
+        let store = state.adn_store.lock().await;
+        store.snapshot_to(&tmp).map(|_| (
+            read(crate::server::server_key::audit_since_path(&key)),
+            read(crate::server::server_key::rotations_path(&key)),
+        ))
+    };
+    let body = taken.map_err(|e| e.to_string()).and_then(|m| std::fs::read(&tmp).map(|b| (b, m)).map_err(|e| e.to_string()));
+    let _ = std::fs::remove_file(&tmp);
+    match body {
+        Ok((db, (marker, rotations))) => {
+            let b64 = |v: Option<Vec<u8>>| v.map(|b| base64::engine::general_purpose::STANDARD.encode(b)).unwrap_or_default();
+            let mut resp = (StatusCode::OK, db).into_response();
+            let h = resp.headers_mut();
+            h.insert(axum::http::header::CONTENT_TYPE, "application/vnd.sqlite3".parse().unwrap());
+            h.insert(axum::http::header::CACHE_CONTROL, "no-store".parse().unwrap());
+            if let Ok(v) = b64(marker).parse() { h.insert("x-cstl-audit-marker", v); }
+            if let Ok(v) = b64(rotations).parse() { h.insert("x-cstl-key-rotations", v); }
+            resp
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": "copie_impossible", "detail": e}))).into_response(),
+    }
+}
+
 async fn json_message(Json(msg): Json<serde_json::Value>) -> impl IntoResponse {
     use crate::server::json_gateway;
     let wire = match json_gateway::json_to_wire(&msg) {
@@ -597,6 +635,7 @@ pub fn create_router(
         .route("/v1/message", post(json_message))
         .route("/v1/dashboard", get(dashboard_html))
         .route("/v1/dashboard.json", get(dashboard_json))
+        .route("/v1/replica/snapshot", get(replica_snapshot))
         .with_state(state)
 }
 
