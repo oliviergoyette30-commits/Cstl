@@ -271,7 +271,15 @@ impl AdnStore {
         // garde : une decision est sur le disque avant la reponse, comme
         // avant. CSTL_SQLITE_WAL=0 revient a l'ancien journal.
         if path != ":memory:" && std::env::var("CSTL_SQLITE_WAL").map(|v| v != "0").unwrap_or(true) {
-            conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;")?;
+            // CSTL_SQLITE_SYNC=normal (2026-12-05, explicite) : plus d'attente du
+            // disque a chaque decision ; une coupure de COURANT (pas un arret du
+            // processus) peut perdre les dernieres decisions. Voir AGENTS.md.
+            let normal = std::env::var("CSTL_SQLITE_SYNC").map(|v| v.eq_ignore_ascii_case("normal")).unwrap_or(false);
+            conn.execute_batch(if normal {
+                "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;"
+            } else {
+                "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;"
+            })?;
         }
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS adn_store (
@@ -2495,6 +2503,23 @@ impl AdnStore {
     /// La base contient-elle au moins un maillon signe par le serveur ?
     pub fn has_signed_audit_entries(&self) -> Result<bool, rusqlite::Error> {
         self.conn.query_row("SELECT EXISTS(SELECT 1 FROM audit_trail WHERE server_signature IS NOT NULL)", [], |r| r.get(0))
+    }
+
+    /// Plusieurs ecritures, UNE transaction (2026-12-05, scripts/load_benchmark.py) :
+    /// en WAL avec `synchronous=FULL`, chaque transaction attend le disque ;
+    /// les ecritures d'une decision (audit, message, decision) n'en font plus
+    /// qu'une. Si `BEGIN` echoue (deja dans une transaction), `f` s'execute
+    /// tel quel, ecriture par ecriture, comme avant.
+    pub fn batch<T>(&self, f: impl FnOnce(&Self) -> T) -> T {
+        let began = self.conn.execute_batch("BEGIN IMMEDIATE").is_ok();
+        let out = f(self);
+        if began {
+            if let Err(e) = self.conn.execute_batch("COMMIT") {
+                log::error!("[AdnStore] COMMIT failed: {e}");
+                let _ = self.conn.execute_batch("ROLLBACK");
+            }
+        }
+        out
     }
 
     pub fn save_audit_entry(&self, entry: &AuditEntry) -> Result<(), rusqlite::Error> {

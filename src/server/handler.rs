@@ -1766,7 +1766,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // MEME verrou. Sinon deux demandes simultanees pourraient
                             // chacune passer sous le plafond et le depasser ensemble.
                             let store = ctx.adn_store.lock().await;
-                            if let Some(a) = action.as_deref() {
+                            // Historique lu SEULEMENT si une regle de cette action s'en sert
+                            // (2026-12-05, scripts/load_benchmark.py) : le relire a chaque
+                            // demande coutait de plus en plus cher a mesure qu'il grandit.
+                            let for_action: Vec<&super::action_authorization::Rule> = rules.iter()
+                                .filter(|r| action.as_deref() == Some(r.object.as_str())).collect();
+                            let needs_spent = for_action.iter().any(|r| r.conditions.total_at_most.is_some() || r.conditions.total_above.is_some());
+                            let needs_history = for_action.iter().any(|r| r.conditions.after_action.is_some()
+                                || r.conditions.count_above.is_some() || r.conditions.count_at_most.is_some());
+                            if let (Some(a), true) = (action.as_deref(), needs_spent) {
                                 req_ctx.spent = store.authorized_amounts(&sender, a).unwrap_or_else(|e| {
                                     error!("[Handler] action_request: authorized_amounts failed: {}", e);
                                     Vec::new()
@@ -1774,10 +1782,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             }
                             // Sequences et quotas en nombre (2026-12-05) : ce qui a deja ete
                             // permis a l'agent, sur 30 jours, lu sous le meme verrou.
-                            req_ctx.history = store.authorized_history(&sender, req_ctx.now as i64 - 30 * 86400).unwrap_or_else(|e| {
-                                error!("[Handler] action_request: authorized_history failed: {}", e);
-                                Vec::new()
-                            });
+                            if needs_history {
+                                req_ctx.history = store.authorized_history(&sender, req_ctx.now as i64 - 30 * 86400).unwrap_or_else(|e| {
+                                    error!("[Handler] action_request: authorized_history failed: {}", e);
+                                    Vec::new()
+                                });
+                            }
                             // Actions gouvernees (2026-11-25) : sans regle d'un auteur, refus.
                             let d = super::action_authorization::govern(
                                 super::action_authorization::decide(
@@ -1888,8 +1898,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             d
                         };
                         let (entry, _) = { ctx.chain.lock().await.append_with_replay_flag(&payload) };
-                        {
-                            let store = ctx.adn_store.lock().await;
+                        // Maillon d'audit, message et decision : une seule transaction.
+                        ctx.adn_store.lock().await.batch(|store| {
                             if let Err(e) = store.save_audit_entry(&entry) {
                                 error!("[Handler] action_request: save_audit_entry failed: {}", e);
                             }
@@ -1901,15 +1911,17 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             ) {
                                 error!("[Handler] action_request: put failed: {}", e);
                             }
-                        }
-                        if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
-                            if let Err(e) = ctx.adn_store.lock().await.record_decision(
-                                chrono::Utc::now().timestamp(), &sender, a,
-                                amount.flatten().map(|x| x.to_string()).as_deref(),
-                                decision.allowed, decision.reason, decision.rule.as_deref(), &entry.hash,
-                            ) {
-                                error!("[Handler] record_decision failed: {}", e);
+                            if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
+                                if let Err(e) = store.record_decision(
+                                    chrono::Utc::now().timestamp(), &sender, a,
+                                    amount.flatten().map(|x| x.to_string()).as_deref(),
+                                    decision.allowed, decision.reason, decision.rule.as_deref(), &entry.hash,
+                                ) {
+                                    error!("[Handler] record_decision failed: {}", e);
+                                }
                             }
+                        });
+                        if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
                             super::otel::record(&super::otel::Decision {
                                 agent: &sender, action: a, allowed: decision.allowed, reason: decision.reason,
                                 rule: decision.rule.as_deref(), amount: amount.flatten(), audit_hash: &entry.hash,
