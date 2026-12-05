@@ -202,7 +202,39 @@ async fn load_request_context(
     let mut out = super::action_authorization::RequestContext::now();
     out.amount = amount;
     let enforced = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
-    for r in rows {
+    // Groupes (2026-12-05) : aretes `member_of` (la plus recente compte,
+    // `member=false` retire) et roles donnes a un groupe.
+    let mut edges: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
+    let mut group_roles: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
+    let truthy = |v: Option<&String>| v.is_none_or(|v| v.trim().eq_ignore_ascii_case("true"));
+    for r in rows.iter().filter(|r| r.predicate == "member_of" || (r.predicate == "POSSESSES" && r.subject.starts_with("group:"))) {
+        if enforced && why_not_authorized(r, authors, &reg, &revoked).is_some() {
+            continue;
+        }
+        let Some(target) = r.object.strip_prefix("group:").or_else(|| r.object.strip_prefix("role:")) else { continue };
+        let (map, flag) = if r.predicate == "member_of" { (&mut edges, "member") } else { (&mut group_roles, "role") };
+        let key = r.subject.strip_prefix("group:").map(|g| format!("group:{g}")).unwrap_or_else(|| r.subject.clone());
+        if truthy(r.attrs.get(flag)) {
+            map.entry(key).or_default().insert(target.to_string());
+        } else if let Some(set) = map.get_mut(&key) {
+            set.remove(target);
+        }
+    }
+    let mut todo: Vec<String> = edges.get(sender).map(|s| s.iter().cloned().collect()).unwrap_or_default();
+    while let Some(g) = todo.pop() {
+        if out.groups.len() >= 256 || !out.groups.insert(g.clone()) {
+            continue;
+        }
+        if let Some(parents) = edges.get(&format!("group:{g}")) {
+            todo.extend(parents.iter().cloned());
+        }
+    }
+    for g in &out.groups {
+        if let Some(roles) = group_roles.get(&format!("group:{g}")) {
+            out.roles.extend(roles.iter().cloned());
+        }
+    }
+    for r in rows.into_iter().filter(|r| r.predicate != "member_of" && !r.subject.starts_with("group:")) {
         if enforced && why_not_authorized(&r, authors, &reg, &revoked).is_some() {
             continue;
         }
@@ -944,6 +976,22 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                              INTENT_PAYLOAD [purpose=token_status_rejected, reason=invalid_audit_hash_or_nonce]\n---END---\n".to_string()
                         } else {
                             let now = chrono::Utc::now().timestamp();
+                            // Version de la politique (2026-12-05) : recalculee pour l'agent
+                            // et l'action du jeton ; differente -> `policy_changed`.
+                            let issued = ctx.adn_store.lock().await.issued_token(&audit_hash).ok().flatten();
+                            // Lu dans sa propre instruction : le verrou est rendu avant de
+                            // recharger la politique (qui le reprend).
+                            let issued_policy = ctx.adn_store.lock().await.issued_token_policy(&audit_hash).ok().flatten();
+                            let policy_now_differs = match (issued.as_ref(), issued_policy) {
+                                (Some((agent, action, _, _)), Some((Some(then), amount))) => {
+                                    let authors = super::action_authorization::PolicyAuthors::from_env();
+                                    let rules = load_policy_rules(&ctx, &authors, agent).await;
+                                    let rc = load_request_context(&ctx, &authors, agent,
+                                        amount.as_deref().and_then(super::action_authorization::parse_amount)).await;
+                                    super::action_authorization::policy_fingerprint(agent, action, &rules, &authors, &rc) != then
+                                }
+                                _ => false,
+                            };
                             let status = {
                                 let store = ctx.adn_store.lock().await;
                                 match store.issued_token(&audit_hash) {
@@ -964,6 +1012,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             "revoked"
                                         } else if super::emergency::covering(stops.iter().map(|s| s.0.as_str()), &agent, Some(&action)).is_some() {
                                             "stopped"
+                                        } else if policy_now_differs {
+                                            "policy_changed"
                                         } else if consume {
                                             // Erreur de stockage -> pas de « valid » (ferme par defaut).
                                             match store.mark_token_used(&audit_hash, now) {
@@ -1061,6 +1111,92 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         continue;
                     }
 
+                    // Preuve sur la politique (2026-12-05, policy_verify.rs) : « cet agent
+                    // peut-il JAMAIS faire cette action ? », par enumeration exhaustive.
+                    // Un auteur de politique, pour tout agent ; un agent, pour lui-meme.
+                    if payload.intent.get("purpose").map(String::as_str) == Some("policy_verify") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let is_author = matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(&sender);
+                        let agent = payload.intent.get("agent").cloned().unwrap_or_else(|| sender.clone());
+                        let action = payload.intent.get("action").cloned().unwrap_or_default();
+                        let any_roles = payload.intent.get("any_roles").is_some_and(|v| v == "true");
+                        let valid = |v: &str| super::action_authorization::is_valid_action(v);
+                        let refusal = if !identity_proven { Some("signature_required") }
+                            else if !valid(&agent) || !valid(&action) { Some("invalid_agent_or_action") }
+                            else if agent != sender && !is_author { Some("not_authorized") }
+                            else { None };
+                        let response = if let Some(why) = refusal {
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_verify, reason={why}]\n---END---\n",
+                                wire_name(Some(&sender))
+                            )
+                        } else {
+                            let rules = load_policy_rules(&ctx, &authors, &agent).await;
+                            let base = load_request_context(&ctx, &authors, &agent, None).await;
+                            let a = super::policy_verify::analyse(&agent, &action, &rules, &authors,
+                                super::action_authorization::DefaultPolicy::from_env(), &base, any_roles);
+                            let max = match a.max_allowed_amount {
+                                Some(m) if m.is_infinite() => ", max_allowed_amount=unbounded".to_string(),
+                                Some(m) => format!(", max_allowed_amount={m}"),
+                                None => String::new(),
+                            };
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=policy_verified, sender=server, receiver={sender}, agent={agent}, action={action}, \
+                                 verdict={}, complete={}, cases={}, allowed_cases={}{max}{}{}{}]\n---END---\n",
+                                if a.complete || a.cases > 0 { a.verdict() } else { "unknown" }, a.complete, a.cases, a.allowed,
+                                a.allowed_example.map(|c| format!(", allowed_example={}", c.describe())).unwrap_or_default(),
+                                a.denied_example.map(|c| format!(", denied_example={}", c.describe())).unwrap_or_default(),
+                                a.why_incomplete.map(|w| format!(", why_incomplete={w}")).unwrap_or_default(),
+                            )
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
+                    // Revue des agents (2026-12-05) : pour un parrain ou un auteur de
+                    // politique, chaque agent enregistre, son parrain, l'expiration du
+                    // parrainage et sa derniere decision. Un bloc AGENT par agent.
+                    if payload.intent.get("purpose").map(String::as_str) == Some("agent_review") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let response = if !identity_proven || !super::mandate::lifecycle::is_sponsor(&sender, &authors) {
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=agent_review, reason={}]\n---END---\n",
+                                wire_name(Some(&sender)), if identity_proven { "not_authorized" } else { "signature_required" }
+                            )
+                        } else {
+                            let names: Vec<String> = ctx.agent_registry.read().await.agents.iter()
+                                .filter(|a| a.public_key.is_some()).map(|a| a.name.clone()).take(1000).collect();
+                            let now = chrono::Utc::now().timestamp();
+                            let store = ctx.adn_store.lock().await;
+                            let mut out = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=agents, sender=server, receiver={sender}, count={}]\n", names.len());
+                            for n in names.iter().filter(|n| super::action_authorization::is_valid_action(n)) {
+                                let life = store.agent_lifecycle(n).ok().flatten();
+                                let last = store.last_decision_at(n).ok().flatten();
+                                let status = match &life { None => "unsponsored", Some((_, _, e)) if *e < now => "expired", Some(_) => "active" };
+                                out.push_str(&format!("AGENT [name={n}, status={status}{}{}]\n",
+                                    life.map(|(s, at, e)| format!(", sponsor={}, sponsored_at={at}, expires_at={e}", wire_name(Some(&s)))).unwrap_or_default(),
+                                    last.map(|t| format!(", last_decision_at={t}")).unwrap_or_default()));
+                            }
+                            out.push_str("---END---\n");
+                            out
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
                     // STEP 2-vide (2026-12-03, politique du vide) : une valeur
                     // VIDE n'a aucun sens dans un message signe ; et une regle
                     // (relation avec `modality`) ne vise jamais l'inconnu `?`.
@@ -1101,7 +1237,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // enregistre pouvait ainsi bloquer le serveur. Refus avant tout
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
-                        matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision")
+                        matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1135,7 +1272,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   key_enroll     : un auteur de politique seulement ;
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
-                        .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"))
+                        .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1197,6 +1335,88 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 }
                                 (Some(_), Some(_)) => Err("invalid_decision"),
                                 _ => Err("missing_approval_id_or_decision"),
+                            }
+                        } else if purpose == "mandate_grant" {
+                            // Mandat (2026-12-05, mandate.rs) : intention humaine ou delegation.
+                            use super::mandate::{check_grant, parse_actions, Mandate};
+                            let hex64 = |v: &str| super::server_key::is_sha256_hex(v);
+                            let parsed: Result<Mandate, &'static str> = (|| {
+                                let id = get("mandate_id").filter(|v| v.len() >= 8 && valid_name(v)).ok_or("invalid_mandate_id")?;
+                                let holder = get("holder").filter(|v| valid_name(v)).ok_or("invalid_holder")?;
+                                let actions = get("actions").and_then(|v| parse_actions(&v)).ok_or("invalid_actions")?;
+                                let expires_at = get("expires_at").and_then(|v| super::action_authorization::parse_time(&v))
+                                    .and_then(|t| i64::try_from(t).ok()).ok_or("invalid_expires_at")?;
+                                let max_amount = match get("max_amount") {
+                                    Some(v) => Some(super::action_authorization::parse_amount(&v).ok_or("invalid_max_amount")?),
+                                    None => None,
+                                };
+                                let uses_left = match get("uses") {
+                                    Some(v) => Some(v.trim().parse::<i64>().ok().filter(|u| *u > 0).ok_or("invalid_uses")?),
+                                    None => None,
+                                };
+                                let parent = match get("parent") { Some(p) if valid_name(&p) => Some(p), Some(_) => return Err("invalid_parent"), None => None };
+                                let args_sha256 = match get("args_sha256") { Some(h) if hex64(&h) => Some(h), Some(_) => return Err("invalid_args_sha256"), None => None };
+                                let text_sha256 = match get("text_sha256") { Some(h) if hex64(&h) => Some(h), Some(_) => return Err("invalid_text_sha256"), None => None };
+                                Ok(Mandate { id, issuer: sender.clone(), holder, actions, max_amount, expires_at, uses_left, parent,
+                                             args_sha256, text_sha256, revoked: false })
+                            })();
+                            match parsed {
+                                Err(e) => Err(e),
+                                Ok(m) => {
+                                    let store = ctx.adn_store.lock().await;
+                                    let parent = match m.parent.as_deref() {
+                                        Some(p) => match store.get_mandate(p) { Ok(Some(pm)) => Ok(Some(pm)), Ok(None) => Err("parent_unknown"), Err(_) => Err("store_error") },
+                                        None => Ok(None),
+                                    };
+                                    let depth_ok = m.parent.as_deref().is_none_or(|p| store.mandate_chain(p, super::mandate::MAX_DEPTH)
+                                        .map(|c| c.len() < super::mandate::MAX_DEPTH).unwrap_or(false));
+                                    match parent.and_then(|p| check_grant(&m, p.as_ref(), now)) {
+                                        Err(e) => Err(e),
+                                        Ok(()) if !depth_ok => Err("mandate_too_deep"),
+                                        Ok(()) => match store.create_mandate(&m, now) {
+                                            Ok(true) => Ok(format!("mandate_id={}, holder={}, expires_at={}, human_intent={}",
+                                                                   m.id, m.holder, m.expires_at, super::mandate::is_principal(&sender))),
+                                            Ok(false) => Err("mandate_exists"),
+                                            Err(e) => { error!("[Handler] create_mandate failed: {}", e); Err("store_error") }
+                                        },
+                                    }
+                                }
+                            }
+                        } else if purpose == "mandate_revoke" {
+                            match get("mandate_id") {
+                                Some(id) if valid_name(&id) => {
+                                    let store = ctx.adn_store.lock().await;
+                                    match store.mandate_chain(&id, super::mandate::MAX_DEPTH) {
+                                        Ok(chain) if chain.is_empty() => Err("mandate_unknown"),
+                                        // L'auteur du mandat, d'un de ses parents, ou un auteur de politique.
+                                        Ok(chain) if !(is_author || chain.iter().any(|m| m.issuer == sender)) => Err("not_authorized"),
+                                        Ok(_) => match store.revoke_mandate(&id, now) {
+                                            Ok(true) => Ok(format!("mandate_id={id}")),
+                                            Ok(false) => Err("mandate_already_revoked"),
+                                            Err(_) => Err("store_error"),
+                                        },
+                                        Err(_) => Err("store_error"),
+                                    }
+                                }
+                                _ => Err("invalid_mandate_id"),
+                            }
+                        } else if purpose == "agent_sponsor" {
+                            // Parrain (2026-12-05) : un humain repond d'un agent, pour une duree bornee.
+                            let max = super::mandate::lifecycle::max_days();
+                            let days = get("days").map(|d| d.trim().parse::<i64>().ok().filter(|d| (1..=max).contains(d)));
+                            match (get("agent"), days) {
+                                _ if !super::mandate::lifecycle::is_sponsor(&sender, &authors) => Err("not_authorized"),
+                                (Some(a), _) if !valid_name(&a) => Err("invalid_agent"),
+                                (Some(a), _) if a == sender => Err("self_sponsor"),
+                                (_, Some(None)) => Err("invalid_days"),
+                                (Some(a), d) => {
+                                    let expires = now + d.flatten().unwrap_or(max) * 86400;
+                                    match ctx.adn_store.lock().await.sponsor_agent(&a, &sender, now, expires) {
+                                        Ok(()) => Ok(format!("agent={a}, sponsor={sender}, expires_at={expires}")),
+                                        Err(_) => Err("store_error"),
+                                    }
+                                }
+                                (None, _) => Err("missing_agent"),
                             }
                         } else if purpose == "key_enroll" {
                             match (get("agent"), get("public_key")) {
@@ -1260,6 +1480,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     "key_revoke" => "key_revoked",
                                     "key_enroll" => "key_enrolled",
                                     "approval_decision" => "approval_recorded",
+                                    "mandate_grant" => "mandate_recorded",
+                                    "mandate_revoke" => "mandate_revoked",
+                                    "agent_sponsor" => "agent_sponsored",
                                     _ => "emergency_stop_set",
                                 };
                                 format!(
@@ -1284,6 +1507,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
                     if payload.intent.get("purpose").map(String::as_str) == Some("action_request") {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let otel_start = super::otel::now_ns();
                         let action = payload.intent.get("action").cloned();
                         // Renvoi d'une demande deja recue (2026-12-05) : refus, SANS
                         // jeton. Avant, un message signe capture puis rejoue recevait
@@ -1348,6 +1572,61 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let amount_raw = payload.intent.get("amount").cloned();
                         let amount = amount_raw.as_deref().map(super::action_authorization::parse_amount);
                         let mut req_ctx = load_request_context(&ctx, &authors, &sender, amount.flatten()).await;
+                        // Version de la politique (2026-12-05) : signee dans le jeton,
+                        // reverifiee par `token_status` (policy_changed).
+                        // Sur demande (`bind_policy=true`) : un verificateur qui ne connait
+                        // pas ce champ refuserait la signature d'un jeton qui le porte.
+                        let policy_hash = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a))
+                            .filter(|_| payload.intent.get("bind_policy").is_some_and(|v| v == "true" || v == "1"))
+                            .map(|a| super::action_authorization::policy_fingerprint(&sender, a, &rules, &authors, &req_ctx));
+                        // Mandat cite (2026-12-05, mandate.rs) : intention humaine ou
+                        // delegation. Toute la chaine est reverifiee, et chaque agent qui a
+                        // delegue doit avoir lui-meme le droit (on ne delegue que ce qu'on a).
+                        let mandate_id = payload.intent.get("mandate").cloned();
+                        let mandate_eval: Option<Result<super::mandate::Granted, &'static str>> = match mandate_id.as_deref() {
+                            None => None,
+                            Some(id) if !super::action_authorization::is_valid_action(id) => Some(Err("invalid_mandate")),
+                            Some(id) => {
+                                let chain = ctx.adn_store.lock().await.mandate_chain(id, super::mandate::MAX_DEPTH).unwrap_or_default();
+                                let mut res = match action.as_deref() {
+                                    Some(a) => super::mandate::check_use(&chain, &sender, a, amount.flatten(), args_sha256.as_deref(),
+                                                                         chrono::Utc::now().timestamp(), super::mandate::is_principal),
+                                    None => Err("missing_or_invalid_action"),
+                                };
+                                if let Ok(g) = &res {
+                                    for d in g.delegators.clone() {
+                                        let d_registered = ctx.agent_registry.read().await.agents.iter().any(|x| x.name == d && x.public_key.is_some());
+                                        let d_rules = load_policy_rules(&ctx, &authors, &d).await;
+                                        let d_ctx = load_request_context(&ctx, &authors, &d, amount.flatten()).await;
+                                        let dd = super::action_authorization::govern(
+                                            super::action_authorization::decide(&d, action.as_deref(), true, d_registered, &d_rules,
+                                                super::action_authorization::DefaultPolicy::from_env(), &authors, &d_ctx),
+                                            action.as_deref(), &super::action_authorization::GovernedActions::from_env());
+                                        // La racine (un agent) doit avoir le droit par ses propres
+                                        // regles ; un intermediaire le tient du mandat parent, mais
+                                        // une interdiction explicite sur lui l'emporte.
+                                        let default_only = matches!(dd.reason, "default_deny_no_explicit_permission" | "governed_no_policy");
+                                        if !dd.allowed && (d == g.root || !default_only) {
+                                            res = Err("delegator_not_allowed");
+                                            break;
+                                        }
+                                    }
+                                }
+                                Some(res)
+                            }
+                        };
+                        // Parrain (2026-12-05) : avec CSTL_REQUIRE_SPONSOR, un agent sans
+                        // parrain valide n'obtient rien.
+                        let lifecycle_problem: Option<&'static str> = if super::mandate::lifecycle::required() {
+                            match ctx.adn_store.lock().await.agent_lifecycle(&sender) {
+                                Ok(None) => Some("agent_unsponsored"),
+                                Ok(Some((_, _, exp))) if exp < chrono::Utc::now().timestamp() => Some("agent_expired"),
+                                Ok(Some(_)) => None,
+                                Err(_) => Some("store_error"),
+                            }
+                        } else {
+                            None
+                        };
                         let mut approval_note = String::new();
                         let mut new_approval: Option<String> = None;
                         // Detection de comportement anormal (2026-11-25, emergency.rs) :
@@ -1406,6 +1685,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     Vec::new()
                                 });
                             }
+                            // Sequences et quotas en nombre (2026-12-05) : ce qui a deja ete
+                            // permis a l'agent, sur 30 jours, lu sous le meme verrou.
+                            req_ctx.history = store.authorized_history(&sender, req_ctx.now as i64 - 30 * 86400).unwrap_or_else(|e| {
+                                error!("[Handler] action_request: authorized_history failed: {}", e);
+                                Vec::new()
+                            });
                             // Actions gouvernees (2026-11-25) : sans regle d'un auteur, refus.
                             let d = super::action_authorization::govern(
                                 super::action_authorization::decide(
@@ -1421,6 +1706,31 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 action.as_deref(),
                                 &super::action_authorization::GovernedActions::from_env(),
                             );
+                            let refuse = |reason: &'static str, rule: &str, d: super::action_authorization::Decision| super::action_authorization::Decision {
+                                allowed: false, reason, rule: Some(rule.to_string()), ..d
+                            };
+                            let d = match lifecycle_problem {
+                                Some(why) => refuse(why, "lifecycle", d),
+                                None => d,
+                            };
+                            // Mandats : une intention humaine est une condition DE PLUS ;
+                            // une delegation entre agents leve le refus PAR DEFAUT du
+                            // porteur (jamais une interdiction explicite).
+                            let needs_intent = action.as_deref().is_some_and(super::mandate::intent_required);
+                            let d = match (&mandate_eval, d.allowed || lifecycle_problem.is_some()) {
+                                (_, _) if lifecycle_problem.is_some() => d,
+                                (Some(Err(why)), _) => refuse(why, "mandate", d),
+                                (None, _) if needs_intent => refuse("intent_required", "mandate", d),
+                                (Some(Ok(g)), _) if needs_intent && !g.human_intent => refuse("intent_required", "mandate", d),
+                                (Some(Ok(_)), true) => d,
+                                // Seule une delegation dont la racine est un AGENT transmet des
+                                // droits : un humain exprime une intention, il ne cree pas de droit.
+                                (Some(Ok(g)), false) if !g.human_intent
+                                    && matches!(d.reason, "default_deny_no_explicit_permission" | "governed_no_policy") => {
+                                    super::action_authorization::Decision { allowed: true, reason: "delegated", rule: Some("mandate".into()), ..d }
+                                }
+                                _ => d,
+                            };
                             // Escalade vers un humain (2026-11-25, approval.rs) : une
                             // action permise par les regles mais qui demande un accord
                             // n'a son jeton qu'avec un accord signe, valable une fois.
@@ -1473,7 +1783,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 }
                                 _ => d,
                             };
-                            if let (true, Some(a), Some(amt)) = (d.allowed, action.as_deref(), amount.flatten()) {
+                            // Un usage du mandat, atomiquement, seulement si l'action est permise.
+                            let d = match (d.allowed, mandate_id.as_deref(), &mandate_eval) {
+                                (true, Some(id), Some(Ok(_))) if !store.consume_mandate_use(id).unwrap_or(false) => {
+                                    super::action_authorization::Decision { allowed: false, reason: "mandate_used_up", rule: Some("mandate".into()), ..d }
+                                }
+                                _ => d,
+                            };
+                            // Toute action permise est inscrite (montant 0 sans montant) :
+                            // les totaux n'en changent pas, et les sequences et quotas la voient.
+                            if let (true, Some(a), amt) = (d.allowed, action.as_deref(), amount.flatten().unwrap_or(0.0)) {
                                 let audit_hash = crate::server::audit::canonical_hash(&payload);
                                 if let Err(e) = store.record_authorization(&sender, a, amt, req_ctx.now, &audit_hash) {
                                     error!("[Handler] action_request: record_authorization failed: {}", e);
@@ -1504,6 +1823,11 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             ) {
                                 error!("[Handler] record_decision failed: {}", e);
                             }
+                            super::otel::record(&super::otel::Decision {
+                                agent: &sender, action: a, allowed: decision.allowed, reason: decision.reason,
+                                rule: decision.rule.as_deref(), amount: amount.flatten(), audit_hash: &entry.hash,
+                                start_ns: otel_start, end_ns: super::otel::now_ns(),
+                            });
                         }
                         info!(
                             "[Handler] action_request sender={} action={:?} -> {} ({})",
@@ -1542,11 +1866,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     .map(|k| k.to_ascii_lowercase()),
                                 // 2026-12-05 : le jeton ne vaut que pour CES arguments.
                                 args_sha256: args_sha256.clone(),
+                                policy_hash: policy_hash.clone(),
+                                mandate: mandate_eval.as_ref().and_then(|m| m.as_ref().ok()).and(mandate_id.clone()),
+                                on_behalf_of: mandate_eval.as_ref().and_then(|m| m.as_ref().ok()).map(|g| g.root.clone())
+                                    .filter(|r| super::action_authorization::is_valid_action(r)),
                             };
                             let sig = ctx.server_key.sign_hex(auth.message().as_bytes());
                             // Pour la verification en direct (purpose=token_status).
                             if let Err(e) = ctx.adn_store.lock().await.record_issued_token(
                                 &auth.audit_hash, &auth.agent, &auth.action, registered_pubkey_for_sender.as_deref(), auth.expires_at as i64,
+                                auth.policy_hash.as_deref(), auth.amount.as_deref(),
                             ) {
                                 error!("[Handler] record_issued_token failed: {}", e);
                             }
@@ -1555,7 +1884,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 auth.request_id, auth.issued_at, auth.expires_at, auth.audit_hash,
                                 auth.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(),
                                 auth.agent_key.as_deref().map(|k| format!(", agent_key={k}")).unwrap_or_default()
-                                    + &auth.args_sha256.as_deref().map(|h| format!(", args_sha256={h}")).unwrap_or_default(),
+                                    + &auth.args_sha256.as_deref().map(|h| format!(", args_sha256={h}")).unwrap_or_default()
+                                    + &auth.policy_hash.as_deref().map(|h| format!(", policy_hash={h}")).unwrap_or_default()
+                                    + &auth.mandate.as_deref().map(|m| format!(", mandate={m}")).unwrap_or_default()
+                                    + &auth.on_behalf_of.as_deref().map(|o| format!(", on_behalf_of={o}")).unwrap_or_default(),
                                 ctx.server_key.public_hex(), sig
                             )
                         } else {

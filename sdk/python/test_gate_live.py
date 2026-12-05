@@ -130,6 +130,9 @@ def gate():
                        "headers": {"Authorization": "env:GATE_TEST_TOKEN"}, "json": {"text": "{message}"},
                        "params": {"message": "text"}},
             "wipe": {"type": "shell", "argv": [sys.executable, "-c", "print('efface')"], "agents": ["ops_only"]},
+            "notify_vault": {"type": "http", "url": f"http://127.0.0.1:{hook_port}/hook",
+                             "headers": {"Authorization": "Bearer {vault:secret/chat#token}"},
+                             "json": {"text": "{message}"}, "params": {"message": "text"}},
         },
     }
     if pg:
@@ -139,6 +142,13 @@ def gate():
         config["operations"]["list_notes"] = {"type": "sql", "db": "pg", "sql": "SELECT author, body FROM notes", "params": {}}
     (work / "gate.json").write_text(json.dumps(config))
     os.environ["GATE_TEST_TOKEN"] = "Bearer secret-de-la-garde"
+    # Vault de test (KV v2) : le secret est lu au moment de l'appel (2026-12-05).
+    import test_secrets
+    import cstl_secrets
+    vault = ThreadingHTTPServer(("127.0.0.1", 0), test_secrets.FakeVault)
+    threading.Thread(target=vault.serve_forever, daemon=True).start()
+    cstl_secrets._default = cstl_secrets.Vault({"CSTL_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
+                                                "CSTL_VAULT_TOKEN": test_secrets.TOKEN})
     import cstl_gate
     gport = free_port()
     httpd = cstl_gate.serve(f"127.0.0.1:{gport}", cstl_gate.load_config(work / "gate.json"),
@@ -254,6 +264,30 @@ def test_shell_http_and_agent_restriction(gate, monkeypatch):
 
     status, r = cstl_gate.call(bot, gate["url"], "wipe", {})
     assert status == 403 and r["error"] == "agent_non_permis"
+
+
+def test_http_secret_from_vault_at_call_time(gate, monkeypatch):
+    import cstl_gate
+    import cstl_secrets
+    import test_secrets
+    _, bot = agents(gate, monkeypatch)
+    HOOK.clear()
+    status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+    assert status == 200 and HOOK == [("Bearer xoxb-1", {"text": "ok"})]
+    # Rotation dans Vault : le prochain appel prend la nouvelle valeur.
+    test_secrets.STORE["secret/chat"] = {"token": "xoxb-2"}
+    try:
+        HOOK.clear()
+        status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+        assert status == 200 and HOOK == [("Bearer xoxb-2", {"text": "ok"})]
+        # Secret retire : rien ne part (ferme par defaut).
+        test_secrets.STORE.pop("secret/chat")
+        HOOK.clear()
+        status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+        assert status == 502 and r["error"] == "secret_indisponible" and HOOK == []
+    finally:
+        test_secrets.STORE["secret/chat"] = {"token": "xoxb-1"}
+    assert isinstance(cstl_secrets._default, cstl_secrets.Vault)
 
 
 def test_postgres_values_are_quoted_by_psql(gate, monkeypatch):

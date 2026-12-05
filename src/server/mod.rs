@@ -22,11 +22,14 @@ pub mod schema;
 pub mod tree_check;
 pub mod emergency;
 pub mod approval;
+pub mod mandate;
+pub mod policy_verify;
 pub mod dashboard;
 pub mod workload_identity;
 pub mod oidc;
 pub mod federation;
 pub mod witness;
+pub mod otel;
 pub mod arbitrage;
 pub mod castle;
 pub mod castle_wire;
@@ -453,6 +456,7 @@ impl CstlNativeServer {
     pub async fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("[CSTL-Native Server] Starting on port {}", self.port);
         self.check_with_witness().await?;
+        otel::init_from_env()?;
 
         // Couche 9 -- regles par defaut, enregistrees une seule fois au
         // demarrage (register_rule est async, donc pas possible depuis le

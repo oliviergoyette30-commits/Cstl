@@ -19,6 +19,10 @@ export interface AuthorizationToken {
   agent_key?: string | null;
   /** sha256 du JSON canonique des arguments exacts (2026-12-05, spec 7.8). */
   args_sha256?: string | null;
+  /** Version de la politique, mandat et auteur de sa racine (2026-12-05). */
+  policy_hash?: string | null;
+  mandate?: string | null;
+  on_behalf_of?: string | null;
 }
 
 export type Verdict =
@@ -29,7 +33,7 @@ export type Verdict =
   // Arguments exacts (2026-12-05) :
   | "wrong_args" | "unbound_args"
   // Verification en direct (specification 7.6) :
-  | "revoked" | "stopped" | "unknown" | "status_unavailable";
+  | "revoked" | "stopped" | "unknown" | "status_unavailable" | "policy_changed";
 
 export class Unauthorized extends Error {
   constructor(public readonly reason: Verdict) {
@@ -43,6 +47,9 @@ export function tokenMessage(t: AuthorizationToken): Buffer {
   if (t.amount !== undefined && t.amount !== null) text += `\namount=${t.amount}`;
   if (t.agent_key !== undefined && t.agent_key !== null) text += `\nagent_key=${t.agent_key}`;
   if (t.args_sha256 !== undefined && t.args_sha256 !== null) text += `\nargs_sha256=${t.args_sha256}`;
+  for (const k of ["policy_hash", "mandate", "on_behalf_of"] as const) {
+    if (t[k] !== undefined && t[k] !== null) text += `\n${k}=${t[k]}`;
+  }
   return Buffer.from(text, "utf8");
 }
 
@@ -100,7 +107,8 @@ export function tokenFromFields(f: Record<string, string>): AuthorizationToken |
   if (!Number.isInteger(issued) || !Number.isInteger(expires)) return null;
   return { agent: f.receiver, action: f.action, request_id: f.request_id, issued_at: issued, expires_at: expires,
            audit_hash: f.audit_hash, signature: f.authorization, amount: f.amount ?? null,
-           agent_key: f.agent_key ?? null, args_sha256: f.args_sha256 ?? null };
+           agent_key: f.agent_key ?? null, args_sha256: f.args_sha256 ?? null,
+           policy_hash: f.policy_hash ?? null, mandate: f.mandate ?? null, on_behalf_of: f.on_behalf_of ?? null };
 }
 
 /** Montant en decimal exact (2026-12-02) : "80" = "80.0" = "8e1", mais
@@ -189,7 +197,7 @@ export class CstlGuard {
       + (consume ? "\nconsume=true" : ""), "utf8");
     if (!verifyHex(msg, f.signature ?? "", this.key)) return "status_unavailable";
     if (f.status === "used") return "already_used";
-    return (["valid", "expired", "revoked", "stopped", "unknown"] as const).find((v) => v === f.status) ?? "status_unavailable";
+    return (["valid", "expired", "revoked", "stopped", "unknown", "policy_changed"] as const).find((v) => v === f.status) ?? "status_unavailable";
   }
 
   /** Leve Unauthorized si le jeton ne permet pas `action` maintenant ; ne le consomme pas. */

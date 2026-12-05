@@ -711,6 +711,65 @@ class CstlAgent:
             raise ControlDenied(purpose, resp.fields.get("reason", resp.purpose), resp)
         return resp.fields
 
+    def grant_mandate(self, holder: str, actions, expires_in: int = 3600, max_amount=None,
+                      uses: Optional[int] = None, parent: Optional[str] = None, args=NO_ARGS,
+                      text: Optional[str] = None, mandate_id: Optional[str] = None) -> str:
+        """Mandat signe (2026-12-05, spec 7.9) : `holder` pourra faire ces
+        `actions` (noms ou `prefixe*`) jusqu'a `expires_in` secondes, au plus
+        `max_amount`, `uses` fois, pour ces `args` exacts s'ils sont donnes.
+        - Par un humain de CSTL_PRINCIPALS : c'est son INTENTION ; `text`, le
+          texte de sa demande, est lie par son empreinte (sha256).
+        - Par un agent : une DELEGATION, qui ne depasse jamais ses propres
+          droits ; `parent` restreint un mandat recu.
+        Renvoie l'identifiant ; l'agent le cite : `authorize(..., mandate=id)`."""
+        mid = mandate_id or "m" + uuid.uuid4().hex
+        fields = {"mandate_id": mid, "holder": holder,
+                  "actions": actions if isinstance(actions, str) else "|".join(actions),
+                  "expires_at": int(time.time()) + int(expires_in),
+                  "max_amount": max_amount, "uses": uses, "parent": parent}
+        if args is not NO_ARGS:
+            from cstl_guard import args_sha256
+            fields["args_sha256"] = args_sha256(args)
+        if text is not None:
+            fields["text_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        self._control("mandate_grant", fields)
+        return mid
+
+    def revoke_mandate(self, mandate_id: str) -> dict:
+        """Revoque un mandat (et ses sous-mandats) : son auteur, celui d'un parent, ou un auteur de politique."""
+        return self._control("mandate_revoke", {"mandate_id": mandate_id})
+
+    def sponsor(self, agent: str, days: Optional[int] = None) -> dict:
+        """Parrain (2026-12-05) : repondre de `agent` pendant `days` jours
+        (CSTL_AGENT_MAX_DAYS au plus). Avec CSTL_REQUIRE_SPONSOR, un agent
+        sans parrain valide n'obtient aucun jeton."""
+        return self._control("agent_sponsor", {"agent": agent, "days": days})
+
+    def verify_policy(self, action: str, agent: Optional[str] = None, any_roles: bool = False) -> dict:
+        """Preuve sur la politique (2026-12-05, spec 8.1) : `agent` (soi-meme par
+        defaut ; un autre agent pour un auteur de politique) peut-il faire
+        `action` ? Le serveur essaie TOUTES les classes de demandes possibles
+        (montants autour de chaque seuil, faits vrais/faux/inconnus, dates,
+        sequences, quotas ; `any_roles` : toutes les combinaisons des roles
+        cites). Renvoie `verdict` = never | always | sometimes, `complete`,
+        `cases`, `max_allowed_amount` et un exemple permis / refuse."""
+        intent = {"action": action, "request_id": uuid.uuid4().hex}
+        if agent:
+            intent["agent"] = agent
+        if any_roles:
+            intent["any_roles"] = "true"
+        resp = self._send_signed("policy_verify", "server", [], intent)
+        if resp.purpose != "policy_verified":
+            raise ControlDenied("policy_verify", resp.fields.get("reason", resp.purpose), resp)
+        return dict(resp.fields)
+
+    def review_agents(self) -> list:
+        """Parrain ou auteur : chaque agent, son parrain, l'expiration et sa derniere decision."""
+        resp = self._send_signed("agent_review", "server", [], {"request_id": uuid.uuid4().hex})
+        if resp.purpose != "agents":
+            raise ControlDenied("agent_review", resp.fields.get("reason", resp.purpose), resp)
+        return [{k: v for k, v in b.items() if k != "block"} for b in resp.relations if b.get("block") == "AGENT"]
+
     def revoke_key(self, agent: Optional[str] = None, public_key: Optional[str] = None,
                    reason: Optional[str] = None) -> dict:
         """Revoque une cle, pour toujours : elle ne signe plus rien (messages,
@@ -744,7 +803,8 @@ class CstlAgent:
 
     # -- Couche 9 : autorisation AVANT action (2026-11-20) --------------------
     def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
-                       bind_key: bool = False, args=NO_ARGS) -> Tuple[bool, CstlResponse]:
+                       bind_key: bool = False, args=NO_ARGS, mandate: Optional[str] = None,
+                       bind_policy: bool = False) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -760,6 +820,12 @@ class CstlAgent:
             intent["approval_id"] = approval_id
         if bind_key:
             intent["bind_key"] = "true"
+        if mandate:
+            intent["mandate"] = mandate
+        if bind_policy:
+            # Version de la politique signee dans le jeton (2026-12-05) : la
+            # verification en direct refuse le jeton si la politique change.
+            intent["bind_policy"] = "true"
         if args is not NO_ARGS:
             # Arguments exacts (2026-12-05, spec 7.8) : le jeton ne vaudra que
             # pour eux. Leur JSON canonique part aussi en clair (base64url),
@@ -894,7 +960,8 @@ class CstlAgent:
         return out
 
     def authorize(self, action: str, amount=None, approval_id: Optional[str] = None,
-                  wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None, args=NO_ARGS):
+                  wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None, args=NO_ARGS,
+                  mandate: Optional[str] = None, bind_policy: Optional[bool] = None):
         """Jeton d'autorisation SIGNE par le serveur pour `action` (et pour CE
         montant, s'il est donne), a presenter au systeme vise
         (`cstl_guard.CstlGuard.run`). Leve ActionDenied si l'action est
@@ -907,17 +974,19 @@ class CstlAgent:
         # CSTL_BIND_TOKENS=1. Presenter ensuite `agent.prove(token, corps)`.
         if bind_key is None:
             bind_key = os.environ.get("CSTL_BIND_TOKENS", "").lower() in ("1", "true")
+        if bind_policy is None:
+            bind_policy = os.environ.get("CSTL_BIND_POLICY", "").lower() in ("1", "true")
         # Arguments exacts (2026-12-05) : `args` = les arguments de l'action
         # (dict JSON). Le jeton, et l'accord humain s'il en faut un, ne vaudront
         # que pour eux : le systeme vise les verifie (`CstlGuard.run(...,
         # call_args=...)`).
-        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args)
+        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy)
         deadline = time.time() + wait
         while not allowed and resp.fields.get("reason") in ("approval_required", "approval_pending") \
                 and time.time() < deadline:
             approval_id = resp.fields.get("approval_id") or approval_id
             time.sleep(poll)
-            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args)
+            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy)
         token = AuthorizationToken.from_response(resp) if allowed else None
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)

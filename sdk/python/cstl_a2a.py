@@ -114,8 +114,11 @@ def encode_token(token):
                                          "audit_hash", "signature", "amount")}
     if getattr(token, "agent_key", None) is not None:
         d["agent_key"] = token.agent_key
-    if getattr(token, "args_sha256", None) is not None:
-        d["args_sha256"] = token.args_sha256
+    # Tous les champs optionnels signes (2026-12-05) : sans eux, la signature ne
+    # se verifie plus de l'autre cote (`bad_signature`).
+    for k in ("args_sha256", "policy_hash", "mandate", "on_behalf_of"):
+        if getattr(token, k, None) is not None:
+            d[k] = getattr(token, k)
     return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
@@ -128,7 +131,9 @@ def decode_token(text):
                               audit_hash=str(d["audit_hash"]), signature=str(d["signature"]),
                               amount=None if d.get("amount") is None else str(d["amount"]),
                               agent_key=None if d.get("agent_key") is None else str(d["agent_key"]),
-                              args_sha256=None if d.get("args_sha256") is None else str(d["args_sha256"]))
+                              args_sha256=None if d.get("args_sha256") is None else str(d["args_sha256"]),
+                              **{k: None if d.get(k) is None else str(d[k])
+                                 for k in ("policy_hash", "mandate", "on_behalf_of")})
 
 
 # -- Client ---------------------------------------------------------------------

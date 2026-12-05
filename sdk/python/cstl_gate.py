@@ -56,7 +56,15 @@ Configuration (JSON) :
     remplace dans un argument (une valeur ne peut donc ni ajouter un
     argument, ni enchainer une commande).
   - HTTP : `env:NOM` lit un secret dans l'environnement de la garde, jamais
-    dans le fichier ni dans la requete de l'agent.
+    dans le fichier ni dans la requete de l'agent. `vault:<montage>/<chemin>#<champ>`
+    (2026-12-05) le lit dans HashiCorp Vault (KV v2) au moment de l'appel,
+    apres le jeton ; aussi en gabarit : `Bearer {vault:secret/chat#token}`.
+    Base PostgreSQL : `password_secret` (`env:` ou `vault:`). Voir cstl_secrets.py.
+  - Par utilisateur (2026-12-05) : `"users": ["human_*"]` et `$user` dans
+    le chemin Vault (`Bearer {vault:oauth/users/$user#access_token}`). La
+    garde prend `on_behalf_of` du jeton signe, l'humain dont le mandat porte
+    l'action (`cstl_gate.call(..., mandate=id)`), et appelle l'API avec SON
+    jeton OAuth. Sans humain permis dans le jeton : 403 `utilisateur_requis`.
 
 Limite : la garde ne protege que ce qu'elle seule peut faire. Si l'agent a
 aussi le mot de passe de la base ou un shell avec les memes droits, il peut
@@ -176,6 +184,9 @@ def run_sql(db, sql, values, spec):
         env = dict(os.environ)
         if db.get("password_env"):
             env["PGPASSWORD"] = os.environ.get(db["password_env"], "")
+        if db.get("password_secret"):
+            import cstl_secrets
+            env["PGPASSWORD"] = cstl_secrets.resolve(db["password_secret"])
         p = subprocess.run(args, input=script + ";\n", capture_output=True, text=True, timeout=120, env=env)
         if p.returncode != 0:
             raise RuntimeError(p.stderr.strip()[:500])
@@ -183,7 +194,7 @@ def run_sql(db, sql, values, spec):
     raise RuntimeError(f"pilote inconnu {db['driver']!r}")
 
 
-def execute(config, op, values):
+def execute(config, op, values, user=None):
     kind = op["type"]
     if kind == "sql":
         return run_sql(config["databases"][op["db"]], op["sql"], values, op.get("params", {}))
@@ -192,7 +203,9 @@ def execute(config, op, values):
         p = subprocess.run(argv, capture_output=True, text=True, timeout=op.get("timeout", 300), shell=False)
         return {"exit_code": p.returncode, "stdout": p.stdout[-20000:], "stderr": p.stderr[-5000:]}
     if kind == "http":
-        headers = {k: (os.environ.get(v[4:], "") if v.startswith("env:") else v) for k, v in op.get("headers", {}).items()}
+        import cstl_secrets
+        # Secrets lus MAINTENANT (env: / vault:), jamais stockes ; illisible -> rien ne part.
+        headers = {k: cstl_secrets.resolve(v, user=user) for k, v in op.get("headers", {}).items()}
         body = None
         if "json" in op:
             body = json.dumps(fill(op["json"], values)).encode()
@@ -225,6 +238,22 @@ def load_config(path):
             raise SystemExit(f"operation {name} : argv (liste) attendu")
         if op.get("amount_param") and op["amount_param"] not in op.get("params", {}):
             raise SystemExit(f"operation {name} : amount_param absent des parametres")
+        import cstl_secrets
+        for h, v in (op.get("headers") or {}).items():
+            for ref in cstl_secrets.refs_in(v):
+                try:
+                    cstl_secrets.check_ref(ref)
+                except cstl_secrets.SecretError as e:
+                    raise SystemExit(f"operation {name}, en-tete {h} : {e}")
+            if cstl_secrets.uses_user(v) and not op.get("users"):
+                raise SystemExit(f"operation {name}, en-tete {h} : $user exige \"users\" (motifs des humains permis)")
+            if str(v).startswith(("env:", "vault:")) and not cstl_secrets.REF.match(str(v)):
+                raise SystemExit(f"operation {name}, en-tete {h} : reference de secret invalide {v!r}")
+    for name, db in config.get("databases", {}).items():
+        if db.get("password_secret"):
+            import cstl_secrets
+            if not cstl_secrets.REF.match(str(db["password_secret"])):
+                raise SystemExit(f"base {name} : password_secret doit etre env:NOM ou vault:<montage>/<chemin>#<champ>")
     return config
 
 
@@ -287,12 +316,24 @@ def make_handler(config, guard):
                 # Arguments exacts (2026-12-05) : le jeton ne vaut que pour CES
                 # params ; `require_args` (defaut) refuse un jeton qui ne les fixe pas.
                 guard.check(token, op["action"], None, amount, self.headers.get(PROOF_HEADER), body, call_args=params)
+                user = None
+                if op.get("users"):
+                    # Secret par utilisateur (2026-12-05) : l'humain du mandat, lu
+                    # dans le jeton SIGNE ; il doit etre un des `users` permis.
+                    import fnmatch
+                    user = token.on_behalf_of
+                    if not user or not any(fnmatch.fnmatchcase(user, pat) for pat in op["users"]):
+                        raise Unauthorized("utilisateur_requis")
                 guard._consume(token)                       # usage unique, AVANT l'execution
             except Unauthorized as e:
                 return self._send(403, {"error": e.reason, "action": op["action"]})
             try:
-                result = execute(config, op, values)
+                result = execute(config, op, values, user=user)
             except Exception as e:  # noqa: BLE001
+                import cstl_secrets
+                if isinstance(e, cstl_secrets.SecretError):
+                    # Ferme par defaut : sans le secret, l'operation ne part pas.
+                    return self._send(502, {"error": "secret_indisponible", "detail": str(e)[:300]})
                 return self._send(500, {"error": "execution_echouee", "detail": str(e)[:500]})
             self._send(200, {"ok": True, "operation": name, "agent": token.agent, "audit_hash": token.audit_hash,
                              "result": result})
@@ -317,7 +358,7 @@ def serve(listen, config, server_key, replay_db=None):
                                                                                  require_args=require_args)))
 
 
-def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None):
+def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None, mandate=None):
     """Cote agent : jeton pour l'action de l'operation, puis execution par la
     garde. Retourne (statut HTTP, reponse JSON). ActionDenied si refuse.
     Le jeton est lie a la cle de l'agent et presente avec sa preuve, par defaut
@@ -328,7 +369,7 @@ def call(agent, url, operation, params, *, action=None, amount=None, timeout=300
     if bind_key is None:
         bind_key = env_flag("CSTL_BIND_TOKENS", True)
     # Le jeton fixe les params exacts (2026-12-05) : la garde n'execute qu'eux.
-    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key, args=params)
+    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key, args=params, mandate=mandate)
     body = json.dumps({"operation": operation, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if token.agent_key is not None:
@@ -359,6 +400,9 @@ def preflight(config, config_path):
             return 0
     if loose(config_path):
         problems.append(f"{config_path} modifiable par d'autres utilisateurs : on pourrait y ajouter une operation")
+    tf = os.environ.get("CSTL_VAULT_TOKEN_FILE")
+    if tf and os.path.exists(tf) and os.stat(tf).st_mode & (stat.S_IRGRP | stat.S_IROTH):
+        problems.append(f"{tf} (jeton Vault de la garde) lisible par d'autres utilisateurs")
     for name, db in config.get("databases", {}).items():
         if db.get("driver") == "sqlite":
             path = Path(db.get("path", "")).resolve()
@@ -371,7 +415,15 @@ def preflight(config, config_path):
     for name, op in config.get("operations", {}).items():
         for h, v in (op.get("headers") or {}).items():
             v = str(v)
-            if not v.startswith("env:") and (cstl_mcp_proxy.redact_text(f"{h}: {v}")[1]
+            import cstl_secrets
+            if cstl_secrets.is_reference(v):
+                if any(r.startswith("vault:") for r in cstl_secrets.refs_in(v)):
+                    try:
+                        cstl_secrets.default_vault().check_config()
+                    except (cstl_secrets.SecretError, OSError) as e:
+                        problems.append(f"operation {name} : en-tete {h} lu dans Vault, mais {e}")
+                continue
+            if (cstl_mcp_proxy.redact_text(f"{h}: {v}")[1]
                                              or re.match(r"(?i)(bearer|basic|token)\s+\S{8,}", v)):
                 problems.append(f"operation {name} : secret en clair dans l'en-tete {h} (ecrire \"env:NOM\")")
     return problems

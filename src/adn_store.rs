@@ -329,6 +329,7 @@ impl AdnStore {
                 audit_hash TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_authorizations_agent_action ON authorizations(agent, action);
+            CREATE INDEX IF NOT EXISTS idx_authorizations_agent_ts ON authorizations(agent, ts);
             CREATE TABLE IF NOT EXISTS audit_trail (
                 seq INTEGER PRIMARY KEY,
                 hash TEXT NOT NULL UNIQUE,
@@ -481,7 +482,29 @@ impl AdnStore {
                 action TEXT NOT NULL,
                 agent_key TEXT,
                 expires_at INTEGER NOT NULL,
-                used_at INTEGER
+                used_at INTEGER,
+                policy_hash TEXT,
+                amount TEXT
+            );
+            CREATE TABLE IF NOT EXISTS mandates (
+                id TEXT PRIMARY KEY,
+                issuer TEXT NOT NULL,
+                holder TEXT NOT NULL,
+                actions TEXT NOT NULL,
+                max_amount REAL,
+                expires_at INTEGER NOT NULL,
+                uses_left INTEGER,
+                parent TEXT,
+                args_sha256 TEXT,
+                text_sha256 TEXT,
+                created_at INTEGER NOT NULL,
+                revoked_at INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS agent_lifecycle (
+                agent TEXT PRIMARY KEY,
+                sponsor TEXT NOT NULL,
+                sponsored_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
             );
             CREATE TABLE IF NOT EXISTS decisions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -765,6 +788,15 @@ impl AdnStore {
                 let msg = e.to_string();
                 if !msg.contains("duplicate column name") && !msg.contains("no such table") {
                     eprintln!("[AdnStore] ⚠️  migration approvals.{col} echouee (inattendu): {}", msg);
+                }
+            }
+        }
+        // Version de la politique dans le jeton (2026-12-05), meme patron.
+        for col in ["policy_hash", "amount"] {
+            if let Err(e) = conn.execute(&format!("ALTER TABLE issued_tokens ADD COLUMN {col} TEXT"), []) {
+                let msg = e.to_string();
+                if !msg.contains("duplicate column name") && !msg.contains("no such table") {
+                    eprintln!("[AdnStore] ⚠️  migration issued_tokens.{col} echouee (inattendu): {}", msg);
                 }
             }
         }
@@ -1848,6 +1880,15 @@ impl AdnStore {
         Ok(())
     }
 
+    /// (secondes unix, action) deja PERMISES a `agent` depuis `since`, au plus
+    /// les 10 000 dernieres (2026-12-05, sequences et quotas en nombre).
+    pub fn authorized_history(&self, agent: &str, since: i64) -> Result<Vec<(u64, String)>, rusqlite::Error> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT ts, action FROM authorizations WHERE agent = ?1 AND ts >= ?2 ORDER BY id DESC LIMIT 10000")?;
+        let rows = stmt.query_map(params![agent, since], |r| Ok((r.get::<_, i64>(0)?.max(0) as u64, r.get::<_, String>(1)?)))?;
+        rows.collect()
+    }
+
     /// (secondes unix, montant) deja autorises a `agent` pour `action`.
     pub fn authorized_amounts(&self, agent: &str, action: &str) -> Result<Vec<(u64, f64)>, rusqlite::Error> {
         let mut stmt = self.conn.prepare_cached("SELECT ts, amount FROM authorizations WHERE agent = ?1 AND action = ?2")?;
@@ -1863,7 +1904,7 @@ impl AdnStore {
     /// Ce que la couche 9 lit a chaque demande : charger toutes les regles
     /// de tous les agents rendait chaque demande de plus en plus lente.
     pub fn deontic_rules_for(&self, agent: &str) -> Result<Vec<DeonticRuleRow>, rusqlite::Error> {
-        self.authored_relations("modality IS NOT NULL AND (subject = ?1 OR subject LIKE 'role:%')", &[agent])
+        self.authored_relations("modality IS NOT NULL AND (subject = ?1 OR subject LIKE 'role:%' OR subject LIKE 'group:%')", &[agent])
     }
 
     /// Faits (`STATE`) et appartenances a un role (`POSSESSES ... role:<nom>`),
@@ -1880,7 +1921,8 @@ impl AdnStore {
     /// Comme `facts_and_roles_with_authors`, avec seulement les roles de `agent`.
     pub fn facts_and_roles_for(&self, agent: &str) -> Result<Vec<DeonticRuleRow>, rusqlite::Error> {
         self.authored_relations(
-            "modality IS NULL AND (predicate = 'STATE' OR (predicate = 'POSSESSES' AND subject = ?1 AND object LIKE 'role:%'))",
+            "modality IS NULL AND (predicate = 'STATE' OR (predicate = 'member_of' AND object LIKE 'group:%') \
+             OR (predicate = 'POSSESSES' AND (subject = ?1 OR subject LIKE 'group:%') AND object LIKE 'role:%'))",
             &[agent],
         )
     }
@@ -1996,12 +2038,105 @@ impl AdnStore {
 
     /// Jeton delivre (2026-11-25), pour que le systeme qui execute puisse
     /// demander s'il vaut encore (cle revoquee, arret d'urgence).
-    pub fn record_issued_token(&self, audit_hash: &str, agent: &str, action: &str, agent_key: Option<&str>, expires_at: i64) -> Result<(), rusqlite::Error> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_issued_token(&self, audit_hash: &str, agent: &str, action: &str, agent_key: Option<&str>, expires_at: i64,
+                               policy_hash: Option<&str>, amount: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO issued_tokens (audit_hash, agent, action, agent_key, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![audit_hash, agent, action, agent_key, expires_at],
+            "INSERT OR REPLACE INTO issued_tokens (audit_hash, agent, action, agent_key, expires_at, policy_hash, amount) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![audit_hash, agent, action, agent_key, expires_at, policy_hash, amount],
         )?;
         Ok(())
+    }
+
+    /// (version de la politique, montant) d'un jeton delivre (2026-12-05).
+    #[allow(clippy::type_complexity)]
+    pub fn issued_token_policy(&self, audit_hash: &str) -> Result<Option<(Option<String>, Option<String>)>, rusqlite::Error> {
+        self.conn
+            .query_row("SELECT policy_hash, amount FROM issued_tokens WHERE audit_hash = ?1", [audit_hash],
+                       |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()
+    }
+
+    /// Mandat (2026-12-05, server/mandate.rs). `Ok(false)` : l'identifiant existe deja.
+    pub fn create_mandate(&self, m: &crate::server::mandate::Mandate, at: i64) -> Result<bool, rusqlite::Error> {
+        let n = self.conn.execute(
+            "INSERT OR IGNORE INTO mandates (id, issuer, holder, actions, max_amount, expires_at, uses_left, parent, args_sha256, text_sha256, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![m.id, m.issuer, m.holder, m.actions.join("|"), m.max_amount, m.expires_at, m.uses_left, m.parent,
+                    m.args_sha256, m.text_sha256, at],
+        )?;
+        Ok(n == 1)
+    }
+
+    pub fn get_mandate(&self, id: &str) -> Result<Option<crate::server::mandate::Mandate>, rusqlite::Error> {
+        self.conn
+            .query_row(
+                "SELECT id, issuer, holder, actions, max_amount, expires_at, uses_left, parent, args_sha256, text_sha256, revoked_at FROM mandates WHERE id = ?1",
+                [id],
+                |r| Ok(crate::server::mandate::Mandate {
+                    id: r.get(0)?, issuer: r.get(1)?, holder: r.get(2)?,
+                    actions: r.get::<_, String>(3)?.split('|').map(str::to_string).collect(),
+                    max_amount: r.get(4)?, expires_at: r.get(5)?, uses_left: r.get(6)?, parent: r.get(7)?,
+                    args_sha256: r.get(8)?, text_sha256: r.get(9)?, revoked: r.get::<_, Option<i64>>(10)?.is_some(),
+                }),
+            )
+            .optional()
+    }
+
+    /// La chaine d'un mandat : lui d'abord, puis ses parents (au plus `max`).
+    pub fn mandate_chain(&self, id: &str, max: usize) -> Result<Vec<crate::server::mandate::Mandate>, rusqlite::Error> {
+        let mut out = Vec::new();
+        let mut next = Some(id.to_string());
+        while let Some(id) = next {
+            if out.len() > max {
+                break;
+            }
+            match self.get_mandate(&id)? {
+                Some(m) => { next = m.parent.clone(); out.push(m); }
+                None => break,
+            }
+        }
+        Ok(out)
+    }
+
+    /// Revoque un mandat (et donc ses sous-mandats). `Ok(false)` : inconnu ou deja revoque.
+    pub fn revoke_mandate(&self, id: &str, at: i64) -> Result<bool, rusqlite::Error> {
+        Ok(self.conn.execute("UPDATE mandates SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL", params![id, at])? == 1)
+    }
+
+    /// Consomme un usage, atomiquement. Vrai si un usage restait (ou illimite).
+    pub fn consume_mandate_use(&self, id: &str) -> Result<bool, rusqlite::Error> {
+        let n = self.conn.execute(
+            "UPDATE mandates SET uses_left = uses_left - 1 WHERE id = ?1 AND uses_left IS NOT NULL AND uses_left > 0", [id])?;
+        if n == 1 {
+            return Ok(true);
+        }
+        Ok(self.conn
+            .query_row("SELECT uses_left IS NULL FROM mandates WHERE id = ?1", [id], |r| r.get::<_, bool>(0))
+            .optional()?
+            .unwrap_or(false))
+    }
+
+    /// Parrain d'un agent (2026-12-05) : qui en repond, et jusqu'a quand.
+    pub fn sponsor_agent(&self, agent: &str, sponsor: &str, at: i64, expires_at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO agent_lifecycle (agent, sponsor, sponsored_at, expires_at) VALUES (?1, ?2, ?3, ?4)",
+            params![agent, sponsor, at, expires_at],
+        )?;
+        Ok(())
+    }
+
+    /// (parrain, date, expiration) d'un agent.
+    pub fn agent_lifecycle(&self, agent: &str) -> Result<Option<(String, i64, i64)>, rusqlite::Error> {
+        self.conn
+            .query_row("SELECT sponsor, sponsored_at, expires_at FROM agent_lifecycle WHERE agent = ?1", [agent],
+                       |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()
+    }
+
+    /// Derniere decision de chaque agent (pour la revue des agents).
+    pub fn last_decision_at(&self, agent: &str) -> Result<Option<i64>, rusqlite::Error> {
+        self.conn.query_row("SELECT MAX(at) FROM decisions WHERE agent = ?1", [agent], |r| r.get(0))
     }
 
     /// (agent, action, cle de l'agent, expiration) d'un jeton delivre.
@@ -3580,7 +3715,7 @@ mod tests {
         assert!(s.consume_approval("a1").unwrap());
         assert!(!s.consume_approval("a1").unwrap(), "usage unique");
         assert!(s.pending_approvals(0, 10).unwrap().is_empty());
-        s.record_issued_token("sha256:x", "bot", "wipe_db", Some("ab"), 99).unwrap();
+        s.record_issued_token("sha256:x", "bot", "wipe_db", Some("ab"), 99, None, None).unwrap();
         assert_eq!(s.issued_token("sha256:x").unwrap(), Some(("bot".into(), "wipe_db".into(), Some("ab".into()), 99)));
     }
 
