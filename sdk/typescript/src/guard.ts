@@ -17,6 +17,8 @@ export interface AuthorizationToken {
   amount?: string | null;
   /** Cle publique de l'agent (2026-12-02), si le jeton est lie a sa cle. */
   agent_key?: string | null;
+  /** sha256 du JSON canonique des arguments exacts (2026-12-05, spec 7.8). */
+  args_sha256?: string | null;
 }
 
 export type Verdict =
@@ -24,6 +26,8 @@ export type Verdict =
   | "not_yet_valid" | "expired" | "already_used"
   // Jeton lie a la cle de l'agent (2026-12-02) :
   | "proof_required" | "bad_proof" | "unbound_token"
+  // Arguments exacts (2026-12-05) :
+  | "wrong_args" | "unbound_args"
   // Verification en direct (specification 7.6) :
   | "revoked" | "stopped" | "unknown" | "status_unavailable";
 
@@ -38,7 +42,45 @@ export function tokenMessage(t: AuthorizationToken): Buffer {
     `issued_at=${t.issued_at}\nexpires_at=${t.expires_at}\naudit_hash=${t.audit_hash}`;
   if (t.amount !== undefined && t.amount !== null) text += `\namount=${t.amount}`;
   if (t.agent_key !== undefined && t.agent_key !== null) text += `\nagent_key=${t.agent_key}`;
+  if (t.args_sha256 !== undefined && t.args_sha256 !== null) text += `\nargs_sha256=${t.args_sha256}`;
   return Buffer.from(text, "utf8");
+}
+
+export class ArgsError extends Error {}
+
+function canon(v: unknown): string {
+  if (v === null || typeof v === "boolean") return JSON.stringify(v);
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) throw new ArgsError("nombre non fini");
+    // Un number JavaScript est deja un double : rien a perdre (Python, lui,
+    // refuse un int au-dela de 2^53, qu'un double arrondirait).
+    return JSON.stringify(v);
+  }
+  if (typeof v === "bigint") throw new ArgsError("bigint");
+  if (typeof v === "string") {
+    if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(v)) throw new ArgsError("texte avec un demi-caractere UTF-16 isole");
+    return JSON.stringify(v);
+  }
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    // Tri par unites UTF-16 : c'est l'ordre par defaut de sort() en JavaScript.
+    const keys = Object.keys(o).filter((k) => o[k] !== undefined).sort();
+    return "{" + keys.map((k) => canon(k) + ":" + canon(o[k])).join(",") + "}";
+  }
+  throw new ArgsError(`type non JSON : ${typeof v}`);
+}
+
+/** JSON canonique des arguments d'une action (2026-12-05, spec 7.8) : cles triees
+ *  (unites UTF-16), aucun espace, nombres ECMAScript, UTF-8. Identique a
+ *  cstl_guard.canonical_args en Python (RFC 8785). */
+export function canonicalArgs(args: unknown): Buffer {
+  return Buffer.from(canon(args), "utf8");
+}
+
+/** Empreinte des arguments exacts, a demander dans le jeton et a verifier avant d'executer. */
+export function argsSha256(args: unknown): string {
+  return createHash("sha256").update(canonicalArgs(args)).digest("hex");
 }
 
 /** Ce que l'agent signe pour presenter un jeton lie (identique a server_key.rs::proof_message).
@@ -58,7 +100,7 @@ export function tokenFromFields(f: Record<string, string>): AuthorizationToken |
   if (!Number.isInteger(issued) || !Number.isInteger(expires)) return null;
   return { agent: f.receiver, action: f.action, request_id: f.request_id, issued_at: issued, expires_at: expires,
            audit_hash: f.audit_hash, signature: f.authorization, amount: f.amount ?? null,
-           agent_key: f.agent_key ?? null };
+           agent_key: f.agent_key ?? null, args_sha256: f.args_sha256 ?? null };
 }
 
 /** Montant en decimal exact (2026-12-02) : "80" = "80.0" = "8e1", mais
@@ -90,6 +132,8 @@ export interface GuardOptions {
   online?: { host: string; port: number; timeoutMs?: number };
   /** Refuser les jetons qui ne sont pas lies a la cle de l'agent (2026-12-02). */
   requireProof?: boolean;
+  /** Refuser les jetons qui ne fixent pas les arguments exacts (2026-12-05). */
+  requireArgs?: boolean;
 }
 
 export class CstlGuard {
@@ -99,6 +143,7 @@ export class CstlGuard {
   // (agent, request_id) -> expires_at ; les jetons expires sont oublies (2026-12-02).
   private used = new Map<string, number>();
   private readonly requireProof: boolean;
+  private readonly requireArgs: boolean;
   private readonly online?: { host: string; port: number; timeoutMs?: number };
 
   /** `serverPublicKeyHex` : cle publique du serveur, obtenue HORS BANDE (<base>.server_key.pub). */
@@ -109,6 +154,7 @@ export class CstlGuard {
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.online = opts.online;
     this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_PROOF ?? "").toLowerCase());
+    this.requireArgs = opts.requireArgs ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_ARGS ?? "").toLowerCase());
   }
 
   /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee.
@@ -148,7 +194,7 @@ export class CstlGuard {
 
   /** Leve Unauthorized si le jeton ne permet pas `action` maintenant ; ne le consomme pas. */
   check(t: AuthorizationToken | null | undefined, action: string, agent?: string | null, amount?: string | number | null,
-        proof?: string | null, body: Buffer | string = ""): void {
+        proof?: string | null, body: Buffer | string = "", args?: unknown): void {
     if (!t) throw new Unauthorized("no_token");
     if (!verifyHex(tokenMessage(t), t.signature, this.key)) throw new Unauthorized("bad_signature");
     if (t.action !== action) throw new Unauthorized("wrong_action");
@@ -165,6 +211,14 @@ export class CstlGuard {
     } else if (this.requireProof) {
       throw new Unauthorized("unbound_token");
     }
+    // Arguments exacts (2026-12-05) : un jeton pour la commande 42 ne vaut pas pour la 43.
+    if (t.args_sha256 !== undefined && t.args_sha256 !== null) {
+      let h: string | null = null;
+      try { h = args === undefined ? null : argsSha256(args); } catch { h = null; }
+      if (h !== t.args_sha256) throw new Unauthorized("wrong_args");
+    } else if (this.requireArgs) {
+      throw new Unauthorized("unbound_args");
+    }
     const now = this.clock();
     if (t.issued_at > now + this.skew) throw new Unauthorized("not_yet_valid");
     if (now > t.expires_at + this.skew) throw new Unauthorized("expired");
@@ -172,8 +226,8 @@ export class CstlGuard {
 
   /** Execute `fn` SEULEMENT avec un jeton valide jamais utilise ; le jeton est consomme avant. */
   async run<T>(t: AuthorizationToken | null | undefined, action: string, fn: () => T | Promise<T>,
-               opts: { agent?: string; amount?: string | number; proof?: string; body?: Buffer | string } = {}): Promise<T> {
-    this.check(t, action, opts.agent, opts.amount, opts.proof, opts.body ?? "");
+               opts: { agent?: string; amount?: string | number; proof?: string; body?: Buffer | string; args?: unknown } = {}): Promise<T> {
+    this.check(t, action, opts.agent, opts.amount, opts.proof, opts.body ?? "", opts.args);
     const key = `${t!.agent}\n${t!.request_id}`;
     const now = this.clock();
     if (this.used.size > 10000) {

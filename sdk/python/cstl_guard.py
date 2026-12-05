@@ -72,6 +72,8 @@ class AuthorizationToken:
     amount: Optional[str] = None
     # Cle publique de l'agent (2026-12-02), si le jeton est lie a sa cle.
     agent_key: Optional[str] = None
+    # Empreinte des arguments exacts (2026-12-05) : `args_sha256(args)`.
+    args_sha256: Optional[str] = None
 
     def message(self) -> bytes:
         text = (f"{AUTHZ_VERSION}\nagent={self.agent}\naction={self.action}\nrequest_id={self.request_id}\n"
@@ -80,6 +82,8 @@ class AuthorizationToken:
             text += f"\namount={self.amount}"
         if self.agent_key is not None:
             text += f"\nagent_key={self.agent_key}"
+        if self.args_sha256 is not None:
+            text += f"\nargs_sha256={self.args_sha256}"
         return text.encode()
 
     @classmethod
@@ -93,9 +97,83 @@ class AuthorizationToken:
             return cls(agent=f["receiver"], action=f["action"], request_id=f["request_id"],
                        issued_at=int(f["issued_at"]), expires_at=int(f["expires_at"]),
                        audit_hash=f["audit_hash"], signature=f["authorization"], amount=f.get("amount"),
-                       agent_key=f.get("agent_key"))
+                       agent_key=f.get("agent_key"), args_sha256=f.get("args_sha256"))
         except (KeyError, ValueError):
             return None
+
+
+def _es_number(x) -> str:
+    """Un nombre JSON ecrit comme ECMAScript (Number.prototype.toString,
+    RFC 8785) : `80.0` -> `80`, `1e21` -> `1e+21`, `1e-7` -> `1e-7`. Ainsi
+    Python et TypeScript (JSON.stringify) donnent les memes octets."""
+    if isinstance(x, bool):
+        raise ArgsError("booleen inattendu")
+    if isinstance(x, int):
+        if abs(x) > 2 ** 53:
+            raise ArgsError(f"entier hors de la plage exacte de JSON : {x}")
+        return str(x)
+    if x != x or x in (float("inf"), float("-inf")):
+        raise ArgsError("nombre non fini")
+    if x == 0:
+        return "0"
+    sign = "-" if x < 0 else ""
+    r = repr(abs(x))                       # chiffres les plus courts qui relisent x
+    mant, _, exp = r.partition("e")
+    ip, _, fp = mant.partition(".")
+    digits = (ip + fp).lstrip("0")
+    point = len(ip) + (int(exp) if exp else 0)   # position de la virgule
+    point -= len(ip + fp) - len((ip + fp).lstrip("0"))
+    digits = digits.rstrip("0") or "0"
+    k, n = len(digits), point
+    if k <= n <= 21:
+        out = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        out = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        out = "0." + "0" * (-n) + digits
+    else:
+        e = n - 1
+        out = digits[0] + ("." + digits[1:] if k > 1 else "") + "e" + ("+" if e >= 0 else "-") + str(abs(e))
+    return sign + out
+
+
+class ArgsError(ValueError):
+    """Arguments impossibles a ecrire en JSON canonique."""
+
+
+def _canon(v) -> str:
+    import json
+    if v is None or isinstance(v, bool):
+        return json.dumps(v)
+    if isinstance(v, (int, float)):
+        return _es_number(v)
+    if isinstance(v, str):
+        try:
+            v.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ArgsError("texte avec un demi-caractere UTF-16 isole")
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, (list, tuple)):
+        return "[" + ",".join(_canon(x) for x in v) + "]"
+    if isinstance(v, dict):
+        if not all(isinstance(k, str) for k in v):
+            raise ArgsError("cle d'objet qui n'est pas un texte")
+        keys = sorted(v, key=lambda k: k.encode("utf-16-be"))
+        return "{" + ",".join(_canon(k) + ":" + _canon(v[k]) for k in keys) + "}"
+    raise ArgsError(f"type non JSON : {type(v).__name__}")
+
+
+def canonical_args(args) -> bytes:
+    """JSON canonique des arguments d'une action (2026-12-05, spec 7.8) :
+    cles triees (unites UTF-16), aucun espace, nombres ECMAScript, UTF-8.
+    Identique a `canonicalArgs` en TypeScript (RFC 8785)."""
+    return _canon(args).encode("utf-8")
+
+
+def args_sha256(args) -> str:
+    """Empreinte des arguments exacts, a demander dans le jeton
+    (`authorize(..., args=...)`) et a verifier avant d'executer."""
+    return hashlib.sha256(canonical_args(args)).hexdigest()
 
 
 def proof_message(token: AuthorizationToken, body: bytes) -> bytes:
@@ -138,7 +216,7 @@ class CstlGuard:
     def __init__(self, server_public_key_hex: str, *, skew: int = 5,
                  replay_db: Optional[str] = None, clock: Callable[[], float] = time.time,
                  online: Optional[tuple] = None, online_timeout: float = 5.0,
-                 require_proof: Optional[bool] = None):
+                 require_proof: Optional[bool] = None, require_args: Optional[bool] = None):
         """`online=(hote, port)` (2026-11-25) : avant d'executer, demander au
         serveur CSTL si le jeton vaut ENCORE (purpose=token_status). Refus si
         la cle de l'agent a ete revoquee (`revoked`), si un arret d'urgence le
@@ -158,6 +236,10 @@ class CstlGuard:
         if require_proof is None:
             require_proof = env_flag("CSTL_REQUIRE_PROOF", False)
         self.require_proof = require_proof
+        # 2026-12-05 : refuser un jeton qui ne fixe pas les arguments exacts.
+        if require_args is None:
+            require_args = env_flag("CSTL_REQUIRE_ARGS", False)
+        self.require_args = require_args
         self._lock = threading.Lock()
         # (agent, request_id) -> expires_at ; les jetons expires sont oublies.
         self._used: dict[str, int] = {}
@@ -174,7 +256,8 @@ class CstlGuard:
             self._db.commit()
 
     def check(self, token: Optional[AuthorizationToken], action: str, agent: Optional[str] = None,
-              amount=None, proof: Optional[str] = None, body: bytes = b"", *, _consume: bool = False) -> None:
+              amount=None, proof: Optional[str] = None, body: bytes = b"", *, call_args=None,
+              _consume: bool = False) -> None:
         """Leve Unauthorized si le jeton ne permet pas `action` maintenant (et
         pour `amount`, si le systeme vise execute un montant). Ne consomme PAS
         le jeton (voir `run`)."""
@@ -207,6 +290,17 @@ class CstlGuard:
                 raise Unauthorized("bad_proof")
         elif self.require_proof:
             raise Unauthorized("unbound_token")
+        # Arguments exacts (2026-12-05) : `call_args` = ce que le systeme va
+        # REELLEMENT executer. Un jeton lie aux arguments ne vaut que pour eux.
+        if token.args_sha256 is not None:
+            try:
+                ok = call_args is not None and args_sha256(call_args) == token.args_sha256
+            except ArgsError:
+                ok = False
+            if not ok:
+                raise Unauthorized("wrong_args")
+        elif self.require_args:
+            raise Unauthorized("unbound_args")
         now = self.clock()
         if token.issued_at > now + self.skew:
             raise Unauthorized("not_yet_valid")
@@ -284,12 +378,12 @@ class CstlGuard:
 
     def run(self, token: Optional[AuthorizationToken], action: str, func: Callable, *args,
             agent: Optional[str] = None, amount=None, proof: Optional[str] = None, proof_body: bytes = b"",
-            **kwargs):
+            call_args=None, **kwargs):
         """Execute `func` SEULEMENT avec un jeton valide, jamais utilise, pour
         `action` (et pour `amount` : le montant que `func` va reellement
         executer). Le jeton est consomme AVANT l'execution : une action qui
         echoue en cours de route demande un nouveau jeton. Avec `online`, il
         est aussi consomme aupres du serveur (usage unique partage)."""
-        self.check(token, action, agent, amount, proof, proof_body, _consume=True)
+        self.check(token, action, agent, amount, proof, proof_body, call_args=call_args, _consume=True)
         self._consume(token)
         return func(*args, **kwargs)

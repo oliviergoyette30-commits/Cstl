@@ -284,7 +284,9 @@ def make_handler(config, guard):
                 # Jeton lie (2026-12-02) : preuve signee par la cle de l'agent sur
                 # CE corps ; `require_proof` (config ou CSTL_REQUIRE_PROOF=1)
                 # refuse les jetons non lies.
-                guard.check(token, op["action"], None, amount, self.headers.get(PROOF_HEADER), body)
+                # Arguments exacts (2026-12-05) : le jeton ne vaut que pour CES
+                # params ; `require_args` (defaut) refuse un jeton qui ne les fixe pas.
+                guard.check(token, op["action"], None, amount, self.headers.get(PROOF_HEADER), body, call_args=params)
                 guard._consume(token)                       # usage unique, AVANT l'execution
             except Unauthorized as e:
                 return self._send(403, {"error": e.reason, "action": op["action"]})
@@ -306,8 +308,13 @@ def serve(listen, config, server_key, replay_db=None):
     # accepte encore les jetons non lies (anciens clients).
     from cstl_guard import env_flag
     require = bool(config["require_proof"]) if "require_proof" in config else env_flag("CSTL_REQUIRE_PROOF", True)
+    # 2026-12-05 : le jeton doit fixer les params exacts, sinon un jeton pour
+    # rembourser la commande 42 valait pour la 43. `"require_args": false` ou
+    # CSTL_REQUIRE_ARGS=0 pour d'anciens clients.
+    require_args = bool(config["require_args"]) if "require_args" in config else env_flag("CSTL_REQUIRE_ARGS", True)
     return ThreadingHTTPServer((host, int(port)), make_handler(config, CstlGuard(server_key, replay_db=replay_db,
-                                                                                 require_proof=require)))
+                                                                                 require_proof=require,
+                                                                                 require_args=require_args)))
 
 
 def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None):
@@ -320,7 +327,8 @@ def call(agent, url, operation, params, *, action=None, amount=None, timeout=300
     from cstl_guard import env_flag
     if bind_key is None:
         bind_key = env_flag("CSTL_BIND_TOKENS", True)
-    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key)
+    # Le jeton fixe les params exacts (2026-12-05) : la garde n'execute qu'eux.
+    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key, args=params)
     body = json.dumps({"operation": operation, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if token.agent_key is not None:

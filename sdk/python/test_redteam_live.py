@@ -204,7 +204,7 @@ def test_a_stolen_bound_token_is_useless(server, tmp_path):
     p, url = _gate(tmp_path, key, require_proof=True)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            stolen = bot.authorize("noop", bind_key=True)
+            stolen = bot.authorize("noop", bind_key=True, args={})
         assert stolen.agent_key == bot.pub_key.lower()
         assert _post(url, stolen)[1]["error"] == "proof_required"
         thief = os.urandom(32)

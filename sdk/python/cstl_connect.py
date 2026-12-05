@@ -268,6 +268,8 @@ class A2AGuard:
         if require_proof is None:
             require_proof = env_flag("CSTL_REQUIRE_PROOF", True)
         self.guard = _guard(server_key, online, replay_db, require_proof)
+        # 2026-12-05 : jetons lies aux params exacts exiges (CSTL_REQUIRE_ARGS=0 sinon).
+        self.guard.require_args = env_flag("CSTL_REQUIRE_ARGS", True)
         self.header = cstl_a2a.HEADER.lower().encode()
         self.max_body = cstl_a2a.MAX_BODY
         self.agent_header = cstl_a2a.AGENT_HEADER.lower().encode()

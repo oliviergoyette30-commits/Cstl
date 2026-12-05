@@ -24,6 +24,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
+def show_args(row):
+    """Les arguments exacts d'une demande, en JSON lisible, verifies contre
+    leur empreinte (le serveur l'a deja fait ; on ne fait confiance a rien)."""
+    import base64
+    import hashlib
+    import json
+    b64 = row.get("args_b64")
+    if not b64:
+        return f"(non transmis, sha256 {row['args_sha256'][:16]}...)"
+    raw = base64.urlsafe_b64decode(b64 + "=" * (-len(b64) % 4))
+    if hashlib.sha256(raw).hexdigest() != row["args_sha256"]:
+        return "(ILLISIBLES : empreinte differente -- ne pas approuver)"
+    return json.dumps(json.loads(raw), ensure_ascii=False, sort_keys=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Accords humains pour les actions CSTL a risque.")
     ap.add_argument("--agent", default=os.environ.get("CSTL_AGENT"), help="nom de l'approbateur (CSTL_AGENT)")
@@ -54,6 +69,9 @@ def main(argv=None) -> int:
                 when = datetime.fromtimestamp(int(r["requested_at"]), timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
                 amount = f", montant {r['amount']}" if r.get("amount") else ""
                 print(f"{r['approval_id']}  {r['agent']} veut {r['action']}{amount}  ({when})")
+                # Arguments exacts (2026-12-05) : l'accord ne vaudra que pour eux.
+                if r.get("args_sha256"):
+                    print(f"    arguments : {show_args(r)}")
             return 0
         f = (a.approve if args.cmd == "approve" else a.reject)(args.approval_id, args.reason)
         print(f"{'accord donne' if args.cmd == 'approve' else 'refus enregistre'} : {f.get('agent')} / {f.get('action')}")

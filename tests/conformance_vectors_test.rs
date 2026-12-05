@@ -46,6 +46,7 @@ fn token_vectors_match_the_server() {
         audit_hash: s("audit_hash"),
         amount: f["amount"].as_str().map(String::from),
         agent_key: None,
+        args_sha256: None,
     };
     assert_eq!(base.message(), t["message"].as_str().unwrap());
     let key = t["server_public_key"].as_str().unwrap();
@@ -76,6 +77,8 @@ fn token_vectors_match_the_server() {
             Err(AuthzError::BadProof) => "bad_proof",
             Err(AuthzError::UnboundToken) => "unbound_token",
             Err(AuthzError::AlreadyUsed) => "already_used",
+            Err(AuthzError::WrongArgs) => "wrong_args",
+            Err(AuthzError::UnboundArgs) => "unbound_args",
         };
         assert_eq!(got, c["expect"].as_str().unwrap(), "verdict : {}", c["case"]);
     }
