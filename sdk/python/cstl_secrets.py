@@ -16,6 +16,16 @@ base PostgreSQL) :
                                    champ <champ> de la derniere version.
 La valeur entiere, ou un gabarit : `Bearer {vault:secret/chat#token}`.
 
+Par utilisateur (2026-12-05) : `$user` dans le chemin Vault
+(`vault:oauth/users/$user#access_token`) est remplace par `on_behalf_of`
+du jeton SIGNE, c'est-a-dire l'humain dont le mandat porte l'action. La
+garde appelle alors l'API avec le jeton OAuth de CET utilisateur : l'API
+applique ses droits a lui, jamais plus. Sans `on_behalf_of`, ou s'il ne
+correspond pas aux `users` permis de l'operation, rien ne part. Obtenir et
+rafraichir ces jetons OAuth (consentement, refresh) reste a faire hors de
+CSTL : ils sont ecrits dans Vault par l'application qui recoit le
+consentement.
+
 Reglages (les memes que la cle du serveur dans Vault) :
   CSTL_VAULT_ADDR          https, sauf vers la machine elle-meme ;
   CSTL_VAULT_TOKEN ou CSTL_VAULT_TOKEN_FILE ;
@@ -42,7 +52,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-REF = re.compile(r"^(env:[A-Za-z_][A-Za-z0-9_]*|vault:[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+#[A-Za-z0-9_.-]+)$")
+REF = re.compile(r"^(env:[A-Za-z_][A-Za-z0-9_]*|vault:[A-Za-z0-9_.-]+(?:/(?:[A-Za-z0-9_.-]+|\$user))+#[A-Za-z0-9_.-]+)$")
+USER = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 PLACEHOLDER = re.compile(r"\{((?:env|vault):[^{}\s]+)\}")
 
 
@@ -145,13 +156,22 @@ def default_vault():
     return _default
 
 
-def resolve(value, env=None, vault=None):
+def uses_user(value):
+    return any("$user" in r for r in refs_in(value))
+
+
+def resolve(value, env=None, vault=None, user=None):
     """Valeur de configuration -> valeur a envoyer, secrets remplaces.
-    Une valeur sans reference est rendue telle quelle."""
+    Une valeur sans reference est rendue telle quelle. `user` : l'humain du
+    jeton signe (`on_behalf_of`), pour `$user`."""
     env = os.environ if env is None else env
 
     def one(ref):
         check_ref(ref)
+        if "$user" in ref:
+            if not user or not USER.fullmatch(user):
+                raise SecretError("secret par utilisateur sans on_behalf_of valide dans le jeton")
+            ref = ref.replace("$user", user)
         if ref.startswith("env:"):
             v = env.get(ref[4:])
             if not v:

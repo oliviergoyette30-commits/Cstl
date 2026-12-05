@@ -337,3 +337,80 @@ def test_otel_endpoint_must_be_https_beyond_this_machine():
                 "CSTL_OTEL_ENDPOINT": "http://otel.example.com:4318"})
     p = subprocess.run([str(BINARY)], cwd=work, env=env, capture_output=True, text=True, timeout=60)
     assert p.returncode != 0 and "https" in (p.stderr + p.stdout)
+
+
+def test_the_gate_calls_the_api_with_the_mandating_users_own_oauth_token(server, mk, tmp_path):
+    """OAuth par utilisateur (2026-12-05) : la garde lit dans Vault le jeton
+    OAuth de l'humain qui a signe le mandat (`on_behalf_of` du jeton signe),
+    jamais celui d'un autre. L'API applique alors les droits de cet humain."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import cstl_gate
+    import cstl_secrets
+    import test_secrets
+    work, _ = server
+    seen = []
+
+    class Api(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            seen.append(self.headers.get("Authorization"))
+            self.send_response(204)
+            self.end_headers()
+    api = ThreadingHTTPServer(("127.0.0.1", 0), Api)
+    vault = ThreadingHTTPServer(("127.0.0.1", 0), test_secrets.FakeVault)
+    for srv in (api, vault):
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    owner, lea, max_, bot = mk("owner_ops"), mk("human"), mk("human"), mk("bot")
+    test_secrets.STORE[f"oauth/users/{lea.name}"] = {"access_token": "ya29.lea"}
+    test_secrets.STORE[f"oauth/users/{max_.name}"] = {"access_token": "ya29.max"}
+    config = {"operations": {"wire_mail": {"type": "http", "url": f"http://127.0.0.1:{api.server_address[1]}/send",
+                                           "headers": {"Authorization": "Bearer {vault:oauth/users/$user#access_token}"},
+                                           "json": {"to": "{to}"}, "params": {"to": "word"}, "users": ["human_*"]}}}
+    (tmp_path / "gate.json").write_text(json.dumps(config))
+    old = cstl_secrets._default
+    cstl_secrets._default = cstl_secrets.Vault({"CSTL_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
+                                                "CSTL_VAULT_TOKEN": test_secrets.TOKEN})
+    gate = cstl_gate.serve("127.0.0.1:0", cstl_gate.load_config(tmp_path / "gate.json"),
+                           (work / "cstl_adn.db.server_key.pub").read_text().strip(), replay_db=None)
+    threading.Thread(target=gate.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{gate.server_address[1]}"
+    try:
+        rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "wire_mail", "modality": "MAY"})
+        for human, expected in ((lea, "Bearer ya29.lea"), (max_, "Bearer ya29.max")):
+            mid = human.grant_mandate(bot.name, ["wire_mail"], uses=1)
+            status, r = cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
+            assert status == 200, r
+            assert seen[-1] == expected                      # le jeton de CET humain
+        # Un mandat d'agent (pas d'humain) : la regle CSTL_INTENT_ACTIONS refuse deja.
+        peer = mk("bot")
+        rules(owner, {"type": "PERFORM", "subject": peer.name, "object": "wire_mail", "modality": "MAY"})
+        with pytest.raises(Exception):
+            cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=peer.grant_mandate(bot.name, ["wire_mail"]))
+        # Un humain sans jeton OAuth dans Vault : rien ne part.
+        n = len(seen)
+        mid = mk("human").grant_mandate(bot.name, ["wire_mail"])
+        status, r = cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
+        assert status == 502 and r["error"] == "secret_indisponible" and len(seen) == n
+    finally:
+        cstl_secrets._default = old
+        for srv in (gate, api, vault):
+            srv.shutdown()
+
+
+def test_per_user_secret_needs_a_signed_human(tmp_path):
+    import cstl_secrets
+    with pytest.raises(cstl_secrets.SecretError, match="on_behalf_of"):
+        cstl_secrets.resolve("vault:oauth/users/$user#t", vault=cstl_secrets.Vault({}), user=None)
+    with pytest.raises(cstl_secrets.SecretError, match="on_behalf_of"):
+        cstl_secrets.resolve("vault:oauth/users/$user#t", vault=cstl_secrets.Vault({}), user="../root")
+    import json
+    import cstl_gate
+    (tmp_path / "g.json").write_text(json.dumps({"operations": {"x": {
+        "type": "http", "url": "http://127.0.0.1:1/", "headers": {"Authorization": "vault:oauth/$user#t"}}}}))
+    with pytest.raises(SystemExit, match="users"):
+        cstl_gate.load_config(tmp_path / "g.json")
