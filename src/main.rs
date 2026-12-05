@@ -16,6 +16,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Replique de secours (2026-12-05) : verifie une copie de la base avec la
     // seule cle publique, puis s'arrete. Voir server/replica.rs.
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--decide-bundle") {
+        std::process::exit(cstl_parser::server::embedded::cli());
+    }
     if args.iter().any(|a| a == "--verify-replica") {
         std::process::exit(cstl_parser::server::replica::cli(&args));
     }

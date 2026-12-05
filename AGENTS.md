@@ -32,7 +32,8 @@ deletes afterwards:
 It prints `Tout est conforme : 7/7.` Live test: `sdk/python/test_demo_live.py`.
 
 The other installed commands are `cstl-mcp-proxy`, `cstl-a2a-proxy`,
-`cstl-gate`, `cstl-approve`, `cstl-deliberate`, `cstl-mcp-server` and `cstl-witness`. Server binaries for Linux, macOS and Windows, plus the
+`cstl-gate`, `cstl-approve`, `cstl-deliberate`, `cstl-mcp-server`, `cstl-witness`
+and `cstl-replica`. Server binaries for Linux, macOS and Windows, plus the
 wheel, are built by `.github/workflows/release.yml` (on a `v*` tag or by
 hand). Publishing them is a human decision.
 
@@ -78,8 +79,42 @@ Since 2026-11-29, TypeScript also has the indented tree:
 Only Python has the document forms. From any other language, use the
 `cstl tree` command (below).
 
+Since 2026-12-05, TypeScript also has `verifyPolicy`, `simulatePolicy`,
+`policyBundle` and the local decision engine `LocalPolicy` (embedded mode,
+below).
+
 Tests: `cd sdk/typescript && npm install && npm test` (vectors, then live
 tests against `target/debug/cstl_parser`).
+
+## From Go or Java (2026-12-05)
+
+`sdk/go` (Go 1.22+, one dependency: `golang.org/x/text` for NFC) and
+`sdk/java` (Java 17+, no runtime dependency) are smaller clients:
+- register, signed `action_request` with amount, exact arguments,
+  key-bound tokens, mandates and policy binding;
+- the guard for the executing system: signature, action, agent, exact
+  amount, arguments, proof, time window, single use, and the live check
+  consumed on the server;
+- the effective policy, and TLS (`CSTL_TLS_CA_PATH`; mutual TLS in Go only).
+
+They use the same key file `~/.cstl/agent_<name>.key` (unencrypted keys
+only), and reproduce `conformance/vectors.json` and the argument vectors
+exactly.
+
+```go
+tok, err := bot.Authorize("refund_order", cstl.AuthorizeOptions{Amount: "80", Args: args, HasArgs: true})
+err = guard.Run(tok, "refund_order", doIt, cstl.CheckOptions{Amount: "80", Args: args, HasArgs: true})
+```
+
+```java
+Token token = bot.authorize("refund_order", new Agent.Options().amount("80").args(args));
+guard.run(token, "refund_order", () -> doIt(), new Guard.Call().amount("80").args(args));
+```
+
+Tests: `cd sdk/go && go test ./...`, `cd sdk/java && mvn test` (vectors,
+then live tests against `target/debug/cstl_parser`, TLS included). Not in
+these SDKs: trees, compact CSTL, the local engine, approvals, revocation,
+mandate management, encrypted key files.
 
 ## Public benchmark — attacked policy channel
 
@@ -145,8 +180,9 @@ All with `--guard` (each token checked).
 - Back up the `-wal` file with the database, or stop the server first.
   Or use `GET /v1/replica/snapshot`, which gives a consistent copy.
 - In-process decisions (OPA or Cedar as a library) stay far faster:
-  microseconds, without a network hop or a signed audit. CSTL has no
-  embedded mode yet.
+  microseconds, without a network hop or a signed audit. Since 2026-12-05,
+  CSTL has an embedded mode for that fast path (below, "Embedded mode"):
+  0.2 µs per decision in Rust, 1 µs in TypeScript, 4 µs in Python.
 - Raw results: `benchmark/results_load.json`.
 
 ## Option 0 — you have NO code execution at all (a chat-window AI)
@@ -1766,15 +1802,74 @@ cstl-replica promote --dir /srv/cstl-standby --private-key /secure/cstl_adn.db.s
 - Live test: `sdk/python/test_replica_live.py` (tampered copy, rollback,
   wrong key and missing token refused; failover with the same decisions).
 
+## Embedded mode and engine checks (2026-12-05)
+
+**Embedded mode (spec 8.3).** OPA or Cedar as a library decide in
+microseconds, without a network hop. CSTL now has that fast path, without
+changing who has authority:
+
+```python
+from cstl_local import LocalPolicy
+local = LocalPolicy(server_public_key_hex, bot.name)
+local.refresh(bot)                       # signed purpose=policy_bundle
+d = local.decide("refund_order", 80)     # d.allowed, d.reason, d.rule
+```
+
+- The server answers `purpose=policy_bundle` with everything layer 9 would
+  read for this agent: rules, facts, roles, groups, emergency stops, the
+  default, governed actions. The bundle is signed by the server key, and
+  valid `CSTL_BUNDLE_TTL_SECS` (60 s by default, 3600 at most).
+- `LocalPolicy` checks the signature with the server's **public** key, and
+  refuses a bundle that is expired, for another agent, or older than the
+  previous one (`audit_seq`). Only a policy author may fetch another agent's
+  bundle.
+- Decisions are made by the same rules as the server: Rust
+  (`server::embedded::LocalDecider`, the server's own `decide`), Python
+  (`sdk/python/cstl_local.py`) and TypeScript (`LocalPolicy`).
+- **Same decisions:** on 5,000 random decisions (250 random policies × 20
+  requests), Python and TypeScript give exactly the decisions of the Rust
+  engine (`cstl_parser --decide-bundle`). Live, a server bundle gives the same
+  decisions as `action_request`.
+- **What a local decision does not have:** no signed token, no audit link,
+  and no freshness beyond the bundle's age. Use it to filter fast (an agent
+  that does not try what will be refused, a greyed-out button, a low-risk
+  read). An executing system that runs a sensitive action still requires
+  the server's token.
+- Whatever depends on history or on a human is refused locally with
+  `server_required`: totals, sequences and quotas, human approval, human
+  intent (mandates), and an agent without a required sponsor.
+- Speed: 0.2 µs per decision in Rust (release), 1 µs in TypeScript, 4 µs in
+  Python.
+- Tests: `src/server/embedded.rs`, `sdk/python/test_local_policy.py`,
+  `sdk/typescript/test/local.test.ts`.
+
+**Properties of the decision engine.** `tests/decision_properties_test.rs`
+checks 11 safety invariants of `decide` and `govern`, each on 512 random
+policies (proptest, which shrinks any counter-example):
+- nothing is allowed without registration, a proven identity or a valid
+  action;
+- with any author allowed, a plain prohibition always wins, and adding a
+  prohibition never allows more;
+- an unknown fact never lifts a prohibition, and a missing or larger amount
+  keeps an `amount_above` prohibition;
+- with no rule, the default decides;
+- rules about other agents or actions, and rules from non-authors, change
+  nothing;
+- governed actions never allow more than `decide`;
+- decisions are deterministic; emergency stops cover what they name.
+
+This is not a formal proof like Cedar's: it is a set of invariants tried on
+many policies.
+
 **Still not done** (honestly):
 - a test against a real HashiCorp Vault (only against a test vault written
-  from its documented API);
-- an embedded mode (decisions in-process, in microseconds, like OPA or
-  Cedar as a library);
-- `simulatePolicy` in TypeScript; Go and Java SDKs;
-- a formal proof of the decision engine, like Cedar's (the proof of
-  section 8.1 is exhaustive over the classes the rules tell apart, not a
-  proof of the engine);
+  from its documented API). On 2026-12-05 it could not be run here: the
+  container has no Docker daemon, and starting one, or a downloaded Vault
+  binary, was refused by this environment's permissions;
+- a formal proof of the decision engine, like Cedar's (the properties above
+  and the proof of section 8.1 are not a proof of the engine);
+- in Go and Java: trees, compact CSTL, the local engine, approvals,
+  revocation, mandate management;
 - certifications and production maturity.
 
 **Not code:** recognition by others (an independent audit, a listing in

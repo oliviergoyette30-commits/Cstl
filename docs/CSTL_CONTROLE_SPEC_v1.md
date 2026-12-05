@@ -876,6 +876,42 @@ Refus (`control_denied`) : `signature_required`, `not_authorized` (seul un
 auteur de politique simule), `one_to_64_candidate_rules`, `too_many_pairs`,
 `give_agent_for_role_or_group_rules`, `invalid_candidate_rule`.
 
+### 8.3 Paquet de politique signé, décision locale (ajouté le 2026-12-05)
+
+```
+INTENT_PAYLOAD [purpose=policy_bundle, sender=<agent>, receiver=server, agent=<agent facultatif>, request_id=..., signature=...]
+```
+
+Un agent demande son propre paquet ; seul un auteur de politique peut
+demander celui d'un autre agent (`agent=`). Réponse :
+
+```
+INTENT_PAYLOAD [purpose=policy_bundle, sender=server, receiver=<émetteur>, agent, rules, audit_seq, expires_at, bundle=<base64url sans remplissage>, bundle_sig=<hex>]
+```
+
+`bundle` est un JSON (`version=cstl-policy-bundle-v1`, `agent`,
+`issued_at`, `expires_at`, `audit_seq`, `default` = `allow`|`deny`,
+`authors` = `anyone`|`only`, `rules` [`subject`, `object`, `modality`,
+`authorized`, `reason`, `attrs`], `facts_true`, `facts_false`, `roles`,
+`groups`, `stops`, `governed`, `server_only`, `blocked`). La signature
+Ed25519 de la clé du serveur porte sur les octets
+`cstl-policy-bundle-v1\n` suivis du JSON exact.
+
+Le décideur local :
+1. vérifie la signature avec la clé publique du serveur reçue hors bande ;
+2. refuse un paquet expiré, pour un autre agent, ou plus ancien que le
+   précédent (`audit_seq`, puis `issued_at`) ;
+3. décide comme la couche 9 : arrêts d'urgence, puis actions réservées au
+   serveur (`server_only`, `blocked`) et règles qui dépendent de
+   l'historique (cumuls, séquences, quotas) → `server_required` ; puis
+   `decide` et `govern` (section 7).
+
+Une décision locale n'a ni jeton signé ni maillon d'audit. Un système qui
+exécute une action sensible exige toujours le jeton de la section 7.3.
+
+Refus (`control_denied`) : `signature_required`, `invalid_agent`,
+`not_authorized`.
+
 ## 9. Audit
 
 - Chaque message traité et chaque décision d'autorisation DOIT produire un
