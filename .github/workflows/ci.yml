@@ -145,6 +145,24 @@ jobs:
           npm install --no-audit --no-fund
           npm test
 
+      # SDK Go et Java (2026-12-05) : vecteurs de conformite, puis tests en
+      # direct contre le serveur compile plus haut, TLS compris.
+      - name: Installe Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: SDK Go (go test)
+        working-directory: sdk/go
+        run: go test -count=1 ./...
+      - name: Installe Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: SDK Java (mvn test)
+        working-directory: sdk/java
+        run: mvn -B -q test
+
       # Etaient #[ignore] avec un chemin absolu d'une autre machine : jamais
       # executes. Prouvent que Python signe ce que Rust verifie, et inversement.
       - name: Validation croisee des signatures Rust <-> Python
