@@ -32,6 +32,16 @@ test("un jeton lie exige une preuve de la cle de l'agent, sur ce corps", () => {
   assert.equal(reason(() => strict.check(token({}), "pay")), "unbound_token");
 });
 
+test("preuve v2 : un jeton redelivre (autres dates) refuse l'ancienne preuve (2026-12-05)", () => {
+  const g = new CstlGuard(serverHex, { clock: () => 1010 });
+  const t = token({ agent_key: publicHex(agentKey) });
+  const body = '{"operation":"pay"}';
+  const proof = sign(null, proofMessage(t, body), agentKey).toString("hex");
+  assert.ok(proofMessage(t, body).toString().startsWith("cstl-proof-v2\n"));
+  const reissued = token({ agent_key: publicHex(agentKey), issued_at: 1005, expires_at: 1065 });
+  assert.equal(reason(() => g.check(reissued, "pay", null, null, proof, body)), "bad_proof");
+});
+
 test("montants en decimal exact", () => {
   assert.equal(decimal("80"), decimal("80.0"));
   assert.equal(decimal("8e1"), decimal("80"));

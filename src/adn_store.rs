@@ -473,7 +473,8 @@ impl AdnStore {
                 agent TEXT NOT NULL,
                 action TEXT NOT NULL,
                 agent_key TEXT,
-                expires_at INTEGER NOT NULL
+                expires_at INTEGER NOT NULL,
+                used_at INTEGER
             );
             CREATE TABLE IF NOT EXISTS decisions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -751,6 +752,13 @@ impl AdnStore {
         // anciennes. L'ajouter au CREATE TABLE ci-dessus ne suffit pas pour les
         // bases existantes -- ADD COLUMN est idempotent (echoue silencieusement si
         // la colonne existe deja).
+        // Usage unique tenu par le serveur (2026-12-05), meme patron.
+        if let Err(e) = conn.execute("ALTER TABLE issued_tokens ADD COLUMN used_at INTEGER", []) {
+            let msg = e.to_string();
+            if !msg.contains("duplicate column name") && !msg.contains("no such table") {
+                eprintln!("[AdnStore] ⚠️  migration issued_tokens.used_at echouee (inattendu): {}", msg);
+            }
+        }
         // Signature du serveur sur chaque maillon (2026-11-20), meme patron.
         if let Err(e) = conn.execute("ALTER TABLE audit_trail ADD COLUMN server_signature TEXT", []) {
             let msg = e.to_string();
@@ -1986,6 +1994,28 @@ impl AdnStore {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
+    }
+
+    /// Marque un jeton delivre comme UTILISE (2026-12-05), pour un usage
+    /// unique tenu par le serveur et partage par tous les systemes vises.
+    /// Renvoie vrai si CET appel l'a marque, faux s'il l'etait deja (ou
+    /// inconnu). Atomique : deux gardes ne peuvent pas l'utiliser tous deux.
+    pub fn mark_token_used(&self, audit_hash: &str, at: i64) -> Result<bool, rusqlite::Error> {
+        let n = self.conn.execute(
+            "UPDATE issued_tokens SET used_at = ?2 WHERE audit_hash = ?1 AND used_at IS NULL",
+            params![audit_hash, at],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Vrai si le jeton a deja ete marque utilise (2026-12-05).
+    pub fn token_used(&self, audit_hash: &str) -> Result<bool, rusqlite::Error> {
+        Ok(self.conn
+            .query_row("SELECT used_at FROM issued_tokens WHERE audit_hash = ?1", [audit_hash],
+                       |r| r.get::<_, Option<i64>>(0))
+            .optional()?
+            .flatten()
+            .is_some())
     }
 
     /// Decision de la couche 9, pour le tableau de bord (2026-11-25).

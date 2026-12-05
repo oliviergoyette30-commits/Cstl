@@ -48,6 +48,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 AUTHZ_VERSION = "cstl-authz-v1"
+PROOF_VERSION = "cstl-proof-v2"
 
 
 class Unauthorized(Exception):
@@ -99,9 +100,14 @@ class AuthorizationToken:
 
 def proof_message(token: AuthorizationToken, body: bytes) -> bytes:
     """Ce que l'agent signe pour presenter un jeton lie (identique a
-    src/server/server_key.rs::proof_message)."""
-    return (f"cstl-proof-v1\nagent={token.agent}\nrequest_id={token.request_id}\n"
-            f"audit_hash={token.audit_hash}\nbody_sha256={hashlib.sha256(body).hexdigest()}").encode()
+    src/server/server_key.rs::proof_message).
+
+    Version 2 (2026-12-05) : la preuve couvre aussi `issued_at` et
+    `expires_at`, donc CE jeton-la. En version 1, un jeton redelivre pour la
+    meme demande etait valide avec l'ancienne preuve capturee."""
+    return (f"{PROOF_VERSION}\nagent={token.agent}\nrequest_id={token.request_id}\n"
+            f"audit_hash={token.audit_hash}\nissued_at={token.issued_at}\nexpires_at={token.expires_at}\n"
+            f"body_sha256={hashlib.sha256(body).hexdigest()}").encode()
 
 
 def make_proof(priv_bytes: bytes, token: AuthorizationToken, body: bytes) -> str:
@@ -168,7 +174,7 @@ class CstlGuard:
             self._db.commit()
 
     def check(self, token: Optional[AuthorizationToken], action: str, agent: Optional[str] = None,
-              amount=None, proof: Optional[str] = None, body: bytes = b"") -> None:
+              amount=None, proof: Optional[str] = None, body: bytes = b"", *, _consume: bool = False) -> None:
         """Leve Unauthorized si le jeton ne permet pas `action` maintenant (et
         pour `amount`, si le systeme vise execute un montant). Ne consomme PAS
         le jeton (voir `run`)."""
@@ -207,19 +213,27 @@ class CstlGuard:
         if now > token.expires_at + self.skew:
             raise Unauthorized("expired")
         if self.online is not None:
-            status = self.live_status(token)
+            status = self.live_status(token, consume=_consume)
             if status != "valid":
-                raise Unauthorized(status)
+                raise Unauthorized("already_used" if status == "used" else status)
 
-    def live_status(self, token: AuthorizationToken) -> str:
-        """Etat du jeton selon le serveur, en direct : valid, expired, revoked,
-        stopped, unknown, ou status_unavailable (pas de reponse signee)."""
+    def live_status(self, token: AuthorizationToken, consume: bool = False) -> str:
+        """Etat du jeton selon le serveur, en direct : valid, used, expired,
+        revoked, stopped, unknown, ou status_unavailable (pas de reponse
+        signee).
+
+        consume=True (2026-12-05) : le serveur MARQUE le jeton utilise, de
+        facon atomique ; `valid` veut alors dire « valide, et c'est vous qui
+        l'utilisez ». L'usage unique est ainsi partage par tous les gardes
+        qui interrogent le meme serveur (plusieurs copies d'une gate...).
+        La reponse doit porter `consume=true` sous la signature du serveur :
+        un intermediaire qui retirerait la demande est detecte."""
         import secrets
         import socket
         nonce = secrets.token_hex(16)
         text = ("#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_guard, produced_by=cstl_guard]\n"
                 f"INTENT_PAYLOAD [purpose=token_status, sender=cstl_guard, receiver=server, "
-                f"audit_hash={token.audit_hash}, nonce={nonce}]\n---END---\n")
+                f"audit_hash={token.audit_hash}, nonce={nonce}{', consume=true' if consume else ''}]\n---END---\n")
         try:
             with socket.create_connection(self.online, timeout=self.online_timeout) as s:
                 s.sendall(text.encode())
@@ -239,15 +253,16 @@ class CstlGuard:
                     fields[k.strip()] = v.strip()
         status = fields.get("status", "")
         msg = (f"cstl-token-status-v1\naudit_hash={token.audit_hash}\nstatus={status}\n"
-               f"nonce={nonce}\nchecked_at={fields.get('checked_at', '')}")
+               f"nonce={nonce}\nchecked_at={fields.get('checked_at', '')}" + ("\nconsume=true" if consume else ""))
         try:
             if fields.get("purpose") != "token_status" or fields.get("nonce") != nonce \
-                    or fields.get("audit_hash") != token.audit_hash:
+                    or fields.get("audit_hash") != token.audit_hash \
+                    or (consume and fields.get("consume") != "true"):
                 return "status_unavailable"
             self._key.verify(bytes.fromhex(fields.get("signature", "")), msg.encode())
         except (InvalidSignature, ValueError):
             return "status_unavailable"
-        return status if status in ("valid", "expired", "revoked", "stopped", "unknown") else "status_unavailable"
+        return status if status in ("valid", "used", "expired", "revoked", "stopped", "unknown") else "status_unavailable"
 
     def _consume(self, token: AuthorizationToken) -> None:
         key = f"{token.agent}\n{token.request_id}"
@@ -273,7 +288,8 @@ class CstlGuard:
         """Execute `func` SEULEMENT avec un jeton valide, jamais utilise, pour
         `action` (et pour `amount` : le montant que `func` va reellement
         executer). Le jeton est consomme AVANT l'execution : une action qui
-        echoue en cours de route demande un nouveau jeton."""
-        self.check(token, action, agent, amount, proof, proof_body)
+        echoue en cours de route demande un nouveau jeton. Avec `online`, il
+        est aussi consomme aupres du serveur (usage unique partage)."""
+        self.check(token, action, agent, amount, proof, proof_body, _consume=True)
         self._consume(token)
         return func(*args, **kwargs)

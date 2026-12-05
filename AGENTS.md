@@ -47,7 +47,8 @@ check it, `policy_query`, audit and errors.
   Python and Rust produce the same bytes and the same verdicts.
 - **Server test:** `conformance/run_server_conformance.py --port 5050
   --server-key cstl_adn.db.server_key.pub` is a black-box tester written
-  from the spec alone, without the SDK. This repo's server passes 22/22 (C19 to C22: the void, spec section 6.5).
+  from the spec alone, without the SDK. This repo's server passes 23/23 (C19 to C22: the void, spec section 6.5;
+  C23: a replayed action request gets no token).
 
 ## From TypeScript / Node.js
 
@@ -350,7 +351,7 @@ is a rule of the format, not a server option:
   is set.
 
 Live tests: `sdk/python/test_void_policy_live.py`, and the black-box
-conformance tester (C19 to C22).
+conformance tester (C19 to C23).
 
 **An action with no rule** (2026-12-02): `cstl serve`, `cstl cloud` and
 `compose.yaml` start the server with `CSTL_ACTION_DEFAULT=deny`, so an
@@ -1165,6 +1166,23 @@ proof_body=body)`.
   token, so nothing travels and they do not require it.
 - A missing proof gives `proof_required`, and a proof from another key or
   for another body gives `bad_proof`.
+- **Replay of a captured request** (2026-12-05, `docs/RED_TEAM_2026-12-05.md`).
+  Until this date, an `action_request` captured and sent again got a new
+  signed token: same `request_id`, new expiry. Once the first token had
+  expired and the guard had forgotten it, the action ran a second time,
+  even with a bound token, because the captured proof still matched. This
+  was confirmed live. Now:
+  - the server refuses a replayed request with no token
+    (`decision=denied, reason=replay, replay=true`), before counting it;
+  - the proof is `cstl-proof-v2`: it also covers `issued_at` and
+    `expires_at`, so it fits one token only. A v1 proof is refused, so
+    update clients and gates together;
+  - single use can be shared: a guard with `online=` sends `token_status`
+    with `consume=true`, and the server marks the token used, atomically.
+    A second guard, even another copy of the gate, gets `already_used`.
+    Rust: `server_key::UsedTokens` for a local registry.
+
+  Live test: `sdk/python/test_replay_reissue_live.py`.
 - Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
   `guard.run(..., { proof, body })`.
 

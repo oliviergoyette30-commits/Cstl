@@ -932,6 +932,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let nonce = payload.intent.get("nonce").cloned().unwrap_or_default();
                         let hash_ok = audit_hash.strip_prefix("sha256:").is_some_and(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()));
                         let nonce_ok = nonce.len() >= 8 && super::action_authorization::is_valid_action(&nonce);
+                        // consume=true (2026-12-05) : le garde demande au serveur de
+                        // MARQUER le jeton utilise, de facon atomique. L'usage unique est
+                        // alors tenu par le serveur, et partage par tous les systemes
+                        // vises (plusieurs copies d'une gate, deux services qui exposent
+                        // la meme action). Avant, chaque garde tenait son propre registre :
+                        // un meme jeton passait une fois sur CHACUN.
+                        let consume = payload.intent.get("consume").is_some_and(|v| v == "true");
                         let response = if !hash_ok || !nonce_ok {
                             "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=token_status_rejected, reason=invalid_audit_hash_or_nonce]\n---END---\n".to_string()
@@ -957,16 +964,30 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             "revoked"
                                         } else if super::emergency::covering(stops.iter().map(|s| s.0.as_str()), &agent, Some(&action)).is_some() {
                                             "stopped"
+                                        } else if consume {
+                                            // Erreur de stockage -> pas de « valid » (ferme par defaut).
+                                            match store.mark_token_used(&audit_hash, now) {
+                                                Ok(true) => "valid",
+                                                Ok(false) => "used",
+                                                Err(_) => "unknown",
+                                            }
+                                        } else if store.token_used(&audit_hash).unwrap_or(true) {
+                                            "used"
                                         } else {
                                             "valid"
                                         }
                                     }
                                 }
                             };
-                            let msg = format!("cstl-token-status-v1\naudit_hash={audit_hash}\nstatus={status}\nnonce={nonce}\nchecked_at={now}");
+                            // La ligne `consume=true` est SIGNEE : un intermediaire qui la
+                            // retire de la demande obtient une reponse sans elle, que le
+                            // garde refuse (il sait qu'il l'a demandee).
+                            let msg = format!("cstl-token-status-v1\naudit_hash={audit_hash}\nstatus={status}\nnonce={nonce}\nchecked_at={now}{}",
+                                              if consume { "\nconsume=true" } else { "" });
                             format!(
                                 "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
-                                 INTENT_PAYLOAD [purpose=token_status, sender=server, audit_hash={audit_hash}, status={status}, nonce={nonce}, checked_at={now}, signature={}]\n---END---\n",
+                                 INTENT_PAYLOAD [purpose=token_status, sender=server, audit_hash={audit_hash}, status={status}, nonce={nonce}, checked_at={now}{}, signature={}]\n---END---\n",
+                                if consume { ", consume=true" } else { "" },
                                 ctx.server_key.sign_hex(msg.as_bytes())
                             )
                         };
@@ -1261,6 +1282,25 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     if payload.intent.get("purpose").map(String::as_str) == Some("action_request") {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
                         let action = payload.intent.get("action").cloned();
+                        // Renvoi d'une demande deja recue (2026-12-05) : refus, SANS
+                        // jeton. Avant, un message signe capture puis rejoue recevait
+                        // un NOUVEAU jeton (meme request_id, nouvelle expiration) : une
+                        // fois l'ancien jeton expire et oublie du systeme vise, l'action
+                        // s'executait une seconde fois, meme avec un jeton lie a la cle
+                        // (la preuve capturee valait encore). Verifie avant le compteur
+                        // d'anomalies : un rejeu ne peut pas non plus faire arreter
+                        // l'agent qu'il imite, ni compter un montant.
+                        if ctx.chain.lock().await.is_replay(&payload) {
+                            let shown_sender = if super::action_authorization::is_valid_action(&sender) { sender.clone() } else { "invalid".to_string() };
+                            let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
+                            warn!("[Handler] action_request replay from '{}' for {:?}: refused, no token", sender, action);
+                            let response = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={shown_sender}, action={shown_action}, decision=denied, reason=replay, replay=true, stored=false]\n---END---\n"
+                            );
+                            send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                            continue;
+                        }
                         let sender_registered = registered_pubkey_for_sender.is_some();
                         let identity_proven = sender_registered
                             && sig_check == SignatureCheck::Valid
