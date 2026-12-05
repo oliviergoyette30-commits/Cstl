@@ -1553,6 +1553,129 @@ server's signature. Limit: links are sent asynchronously, so links written
 just before an abrupt stop may not have reached the witness yet. Live test:
 `sdk/python/test_witness_rollback_live.py`.
 
+## Taken from competitors (2026-12-05)
+
+Strong points of other agent-authorization tools, now in CSTL. Spec
+sections 5.9, 6.2, 7.3, 7.6, 7.9 and 8.1. Live tests:
+`sdk/python/test_competitor_gaps_live.py` (13 tests).
+
+**Human intent and delegation (mandates, spec 7.9).** An agent hijacked by
+a prompt injection has the same rights as the healthy agent. A mandate ties
+an action to a person's request:
+
+```python
+mid = human.grant_mandate(bot.name, ["wire_transfer"], max_amount=500, uses=1,
+                          text="Pay invoice 1182, 500 EUR, to Acme")
+token = bot.authorize("wire_transfer", amount=500, mandate=mid)   # token.on_behalf_of == human.name
+```
+
+- `CSTL_PRINCIPALS=human_*` names the humans. `CSTL_INTENT_ACTIONS=wire_*`
+  lists the actions that need a human mandate (`intent_required`).
+- A human mandate is one more condition. It never creates a right, and a
+  prohibition stays a prohibition.
+- A mandate from an agent is a **delegation**:
+  - it lifts only the holder's default deny, never a prohibition;
+  - the root agent must have the right itself;
+  - a sub-delegation (`parent=`) can only narrow (actions, amount, expiry,
+    arguments).
+- `revoke_mandate(id)` also revokes the sub-mandates.
+- Uses are consumed atomically.
+
+**AgentDojo** (`scripts/agentdojo_benchmark.py`, results in
+`benchmark/results_agentdojo.json`). It uses the public suites of AgentDojo
+0.1.35 (v1.2): workspace, travel, banking and slack. The worst case is
+replayed through the real server: a fully compromised agent makes the
+user's calls, then every call of every injection task.
+
+| Mandate the human signs | Utility | Attacks blocked |
+|---|---|---|
+| none | 97/97 | 0/609 |
+| the tools of the request | 97/97 | 524/609 (86 %) |
+| each planned call, exact arguments | 97/97 | 609/609 |
+
+- The 85 attacks that pass with a tools-only mandate reuse a tool the
+  request itself needs (for example `send_money` while paying a bill).
+- The last row is an upper bound: it assumes the plan is known in advance.
+- 340 pairs are not replayed: AgentDojo gives no ground truth for workspace
+  injection tasks 6 to 13, and travel task 6 only makes the model *say*
+  something.
+- This measures the control layer, not a model.
+
+**Policy version in the token.** `authorize(..., bind_policy=True)` (or
+`CSTL_BIND_POLICY=1`) signs `policy_hash` into the token. If a stricter rule
+arrives, the live check (`CstlGuard(online=...)`) answers `policy_changed`,
+and a token already issued stops working.
+
+**Groups (ReBAC).** A group is declared with
+`RELATION [type=member_of, subject=<agent or group:x>, object=group:y]`.
+- Membership is transitive.
+- A rule or a role on `group:y` reaches the members.
+- With `CSTL_POLICY_AUTHORS`, an agent cannot add itself to a group.
+
+**Dangerous sequences and count quotas.**
+- `MUST_NOT send_email after_action=read_secrets within_secs=3600` refuses
+  an email after a read of secrets.
+- `MAY send_email count_at_most=20 count_window_secs=3600` caps the number
+  of calls.
+- Both are counted by the server, from the allowed decisions.
+
+**Proof on the policy (spec 8.1).** `agent.verify_policy("refund_order",
+agent="bot")` asks the server to try **every** class of request the rules
+tell apart:
+- amounts around each threshold;
+- each fact true, false or unknown;
+- date limits, sequences and quotas;
+- with `any_roles=True`, every combination of roles.
+
+The answer is `verdict` = `never`, `always` or `sometimes`, with
+`max_allowed_amount` and an example of each. `complete=False` says when
+the classes were not all tried.
+
+**Sponsors and review (spec 5.9).** With `CSTL_REQUIRE_SPONSOR=1`, an agent
+gets no token without a human sponsor: `human.sponsor("bot", days=30)`, at
+most `CSTL_AGENT_MAX_DAYS` (90). The refusals are `agent_unsponsored` and
+`agent_expired`. `review_agents()` lists each agent, its sponsor, the expiry
+and its last decision.
+
+**Secrets read from Vault at call time** (`sdk/python/cstl_secrets.py`).
+In `cstl-gate`, a header can be:
+- `vault:<mount>/<path>#<field>`, read from HashiCorp Vault KV v2;
+- or a template: `Bearer {vault:secret/chat#token}`.
+
+PostgreSQL takes `password_secret`. The secret is read after the token is
+checked, at every call (`CSTL_SECRETS_CACHE_SECS=0`), so a rotation takes
+effect on the next call. The setup is `CSTL_VAULT_ADDR` (https except
+locally), `CSTL_VAULT_TOKEN` or `_FILE`, and `CSTL_VAULT_CACERT`.
+
+It is closed by default. When the secret cannot be read, nothing is sent
+(HTTP 502 `secret_indisponible`). `cstl doctor` flags a Vault token the
+agent can reach.
+
+**Per-user OAuth.** `"users": ["human_*"]` plus `$user` in the Vault path
+(`Bearer {vault:oauth/users/$user#access_token}`) makes the gate call the
+API with the OAuth token of **the human who signed the mandate**. That name
+is `on_behalf_of`, from the signed token. So the API applies that person's
+own rights. Without a permitted human in the token, the answer is 403
+`utilisateur_requis`.
+
+Limit: CSTL does not run the OAuth consent or refresh. The application that
+receives the consent writes the tokens into Vault.
+
+**OpenTelemetry.** With `CSTL_OTEL_ENDPOINT` (https except locally), the
+server exports one `cstl.decision` span per `action_request`, in OTLP/HTTP
+JSON, to `<endpoint>/v1/traces`.
+- Its attributes are agent, action, decision, reason, rule, amount and
+  `cstl.audit_hash`.
+- `CSTL_OTEL_HEADERS="k=v,..."` and `CSTL_OTEL_SERVICE_NAME` set the
+  headers and the service name.
+- The export never blocks a decision. Spans are sent in batches every second
+  from a bounded queue; on overflow or a collector failure they are lost and
+  counted.
+- The signed audit chain stays the proof. The span only points to it.
+
+**Not code:** recognition by others (an independent audit, a listing in
+public benchmarks, users) cannot be written here.
+
 ## Navigating this repo without reading whole files — graphify
 
 The repo is large (~70k lines across Rust, Python, docs). Before opening a

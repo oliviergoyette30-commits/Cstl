@@ -285,6 +285,28 @@ de noms du même domaine donnent le même agent. Un chemin avec `.`, `..` ou
   révoquée chez l'émetteur n'obtient plus d'attestation : la révocation
   atteint le pair dans ce délai.
 
+### 5.9 Parrain et revue des agents (ajouté le 2026-12-05)
+
+Un agent sans responsable humain reste actif tant que personne n'y pense.
+Avec `CSTL_REQUIRE_SPONSOR=1`, un agent n'obtient un jeton que s'il a un
+**parrain** valide.
+
+```
+INTENT_PAYLOAD [purpose=agent_sponsor, sender=<parrain>, receiver=server, agent=<agent>, days=<1..max>, signature=...]
+```
+
+- Parrains : `CSTL_SPONSORS` (motifs ; par défaut, les auteurs de
+  politique). Durée : `days`, au plus `CSTL_AGENT_MAX_DAYS` (90 par défaut,
+  et la valeur par défaut). Réponse `control_done`, `outcome=agent_sponsored`.
+- Refus du contrôle : `not_authorized`, `invalid_agent`, `self_sponsor`,
+  `invalid_days`, `missing_agent`.
+- Refus d'une `action_request` : `agent_unsponsored` (aucun parrain) ou
+  `agent_expired` (parrainage échu), `rule=lifecycle`.
+- **Revue :** `purpose=agent_review`, signé, par un parrain. Réponse
+  `purpose=agents, count=N`, puis un bloc par agent :
+  `AGENT [name, status=active|expired|unsponsored, sponsor, sponsored_at,
+  expires_at, last_decision_at]`.
+
 ## 6. Règles
 
 ### 6.1 Forme
@@ -305,7 +327,26 @@ enforces » :
 - `valid_from` / `valid_until` ;
 - `amount_above` / `amount_at_most` ;
 - `if_fact` / `unless_fact` ;
-- `priority`.
+- `priority` ;
+- `subject=group:<nom>` (2026-12-05) : la règle vaut pour les membres du
+  groupe, transitivement. Un membre est déclaré par
+  `RELATION [type=member_of, subject=<agent ou group:x>, object=group:<y>]`,
+  retiré par `member=false`. Un rôle (`POSSESSES`) donné à `group:x` vaut
+  pour ses membres. Avec `CSTL_POLICY_AUTHORS`, seules les appartenances
+  déclarées par un auteur comptent. Au plus 256 groupes par agent ;
+- `after_action=<action>` et `within_secs=N` (2026-12-05) : la règle ne
+  s'applique que si l'agent a obtenu `<action>` dans les `N` dernières
+  secondes (sans `within_secs` : dans les 30 derniers jours). Exemple :
+  `MUST_NOT send_email after_action=read_secrets within_secs=3600` ;
+- `count_above=N` / `count_at_most=N`, avec `count_window_secs=W` : la
+  règle ne s'applique que si cette demande ferait plus de `N` (au plus `N`)
+  actions permises de ce type en `W` secondes, elle comprise. Exemple :
+  `MAY send_email count_at_most=20 count_window_secs=3600`.
+
+Une fenêtre (`within_secs`, `count_window_secs`) sans sa condition rend la
+règle invalide. L'historique lu est celui des actions **permises** de
+l'agent (toute action permise est inscrite, avec un montant 0 s'il n'y en a
+pas), sur 30 jours au plus.
 
 **Prudence :** une condition que le serveur ne peut pas évaluer (montant
 absent, fait inconnu) DOIT faire appliquer une interdiction, et NE DOIT PAS
@@ -504,6 +545,26 @@ args_sha256=<empreinte des arguments>
 La ligne `args_sha256` (2026-12-05) n'existe que si la demande la portait
 (section 7.8). Elle vient après `agent_key`.
 
+Trois lignes facultatives de plus (2026-12-05), dans cet ordre, après
+`args_sha256` :
+
+```
+policy_hash=sha256:<empreinte de la politique>
+mandate=<mandate_id>
+on_behalf_of=<humain ou agent à la racine du mandat>
+```
+
+- `policy_hash` n'existe que si la demande portait `bind_policy=true`.
+  C'est l'empreinte des règles qui comptent pour cet agent et cette action,
+  des faits cités, de ses rôles et de ses groupes. L'état en direct
+  (section 7.6) répond `policy_changed` si elle a changé depuis : un jeton
+  délivré sous une politique plus permissive ne vaut plus.
+- `mandate` et `on_behalf_of` n'existent que si la demande citait un mandat
+  valide (section 7.9).
+
+Un système qui ne connaît pas une ligne ne peut pas vérifier la signature :
+c'est pourquoi chacune n'apparaît que si le client l'a demandée.
+
 La ligne `agent_key` (2026-12-02) n'existe que si la demande portait
 `bind_key=true` : le jeton est alors **lié à la clé de l'agent**. Le système
 qui exécute exige en plus une preuve, signée par cette clé, sur le corps
@@ -632,7 +693,8 @@ checked_at=<secondes unix>
 
 `status` : `valid`, `used` (déjà consommé, voir plus bas), `expired`,
 `revoked` (la clé de l'agent a été révoquée), `stopped` (un arrêt d'urgence
-couvre l'agent ou l'action) ou `unknown`. Le système DOIT refuser tout ce qui
+couvre l'agent ou l'action), `policy_changed` (2026-12-05 : le jeton porte
+`policy_hash`, et la politique a changé depuis) ou `unknown`. Le système DOIT refuser tout ce qui
 n'est pas `valid` avec une signature correcte et son propre nonce, y compris
 une absence de réponse.
 
@@ -705,6 +767,50 @@ config de la gate, accepte d'anciens clients.
 Vecteurs : `sdk/typescript/test/args_vectors.json` (mêmes octets en Python
 et en TypeScript).
 
+### 7.9 Mandats : intention humaine et délégation (ajouté le 2026-12-05)
+
+Un agent piégé (injection de prompt) a les mêmes droits que l'agent sain.
+Un **mandat** lie une action à la demande d'une personne, ou délègue une
+partie de ses droits à un autre agent.
+
+```
+INTENT_PAYLOAD [purpose=mandate_grant, sender=<émetteur>, receiver=server, mandate_id=<8+ [A-Za-z0-9_.-]>, holder=<agent>, actions=<a|b|préfixe*>, expires_at=<s>, max_amount=<X>, uses=<N>, parent=<mandate_id>, args_sha256=<hex>, text_sha256=<hex>, policy_seq=<n>, signature=...]
+```
+
+- `max_amount`, `uses`, `parent`, `args_sha256` (section 7.8) et
+  `text_sha256` (SHA-256 du texte de la demande humaine) sont facultatifs.
+  Au plus 32 motifs d'action, 30 jours de validité, 5 niveaux.
+- **Intention humaine.** L'émetteur à la racine correspond à
+  `CSTL_PRINCIPALS`. Une action de `CSTL_INTENT_ACTIONS` exige un tel
+  mandat (`intent_required`, `rule=mandate`). C'est une condition **de
+  plus** : un mandat humain ne crée aucun droit, et une interdiction reste
+  une interdiction.
+- **Délégation.** La racine est un agent : le mandat lève seulement le
+  refus **par défaut** du porteur (`reason=delegated`), jamais une
+  interdiction explicite. L'agent racine doit avoir lui-même le droit de
+  faire l'action ; un agent intermédiaire ne doit pas en être interdit
+  (`delegator_not_allowed`). Une intention humaine relayée par un agent
+  n'est plus une intention humaine.
+- **Sous-délégation** (`parent`) : seul le porteur du parent la fait, et
+  elle ne peut que restreindre (actions, montant, échéance, arguments).
+- **Usage :** `action_request` porte `mandate=<id>`. Un usage est consommé,
+  de façon atomique, seulement si l'action est permise.
+- **Révocation :** `purpose=mandate_revoke, mandate_id=<id>`, par l'émetteur
+  du mandat, d'un parent, ou un auteur de politique ; elle atteint les
+  sous-mandats.
+
+| `reason` | Cas |
+|---|---|
+| `self_mandate`, `mandate_expired`, `mandate_too_long`, `invalid_uses` | création |
+| `not_parent_holder`, `parent_not_valid`, `parent_unknown`, `mandate_too_deep` | création, sous-délégation |
+| `scope_exceeds_parent`, `amount_exceeds_parent`, `expiry_exceeds_parent`, `args_differ_from_parent` | création, sous-délégation |
+| `mandate_not_for_sender`, `mandate_revoked`, `mandate_chain_broken` | usage |
+| `mandate_scope`, `mandate_amount`, `mandate_args`, `mandate_used_up` | usage |
+
+Un mandat plafonné en montant exige un montant dans la demande
+(`mandate_amount` sinon). Le jeton porte alors `mandate` et `on_behalf_of`
+(section 7.3).
+
 ## 8. Politique effective
 
 ```
@@ -720,6 +826,31 @@ INTENT_PAYLOAD [purpose=policy_query, sender=<agent>, receiver=server, request_i
 Elle est suivie d'un bloc `POLICY_RULE [action, decision, modality,
 author, reason, ...]` par règle en vigueur. Une règle ignorée (auteur sans
 autorité) apparaît dans `POLICY_IGNORED`.
+
+### 8.1 Preuve sur la politique (ajouté le 2026-12-05)
+
+```
+INTENT_PAYLOAD [purpose=policy_verify, sender=<agent>, receiver=server, agent=<agent>, action=<action>, any_roles=true|false, signature=...]
+```
+
+Le serveur rejoue la décision de la couche 9 sur **toutes** les classes de
+demandes que les règles distinguent : montants autour de chaque seuil, 0 et
+1e15, sans montant ; chaque fait cité vrai, faux ou inconnu ; les bornes de
+dates ; les séquences et quotas ; avec `any_roles=true`, chaque combinaison
+des rôles cités. Un agent interroge pour lui-même ; un auteur de politique,
+pour n'importe quel agent.
+
+Réponse : `purpose=policy_verified, agent, action, verdict=never|always|sometimes,
+complete=true|false, cases, allowed_cases`, avec `max_allowed_amount` (ou
+`unbounded`), `allowed_example`, `denied_example` (`clé:valeur/...`) et
+`why_incomplete` quand il y a lieu. `complete=false` (par exemple plusieurs
+fenêtres de quota différentes) : le verdict ne vaut que pour les cas essayés.
+Refus : `control_denied` avec `signature_required`,
+`invalid_agent_or_action` ou `not_authorized`.
+
+Limite : la preuve porte sur les règles telles qu'elles sont. Elle ne dit
+rien des mandats, des accords humains ni des arrêts d'urgence, qui
+s'ajoutent au moment de la demande.
 
 ## 9. Audit
 
