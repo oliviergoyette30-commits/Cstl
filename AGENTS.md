@@ -617,14 +617,14 @@ app = A2AGuard(app, name="billing")              # ASGI middleware in front of y
 - **Closed by default:** with no server public key
   (`CSTL_SERVER_PUBLIC_KEY`), nothing starts. With the CSTL server
   unreachable or a bad token, nothing runs.
-- **Limit:** like the proxies, it controls which action, by whom, with
-  which amount. Bound the other arguments in the function itself.
+- Since 2026-12-05, the call's arguments are bound to the token too
+  (`bind_args=True`), so a token for one order cannot run another.
 
 Live test: `sdk/python/test_connect_live.py`. It counts the real
 executions, runs a minimal stdio MCP server whose tools carry `@guarded`,
-and drives `A2AGuard` the way an ASGI server would. It has not been run
-against the official MCP or A2A SDK packages, which this environment cannot
-install.
+and drives `A2AGuard` the way an ASGI server would. Since 2026-12-05 it
+also runs against the official `mcp` and `a2a-sdk` packages
+(`sdk/python/test_official_sdks_live.py`).
 
 **In front of any MCP server.** `sdk/python/cstl_mcp_proxy.py` sits between
 an MCP client and an existing MCP server, which it starts itself.
@@ -1220,8 +1220,8 @@ proof_body=body)`.
     TypeScript (`canonicalArgs`, `argsSha256`). Shared vectors:
     `sdk/typescript/test/args_vectors.json`.
 
-  Limit: `@guarded` and the MCP proxy do not bind arguments yet; there,
-  `--args-schema` bounds them. Live test:
+  Since the second round (below), `@guarded` and the MCP proxy bind the
+  arguments too. Live test:
   `sdk/python/test_args_binding_live.py`.
 - Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
   `guard.run(..., { proof, body })`.
