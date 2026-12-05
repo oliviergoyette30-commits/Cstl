@@ -1111,6 +1111,54 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         continue;
                     }
 
+                    // Preuve sur la politique (2026-12-05, policy_verify.rs) : « cet agent
+                    // peut-il JAMAIS faire cette action ? », par enumeration exhaustive.
+                    // Un auteur de politique, pour tout agent ; un agent, pour lui-meme.
+                    if payload.intent.get("purpose").map(String::as_str) == Some("policy_verify") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let is_author = matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(&sender);
+                        let agent = payload.intent.get("agent").cloned().unwrap_or_else(|| sender.clone());
+                        let action = payload.intent.get("action").cloned().unwrap_or_default();
+                        let any_roles = payload.intent.get("any_roles").is_some_and(|v| v == "true");
+                        let valid = |v: &str| super::action_authorization::is_valid_action(v);
+                        let refusal = if !identity_proven { Some("signature_required") }
+                            else if !valid(&agent) || !valid(&action) { Some("invalid_agent_or_action") }
+                            else if agent != sender && !is_author { Some("not_authorized") }
+                            else { None };
+                        let response = if let Some(why) = refusal {
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_verify, reason={why}]\n---END---\n",
+                                wire_name(Some(&sender))
+                            )
+                        } else {
+                            let rules = load_policy_rules(&ctx, &authors, &agent).await;
+                            let base = load_request_context(&ctx, &authors, &agent, None).await;
+                            let a = super::policy_verify::analyse(&agent, &action, &rules, &authors,
+                                super::action_authorization::DefaultPolicy::from_env(), &base, any_roles);
+                            let max = match a.max_allowed_amount {
+                                Some(m) if m.is_infinite() => ", max_allowed_amount=unbounded".to_string(),
+                                Some(m) => format!(", max_allowed_amount={m}"),
+                                None => String::new(),
+                            };
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=policy_verified, sender=server, receiver={sender}, agent={agent}, action={action}, \
+                                 verdict={}, complete={}, cases={}, allowed_cases={}{max}{}{}{}]\n---END---\n",
+                                if a.complete || a.cases > 0 { a.verdict() } else { "unknown" }, a.complete, a.cases, a.allowed,
+                                a.allowed_example.map(|c| format!(", allowed_example={}", c.describe())).unwrap_or_default(),
+                                a.denied_example.map(|c| format!(", denied_example={}", c.describe())).unwrap_or_default(),
+                                a.why_incomplete.map(|w| format!(", why_incomplete={w}")).unwrap_or_default(),
+                            )
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
                     // Revue des agents (2026-12-05) : pour un parrain ou un auteur de
                     // politique, chaque agent enregistre, son parrain, l'expiration du
                     // parrainage et sa derniere decision. Un bloc AGENT par agent.

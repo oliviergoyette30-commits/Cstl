@@ -23,6 +23,7 @@ pub mod tree_check;
 pub mod emergency;
 pub mod approval;
 pub mod mandate;
+pub mod policy_verify;
 pub mod dashboard;
 pub mod workload_identity;
 pub mod oidc;

@@ -745,6 +745,24 @@ class CstlAgent:
         sans parrain valide n'obtient aucun jeton."""
         return self._control("agent_sponsor", {"agent": agent, "days": days})
 
+    def verify_policy(self, action: str, agent: Optional[str] = None, any_roles: bool = False) -> dict:
+        """Preuve sur la politique (2026-12-05, spec 8.1) : `agent` (soi-meme par
+        defaut ; un autre agent pour un auteur de politique) peut-il faire
+        `action` ? Le serveur essaie TOUTES les classes de demandes possibles
+        (montants autour de chaque seuil, faits vrais/faux/inconnus, dates,
+        sequences, quotas ; `any_roles` : toutes les combinaisons des roles
+        cites). Renvoie `verdict` = never | always | sometimes, `complete`,
+        `cases`, `max_allowed_amount` et un exemple permis / refuse."""
+        intent = {"action": action, "request_id": uuid.uuid4().hex}
+        if agent:
+            intent["agent"] = agent
+        if any_roles:
+            intent["any_roles"] = "true"
+        resp = self._send_signed("policy_verify", "server", [], intent)
+        if resp.purpose != "policy_verified":
+            raise ControlDenied("policy_verify", resp.fields.get("reason", resp.purpose), resp)
+        return dict(resp.fields)
+
     def review_agents(self) -> list:
         """Parrain ou auteur : chaque agent, son parrain, l'expiration et sa derniere decision."""
         resp = self._send_signed("agent_review", "server", [], {"request_id": uuid.uuid4().hex})

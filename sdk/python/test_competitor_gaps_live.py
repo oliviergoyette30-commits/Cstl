@@ -244,3 +244,27 @@ def test_agents_need_a_sponsor_and_are_reviewed(monkeypatch):
     finally:
         proc.terminate()
         proc.wait(timeout=15)
+
+
+def test_the_server_proves_what_an_agent_can_never_do(server, mk):
+    import cstl_llm_agent as m
+    owner, bot = mk("owner_ops"), mk("bot")
+    n = bot.name
+    rules(owner,
+          {"type": "PERFORM", "subject": n, "object": "refund_order", "modality": "MAY", "amount_at_most": "100"},
+          {"type": "PERFORM", "subject": n, "object": "refund_order", "modality": "MUST_NOT", "priority": "1",
+           "if_fact": "fraud_alert"},
+          {"type": "PERFORM", "subject": n, "object": "wipe_db", "modality": "MUST_NOT"},
+          {"type": "PERFORM", "subject": "role:dba", "object": "drop_table", "modality": "MAY"})
+    v = owner.verify_policy("wipe_db", agent=n)
+    assert v["verdict"] == "never" and v["complete"] == "true" and "allowed_example" not in v
+    r = owner.verify_policy("refund_order", agent=n)
+    assert r["verdict"] == "sometimes" and r["max_allowed_amount"] == "100"
+    assert "fraud_alert:false" in r["allowed_example"]
+    assert owner.verify_policy("drop_table", agent=n)["verdict"] == "never"
+    assert owner.verify_policy("drop_table", agent=n, any_roles=True)["verdict"] == "sometimes"
+    # Un agent peut verifier sa propre politique, pas celle d'un autre.
+    assert bot.verify_policy("wipe_db")["verdict"] == "never"
+    with pytest.raises(m.ControlDenied) as e:
+        bot.verify_policy("wipe_db", agent=owner.name)
+    assert e.value.reason == "not_authorized"
