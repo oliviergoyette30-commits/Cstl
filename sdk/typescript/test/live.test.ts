@@ -195,3 +195,22 @@ test("CSTL compact : politique en symboles, relations ecrites en compact et appl
   assert.equal((await bot.requestAction("wipe_db")).allowed, false);
   assert.equal((await bot.requestAction("refund_order", 50)).allowed, true);
 });
+
+test("mandat a portee reduite et version de la politique (2026-12-05)", { skip }, async () => {
+  const owner = agent(`owner_${uid()}`), lead = agent(`bot_${uid()}`), helper = agent(`bot_${uid()}`);
+  for (const a of [owner, lead, helper]) assert.ok(await a.register());
+  const mid = await lead.grantMandate(helper.name, ["export_report"], { maxAmount: 10, uses: 2 });
+  const tok = await helper.authorize("export_report", 5, { mandate: mid, bindPolicy: true });
+  assert.equal(tok.mandate, mid);
+  assert.equal(tok.on_behalf_of, lead.name);
+  assert.ok(tok.policy_hash?.startsWith("sha256:"));
+  await assert.rejects(helper.authorize("export_report", 50, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_amount");
+  await assert.rejects(helper.authorize("wipe_logs", 1, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_scope");
+  // Une regle plus stricte arrete le jeton deja delivre.
+  const guard = new CstlGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
+  assert.equal(await guard.liveStatus(tok), "valid");
+  await owner.sendRelations([{ type: "PERFORM", subject: helper.name, object: "export_report", modality: "MUST_NOT" }]);
+  assert.equal(await guard.liveStatus(tok), "policy_changed");
+  await lead.revokeMandate(mid);
+  await assert.rejects(helper.authorize("export_report", 5, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_revoked");
+});

@@ -46,7 +46,7 @@ fn token_vectors_match_the_server() {
         audit_hash: s("audit_hash"),
         amount: f["amount"].as_str().map(String::from),
         agent_key: None,
-        args_sha256: None,
+        args_sha256: None, policy_hash: None, mandate: None, on_behalf_of: None,
     };
     assert_eq!(base.message(), t["message"].as_str().unwrap());
     let key = t["server_public_key"].as_str().unwrap();

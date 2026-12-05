@@ -74,6 +74,10 @@ class AuthorizationToken:
     agent_key: Optional[str] = None
     # Empreinte des arguments exacts (2026-12-05) : `args_sha256(args)`.
     args_sha256: Optional[str] = None
+    # Version de la politique, mandat et son auteur racine (2026-12-05).
+    policy_hash: Optional[str] = None
+    mandate: Optional[str] = None
+    on_behalf_of: Optional[str] = None
 
     def message(self) -> bytes:
         text = (f"{AUTHZ_VERSION}\nagent={self.agent}\naction={self.action}\nrequest_id={self.request_id}\n"
@@ -84,6 +88,9 @@ class AuthorizationToken:
             text += f"\nagent_key={self.agent_key}"
         if self.args_sha256 is not None:
             text += f"\nargs_sha256={self.args_sha256}"
+        for k in ("policy_hash", "mandate", "on_behalf_of"):
+            if getattr(self, k) is not None:
+                text += f"\n{k}={getattr(self, k)}"
         return text.encode()
 
     @classmethod
@@ -97,7 +104,8 @@ class AuthorizationToken:
             return cls(agent=f["receiver"], action=f["action"], request_id=f["request_id"],
                        issued_at=int(f["issued_at"]), expires_at=int(f["expires_at"]),
                        audit_hash=f["audit_hash"], signature=f["authorization"], amount=f.get("amount"),
-                       agent_key=f.get("agent_key"), args_sha256=f.get("args_sha256"))
+                       agent_key=f.get("agent_key"), args_sha256=f.get("args_sha256"),
+                       policy_hash=f.get("policy_hash"), mandate=f.get("mandate"), on_behalf_of=f.get("on_behalf_of"))
         except (KeyError, ValueError):
             return None
 
@@ -356,7 +364,7 @@ class CstlGuard:
             self._key.verify(bytes.fromhex(fields.get("signature", "")), msg.encode())
         except (InvalidSignature, ValueError):
             return "status_unavailable"
-        return status if status in ("valid", "used", "expired", "revoked", "stopped", "unknown") else "status_unavailable"
+        return status if status in ("valid", "used", "expired", "revoked", "stopped", "unknown", "policy_changed") else "status_unavailable"
 
     def _consume(self, token: AuthorizationToken) -> None:
         key = f"{token.agent}\n{token.request_id}"

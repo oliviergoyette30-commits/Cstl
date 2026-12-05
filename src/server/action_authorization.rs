@@ -191,6 +191,21 @@ pub struct Conditions {
     /// recente. En mode `Anyone`, elle est IGNOREE : n'importe quel agent
     /// pourrait sinon lever une interdiction avec une priorite elevee.
     pub priority: Option<i64>,
+    /// Sequence (2026-12-05) : la regle ne vaut que si l'agent a deja obtenu
+    /// l'action `after_action`, dans les `within_secs` dernieres secondes
+    /// (sinon, depuis toujours). Ex. : `MUST_NOT send_email
+    /// after_action=read_secrets within_secs=3600` -- un enchainement
+    /// dangereux (lire un secret, puis l'envoyer dehors) est refuse par le
+    /// serveur, quelle que soit la facon dont l'agent y arrive.
+    pub after_action: Option<String>,
+    pub within_secs: Option<u64>,
+    /// Quota en NOMBRE (2026-12-05) : demandes deja permises pour cette
+    /// action, plus celle-ci, dans `count_window_secs` (sinon depuis
+    /// toujours). `count_at_most=N` : la regle ne vaut que jusqu'a N ;
+    /// `count_above=N` : seulement au-dela.
+    pub count_above: Option<u64>,
+    pub count_at_most: Option<u64>,
+    pub count_window_secs: Option<u64>,
     /// Attributs de condition illisibles (nom=valeur).
     pub invalid: Vec<String>,
 }
@@ -228,8 +243,9 @@ pub fn parse_amount(v: &str) -> Option<f64> {
 }
 
 impl Conditions {
-    pub const KEYS: [&'static str; 10] = ["valid_from", "valid_until", "amount_above", "amount_at_most",
-        "total_above", "total_at_most", "total_window_secs", "if_fact", "unless_fact", "priority"];
+    pub const KEYS: [&'static str; 15] = ["valid_from", "valid_until", "amount_above", "amount_at_most",
+        "total_above", "total_at_most", "total_window_secs", "if_fact", "unless_fact", "priority",
+        "after_action", "within_secs", "count_above", "count_at_most", "count_window_secs"];
 
     pub fn from_attrs(attrs: &std::collections::HashMap<String, String>) -> Self {
         let mut c = Conditions::default();
@@ -247,8 +263,21 @@ impl Conditions {
                 "unless_fact" if is_valid_action(v) => c.unless_fact = Some(v.clone()),
                 "if_fact" | "unless_fact" => bad(&mut c),
                 "priority" => match v.trim().parse::<i64>() { Ok(p) if (-1000..=1000).contains(&p) => c.priority = Some(p), _ => bad(&mut c) },
+                "after_action" if is_valid_action(v) => c.after_action = Some(v.clone()),
+                "after_action" => bad(&mut c),
+                "within_secs" => match v.trim().parse::<u64>() { Ok(t) if t > 0 => c.within_secs = Some(t), _ => bad(&mut c) },
+                "count_above" => match v.trim().parse::<u64>() { Ok(n) => c.count_above = Some(n), _ => bad(&mut c) },
+                "count_at_most" => match v.trim().parse::<u64>() { Ok(n) => c.count_at_most = Some(n), _ => bad(&mut c) },
+                "count_window_secs" => match v.trim().parse::<u64>() { Ok(t) if t > 0 => c.count_window_secs = Some(t), _ => bad(&mut c) },
                 _ => {}
             }
+        }
+        // Une fenetre sans la condition qu'elle borne n'a pas de sens : illisible.
+        if c.within_secs.is_some() && c.after_action.is_none() {
+            c.invalid.push("within_secs sans after_action".to_string());
+        }
+        if c.count_window_secs.is_some() && c.count_above.is_none() && c.count_at_most.is_none() {
+            c.invalid.push("count_window_secs sans count_above ni count_at_most".to_string());
         }
         c.invalid.sort();
         c
@@ -278,6 +307,11 @@ impl Conditions {
         if let Some(p) = self.priority { out.push(("priority", p.to_string())); }
         if let Some(f) = &self.if_fact { out.push(("if_fact", f.clone())); }
         if let Some(f) = &self.unless_fact { out.push(("unless_fact", f.clone())); }
+        if let Some(a) = &self.after_action { out.push(("after_action", a.clone())); }
+        if let Some(w) = self.within_secs { out.push(("within_secs", w.to_string())); }
+        if let Some(n) = self.count_above { out.push(("count_above", n.to_string())); }
+        if let Some(n) = self.count_at_most { out.push(("count_at_most", n.to_string())); }
+        if let Some(w) = self.count_window_secs { out.push(("count_window_secs", w.to_string())); }
         if !self.invalid.is_empty() { out.push(("invalid_conditions", self.invalid.len().to_string())); }
         out
     }
@@ -300,6 +334,14 @@ pub struct RequestContext {
     /// Montants deja AUTORISES a l'expediteur pour l'action demandee :
     /// (secondes unix, montant). Pour `total_above` / `total_at_most`.
     pub spent: Vec<(u64, f64)>,
+    /// Groupes de l'expediteur (2026-12-05, `RELATION [type=member_of,
+    /// subject=<agent ou group:x>, object=group:<nom>]`), transitivement : une
+    /// regle sur `group:<nom>` vaut pour tous ses membres, et les roles d'un
+    /// groupe sont ceux de ses membres (relations, facon ReBAC).
+    pub groups: std::collections::HashSet<String>,
+    /// Actions deja PERMISES a l'expediteur : (secondes unix, action), pour
+    /// `after_action` et les quotas `count_*` (2026-12-05).
+    pub history: Vec<(u64, String)>,
 }
 
 impl RequestContext {
@@ -310,6 +352,19 @@ impl RequestContext {
             .filter(|(t, _)| window.is_none_or(|w| t + w >= self.now))
             .map(|(_, a)| a)
             .sum()
+    }
+
+    /// Combien de fois `action` a deja ete permise, dans la fenetre.
+    pub fn count_within(&self, action: &str, window: Option<u64>) -> u64 {
+        self.history
+            .iter()
+            .filter(|(t, a)| a == action && window.is_none_or(|w| t + w >= self.now))
+            .count() as u64
+    }
+
+    /// `action` a-t-elle ete permise dans la fenetre ?
+    pub fn did_within(&self, action: &str, window: Option<u64>) -> bool {
+        self.history.iter().any(|(t, a)| a == action && window.is_none_or(|w| t + w >= self.now))
     }
 
     /// Etat d'un fait : `Some(true)` vrai, `Some(false)` faux, `None` inconnu.
@@ -388,7 +443,9 @@ impl Rule {
 
     /// La regle vise-t-elle cet agent (par son nom ou l'un de ses roles) ?
     fn targets(&self, sender: &str, ctx: &RequestContext) -> bool {
-        self.subject == sender || self.subject.strip_prefix("role:").is_some_and(|r| ctx.roles.contains(r))
+        self.subject == sender
+            || self.subject.strip_prefix("role:").is_some_and(|r| ctx.roles.contains(r))
+            || self.subject.strip_prefix("group:").is_some_and(|g| ctx.groups.contains(g))
     }
 
     /// En vigueur maintenant, et ses conditions de faits remplies.
@@ -413,6 +470,11 @@ impl Rule {
                 }
             }
         }
+        if let Some(prev) = &c.after_action {
+            if !ctx.did_within(prev, c.within_secs) {
+                return false;
+            }
+        }
         true
     }
 
@@ -422,6 +484,12 @@ impl Rule {
             return false;
         }
         let c = &self.conditions;
+        if c.count_above.is_some() || c.count_at_most.is_some() {
+            let n = ctx.count_within(&self.object, c.count_window_secs) + 1;
+            if c.count_above.is_some_and(|x| n <= x) || c.count_at_most.is_some_and(|x| n > x) {
+                return false;
+            }
+        }
         if !c.has_amount() {
             return true;
         }
@@ -566,6 +634,40 @@ pub fn effective_policy(sender: &str, rules: &[Rule], authors: &PolicyAuthors, c
         }
     }
     policy
+}
+
+/// Version de la politique pour (agent, action) (2026-12-05, spec 7.3) :
+/// sha256 des regles qui comptent (auteur, modalite, conditions, raison, dans
+/// l'ordre), de l'etat des faits qu'elles citent, des roles et des groupes de
+/// l'agent. Les compteurs (totaux, quotas, sequences) n'en font pas partie :
+/// ils changent a chaque demande, la politique non.
+pub fn policy_fingerprint(sender: &str, action: &str, rules: &[Rule], authors: &PolicyAuthors, ctx: &RequestContext) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    let mut line = |s: String| { h.update((s.len() as u64).to_be_bytes()); h.update(s.as_bytes()); };
+    line(format!("cstl-policy-v1|{sender}|{action}"));
+    let mut facts: Vec<&String> = Vec::new();
+    for r in rules.iter().filter(|r| r.targets(sender, ctx) && r.object == action && is_deontic(&r.modality)) {
+        if matches!(authors, PolicyAuthors::Only(_)) && !r.authorized {
+            continue;
+        }
+        let conds: Vec<String> = r.conditions.describe().into_iter().map(|(k, v)| format!("{k}={v}")).collect();
+        line(format!("rule|{}|{}|{}|{}|{}", r.subject, r.modality, r.author.as_deref().unwrap_or(""),
+                     r.reason.as_deref().unwrap_or(""), conds.join(";")));
+        facts.extend(r.conditions.if_fact.iter().chain(r.conditions.unless_fact.iter()));
+    }
+    facts.sort();
+    facts.dedup();
+    for f in facts {
+        line(format!("fact|{f}|{:?}", ctx.fact(f)));
+    }
+    let mut roles: Vec<&String> = ctx.roles.iter().collect();
+    roles.sort();
+    let mut groups: Vec<&String> = ctx.groups.iter().collect();
+    groups.sort();
+    line(format!("roles|{}", roles.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(";")));
+    line(format!("groups|{}", groups.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(";")));
+    format!("sha256:{}", hex::encode(h.finalize()))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -947,6 +1049,74 @@ mod tests {
         assert!(decide("bot2", Some("wipe_db"), true, true, &h, DefaultPolicy::Allow, &ANY, &now()).allowed);
         let p = effective_policy("bot1", &h, &ANY, &member);
         assert_eq!(p.forbidden[0].via_role.as_deref(), Some("executant"));
+    }
+
+    #[test]
+    fn group_rules_apply_to_members_transitively_resolved_by_the_caller() {
+        let h = vec![rel("group:finance", "pay_invoice", "MAY")];
+        let mut member = now();
+        member.groups.insert("finance".into());
+        assert!(decide("bot1", Some("pay_invoice"), true, true, &h, DefaultPolicy::Deny, &ANY, &member).allowed);
+        assert!(!decide("bot2", Some("pay_invoice"), true, true, &h, DefaultPolicy::Deny, &ANY, &now()).allowed);
+    }
+
+    #[test]
+    fn a_dangerous_sequence_is_refused_by_the_server() {
+        // Lire un secret, puis envoyer un courriel dans l'heure : refuse.
+        let h = vec![with(rel("bot", "send_email", "MUST_NOT"), &[("after_action", "read_secrets"), ("within_secs", "3600")])];
+        let mut ctx = now();
+        assert!(decide("bot", Some("send_email"), true, true, &h, DefaultPolicy::Allow, &ANY, &ctx).allowed);
+        ctx.history.push((ctx.now - 10, "read_secrets".into()));
+        let d = decide("bot", Some("send_email"), true, true, &h, DefaultPolicy::Allow, &ANY, &ctx);
+        assert!(!d.allowed && d.reason == "forbidden");
+        ctx.history = vec![(ctx.now - 7200, "read_secrets".into())];
+        assert!(decide("bot", Some("send_email"), true, true, &h, DefaultPolicy::Allow, &ANY, &ctx).allowed);
+        // Une fenetre sans sequence est illisible, donc prudente.
+        let bad = with(rel("bot", "send_email", "MUST_NOT"), &[("within_secs", "60")]);
+        assert!(!decide("bot", Some("send_email"), true, true, &[bad], DefaultPolicy::Allow, &ANY, &now()).allowed);
+    }
+
+    #[test]
+    fn the_policy_fingerprint_changes_with_the_rules_that_count_only() {
+        let base = vec![rel("bot", "pay", "MAY")];
+        let ctx = now();
+        let f0 = policy_fingerprint("bot", "pay", &base, &ANY, &ctx);
+        assert_eq!(f0, policy_fingerprint("bot", "pay", &base, &ANY, &ctx));
+        // Une regle sur une autre action ou un autre agent ne change rien.
+        let mut other = base.clone();
+        other.push(rel("bot", "wipe_db", "MUST_NOT"));
+        other.push(rel("eve", "pay", "MUST_NOT"));
+        assert_eq!(f0, policy_fingerprint("bot", "pay", &other, &ANY, &ctx));
+        // Une regle sur (bot, pay), un fait cite, un role : elle change.
+        let mut stricter = base.clone();
+        stricter.push(with(rel("bot", "pay", "MUST_NOT"), &[("if_fact", "incident")]));
+        let f1 = policy_fingerprint("bot", "pay", &stricter, &ANY, &ctx);
+        assert_ne!(f0, f1);
+        let mut incident = ctx.clone();
+        incident.set_fact("incident", true);
+        assert_ne!(f1, policy_fingerprint("bot", "pay", &stricter, &ANY, &incident));
+        let mut role = ctx.clone();
+        role.roles.insert("x".into());
+        assert_ne!(f0, policy_fingerprint("bot", "pay", &base, &ANY, &role));
+        // Les compteurs n'en font pas partie.
+        let mut busy = ctx.clone();
+        busy.history.push((1, "pay".into()));
+        assert_eq!(f0, policy_fingerprint("bot", "pay", &base, &ANY, &busy));
+    }
+
+    #[test]
+    fn a_count_quota_is_counted_by_the_server() {
+        let h = vec![with(rel("bot", "call_api", "MAY"), &[("count_at_most", "2"), ("count_window_secs", "86400")])];
+        let mut ctx = now();
+        assert!(decide("bot", Some("call_api"), true, true, &h, DefaultPolicy::Deny, &ANY, &ctx).allowed);
+        ctx.history.push((ctx.now - 5, "call_api".into()));
+        assert!(decide("bot", Some("call_api"), true, true, &h, DefaultPolicy::Deny, &ANY, &ctx).allowed);
+        ctx.history.push((ctx.now - 4, "call_api".into()));
+        let d = decide("bot", Some("call_api"), true, true, &h, DefaultPolicy::Deny, &ANY, &ctx);
+        assert!(!d.allowed && d.reason == "conditions_not_met");
+        // Hors fenetre, les anciennes demandes ne comptent plus.
+        ctx.history = vec![(ctx.now - 90000, "call_api".into()), (ctx.now - 90001, "call_api".into())];
+        assert!(decide("bot", Some("call_api"), true, true, &h, DefaultPolicy::Deny, &ANY, &ctx).allowed);
     }
 
     #[test]

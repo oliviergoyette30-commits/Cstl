@@ -207,11 +207,13 @@ export class CstlAgent {
 
   /** Demande au serveur, AVANT d'agir, si `action` est permise. */
   async requestAction(action: string, amount?: string | number, approvalId?: string,
-                      bindKey = false, args?: unknown): Promise<{ allowed: boolean; response: Response }> {
+                      bindKey = false, args?: unknown, mandate?: string, bindPolicy = false): Promise<{ allowed: boolean; response: Response }> {
     const intent: Fields = { action, request_id: randomUUID().replace(/-/g, "") };
     if (amount !== undefined) intent.amount = String(amount);
     if (approvalId) intent.approval_id = approvalId;
     if (bindKey) intent.bind_key = "true";
+    if (mandate) intent.mandate = mandate;
+    if (bindPolicy) intent.bind_policy = "true";
     if (args !== undefined) {
       // Arguments exacts (2026-12-05, spec 7.8) : le jeton ne vaudra que pour eux.
       const canon = canonicalArgs(args);
@@ -225,17 +227,17 @@ export class CstlAgent {
 
   /** Jeton signe par le serveur pour `action` (et ce montant) ; leve ActionDenied sinon. */
   async authorize(action: string, amount?: string | number,
-                  opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean; args?: unknown } = {}): Promise<AuthorizationToken> {
+                  opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean; args?: unknown; mandate?: string; bindPolicy?: boolean } = {}): Promise<AuthorizationToken> {
     let approvalId = opts.approvalId;
     // Jeton lie a la cle de l'agent (2026-12-02) : presenter ensuite `agent.prove(token, corps)`.
     const bind = opts.bindKey ?? ["1", "true"].includes((process.env.CSTL_BIND_TOKENS ?? "").toLowerCase());
-    let { allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args);
+    let { allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args, opts.mandate, opts.bindPolicy ?? false);
     const deadline = Date.now() + (opts.waitMs ?? 0);
     const waiting = () => ["approval_required", "approval_pending"].includes(response.intent.reason ?? "");
     while (!allowed && waiting() && Date.now() < deadline) {
       approvalId = response.intent.approval_id ?? approvalId;
       await new Promise((r) => setTimeout(r, opts.pollMs ?? 2000));
-      ({ allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args));
+      ({ allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args, opts.mandate, opts.bindPolicy ?? false));
     }
     const token = allowed ? tokenFromFields(response.intent) : null;
     if (!token) {
@@ -314,6 +316,7 @@ export class CstlAgent {
     const r = await this.send(purpose, [], intent);
     const done: Record<string, string> = {
       key_revoke: "key_revoked", key_enroll: "key_enrolled", emergency_stop: "emergency_stop_set", approval_decision: "approval_recorded",
+      mandate_grant: "mandate_recorded", mandate_revoke: "mandate_revoked", agent_sponsor: "agent_sponsored",
     };
     if (r.intent.purpose !== done[purpose]) {
       throw new ControlDenied(purpose, r.intent.reason ?? r.intent.purpose ?? "refuse", r);
@@ -322,6 +325,32 @@ export class CstlAgent {
   }
 
   /** Revoque une cle pour toujours (par defaut la cle actuelle de cet agent). Un auteur de politique peut revoquer celle de tout agent. */
+  /** Mandat signe (2026-12-05, spec 7.9) : intention humaine (CSTL_PRINCIPALS) ou
+   *  delegation a portee reduite. Renvoie l'identifiant, a citer dans `authorize(..., { mandate })`. */
+  async grantMandate(holder: string, actions: string[], opts: { expiresIn?: number; maxAmount?: string | number;
+                     uses?: number; parent?: string; args?: unknown; text?: string; id?: string } = {}): Promise<string> {
+    const id = opts.id ?? "m" + randomUUID().replace(/-/g, "");
+    await this.control("mandate_grant", {
+      mandate_id: id, holder, actions: actions.join("|"),
+      expires_at: String(Math.floor(Date.now() / 1000) + (opts.expiresIn ?? 3600)),
+      max_amount: opts.maxAmount === undefined ? undefined : String(opts.maxAmount),
+      uses: opts.uses === undefined ? undefined : String(opts.uses),
+      parent: opts.parent,
+      args_sha256: opts.args === undefined ? undefined : createHash("sha256").update(canonicalArgs(opts.args)).digest("hex"),
+      text_sha256: opts.text === undefined ? undefined : createHash("sha256").update(opts.text, "utf8").digest("hex"),
+    });
+    return id;
+  }
+
+  revokeMandate(mandateId: string): Promise<Fields> {
+    return this.control("mandate_revoke", { mandate_id: mandateId });
+  }
+
+  /** Parrain (2026-12-05) : repondre de `agent` pendant `days` jours. */
+  sponsor(agent: string, days?: number): Promise<Fields> {
+    return this.control("agent_sponsor", { agent, days: days === undefined ? undefined : String(days) });
+  }
+
   revokeKey(opts: { agent?: string; publicKey?: string; reason?: string } = {}): Promise<Fields> {
     return this.control("key_revoke", { agent: opts.agent, public_key: opts.publicKey, reason: opts.reason });
   }

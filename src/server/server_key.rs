@@ -516,6 +516,16 @@ pub struct Authorization {
     /// Sans elle, un jeton pour `refund_order` (80, commande 42) valait aussi
     /// pour la commande 43 : « substitution entre autorisation et execution ».
     pub args_sha256: Option<String>,
+    /// Version de la politique qui a accorde le jeton (2026-12-05, spec 7.3) :
+    /// empreinte des regles, faits, roles et groupes qui ont compte. La
+    /// verification en direct (`token_status`) repond `policy_changed` si elle
+    /// a change depuis : une regle plus stricte arrete aussi les jetons deja
+    /// delivres, sans attendre leur expiration.
+    pub policy_hash: Option<String>,
+    /// Mandat cite par la demande (2026-12-05, spec 7.9), et l'auteur de sa
+    /// racine : l'humain dont c'est l'intention, ou l'agent qui a delegue.
+    pub mandate: Option<String>,
+    pub on_behalf_of: Option<String>,
 }
 
 /// Message de preuve de possession (2026-12-02) : l'agent le signe avec SA
@@ -587,6 +597,9 @@ impl Authorization {
         ) + &self.amount.as_deref().map(|a| format!("\namount={a}")).unwrap_or_default()
           + &self.agent_key.as_deref().map(|k| format!("\nagent_key={k}")).unwrap_or_default()
           + &self.args_sha256.as_deref().map(|h| format!("\nargs_sha256={h}")).unwrap_or_default()
+          + &self.policy_hash.as_deref().map(|h| format!("\npolicy_hash={h}")).unwrap_or_default()
+          + &self.mandate.as_deref().map(|m| format!("\nmandate={m}")).unwrap_or_default()
+          + &self.on_behalf_of.as_deref().map(|o| format!("\non_behalf_of={o}")).unwrap_or_default()
     }
 }
 
@@ -738,6 +751,9 @@ mod tests {
             amount: None,
             agent_key: None,
             args_sha256: None,
+            policy_hash: None,
+            mandate: None,
+            on_behalf_of: None,
         }
     }
 
