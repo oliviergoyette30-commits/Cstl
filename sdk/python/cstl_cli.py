@@ -6,6 +6,7 @@ cstl_cli.py -- la commande unique `cstl` (2026-11-27) : CSTL cle en main.
   cstl serve                     demarre le serveur avec cette config
   cstl status                    serveur joignable ? cle publique, auteur, tableau de bord
   cstl policy apply policy.cstl  publie la politique (signee, avec recu verifie)
+  cstl policy simulate policy.cstl  ce qu'elle changerait, sans la publier
   cstl policy show <agent>       politique effective d'un agent (cle locale requise)
   cstl agent add <nom>           cree la cle d'un agent et l'enregistre
   cstl check <agent> <action> [--amount N]   que deciderait le serveur ?
@@ -530,6 +531,33 @@ def cmd_policy_apply(args):
     return 0
 
 
+def cmd_policy_simulate(args):
+    """Ce que changerait ce fichier de politique, sans le publier (2026-12-05)."""
+    cfg = load_config(args)
+    rels = [r for r in read_policy(args.file) if r.get("modality")]
+    if not rels:
+        raise CliError(f"{args.file} : aucune regle (relation avec modality)")
+    need_server(cfg)
+    owner = registered(agent(cfg, cfg["owner"], create=True))
+    import cstl_llm_agent as m
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            sims = owner.simulate_policy(rels, agent=args.agent, any_roles=args.any_roles)
+    except m.ControlDenied as e:
+        raise CliError(f"simulation refusee : {e.reason}") from None
+    changed = 0
+    for x in sims:
+        mark = "CHANGE" if x.get("changed") == "true" else "  =   "
+        changed += x.get("changed") == "true"
+        amount = ""
+        if x.get("max_amount_before") != x.get("max_amount_after"):
+            amount = f"  montant max {x.get('max_amount_before')} -> {x.get('max_amount_after')}"
+        print(f"{mark} {x['agent']} {x['action']} : {x['before']} -> {x['after']}{amount}"
+              + ("" if x.get("complete") == "true" else "  (incomplet)"))
+    print(f"{changed} decision(s) changee(s) sur {len(sims)} ; rien n'a ete publie")
+    return 0
+
+
 def cmd_policy_show(args):
     cfg = load_config(args)
     need_server(cfg)
@@ -705,6 +733,11 @@ def parser():
     p.add_argument("file", help="fichier .cstl (compact) ou .json, ou - pour l'entree standard")
     p.add_argument("--server-key")
     p.set_defaults(fn=cmd_policy_apply)
+    p = pol.add_parser("simulate", parents=[common], help="ce que changerait un fichier de politique, sans le publier")
+    p.add_argument("file", help="fichier .cstl (compact), .json ou .yaml, ou - pour l'entree standard")
+    p.add_argument("--agent", help="agent vise (obligatoire pour une regle sur role: ou group:)")
+    p.add_argument("--any-roles", action="store_true", help="essayer toutes les combinaisons des roles cites")
+    p.set_defaults(fn=cmd_policy_simulate)
     p = pol.add_parser("show", parents=[common], help="politique effective d'un agent")
     p.add_argument("agent")
     p.add_argument("--format", default="phrases", choices=("phrases", "compact", "symboles"))

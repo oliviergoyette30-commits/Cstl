@@ -77,6 +77,14 @@ def test_turnkey_flow(project):
     applied = cstl("policy", "apply", "policy.cstl")
     assert "3 relation(s) publiee(s) par owner_ops, en vigueur" in applied.stdout
 
+    # Simuler avant de publier (2026-12-05) : rien n'est enregistre.
+    (work / "stricter.cstl").write_text('agent_support MUST_NOT refund_order >50 "seuil abaisse"\n'
+                                        "agent_support MAY read_logs\n")
+    sim = cstl("policy", "simulate", "stricter.cstl")
+    assert "CHANGE agent_support refund_order : sometimes -> sometimes  montant max 100 -> 50" in sim.stdout, sim.stdout
+    assert "CHANGE agent_support read_logs : never -> always" in sim.stdout, sim.stdout
+    assert "2 decision(s) changee(s) sur 2 ; rien n'a ete publie" in sim.stdout
+
     # Sans cle locale, `check` refuse au lieu d'enregistrer un nom par erreur.
     r = cstl("check", "agent_support", "refund_order", ok=None)
     assert r.returncode == 1 and "cstl agent add agent_support" in r.stderr

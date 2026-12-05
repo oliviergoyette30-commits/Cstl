@@ -414,3 +414,30 @@ def test_per_user_secret_needs_a_signed_human(tmp_path):
         "type": "http", "url": "http://127.0.0.1:1/", "headers": {"Authorization": "vault:oauth/$user#t"}}}}))
     with pytest.raises(SystemExit, match="users"):
         cstl_gate.load_config(tmp_path / "g.json")
+
+
+def test_the_policy_simulator_shows_what_a_change_would_do_without_storing_it(server, mk):
+    """Simulateur (2026-12-05, spec 8.2) : un auteur voit l'effet de regles
+    candidates avant de les publier ; rien n'est enregistre."""
+    import cstl_llm_agent as m
+    owner, bot = mk("owner_ops"), mk("bot")
+    rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "refund_order", "modality": "MAY",
+                  "amount_at_most": "500"})
+    sim = owner.simulate_policy([
+        {"type": "PERFORM", "subject": bot.name, "object": "refund_order", "modality": "MUST_NOT", "amount_above": "100",
+         "priority": "5"},
+        {"type": "PERFORM", "subject": bot.name, "object": "wipe_db", "modality": "MAY"}])
+    by = {s["action"]: s for s in sim}
+    assert by["refund_order"]["before"] == "sometimes" and by["refund_order"]["changed"] == "true"
+    assert by["refund_order"]["max_amount_before"] == "500" and by["refund_order"]["max_amount_after"] == "100"
+    assert by["wipe_db"]["before"] == "never" and by["wipe_db"]["after"] == "always"
+    # Rien n'a ete enregistre.
+    assert bot.verify_policy("refund_order")["max_allowed_amount"] == "500"
+    assert denied(m, bot, "wipe_db") == "default_deny_no_explicit_permission"
+    # Seul un auteur simule ; une regle sur un role exige l'agent vise.
+    with pytest.raises(m.ControlDenied) as e:
+        bot.simulate_policy([{"type": "PERFORM", "subject": bot.name, "object": "wipe_db", "modality": "MAY"}])
+    assert e.value.reason == "not_authorized"
+    with pytest.raises(m.ControlDenied) as e:
+        owner.simulate_policy([{"type": "PERFORM", "subject": "role:ops", "object": "wipe_db", "modality": "MAY"}])
+    assert e.value.reason == "give_agent_for_role_or_group_rules"
