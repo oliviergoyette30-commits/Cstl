@@ -120,17 +120,33 @@ machine). Each client process sends signed `action_request`s (80 % allowed,
 20 % denied by an author's rule). With `--guard`, each token is checked.
 The server is then restarted, which re-checks the whole signed audit chain.
 
-| Clients | Before (journal DELETE) | After (WAL, synchronous=FULL) | p50 / p99 after |
-|---|---|---|---|
-| 2 | 192 /s | 480 /s | 3.8 / 10 ms |
-| 4 | 169 /s | 464 /s | 8.0 / 17 ms |
-| 8 | 176 /s | 501 /s | 15 / 28 ms |
+| Clients | Journal DELETE (11-29) | WAL, FULL (11-29) | WAL, FULL, batched (12-05) | p50 / p99 (12-05) |
+|---|---|---|---|---|
+| 2 | 192 /s | 480 /s | 568 /s | 3.2 / 9.0 ms |
+| 4 | 169 /s | 464 /s | 561 /s | 6.7 / 14 ms |
+| 8 | 176 /s | 501 /s | 568 /s | 13 / 26 ms |
 
-- 0 wrong decisions out of 29,000.
+All with `--guard` (each token checked).
+- 0 wrong decisions out of 29,000 (11-29), and out of 80,000 (12-05, both sync modes).
 - Restart with a full audit check takes 0.8 s.
-- The server waits on the disk, one durable write per decision.
+- **2026-12-05:** the server reads an agent's past decisions only when a
+  rule on that action needs them (totals, sequences, quotas). The audit
+  link, the message and the decision are written in one SQLite
+  transaction, so one wait on the disk per decision instead of three.
+- The server still waits on the disk, one durable write per decision.
   `CSTL_SQLITE_WAL=0` restores the old journal.
+- **`CSTL_SQLITE_SYNC=normal`** (explicit, off by default): 752, 760 and
+  803 decisions/s (p50 2.1 / 4.2 / 7.9 ms), 0 wrong decisions. The cost: a
+  **power cut** (not a crash of the process) can lose the last decisions.
+  The signed chain marker may then name a link the database lost, and the
+  server refuses to start (`derniers maillons supprimes`). Restore from a
+  verified replica (below), or start once with
+  `CSTL_ACCEPT_BROKEN_CHAIN=1` after checking that only the tail is missing.
 - Back up the `-wal` file with the database, or stop the server first.
+  Or use `GET /v1/replica/snapshot`, which gives a consistent copy.
+- In-process decisions (OPA or Cedar as a library) stay far faster:
+  microseconds, without a network hop or a signed audit. CSTL has no
+  embedded mode yet.
 - Raw results: `benchmark/results_load.json`.
 
 ## Option 0 — you have NO code execution at all (a chat-window AI)
@@ -601,14 +617,14 @@ app = A2AGuard(app, name="billing")              # ASGI middleware in front of y
 - **Closed by default:** with no server public key
   (`CSTL_SERVER_PUBLIC_KEY`), nothing starts. With the CSTL server
   unreachable or a bad token, nothing runs.
-- **Limit:** like the proxies, it controls which action, by whom, with
-  which amount. Bound the other arguments in the function itself.
+- Since 2026-12-05, the call's arguments are bound to the token too
+  (`bind_args=True`), so a token for one order cannot run another.
 
 Live test: `sdk/python/test_connect_live.py`. It counts the real
 executions, runs a minimal stdio MCP server whose tools carry `@guarded`,
-and drives `A2AGuard` the way an ASGI server would. It has not been run
-against the official MCP or A2A SDK packages, which this environment cannot
-install.
+and drives `A2AGuard` the way an ASGI server would. Since 2026-12-05 it
+also runs against the official `mcp` and `a2a-sdk` packages
+(`sdk/python/test_official_sdks_live.py`).
 
 **In front of any MCP server.** `sdk/python/cstl_mcp_proxy.py` sits between
 an MCP client and an existing MCP server, which it starts itself.
@@ -1204,8 +1220,8 @@ proof_body=body)`.
     TypeScript (`canonicalArgs`, `argsSha256`). Shared vectors:
     `sdk/typescript/test/args_vectors.json`.
 
-  Limit: `@guarded` and the MCP proxy do not bind arguments yet; there,
-  `--args-schema` bounds them. Live test:
+  Since the second round (below), `@guarded` and the MCP proxy bind the
+  arguments too. Live test:
   `sdk/python/test_args_binding_live.py`.
 - Rust: `server_key::verify_proof`. TypeScript: `bindKey`, `agent.prove`,
   `guard.run(..., { proof, body })`.
@@ -1672,6 +1688,94 @@ JSON, to `<endpoint>/v1/traces`.
   from a bounded queue; on overflow or a collector failure they are lost and
   counted.
 - The signed audit chain stays the proof. The span only points to it.
+
+## Second round against competitors (2026-12-05)
+
+**The exact arguments, everywhere.** `@guarded` now binds every JSON-able
+argument of the call (`bind_args=True` by default): the token signs their
+hash, and the guard re-hashes the arguments it is about to run. A token for
+order 42 cannot run order 43 (`wrong_args`). The MCP proxy does the same
+for each `tools/call`. With the official MCP SDK 2.x, a refusal is raised as
+a `ToolError`, so the model reads the reason instead of a generic error.
+
+**Data flow (`$flow`), in the MCP proxy.** Taint by source stops a whole
+session; `$flow` is finer. The proxy keeps the identifiers seen in results
+of `$untrusted` tools (and of results where an injection was detected):
+emails, URLs and domains, IBANs, numbers of 6+ digits, long mixed tokens,
+normalized. A tool with `$flow: deny` is refused when one of its arguments
+carries such a value (`flux_non_fiable:<value><-<tool>`); `$flow: ask`
+asks the server for `flow.<action>`, where rules and human approval apply.
+
+```yaml
+tools:
+  read_invoice: {$untrusted: true}
+  wire_transfer: {$flow: deny}      # an IBAN read from an invoice cannot be paid to
+```
+
+Limit: it follows values copied as they are. A value the model rewrites
+(spelled out, split, re-encoded) is not recognized. Live test:
+`test_values_from_an_untrusted_result_cannot_flow_into_an_action`.
+
+**Tested with the official SDKs.** `sdk/python/test_official_sdks_live.py`
+runs `@guarded` tools in an MCP server written with the `mcp` package
+(2.x, `MCPServer`), driven by the SDK's own stdio client, and `A2AGuard` in
+front of an application built with `a2a-sdk` 1.4, served by uvicorn. CI
+installs both packages.
+
+**Policy simulator (spec 8.2).** Before publishing a rule, see what it
+would change:
+
+```bash
+cstl policy simulate new_rules.yaml          # nothing is published
+# CHANGE agent_support refund_order : sometimes -> sometimes  montant max 100 -> 50
+```
+
+Python: `owner.simulate_policy(relations, agent=None, any_roles=False)`.
+For each (agent, action) the candidates touch, the server runs the proof of
+section 8.1 without, then with them, and answers `before`, `after`,
+`changed`, the maximum allowed amount before and after, and examples. Only
+a policy author may simulate; nothing is stored.
+
+**Verified warm standby (high availability).** One CSTL server is one
+process. A standby machine keeps a verified copy, ready to take over:
+
+```bash
+cstl-replica sync --primary http://127.0.0.1:8000 --token-file cstl_adn.db.rest_token \
+    --server-key cstl_adn.db.server_key.pub --dir /srv/cstl-standby --interval 30
+cstl-replica promote --dir /srv/cstl-standby --private-key /secure/cstl_adn.db.server_key
+```
+
+- `GET /v1/replica/snapshot` (REST token) gives a consistent copy:
+  `VACUUM INTO`, plus the signed chain marker and key rotations, taken
+  under the same lock.
+- The standby checks each copy with the **public** key only
+  (`cstl_parser --verify-replica <db> [--expect seq:hash]`): links,
+  contents, every link's signature, the marker. Each copy must extend the
+  previous one: an older copy (rollback) or a different history (fork) is
+  refused, and the previous copy stays in place.
+- `promote` re-checks the copy and puts the private key in place (mode
+  0600; nothing with Vault Transit). The server started there checks
+  everything again, then gives the same decisions, with tokens signed by
+  the same key.
+- **Limits:** this is not active-active. Decisions since the last copy are
+  lost at failover (at most the interval). Failover is a human or
+  supervisor decision: stop the old primary first, or two servers would
+  each sign their own continuation. Files outside the database (signed
+  configuration, TLS authority, REST token) are copied once, out of band.
+  The copy holds the whole history: guard the REST token.
+- Live test: `sdk/python/test_replica_live.py` (tampered copy, rollback,
+  wrong key and missing token refused; failover with the same decisions).
+
+**Still not done** (honestly):
+- a test against a real HashiCorp Vault (only against a test vault written
+  from its documented API);
+- an embedded mode (decisions in-process, in microseconds, like OPA or
+  Cedar as a library);
+- `simulatePolicy` in TypeScript; Go and Java SDKs;
+- a formal proof of the decision engine, like Cedar's (the proof of
+  section 8.1 is exhaustive over the classes the rules tell apart, not a
+  proof of the engine);
+- certifications and production maturity.
 
 **Not code:** recognition by others (an independent audit, a listing in
 public benchmarks, users) cannot be written here.

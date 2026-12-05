@@ -763,6 +763,24 @@ class CstlAgent:
             raise ControlDenied("policy_verify", resp.fields.get("reason", resp.purpose), resp)
         return dict(resp.fields)
 
+    def simulate_policy(self, rules: list, agent: Optional[str] = None, any_roles: bool = False) -> list:
+        """Simulateur (2026-12-05, spec 8.2) : que changeraient ces regles
+        CANDIDATES (relations avec `modality`) ? Rien n'est enregistre. Pour
+        chaque (agent, action) touche, le serveur rejoue la preuve de
+        `verify_policy` sans puis avec elles. Renvoie une liste de dicts :
+        `before`, `after` (never | always | sometimes), `changed`,
+        `max_amount_before` / `_after`, exemples. `agent` : obligatoire pour
+        une regle sur `role:` ou `group:`."""
+        intent = {"request_id": uuid.uuid4().hex}
+        if agent:
+            intent["agent"] = agent
+        if any_roles:
+            intent["any_roles"] = "true"
+        resp = self._send_signed("policy_simulate", "server", list(rules), intent)
+        if resp.purpose != "policy_simulated":
+            raise ControlDenied("policy_simulate", resp.fields.get("reason", resp.purpose), resp)
+        return [{k: v for k, v in b.items() if k != "block"} for b in resp.relations if b.get("block") == "SIMULATION"]
+
     def review_agents(self) -> list:
         """Parrain ou auteur : chaque agent, son parrain, l'expiration et sa derniere decision."""
         resp = self._send_signed("agent_review", "server", [], {"request_id": uuid.uuid4().hex})

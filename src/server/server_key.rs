@@ -38,6 +38,9 @@ const MARKER_VERSION: &str = "cstl-audit-marker-v2";
 enum KeyHolder {
     Local(Box<SigningKey>),
     Vault(std::sync::Arc<super::vault_signer::VaultSigner>),
+    /// Cle publique seule (2026-12-05, replique de secours) : verifie, ne
+    /// signe jamais. Voir `ServerKey::public_only`.
+    Public(VerifyingKey),
 }
 
 pub struct ServerKey {
@@ -165,6 +168,17 @@ impl ServerKey {
         Ok(ServerKey { signing: KeyHolder::Vault(std::sync::Arc::new(vault)), path: Some(path.to_path_buf()), past })
     }
 
+    /// Cle PUBLIQUE seule, pour verifier une copie de la base (replique de
+    /// secours, `cstl_parser --verify-replica`) sans detenir la cle privee.
+    /// `key_path` : chemin de la cle sur le primaire, pour lire a cote le
+    /// marqueur et les passages de relais. Ne signe jamais.
+    pub fn public_only(key_path: &Path, public_hex: &str) -> Result<Self, String> {
+        let public = public_hex.trim().to_ascii_lowercase();
+        let key = verifying(&public).ok_or_else(|| format!("cle publique du serveur invalide : {public}"))?;
+        let past = load_past_keys(key_path, &public)?;
+        Ok(ServerKey { signing: KeyHolder::Public(key), path: Some(key_path.to_path_buf()), past })
+    }
+
     /// La cle privee est-elle dans un coffre ?
     pub fn in_vault(&self) -> bool {
         matches!(self.signing, KeyHolder::Vault(_))
@@ -273,6 +287,7 @@ impl ServerKey {
         match &self.signing {
             KeyHolder::Local(k) => k.verifying_key(),
             KeyHolder::Vault(v) => v.public,
+            KeyHolder::Public(k) => *k,
         }
     }
 
@@ -284,6 +299,9 @@ impl ServerKey {
         match &self.signing {
             KeyHolder::Local(k) => hex::encode(k.sign(message).to_bytes()),
             KeyHolder::Vault(v) => hex::encode(v.sign(message)),
+            // Jamais atteint : une cle publique seule ne sert qu'a verifier
+            // (`--verify-replica`), elle n'est jamais donnee a un serveur.
+            KeyHolder::Public(_) => panic!("cle publique seule : signature impossible"),
         }
     }
 

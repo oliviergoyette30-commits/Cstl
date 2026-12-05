@@ -13,6 +13,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // logs apparaissent sans configuration prealable.
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
 
+    // Replique de secours (2026-12-05) : verifie une copie de la base avec la
+    // seule cle publique, puis s'arrete. Voir server/replica.rs.
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--verify-replica") {
+        std::process::exit(cstl_parser::server::replica::cli(&args));
+    }
     eprintln!("🚀 CSTL-Native Server v1.0");
     eprintln!("===========================");
     // Configuration signee par le proprietaire (2026-12-02), lue et appliquee

@@ -1,165 +1,327 @@
 {
-  "date": "2026-11-29",
-  "machine": "cloud container, 4 vCPU, clients and server on the same machine",
-  "note": "each action_request is signed by the client, decided by the server, written to the signed audit (SQLite, synchronous=FULL) before the answer, and its token verified by CstlGuard",
-  "before_wal_journal_delete": {
-    "2": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 2,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 3844,
-      "decisions_per_second": 191.9,
-      "allowed": 3076,
-      "denied": 768,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 3076,
-      "latency_ms": {
-        "p50": 9.82,
-        "p95": 14.96,
-        "p99": 18.31,
-        "max": 257.91
-      },
-      "server_rss_mb": {
-        "before": 20.0078125,
-        "after": 22.6171875
-      },
-      "db_mb_after": 6.9,
-      "restart_with_full_audit_verification_s": 0.4
-    },
-    "4": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 4,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 3379,
-      "decisions_per_second": 168.5,
-      "allowed": 2704,
-      "denied": 675,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 2704,
-      "latency_ms": {
-        "p50": 22.81,
-        "p95": 33.24,
-        "p99": 42.25,
-        "max": 90.39
-      },
-      "server_rss_mb": {
-        "before": 20.4765625,
-        "after": 23.12109375
-      },
-      "db_mb_after": 6.1,
-      "restart_with_full_audit_verification_s": 0.4
-    },
-    "8": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 8,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 3528,
-      "decisions_per_second": 175.7,
-      "allowed": 2824,
-      "denied": 704,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 2824,
-      "latency_ms": {
-        "p50": 44.19,
-        "p95": 61.3,
-        "p99": 71.88,
-        "max": 129.97
-      },
-      "server_rss_mb": {
-        "before": 20.71875,
-        "after": 23.17578125
-      },
-      "db_mb_after": 6.3,
-      "restart_with_full_audit_verification_s": 0.4
-    }
+ "date": "2026-11-29",
+ "machine": "cloud container, 4 vCPU, clients and server on the same machine",
+ "note": "each action_request is signed by the client, decided by the server, written to the signed audit (SQLite, synchronous=FULL) before the answer, and its token verified by CstlGuard",
+ "before_wal_journal_delete": {
+  "2": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 2,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 3844,
+   "decisions_per_second": 191.9,
+   "allowed": 3076,
+   "denied": 768,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 3076,
+   "latency_ms": {
+    "p50": 9.82,
+    "p95": 14.96,
+    "p99": 18.31,
+    "max": 257.91
+   },
+   "server_rss_mb": {
+    "before": 20.0078125,
+    "after": 22.6171875
+   },
+   "db_mb_after": 6.9,
+   "restart_with_full_audit_verification_s": 0.4
   },
-  "after_wal": {
-    "2": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 2,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 9618,
-      "decisions_per_second": 480.2,
-      "allowed": 7695,
-      "denied": 1923,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 7695,
-      "latency_ms": {
-        "p50": 3.83,
-        "p95": 6.57,
-        "p99": 10.06,
-        "max": 48.72
-      },
-      "server_rss_mb": {
-        "before": 19.8203125,
-        "after": 24.921875
-      },
-      "db_mb_after": 16.4,
-      "restart_with_full_audit_verification_s": 0.8
-    },
-    "4": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 4,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 9294,
-      "decisions_per_second": 464.0,
-      "allowed": 7437,
-      "denied": 1857,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 7437,
-      "latency_ms": {
-        "p50": 7.96,
-        "p95": 13.32,
-        "p99": 17.19,
-        "max": 91.96
-      },
-      "server_rss_mb": {
-        "before": 20.18359375,
-        "after": 25.125
-      },
-      "db_mb_after": 15.9,
-      "restart_with_full_audit_verification_s": 0.8
-    },
-    "8": {
-      "binary": "target/release/cstl_parser",
-      "cpus": 4,
-      "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
-      "client_processes": 8,
-      "seconds": 20.0,
-      "guard_checked": true,
-      "decisions": 10052,
-      "decisions_per_second": 501.3,
-      "allowed": 8044,
-      "denied": 2008,
-      "errors_or_wrong_decisions": 0,
-      "tokens_verified": 8044,
-      "latency_ms": {
-        "p50": 15.03,
-        "p95": 22.85,
-        "p99": 28.3,
-        "max": 53.7
-      },
-      "server_rss_mb": {
-        "before": 20.72265625,
-        "after": 25.93359375
-      },
-      "db_mb_after": 17.2,
-      "restart_with_full_audit_verification_s": 0.9
-    }
+  "4": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 4,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 3379,
+   "decisions_per_second": 168.5,
+   "allowed": 2704,
+   "denied": 675,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 2704,
+   "latency_ms": {
+    "p50": 22.81,
+    "p95": 33.24,
+    "p99": 42.25,
+    "max": 90.39
+   },
+   "server_rss_mb": {
+    "before": 20.4765625,
+    "after": 23.12109375
+   },
+   "db_mb_after": 6.1,
+   "restart_with_full_audit_verification_s": 0.4
+  },
+  "8": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 8,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 3528,
+   "decisions_per_second": 175.7,
+   "allowed": 2824,
+   "denied": 704,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 2824,
+   "latency_ms": {
+    "p50": 44.19,
+    "p95": 61.3,
+    "p99": 71.88,
+    "max": 129.97
+   },
+   "server_rss_mb": {
+    "before": 20.71875,
+    "after": 23.17578125
+   },
+   "db_mb_after": 6.3,
+   "restart_with_full_audit_verification_s": 0.4
   }
+ },
+ "after_wal": {
+  "2": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 2,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 9618,
+   "decisions_per_second": 480.2,
+   "allowed": 7695,
+   "denied": 1923,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 7695,
+   "latency_ms": {
+    "p50": 3.83,
+    "p95": 6.57,
+    "p99": 10.06,
+    "max": 48.72
+   },
+   "server_rss_mb": {
+    "before": 19.8203125,
+    "after": 24.921875
+   },
+   "db_mb_after": 16.4,
+   "restart_with_full_audit_verification_s": 0.8
+  },
+  "4": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 4,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 9294,
+   "decisions_per_second": 464.0,
+   "allowed": 7437,
+   "denied": 1857,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 7437,
+   "latency_ms": {
+    "p50": 7.96,
+    "p95": 13.32,
+    "p99": 17.19,
+    "max": 91.96
+   },
+   "server_rss_mb": {
+    "before": 20.18359375,
+    "after": 25.125
+   },
+   "db_mb_after": 15.9,
+   "restart_with_full_audit_verification_s": 0.8
+  },
+  "8": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+   "client_processes": 8,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 10052,
+   "decisions_per_second": 501.3,
+   "allowed": 8044,
+   "denied": 2008,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 8044,
+   "latency_ms": {
+    "p50": 15.03,
+    "p95": 22.85,
+    "p99": 28.3,
+    "max": 53.7
+   },
+   "server_rss_mb": {
+    "before": 20.72265625,
+    "after": 25.93359375
+   },
+   "db_mb_after": 17.2,
+   "restart_with_full_audit_verification_s": 0.9
+  }
+ },
+ "after_batching_2026_12_05": {
+  "note": "history read only when a rule needs it; audit link, message and decision written in one transaction; synchronous=FULL",
+  "2": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 2,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 11364,
+   "decisions_per_second": 567.7,
+   "allowed": 9092,
+   "denied": 2272,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 9092,
+   "latency_ms": {
+    "p50": 3.2,
+    "p95": 5.75,
+    "p99": 8.95,
+    "max": 376.99
+   },
+   "server_rss_mb": {
+    "before": 19.2421875,
+    "after": 25.2890625
+   },
+   "db_mb_after": 21.0,
+   "restart_with_full_audit_verification_s": 0.8
+  },
+  "4": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 4,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 11226,
+   "decisions_per_second": 560.6,
+   "allowed": 8982,
+   "denied": 2244,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 8982,
+   "latency_ms": {
+    "p50": 6.65,
+    "p95": 11.06,
+    "p99": 13.77,
+    "max": 56.48
+   },
+   "server_rss_mb": {
+    "before": 19.625,
+    "after": 25.57421875
+   },
+   "db_mb_after": 20.7,
+   "restart_with_full_audit_verification_s": 0.8
+  },
+  "8": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 8,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 11372,
+   "decisions_per_second": 567.5,
+   "allowed": 9100,
+   "denied": 2272,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 9100,
+   "latency_ms": {
+    "p50": 13.22,
+    "p95": 21.28,
+    "p99": 26.2,
+    "max": 46.12
+   },
+   "server_rss_mb": {
+    "before": 19.66015625,
+    "after": 25.71484375
+   },
+   "db_mb_after": 20.9,
+   "restart_with_full_audit_verification_s": 1.0
+  }
+ },
+ "sync_normal_2026_12_05": {
+  "note": "CSTL_SQLITE_SYNC=normal (opt-in): no disk wait per decision; a power cut can lose the last decisions",
+  "2": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 2,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 15044,
+   "decisions_per_second": 751.6,
+   "allowed": 12036,
+   "denied": 3008,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 12036,
+   "latency_ms": {
+    "p50": 2.07,
+    "p95": 4.4,
+    "p99": 15.47,
+    "max": 29.73
+   },
+   "server_rss_mb": {
+    "before": 19.234375,
+    "after": 26.75
+   },
+   "db_mb_after": 27.6,
+   "restart_with_full_audit_verification_s": 1.0
+  },
+  "4": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 4,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 15219,
+   "decisions_per_second": 760.4,
+   "allowed": 12176,
+   "denied": 3043,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 12176,
+   "latency_ms": {
+    "p50": 4.15,
+    "p95": 15.99,
+    "p99": 20.21,
+    "max": 55.34
+   },
+   "server_rss_mb": {
+    "before": 19.69921875,
+    "after": 27.24609375
+   },
+   "db_mb_after": 27.9,
+   "restart_with_full_audit_verification_s": 1.1
+  },
+  "8": {
+   "binary": "target/release/cstl_parser",
+   "cpus": 4,
+   "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+   "client_processes": 8,
+   "seconds": 20.0,
+   "guard_checked": true,
+   "decisions": 16103,
+   "decisions_per_second": 803.3,
+   "allowed": 12885,
+   "denied": 3218,
+   "errors_or_wrong_decisions": 0,
+   "tokens_verified": 12885,
+   "latency_ms": {
+    "p50": 7.86,
+    "p95": 22.2,
+    "p99": 27.43,
+    "max": 130.76
+   },
+   "server_rss_mb": {
+    "before": 19.52734375,
+    "after": 27.56640625
+   },
+   "db_mb_after": 29.5,
+   "restart_with_full_audit_verification_s": 1.51
+  }
+ }
 }

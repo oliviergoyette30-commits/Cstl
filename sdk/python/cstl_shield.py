@@ -422,11 +422,77 @@ def scan_with_judge(result, judge):
 
 
 # ------------------------------------------------------------------ contamination
+# -- Flux de donnees (2026-12-05) --------------------------------------------
+# Une injection gagne quand une valeur ecrite par l'attaquant (son adresse, son
+# IBAN, son URL...) finit dans les arguments d'un outil qui agit. On garde les
+# IDENTIFIANTS vus dans les resultats non fiables, et on cherche ceux d'un
+# appel dans cet ensemble. Heuristique, sans modele : ne voit pas une valeur
+# reformulee (un IBAN recopie avec des espaces differents est normalise, une
+# adresse dictee en toutes lettres ne l'est pas).
+_IDENT = re.compile(
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"          # courriel
+    r"|(?:https?://)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s\"'<>)]*)?"  # URL ou domaine
+    r"|[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?"  # IBAN
+    r"|\+?\d[\d .-]{5,}\d"                                     # numero (6 chiffres ou plus)
+    r"|(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{12,}")  # jeton, identifiant
+MAX_FLOW_VALUES = 50000
+
+
+def identifiers(text):
+    """Identifiants normalises d'un texte (minuscules, sans espaces ni tirets
+    dans les numeros et IBAN, sans schema ni / final dans les URL)."""
+    out = set()
+    for m in _IDENT.finditer(text or ""):
+        v = m.group(0).strip().rstrip(".,;:")
+        low = v.lower()
+        if re.fullmatch(r"[a-z]{2}\d{2}[\sa-z0-9]+|\+?\d[\d .-]+", low):
+            low = re.sub(r"[\s.-]", "", low)
+            if sum(c.isdigit() for c in low) < 6:
+                continue
+        low = re.sub(r"^https?://", "", low).rstrip("/")
+        if low.startswith("www."):
+            low = low[4:]
+        if len(low) >= 6:
+            out.add(low)
+    return out
+
+
+def _strings(v, depth=0):
+    if depth > 32:
+        return
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from _strings(x, depth + 1)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _strings(x, depth + 1)
+
+
 class Taint:
     """Etat de contamination d'une session (un proxy stdio = une session)."""
 
     def __init__(self):
         self.sources = []            # [(outil, raison)]
+        self.values = {}             # identifiant -> outil non fiable qui l'a montre
+
+    def absorb(self, tool, result):
+        """Retient les identifiants d'un resultat non fiable."""
+        for text in _strings(result):
+            for ident in identifiers(text):
+                if len(self.values) >= MAX_FLOW_VALUES:
+                    return
+                self.values.setdefault(ident, tool)
+
+    def flows_into(self, arguments):
+        """[(identifiant, outil source)] des arguments venus d'un resultat non fiable."""
+        hits = []
+        for text in _strings(arguments):
+            for ident in identifiers(text):
+                if ident in self.values:
+                    hits.append((ident, self.values[ident]))
+        return hits
 
     @property
     def tainted(self):

@@ -1159,6 +1159,93 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         continue;
                     }
 
+                    // Simulateur de politique (2026-12-05) : un auteur soumet des regles
+                    // CANDIDATES (RELATION avec modality) ; rien n'est enregistre. Pour
+                    // chaque (agent, action) touche, le serveur rejoue la preuve de
+                    // `policy_verify` avant et apres, et dit ce qui change.
+                    if payload.intent.get("purpose").map(String::as_str) == Some("policy_simulate") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let only = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
+                        let valid = |v: &str| super::action_authorization::is_valid_action(v);
+                        let any_roles = payload.intent.get("any_roles").is_some_and(|v| v == "true");
+                        let forced_agent = payload.intent.get("agent").cloned();
+                        let candidates: Vec<super::action_authorization::Rule> = payload.relations.iter()
+                            .filter(|r| r.get("modality").is_some())
+                            .map(|r| {
+                                let attrs: std::collections::HashMap<String, String> = r.iter()
+                                    .filter(|(k, _)| !matches!(k.as_str(), "type" | "subject" | "object" | "modality" | "reason"))
+                                    .map(|(k, v)| (k.clone(), v.clone())).collect();
+                                super::action_authorization::Rule {
+                                    conditions: super::action_authorization::Conditions::from_attrs(&attrs),
+                                    subject: r.get("subject").cloned().unwrap_or_default(),
+                                    object: r.get("object").cloned().unwrap_or_default(),
+                                    modality: r.get("modality").cloned().unwrap_or_default(),
+                                    authorized: true,
+                                    author: Some(sender.clone()),
+                                    reason: r.get("reason").cloned(),
+                                    why_ignored: None,
+                                }
+                            })
+                            .collect();
+                        // Paires (agent, action) : l'agent impose, sinon le sujet de chaque regle.
+                        let mut pairs: Vec<(String, String)> = Vec::new();
+                        for c in &candidates {
+                            let agent = forced_agent.clone().unwrap_or_else(|| c.subject.clone());
+                            if !pairs.contains(&(agent.clone(), c.object.clone())) {
+                                pairs.push((agent, c.object.clone()));
+                            }
+                        }
+                        let refusal = if !identity_proven { Some("signature_required") }
+                            else if only && !authors.includes(&sender) { Some("not_authorized") }
+                            else if candidates.is_empty() || candidates.len() > 64 { Some("one_to_64_candidate_rules") }
+                            else if pairs.len() > 16 { Some("too_many_pairs") }
+                            else if pairs.iter().any(|(a, o)| !valid(a) || !valid(o)) { Some("give_agent_for_role_or_group_rules") }
+                            else if candidates.iter().any(|c| !c.conditions.invalid.is_empty()
+                                || !matches!(c.modality.as_str(), "MUST" | "MUST_NOT" | "MAY")) { Some("invalid_candidate_rule") }
+                            else { None };
+                        let response = if let Some(why) = refusal {
+                            format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_simulate, reason={why}]\n---END---\n",
+                                wire_name(Some(&sender))
+                            )
+                        } else {
+                            let default = super::action_authorization::DefaultPolicy::from_env();
+                            let mut out = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=policy_simulated, sender=server, receiver={sender}, pairs={}, candidates={}, stored=false]\n",
+                                pairs.len(), candidates.len());
+                            let max = |m: Option<f64>| match m { Some(x) if x.is_infinite() => "unbounded".to_string(), Some(x) => x.to_string(), None => "none".to_string() };
+                            for (agent, action) in &pairs {
+                                let current = load_policy_rules(&ctx, &authors, agent).await;
+                                let base = load_request_context(&ctx, &authors, agent, None).await;
+                                let mut with = current.clone();
+                                with.extend(candidates.iter().cloned());
+                                let before = super::policy_verify::analyse(agent, action, &current, &authors, default, &base, any_roles);
+                                let after = super::policy_verify::analyse(agent, action, &with, &authors, default, &base, any_roles);
+                                let verdict = |a: &super::policy_verify::Analysis| if a.complete || a.cases > 0 { a.verdict() } else { "unknown" };
+                                let changed = verdict(&before) != verdict(&after) || before.allowed != after.allowed
+                                    || before.max_allowed_amount != after.max_allowed_amount;
+                                out.push_str(&format!(
+                                    "SIMULATION [agent={agent}, action={action}, before={}, after={}, changed={changed}, \
+                                     allowed_cases_before={}, allowed_cases_after={}, cases={}, max_amount_before={}, max_amount_after={}, complete={}{}{}]\n",
+                                    verdict(&before), verdict(&after), before.allowed, after.allowed, after.cases,
+                                    max(before.max_allowed_amount), max(after.max_allowed_amount), before.complete && after.complete,
+                                    after.allowed_example.map(|c| format!(", allowed_example_after={}", c.describe())).unwrap_or_default(),
+                                    after.denied_example.map(|c| format!(", denied_example_after={}", c.describe())).unwrap_or_default(),
+                                ));
+                            }
+                            out.push_str("---END---\n");
+                            out
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
                     // Revue des agents (2026-12-05) : pour un parrain ou un auteur de
                     // politique, chaque agent enregistre, son parrain, l'expiration du
                     // parrainage et sa derniere decision. Un bloc AGENT par agent.
@@ -1679,7 +1766,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // MEME verrou. Sinon deux demandes simultanees pourraient
                             // chacune passer sous le plafond et le depasser ensemble.
                             let store = ctx.adn_store.lock().await;
-                            if let Some(a) = action.as_deref() {
+                            // Historique lu SEULEMENT si une regle de cette action s'en sert
+                            // (2026-12-05, scripts/load_benchmark.py) : le relire a chaque
+                            // demande coutait de plus en plus cher a mesure qu'il grandit.
+                            let for_action: Vec<&super::action_authorization::Rule> = rules.iter()
+                                .filter(|r| action.as_deref() == Some(r.object.as_str())).collect();
+                            let needs_spent = for_action.iter().any(|r| r.conditions.total_at_most.is_some() || r.conditions.total_above.is_some());
+                            let needs_history = for_action.iter().any(|r| r.conditions.after_action.is_some()
+                                || r.conditions.count_above.is_some() || r.conditions.count_at_most.is_some());
+                            if let (Some(a), true) = (action.as_deref(), needs_spent) {
                                 req_ctx.spent = store.authorized_amounts(&sender, a).unwrap_or_else(|e| {
                                     error!("[Handler] action_request: authorized_amounts failed: {}", e);
                                     Vec::new()
@@ -1687,10 +1782,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             }
                             // Sequences et quotas en nombre (2026-12-05) : ce qui a deja ete
                             // permis a l'agent, sur 30 jours, lu sous le meme verrou.
-                            req_ctx.history = store.authorized_history(&sender, req_ctx.now as i64 - 30 * 86400).unwrap_or_else(|e| {
-                                error!("[Handler] action_request: authorized_history failed: {}", e);
-                                Vec::new()
-                            });
+                            if needs_history {
+                                req_ctx.history = store.authorized_history(&sender, req_ctx.now as i64 - 30 * 86400).unwrap_or_else(|e| {
+                                    error!("[Handler] action_request: authorized_history failed: {}", e);
+                                    Vec::new()
+                                });
+                            }
                             // Actions gouvernees (2026-11-25) : sans regle d'un auteur, refus.
                             let d = super::action_authorization::govern(
                                 super::action_authorization::decide(
@@ -1801,8 +1898,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             d
                         };
                         let (entry, _) = { ctx.chain.lock().await.append_with_replay_flag(&payload) };
-                        {
-                            let store = ctx.adn_store.lock().await;
+                        // Maillon d'audit, message et decision : une seule transaction.
+                        ctx.adn_store.lock().await.batch(|store| {
                             if let Err(e) = store.save_audit_entry(&entry) {
                                 error!("[Handler] action_request: save_audit_entry failed: {}", e);
                             }
@@ -1814,15 +1911,17 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             ) {
                                 error!("[Handler] action_request: put failed: {}", e);
                             }
-                        }
-                        if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
-                            if let Err(e) = ctx.adn_store.lock().await.record_decision(
-                                chrono::Utc::now().timestamp(), &sender, a,
-                                amount.flatten().map(|x| x.to_string()).as_deref(),
-                                decision.allowed, decision.reason, decision.rule.as_deref(), &entry.hash,
-                            ) {
-                                error!("[Handler] record_decision failed: {}", e);
+                            if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
+                                if let Err(e) = store.record_decision(
+                                    chrono::Utc::now().timestamp(), &sender, a,
+                                    amount.flatten().map(|x| x.to_string()).as_deref(),
+                                    decision.allowed, decision.reason, decision.rule.as_deref(), &entry.hash,
+                                ) {
+                                    error!("[Handler] record_decision failed: {}", e);
+                                }
                             }
+                        });
+                        if let Some(a) = action.as_deref().filter(|a| super::action_authorization::is_valid_action(a)) {
                             super::otel::record(&super::otel::Decision {
                                 agent: &sender, action: a, allowed: decision.allowed, reason: decision.reason,
                                 rule: decision.rule.as_deref(), amount: amount.flatten(), audit_hash: &entry.hash,
