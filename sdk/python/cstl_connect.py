@@ -22,7 +22,10 @@ verification se fait dans le meme processus, la ou l'action s'execute.
    serveur, action, agent, montant, fenetre de temps, usage unique) ; la
    fonction ne s'execute qu'ensuite. Sinon `ActionDenied` : le SDK MCP en fait
    une erreur d'outil (`isError`) que le modele lit, avec la raison et la
-   regle. `on_deny="message"` renvoie plutot ce texte comme resultat.
+   regle (avec le SDK MCP 2.x, le refus est aussi un `ToolError` du SDK, seul
+   type dont il montre le texte ; teste avec mcp 2.3.0 et a2a-sdk 1.4.0 dans
+   test_official_sdks_live.py). Le jeton est lie aux arguments exacts de
+   l'appel (`bind_args`, 2026-12-05). `on_deny="message"` renvoie plutot ce texte comme resultat.
    - fonctions synchrones et `async def` ;
    - la signature est conservee (`functools.wraps`) : le SDK MCP en tire le
      schema des arguments comme avant ;
@@ -120,31 +123,38 @@ class Connector:
             self._agent = a
         return self._agent
 
-    def authorize(self, action, amount=None):
-        """Jeton signe pour `action`, ou ActionDenied (ferme sur toute erreur)."""
+    def authorize(self, action, amount=None, args=None):
+        """Jeton signe pour `action`, ou ActionDenied (ferme sur toute erreur).
+        `args` (2026-12-05) : les arguments exacts, lies au jeton."""
         with self._lock:
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    return self._client().authorize(action, amount)
+                    if args is None:
+                        return self._client().authorize(action, amount)
+                    return self._client().authorize(action, amount, args=args)
             except ActionDenied:
                 raise
             except Exception as e:  # noqa: BLE001 -- ferme par defaut
                 self._agent = None
                 raise ActionDenied(action, f"cstl_indisponible:{type(e).__name__}") from None
 
-    def _execute(self, token, action, amount):
+    def _execute(self, token, action, amount, call_args=None):
         """Verifie et consomme le jeton (signature, action, agent, montant,
-        temps, usage unique) ; ActionDenied sinon."""
+        arguments, temps, usage unique) ; ActionDenied sinon."""
         from cstl_guard import Unauthorized
         try:
-            self.guard.run(token, action, lambda: None, agent=self.name, amount=amount)
+            kw = {} if call_args is None else {"call_args": call_args}
+            self.guard.run(token, action, lambda: None, agent=self.name, amount=amount, **kw)
         except Unauthorized as e:
             raise ActionDenied(action, f"jeton_invalide:{e.reason}") from None
 
-    def guarded(self, action=None, *, amount_arg=None, on_deny="raise"):
+    def guarded(self, action=None, *, amount_arg=None, on_deny="raise", bind_args=True):
         """Decorateur : la fonction ne s'execute qu'avec une autorisation CSTL
         verifiee. `on_deny="message"` renvoie le texte du refus au lieu de
-        lever ActionDenied."""
+        lever ActionDenied. `bind_args` (2026-12-05, defaut) : le jeton porte
+        l'empreinte des arguments EXACTS de l'appel, et la garde la recalcule
+        avant d'executer ; un argument qui n'est pas du JSON (le `Context`
+        injecte par un SDK MCP...) n'est pas lie."""
         if on_deny not in ("raise", "message"):
             raise ValueError("on_deny vaut 'raise' ou 'message'")
 
@@ -162,18 +172,30 @@ class Connector:
                 v = bound.arguments.get(amount_arg)
                 return None if v is None else str(v)
 
+            def args_of(args, kwargs):
+                if not bind_args:
+                    return None
+                bound = sig.bind_partial(*args, **kwargs)
+                bound.apply_defaults()
+                # Copie JSON (un tuple devient une liste) : l'empreinte est celle
+                # des valeurs, pas de leur type Python.
+                return json.loads(json.dumps({
+                    k: v for k, v in bound.arguments.items()
+                    if sig.parameters[k].kind not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+                    and _jsonable(v)}))
+
             def refusal(e):
                 if on_deny == "raise":
-                    raise e
+                    raise _for_sdk(e)
                 return f"Refuse par CSTL : action {e.action!r}, raison {e.reason}" + (f", regle {e.rule}" if e.rule else "")
 
             if inspect.iscoroutinefunction(func):
                 @functools.wraps(func)
                 async def async_wrapper(*args, **kwargs):
-                    amount = amount_of(args, kwargs)
+                    amount, cargs = amount_of(args, kwargs), args_of(args, kwargs)
                     try:
-                        token = await asyncio.to_thread(self.authorize, act, amount)
-                        await asyncio.to_thread(self._execute, token, act, amount)
+                        token = await asyncio.to_thread(self.authorize, act, amount, cargs)
+                        await asyncio.to_thread(self._execute, token, act, amount, cargs)
                     except ActionDenied as e:
                         return refusal(e)
                     return await func(*args, **kwargs)
@@ -182,10 +204,10 @@ class Connector:
 
             @functools.wraps(func)
             def wrapper(*args, **kwargs):
-                amount = amount_of(args, kwargs)
+                amount, cargs = amount_of(args, kwargs), args_of(args, kwargs)
                 try:
-                    token = self.authorize(act, amount)
-                    self._execute(token, act, amount)
+                    token = self.authorize(act, amount, cargs)
+                    self._execute(token, act, amount, cargs)
                 except ActionDenied as e:
                     return refusal(e)
                 return func(*args, **kwargs)
@@ -206,7 +228,45 @@ def _default_connector():
         return _default
 
 
-def guarded(action=None, *, amount_arg=None, on_deny="raise", connector=None):
+_SDK_ERRORS = {}
+
+
+def _for_sdk(e):
+    """Le SDK MCP 2.x ne montre au modele que le texte d'un `ToolError` ; une
+    autre exception devient « Error executing tool <nom> », sans la raison du
+    refus (2026-12-05, constate avec mcp 2.3.0). Si un SDK MCP est charge, le
+    refus est donc AUSSI un `ToolError` de ce SDK : toujours un ActionDenied
+    pour le code appelant, et lisible par le modele."""
+    bases = []
+    for mod in ("mcp.server.mcpserver.exceptions", "mcp.server.fastmcp.exceptions"):
+        m = sys.modules.get(mod)
+        if m is not None and isinstance(getattr(m, "ToolError", None), type):
+            bases.append(m.ToolError)
+    if not bases:
+        return e
+    key = tuple(bases)
+    if key not in _SDK_ERRORS:
+        _SDK_ERRORS[key] = type("ActionDeniedToolError", (ActionDenied, *bases), {})
+    err = _SDK_ERRORS[key].__new__(_SDK_ERRORS[key])
+    ActionDenied.__init__(err, e.action, e.reason, e.rule)
+    return err
+
+
+def _jsonable(v, depth=0):
+    if depth > 32:
+        return False
+    if v is None or isinstance(v, (bool, int, str)):
+        return True
+    if isinstance(v, float):
+        return v == v and v not in (float("inf"), float("-inf"))
+    if isinstance(v, (list, tuple)):
+        return all(_jsonable(x, depth + 1) for x in v)
+    if isinstance(v, dict):
+        return all(isinstance(k, str) and _jsonable(x, depth + 1) for k, x in v.items())
+    return False
+
+
+def guarded(action=None, *, amount_arg=None, on_deny="raise", connector=None, bind_args=True):
     """`@guarded("action", amount_arg="amount")` avec le connecteur par defaut
     (variables d'environnement), cree au PREMIER appel de l'outil : importer
     le module ne demande rien au serveur CSTL."""
@@ -216,7 +276,7 @@ def guarded(action=None, *, amount_arg=None, on_deny="raise", connector=None):
         def inner():
             if "w" not in state:
                 c = connector or _default_connector()
-                state["w"] = c.guarded(action, amount_arg=amount_arg, on_deny=on_deny)(func)
+                state["w"] = c.guarded(action, amount_arg=amount_arg, on_deny=on_deny, bind_args=bind_args)(func)
             return state["w"]
 
         if inspect.iscoroutinefunction(func):

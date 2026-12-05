@@ -104,7 +104,16 @@ class Gate:
         if problem:
             return False, f"argument_refuse:{problem}", None
         action = f"{self.prefix}{tool}"
-        if taint is not None and taint.tainted:
+        # Flux (2026-12-05) : un identifiant lu dans un resultat non fiable
+        # (adresse, IBAN, URL...) passe dans les arguments de cet outil.
+        flow_mode = tool_flag(self.schema, tool, "$flow", "allow")
+        if taint is not None and flow_mode != "allow":
+            hits = taint.flows_into(arguments)
+            if hits and flow_mode == "deny":
+                return False, "flux_non_fiable:" + ",".join(f"{i}<-{t}" for i, t in hits[:3]), None
+            if hits:
+                action = f"flow.{action}"
+        if taint is not None and taint.tainted and not action.startswith("flow."):
             mode = tool_flag(self.schema, tool, "$taint", "allow")
             if mode == "deny":
                 return False, f"session_contaminee:{taint.describe()}", None
@@ -116,10 +125,14 @@ class Gate:
         try:
             if not self.agent.registered and not self.agent.register():
                 return False, "agent_non_enregistre", None
-            allowed, resp = self.agent.request_action(action, amount)
+            # Arguments exacts (2026-12-05) : le jeton ne vaut que pour CET appel.
+            call_args = arguments if isinstance(arguments, dict) else {}
+            allowed, resp = self.agent.request_action(action, amount, args=call_args)
             f = resp.fields
             if not allowed:
                 reason = f.get("reason") or resp.purpose or "refuse"
+                if action.startswith("flow."):
+                    reason += f" (demande sous {action} : arguments venus d'un resultat non fiable)"
                 if action.startswith("tainted."):
                     reason += f" (demande sous {action} : session contaminee par {taint.describe()})"
                 return False, reason, f.get("rule")
@@ -127,7 +140,7 @@ class Gate:
                 from cstl_guard import AuthorizationToken, Unauthorized
                 try:
                     self.guard.run(AuthorizationToken.from_response(resp), action, lambda: None,
-                                   agent=self.agent.name, amount=amount)
+                                   agent=self.agent.name, amount=amount, call_args=call_args)
                 except Unauthorized as e:
                     return False, f"jeton_invalide:{e.reason}", None
             return True, f.get("reason"), f.get("rule")
@@ -154,7 +167,7 @@ def read_config_file(path):
         raise SystemExit(f"{path} : JSON illisible : {e}") from None
 
 
-TOOL_KEYS = {"$required", "$only", "$untrusted", "$taint"}
+TOOL_KEYS = {"$required", "$only", "$untrusted", "$taint", "$flow"}
 
 
 def load_args_schema(schema):
@@ -188,8 +201,8 @@ def load_args_schema(schema):
                 raise SystemExit(f"args-schema : {tool}.$required doit etre une liste de noms")
             if name in ("$only", "$untrusted") and not isinstance(kind, bool):
                 raise SystemExit(f"args-schema : {tool}.{name} doit etre true ou false")
-            if name == "$taint" and kind not in ("deny", "ask", "allow"):
-                raise SystemExit(f"args-schema : {tool}.$taint vaut deny, ask ou allow")
+            if name in ("$taint", "$flow") and kind not in ("deny", "ask", "allow"):
+                raise SystemExit(f"args-schema : {tool}.{name} vaut deny, ask ou allow")
             if not name.startswith("$"):
                 try:
                     validate_kind(kind, f"{tool}.{name}")
@@ -376,7 +389,7 @@ def main(argv=None):
     calls_lock = threading.Lock()
     taint = Taint()
     schema = gate.schema
-    watch_taint = bool(schema) and any(isinstance(v, dict) and ("$untrusted" in v or "$taint" in v)
+    watch_taint = bool(schema) and any(isinstance(v, dict) and ("$untrusted" in v or "$taint" in v or "$flow" in v)
                                        for v in schema.values())
     rewrite = args.compact_results or args.redact_secrets or args.injection != "off" or watch_taint
 
@@ -402,10 +415,12 @@ def main(argv=None):
                     sys.stderr.write(f"[cstl-mcp-proxy] {hidden} secret(s) masque(s) dans un resultat d'outil\n")
             if tool_flag(schema, tool, "$untrusted"):
                 taint.add(tool, "untrusted")
+                taint.absorb(tool, result)
             if args.injection != "off" and isinstance(result, dict):
                 cats = scan_with_judge(result, judge)
                 if cats:
                     taint.add(tool, "injection")
+                    taint.absorb(tool, result)
                     sys.stderr.write(f"[cstl-mcp-proxy] injection possible dans le resultat de {tool} : {cats}\n")
                     result = block_result(cats) if args.injection == "block" else mark_result(result, cats)
                     changed = True

@@ -114,6 +114,14 @@ def test_guarded_tools_run_only_with_a_verified_authorization(server):
     assert msg.startswith("Refuse par CSTL") and "forbidden" in msg
     assert ran == [("refund", 1, 80), ("refund", 2, 10.0), ("refund_async", 4, 50)], ran
 
+    # Arguments exacts (2026-12-05) : un jeton obtenu pour la commande 42 ne
+    # s'execute pas pour la 43.
+    tok = conn.authorize("refund_order", "80", {"order_id": 42, "amount": 80})
+    assert tok.args_sha256
+    with pytest.raises(cc.ActionDenied) as e:
+        conn._execute(tok, "refund_order", "80", {"order_id": 43, "amount": 80})
+    assert e.value.reason == "jeton_invalide:wrong_args"
+
 
 def test_closed_by_default(server):
     import cstl_connect as cc
