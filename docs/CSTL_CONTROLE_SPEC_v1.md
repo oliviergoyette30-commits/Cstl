@@ -468,13 +468,99 @@ Règles du client :
 Tests : `conformance/run_server_conformance.py` (C19 à C23) et
 `sdk/python/test_void_policy_live.py`.
 
+### 6.6 Ressources, entités et conditions `when` (ajouté le 2026-12-06)
+
+Une **entité** est déclarée par
+`RELATION [type=entity, subject=<type>:<id>, object=<type>, <attribut>=<valeur>...]`.
+- L'identifiant est `<type>:<id>` : le type fait de 1 à 64 caractères
+  `a-z 0-9 _` et commence par une lettre ; l'id fait de 1 à 128 caractères
+  `A-Z a-z 0-9 _ . - :`. `object` DOIT être ce type.
+- La déclaration la plus récente d'une entité la remplace entière.
+- La hiérarchie suit `member_of` entre entités
+  (`RELATION [type=member_of, subject=doc:7, object=folder:3]`), de façon
+  transitive ; `member=false` retire le lien.
+- L'agent qui demande est l'entité `agent:<nom>`.
+- Avec `CSTL_POLICY_AUTHORS`, seules les entités et les liens déclarés par
+  un auteur comptent : un agent ne peut pas se déclarer client d'une
+  commande.
+- Un type d'entité se type par `SCHEMA subject=entity:<type>` (section
+  6.2, `schema_rejected`).
+
+La demande nomme sa ressource : `action_request` avec
+`resource=<type>:<id>` (section 7.1). Une valeur qui n'est pas un
+identifiant d'entité est refusée (`reason=invalid_resource`).
+
+Deux conditions de règle s'y ajoutent :
+- `resource_type=<type>` : la règle ne vaut que pour une ressource de ce
+  type ;
+- `when=<expression>` : la règle ne vaut que si l'expression est vraie.
+
+Grammaire de `when` (au plus 1 000 caractères, 32 niveaux) :
+
+```
+expr    := or
+or      := and ("or" and)*
+and     := not ("and" not)*
+not     := "not" not | cmp
+cmp     := term (("==" | "!=" | "<" | "<=" | ">" | ">=") term
+               | "in" <type>:<id> | "has" <attribut>)?
+term    := "(" expr ")" | ref | littéral
+ref     := ("resource" | "principal") ("." <attribut>)? | "context.amount"
+littéral := nombre | 'texte' | true | false | null | <type>:<id>
+```
+
+`resource` ou `principal` seul vaut son identifiant ; `.type` et `.id` en
+sont les deux parties.
+
+Évaluation à **trois valeurs** (vrai, faux, inconnu ; logique de Kleene) :
+- un attribut absent, une entité jamais déclarée, une valeur `?` ou
+  `unknown` sont **inconnus** ; `null` est une valeur connue ;
+- `==` et `!=` comparent nombres (décimaux exacts, 15 chiffres
+  significatifs au plus), textes, booléens et `null` ; `null == x` est faux
+  pour tout `x` sauf `null` ;
+- `<`, `<=`, `>`, `>=` comparent des nombres, ou deux dates ; tout autre
+  couple est inconnu ;
+- `x in <type>:<id>` est vrai si `x` est cette entité ou l'un de ses
+  ancêtres ; `has a` est vrai si l'attribut est présent ;
+- des types différents rendent la comparaison inconnue, pas fausse.
+
+La **prudence** (section 6.2) s'applique au résultat : `when` inconnu fait
+appliquer une interdiction, et pas une permission ni une obligation.
+
+**Limite :** le jeton signé (section 7.3) ne porte pas la ressource. Pour
+qu'un jeton ne serve qu'à cette ressource, mettez son identifiant dans les
+arguments exacts (section 7.8).
+
+### 6.7 Validation des règles à la publication (ajouté le 2026-12-06)
+
+Le serveur refuse un message entier, avant tout stockage, avec
+`INTENT_PAYLOAD [purpose=policy_rejected, detail=...]` quand une règle
+(`PERFORM` avec modalité) ou une entité est mal écrite :
+- une clé qui ressemble à une condition sans en être une
+  (`amount_at_mots` → « vouliez-vous amount_at_most ? ») ;
+- une condition dont la valeur est illisible (`amount_above=beaucoup`,
+  une date impossible) ;
+- un `when` illisible, ou mal typé : comparaison d'un nombre à un texte,
+  attribut absent du `SCHEMA entity:<type>` de `resource_type`, type
+  incompatible avec ce schéma ;
+- `resource_type=a` avec un `when` qui exige `resource.type == 'b'` ;
+- une entité dont l'identifiant, le type ou un nom d'attribut est invalide.
+  Les attributs `id`, `sigma`, `tau`, `layer`, `weight`, `coref_with` et
+  `reason` sont refusés sur une entité.
+
+Avant, une règle mal écrite était stockée, puis ne s'appliquait jamais (ou
+toujours, selon la prudence), sans que son auteur le sache.
+
 ## 7. Autoriser avant d'agir
 
 ### 7.1 Demande
 
 ```
-INTENT_PAYLOAD [purpose=action_request, sender=<agent>, receiver=server, action=<action>, request_id=<unique>, amount=<facultatif>, args_sha256=<facultatif>, args_b64=<facultatif>, signature=...]
+INTENT_PAYLOAD [purpose=action_request, sender=<agent>, receiver=server, action=<action>, request_id=<unique>, amount=<facultatif>, args_sha256=<facultatif>, args_b64=<facultatif>, resource=<facultatif>, signature=...]
 ```
+
+`resource` (2026-12-06) nomme la ressource visée, `<type>:<id>` (section
+6.6).
 
 `args_sha256` et `args_b64` (2026-12-05) fixent les **arguments exacts** de
 l'action (section 7.8).
@@ -909,6 +995,70 @@ Le décideur local :
 Une décision locale n'a ni jeton signé ni maillon d'audit. Un système qui
 exécute une action sensible exige toujours le jeton de la section 7.3.
 
+Depuis le 2026-12-06, le paquet porte aussi `principal_attrs` et
+`principal_ancestors` (l'entité `agent:<nom>`, section 6.6), absents quand
+ils sont vides. Le décideur local reçoit la ressource de l'appelant
+(identifiant, attributs, ancêtres) et évalue `when` et `resource_type`
+comme le serveur.
+
+**Pourquoi l'historique reste au serveur.** Cumuls, séquences et quotas
+dépendent de toutes les décisions de l'agent, y compris celles prises
+ailleurs pendant la vie du paquet. Un décideur local qui les compterait
+lui-même laisserait deux copies dépenser le même quota, ou ne verrait pas
+une action sensible faite par une autre copie. Ces règles donnent donc
+toujours `server_required`.
+
+### 8.4 Analyse symbolique d'une politique (ajouté le 2026-12-06)
+
+`cstl_analyze` (SDK Python, `pip install 'cstl-control[analyze]'`, Z3)
+traduit les règles d'un (agent, action) en formules sur une demande
+symbolique : montant, date, faits, rôles, groupes, historique, ressource et
+agent avec leurs attributs et ancêtres. Il répond, **pour toutes les
+demandes** et pas seulement pour des échantillons :
+- `analyze` : `never`, `always` ou `sometimes`, avec un exemple permis et un
+  exemple refusé ;
+- `diff(ancienne, nouvelle)` : `equivalent`, ou un exemple de demande que
+  la nouvelle politique permet en plus (`widened`) ou refuse en plus
+  (`narrowed`) ;
+- `dead_rules` : les règles qui ne s'appliquent jamais (`never_applies`) ou
+  qu'on peut retirer sans changer aucune décision (`redundant`).
+
+En ligne de commande : `cstl policy analyze nouvelle.json --agent bot
+[--against ancienne.json] [--fail-on-widen]` (code 3 si la politique permet
+plus).
+
+Hors analyse (exception `Unsupported`, ou sans effet) : arrêts d'urgence,
+actions gouvernées, accords humains et mandats. Montants à 6 décimales au
+plus. L'historique est libre : un exemple peut supposer un historique
+qu'aucun agent n'aurait produit, mais `never` et `equivalent` restent sûrs.
+Chaque exemple est rejoué dans `decide` du serveur par les tests.
+
+### 8.5 Modèle formel de la décision (ajouté le 2026-12-06)
+
+`formal/CstlDecide.lean` modélise `decide` (les deux modes d'autorité) et
+`govern`, sur des règles réduites à leur modalité, leur auteur, leur
+priorité et l'état à trois valeurs de leurs conditions. Le noyau de Lean 4
+vérifie, en CI (`.github/workflows/formal.yml`) :
+- sans auteurs, une interdiction applicable l'emporte toujours ;
+- sans règle applicable, la politique par défaut décide (deux modes) ;
+- avec auteurs, seules les règles d'un auteur comptent ; une règle qui ne
+  s'applique pas ne change rien (deux modes) ;
+- sans auteurs, ajouter une interdiction ne permet jamais plus ;
+- `govern` ne permet jamais ce que `decide` refuse ;
+- les opérateurs de Kleene sont monotones, et la prudence tient sans
+  auteurs : ce qui est permis quand une condition est inconnue reste permis
+  une fois qu'elle est connue.
+
+Z3 vérifie les mêmes énoncés, plus la prudence et la monotonie en mode
+auteurs, sur **toutes** les politiques jusqu'à 8 règles
+(`formal/test_formal.py`). Le moteur Rust du serveur
+(`cstl_parser --decide-context`), l'exécutable Lean et le modèle Python
+rendent les mêmes décisions sur des milliers de cas tirés au hasard.
+
+**Limite :** le modèle part de l'état des conditions. Que le serveur évalue
+chaque condition (montants, dates, `when`) comme le modèle le suppose est
+vérifié par des tests différentiels (Rust, Python, TypeScript), pas prouvé.
+
 Refus (`control_denied`) : `signature_required`, `invalid_agent`,
 `not_authorized`.
 
@@ -973,6 +1123,7 @@ Toutes ces réponses portent `META [status=error]`, et aucune n'est auditée :
 | `security_rejected` | caractères ou structure dangereux |
 | `signature_rejected` | section 5.2 |
 | `schema_rejected` | relation mal typée, quand un `SCHEMA` existe |
+| `policy_rejected` | règle ou entité mal écrite (section 6.7) |
 | `tree_rejected` | arbre incomplet ou engagement de source non respecté |
 | `connection_timeout` | rien de complet reçu à temps |
 | `stale_policy` | `policy_seq` pas plus récent que le dernier accepté (section 6.4) |
