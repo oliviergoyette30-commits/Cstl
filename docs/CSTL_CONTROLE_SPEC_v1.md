@@ -697,8 +697,19 @@ la même action), il les fait tenir par le serveur avec `token_status` et
 registre local (2026-12-05).
 
 Vecteurs : `conformance/vectors.json`, section `token`. Implémentations :
-`cstl_guard.CstlGuard` (Python) et `server_key::verify_authorization`
-(Rust). Côté Rust, l'usage unique est à la charge de l'appelant.
+`cstl_guard.CstlGuard` (Python), `CstlGuard` (TypeScript), `Guard` (Go et
+Java) et `server::guard::Guard` (Rust, 2026-12-06).
+
+**Rust (2026-12-06).** `server::guard::Guard` fait toutes les vérifications
+de ce tableau en un appel (`run`, `admit`), usage unique compris, et lit le
+jeton dans les champs de la réponse (`token_from_fields`). Il est **fermé par
+défaut** : `unbound_token` et `unbound_args` tant que le système n'appelle
+pas `allow_unbound_tokens()` ou `allow_unbound_args()`. Il hache lui-même
+les arguments exécutés (`canonical_args`, identique à Python et TypeScript).
+Avant, il fallait enchaîner `verify_authorization`, `verify_proof`,
+`verify_args` et `UsedTokens::consume` ; en oublier une n'était signalé
+nulle part. Ces fonctions restent disponibles, mais seul `Guard` vérifie
+tout.
 
 ### 7.4 Arrêt d'urgence (ajouté le 2026-11-25)
 
