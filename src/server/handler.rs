@@ -223,6 +223,8 @@ async fn build_policy_bundle(
     let mut server_only = super::approval::ApprovalPolicy::from_env().actions;
     server_only.extend(std::env::var("CSTL_INTENT_ACTIONS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+    // Les actions confiees a OPA ou Cedar ne se decident pas localement.
+    server_only.extend(super::external_decider::covered_patterns());
     let blocked = if super::mandate::lifecycle::required() {
         match ctx.adn_store.lock().await.agent_lifecycle(agent) {
             Ok(Some((_, _, exp))) if exp >= chrono::Utc::now().timestamp() => None,
@@ -1980,6 +1982,36 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 super::emergency::covering(stops.iter().map(|s| s.0.as_str()), &sender, action.as_deref()).map(str::to_string)
                             }
                         };
+                        // Decideur externe (2026-12-06, external_decider.rs, spec 7.10) :
+                        // OPA ou Cedar donne la regle, CSTL garde le reste. Interroge
+                        // AVANT de prendre le verrou du magasin (appel reseau pour OPA).
+                        let decider = super::external_decider::get()
+                            .filter(|d| action.as_deref().is_some_and(|a| super::action_authorization::is_valid_action(a) && d.covers(a)));
+                        let external = match (decider, &stopped) {
+                            (Some(dec), None) if !matches!(amount, Some(None)) && resource_ok => {
+                                let args = args_b64.as_deref().and_then(|b| {
+                                    use base64::Engine;
+                                    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+                                let input = super::external_decider::Input {
+                                    agent: &sender,
+                                    action: action.as_deref().unwrap_or_default(),
+                                    amount: amount_raw.as_deref(),
+                                    resource: resource_raw.as_deref(),
+                                    args,
+                                    request_id: payload.intent.get("request_id").map(String::as_str)
+                                        .filter(|r| super::action_authorization::is_valid_action(r)),
+                                    on_behalf_of: mandate_eval.as_ref().and_then(|m| m.as_ref().ok()).map(|g| g.root.as_str()),
+                                };
+                                let out = dec.decide(&input).await;
+                                if let super::external_decider::Outcome::Unavailable(why) = &out {
+                                    warn!("[Handler] decider {} unavailable: {}", dec.name(), why);
+                                }
+                                Some((out, dec.name()))
+                            }
+                            _ => None,
+                        };
+                        let decider_note = external.as_ref().map(|(_, n)| format!(", decider={n}")).unwrap_or_default();
                         let decision = if let Some(scope) = stopped {
                             super::action_authorization::Decision {
                                 allowed: false, reason: "emergency_stop", rule: Some(scope), conflict: false,
@@ -2038,6 +2070,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 action.as_deref(),
                                 &super::action_authorization::GovernedActions::from_env(),
                             );
+                            let d = match &external {
+                                Some((out, name)) => super::external_decider::combine(d, out, name),
+                                None => d,
+                            };
                             let refuse = |reason: &'static str, rule: &str, d: super::action_authorization::Decision| super::action_authorization::Decision {
                                 allowed: false, reason, rule: Some(rule.to_string()), ..d
                             };
@@ -2240,7 +2276,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             if decision.superseded { ", superseded=true" } else { "" },
                             if decision.ignored > 0 { format!(", ignored_rules={}", decision.ignored) } else { String::new() },
                             if decision.not_applicable > 0 { format!(", rules_not_applicable={}", decision.not_applicable) } else { String::new() },
-                            approval_note, token,
+                            approval_note + &decider_note, token,
                             entry.hash, entry.parent_hash, entry.seq,
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
