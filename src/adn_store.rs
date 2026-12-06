@@ -1935,6 +1935,19 @@ impl AdnStore {
         )
     }
 
+    /// Entites (2026-12-06, server/policy_expr.rs) : declarations `type=entity`
+    /// de ces identifiants, et toutes les aretes `member_of` entre entites
+    /// (`<type>:<id>`), pour la hierarchie. Dans l'ordre.
+    pub fn entity_relations(&self, ids: &[&str]) -> Result<Vec<DeonticRuleRow>, rusqlite::Error> {
+        let mut rows = Vec::new();
+        for id in ids {
+            rows.extend(self.authored_relations("modality IS NULL AND predicate = 'entity' AND subject = ?1", &[id])?);
+        }
+        rows.extend(self.authored_relations(
+            "modality IS NULL AND predicate = 'member_of' AND subject LIKE '%:%' AND subject NOT LIKE 'group:%'", &[])?);
+        Ok(rows)
+    }
+
     /// Declarations de schema (`RELATION [type=SCHEMA, subject=<type>, ...]`),
     /// avec leur auteur, dans l'ordre (2026-11-22, voir server/schema.rs).
     pub fn schemas_with_authors(&self) -> Result<Vec<DeonticRuleRow>, rusqlite::Error> {

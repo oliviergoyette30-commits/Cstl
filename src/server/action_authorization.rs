@@ -206,6 +206,15 @@ pub struct Conditions {
     pub count_above: Option<u64>,
     pub count_at_most: Option<u64>,
     pub count_window_secs: Option<u64>,
+    /// Condition sur la ressource et l'agent (2026-12-06, policy_expr.rs) :
+    /// `when="resource.owner == principal.client"`. Evaluee a trois valeurs ;
+    /// inconnue -> prudence.
+    pub when: Option<super::policy_expr::Expr>,
+    /// Texte de `when`, tel qu'il a ete ecrit.
+    pub when_src: Option<String>,
+    /// La regle ne vaut que pour une ressource de ce type (`order` pour
+    /// `order:42`). Sans ressource dans la demande : inconnu -> prudence.
+    pub resource_type: Option<String>,
     /// Attributs de condition illisibles (nom=valeur).
     pub invalid: Vec<String>,
 }
@@ -243,9 +252,9 @@ pub fn parse_amount(v: &str) -> Option<f64> {
 }
 
 impl Conditions {
-    pub const KEYS: [&'static str; 15] = ["valid_from", "valid_until", "amount_above", "amount_at_most",
+    pub const KEYS: [&'static str; 17] = ["valid_from", "valid_until", "amount_above", "amount_at_most",
         "total_above", "total_at_most", "total_window_secs", "if_fact", "unless_fact", "priority",
-        "after_action", "within_secs", "count_above", "count_at_most", "count_window_secs"];
+        "after_action", "within_secs", "count_above", "count_at_most", "count_window_secs", "when", "resource_type"];
 
     pub fn from_attrs(attrs: &std::collections::HashMap<String, String>) -> Self {
         let mut c = Conditions::default();
@@ -269,6 +278,12 @@ impl Conditions {
                 "count_above" => match v.trim().parse::<u64>() { Ok(n) => c.count_above = Some(n), _ => bad(&mut c) },
                 "count_at_most" => match v.trim().parse::<u64>() { Ok(n) => c.count_at_most = Some(n), _ => bad(&mut c) },
                 "count_window_secs" => match v.trim().parse::<u64>() { Ok(t) if t > 0 => c.count_window_secs = Some(t), _ => bad(&mut c) },
+                "when" => match super::policy_expr::parse(v) {
+                    Ok(e) => { c.when = Some(e); c.when_src = Some(v.trim().to_string()); }
+                    Err(_) => bad(&mut c),
+                },
+                "resource_type" if super::policy_expr::is_entity_id(&format!("{}:x", v.trim())) => c.resource_type = Some(v.trim().to_string()),
+                "resource_type" => bad(&mut c),
                 _ => {}
             }
         }
@@ -285,6 +300,12 @@ impl Conditions {
 
     fn has_amount(&self) -> bool {
         self.amount_above.is_some() || self.amount_at_most.is_some() || self.has_total()
+    }
+
+    /// Depend de la demande elle-meme (montant, ressource) : une vue sans
+    /// demande ne peut que lister la regle avec sa condition.
+    pub fn per_request(&self) -> bool {
+        self.has_amount() || self.when.is_some() || self.resource_type.is_some()
     }
 
     fn has_total(&self) -> bool {
@@ -312,6 +333,8 @@ impl Conditions {
         if let Some(n) = self.count_above { out.push(("count_above", n.to_string())); }
         if let Some(n) = self.count_at_most { out.push(("count_at_most", n.to_string())); }
         if let Some(w) = self.count_window_secs { out.push(("count_window_secs", w.to_string())); }
+        if let Some(t) = &self.resource_type { out.push(("resource_type", t.clone())); }
+        if let Some(w) = &self.when_src { out.push(("when", w.clone())); }
         if !self.invalid.is_empty() { out.push(("invalid_conditions", self.invalid.len().to_string())); }
         out
     }
@@ -342,6 +365,11 @@ pub struct RequestContext {
     /// Actions deja PERMISES a l'expediteur : (secondes unix, action), pour
     /// `after_action` et les quotas `count_*` (2026-12-05).
     pub history: Vec<(u64, String)>,
+    /// Ressource de la demande (`resource=<type>:<id>`, 2026-12-06), avec ses
+    /// attributs declares (`type=entity`) et ses ancetres (`member_of`).
+    pub resource: Option<super::policy_expr::Entity>,
+    /// L'agent qui demande, vu comme l'entite `agent:<nom>`.
+    pub principal: Option<super::policy_expr::Entity>,
 }
 
 impl RequestContext {
@@ -450,6 +478,11 @@ impl Rule {
 
     /// En vigueur maintenant, et ses conditions de faits remplies.
     fn in_force(&self, ctx: &RequestContext) -> bool {
+        self.in_force_with(ctx, false)
+    }
+
+    /// `skip_resource` : sans evaluer `when` ni `resource_type` (vue sans demande).
+    fn in_force_with(&self, ctx: &RequestContext, skip_resource: bool) -> bool {
         let c = &self.conditions;
         if !c.invalid.is_empty() {
             return self.forbids();
@@ -473,6 +506,33 @@ impl Rule {
         if let Some(prev) = &c.after_action {
             if !ctx.did_within(prev, c.within_secs) {
                 return false;
+            }
+        }
+        if skip_resource {
+            return true;
+        }
+        if let Some(t) = &c.resource_type {
+            match &ctx.resource {
+                Some(r) if r.etype() != t => return false,
+                Some(_) => {}
+                None => {
+                    if !self.forbids() {
+                        return false;
+                    }
+                }
+            }
+        }
+        if let Some(e) = &c.when {
+            let env = super::policy_expr::Env { resource: ctx.resource.as_ref(), principal: ctx.principal.as_ref(), amount: ctx.amount };
+            match super::policy_expr::eval(e, &env) {
+                super::policy_expr::Tri::True => {}
+                super::policy_expr::Tri::False => return false,
+                // Inconnu : prudence, comme un fait inconnu.
+                super::policy_expr::Tri::Unknown => {
+                    if !self.forbids() {
+                        return false;
+                    }
+                }
             }
         }
         true
@@ -582,7 +642,7 @@ pub fn effective_policy(sender: &str, rules: &[Rule], authors: &PolicyAuthors, c
                 relevant.iter().copied().filter(|r| r.authorized).collect()
             }
         };
-        let mut in_force: Vec<&Rule> = counted.into_iter().filter(|r| r.in_force(ctx)).collect();
+        let mut in_force: Vec<&Rule> = counted.into_iter().filter(|r| r.in_force_with(ctx, true)).collect();
         if matches!(authors, PolicyAuthors::Only(_)) {
             // Priorite d'abord, date ensuite (tri stable : a priorite egale,
             // l'ordre d'affirmation est garde).
@@ -590,7 +650,7 @@ pub fn effective_policy(sender: &str, rules: &[Rule], authors: &PolicyAuthors, c
         }
         match authors {
             PolicyAuthors::Anyone => {
-                let (by_amount, plain): (Vec<&Rule>, Vec<&Rule>) = in_force.into_iter().partition(|r| r.conditions.has_amount());
+                let (by_amount, plain): (Vec<&Rule>, Vec<&Rule>) = in_force.into_iter().partition(|r| r.conditions.per_request());
                 if let Some(r) = plain.iter().find(|r| r.forbids()).or_else(|| plain.first()) {
                     push(&mut policy, r);
                 }
@@ -603,11 +663,11 @@ pub fn effective_policy(sender: &str, rules: &[Rule], authors: &PolicyAuthors, c
                 // seules les regles a montant posees APRES elle peuvent encore
                 // l'emporter (selon le montant). Les plus anciennes sont
                 // remplacees : les montrer tromperait l'agent (2026-11-21).
-                let last_plain = in_force.iter().rposition(|r| !r.conditions.has_amount());
+                let last_plain = in_force.iter().rposition(|r| !r.conditions.per_request());
                 let later: Vec<&Rule> = in_force
                     .iter()
                     .skip(last_plain.map_or(0, |i| i + 1))
-                    .filter(|r| r.conditions.has_amount())
+                    .filter(|r| r.conditions.per_request())
                     .copied()
                     .collect();
                 for r in &later {

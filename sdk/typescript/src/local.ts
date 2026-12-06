@@ -10,6 +10,8 @@
 
 import { verifyHex } from "./signing.js";
 
+import { parse as parseExpr, evaluate, isEntityId, entityType, ExprError, type Entity, type Env, type Expr } from "./expr.js";
+
 export const BUNDLE_VERSION = "cstl-policy-bundle-v1";
 const FORBIDDEN = ["MUST_NOT", "FORBID"];
 const REQUIRED = ["MUST", "REQUIRE"];
@@ -50,6 +52,9 @@ export interface Bundle {
   governed: string[];
   server_only: string[];
   blocked?: string;
+  /** Attributs de l'agent, entite `agent:<nom>` (2026-12-06). */
+  principal_attrs?: Record<string, string> | null;
+  principal_ancestors?: string[];
 }
 
 export function isValidAction(a: unknown): a is string {
@@ -133,12 +138,12 @@ export function parseAmount(v: string): number | null {
   return a;
 }
 
-type Cond = Record<string, number | string | null> & { invalid: string[] };
+type Cond = Record<string, number | string | null> & { invalid: string[]; whenExpr: Expr | null };
 
 export function conditions(attrs: Record<string, string>): Cond {
-  const c: Cond = { invalid: [] } as unknown as Cond;
+  const c: Cond = { invalid: [], whenExpr: null } as unknown as Cond;
   const keys = ["valid_from", "valid_until", "amount_above", "amount_at_most", "total_above", "total_at_most", "total_window_secs",
-    "if_fact", "unless_fact", "priority", "after_action", "within_secs", "count_above", "count_at_most", "count_window_secs"];
+    "if_fact", "unless_fact", "priority", "after_action", "within_secs", "count_above", "count_at_most", "count_window_secs", "resource_type"];
   for (const k of keys) c[k] = null;
   for (const [k, v] of Object.entries(attrs)) {
     let ok = true;
@@ -152,6 +157,9 @@ export function conditions(attrs: Record<string, string>): Cond {
       ok = n !== null && n >= -1000 && n <= 1000;
       c[k] = ok ? n : null;
     } else if (k === "count_above" || k === "count_at_most") { const n = u64(v); ok = n !== null; c[k] = n; }
+    else if (k === "when") {
+      try { c.whenExpr = parseExpr(v); } catch (e) { if (!(e instanceof ExprError)) throw e; ok = false; }
+    } else if (k === "resource_type") { ok = isEntityId(v.trim() + ":x"); c[k] = ok ? v.trim() : null; }
     else continue;
     if (!ok) c.invalid.push(`${k}=${v}`);
   }
@@ -180,6 +188,7 @@ export class LocalPolicy {
   private factsFalse = new Set<string>();
   private roles = new Set<string>();
   private groups = new Set<string>();
+  private principal: Entity | null = null;
 
   constructor(private readonly serverKeyHex: string, readonly agent: string) {
     if (!/^[0-9a-fA-F]{64}$/.test(serverKeyHex.trim())) throw new Error("cle publique du serveur : 64 caracteres hex attendus");
@@ -210,6 +219,11 @@ export class LocalPolicy {
     this.factsFalse = new Set(b.facts_false);
     this.roles = new Set(b.roles);
     this.groups = new Set(b.groups);
+    this.principal = {
+      id: `agent:${b.agent}`,
+      attrs: b.principal_attrs ?? null,
+      ancestors: [...(b.principal_ancestors ?? []), ...b.groups.map((g) => `group:${g}`)],
+    };
     this.bundle = b;
     return b;
   }
@@ -220,7 +234,7 @@ export class LocalPolicy {
     return this.load(bundle, signature);
   }
 
-  private inForce(r: Rule, now: number): boolean {
+  private inForce(r: Rule, now: number, env: Env): boolean {
     const c = r.c;
     if ((c.valid_from !== null && now < (c.valid_from as number)) || (c.valid_until !== null && now > (c.valid_until as number))) return false;
     for (const [fact, wanted] of [[c.if_fact, true], [c.unless_fact, false]] as const) {
@@ -230,20 +244,32 @@ export class LocalPolicy {
       if (state === null) { if (!FORBIDDEN.includes(r.modality)) return false; }
       else if (state !== wanted) return false;
     }
+    const forbids = FORBIDDEN.includes(r.modality);
+    if (c.resource_type !== null) {
+      if (!env.resource) { if (!forbids) return false; }
+      else if (entityType(env.resource) !== c.resource_type) return false;
+    }
+    if (c.whenExpr !== null) {
+      const v = evaluate(c.whenExpr, env);
+      if (v === false || (v === null && !forbids)) return false;
+    }
     return true;
   }
 
-  private applies(r: Rule, now: number, amount: number | null): boolean {
+  private applies(r: Rule, now: number, amount: number | null, env: Env): boolean {
     const c = r.c;
     const forbids = FORBIDDEN.includes(r.modality);
     if (c.invalid.length) { if (!forbids) return false; }
-    else if (!this.inForce(r, now)) return false;
+    else if (!this.inForce(r, now, env)) return false;
     if (!hasAmount(c)) return true;
     if (amount === null) return forbids;
     return !(c.amount_above !== null && amount <= (c.amount_above as number)) && !(c.amount_at_most !== null && amount > (c.amount_at_most as number));
   }
 
-  decide(action: string, amount: number | null = null, now = Math.floor(Date.now() / 1000)): LocalDecision {
+  /** `resource` : la ressource de la demande, telle que l'application la
+   * connait (`{ id: "order:42", attrs: { owner: "c7" } }`). Sans elle, une
+   * condition `when` sur la ressource est inconnue (prudence). */
+  decide(action: string, amount: number | null = null, now = Math.floor(Date.now() / 1000), resource: Entity | null = null): LocalDecision {
     const deny = (reason: string, rule: string | null = null): LocalDecision => ({ allowed: false, reason, rule });
     const b = this.bundle;
     if (!b) return deny("no_bundle");
@@ -253,6 +279,8 @@ export class LocalPolicy {
     if (b.stops.includes("operator")) return deny("emergency_stop", "operator");
     if (b.blocked || b.server_only.some((p) => match(p, action))) return deny("server_required");
     if (this.rules.some((r) => r.object === action && needsHistory(r.c))) return deny("server_required");
+    if (resource && !isEntityId(resource.id)) return deny("invalid_resource");
+    const env: Env = { resource, principal: this.principal, amount };
     const only = b.authors === "only";
     const targets = (r: Rule) => r.subject === b.agent
       || (r.subject.startsWith("role:") && this.roles.has(r.subject.slice(5)))
@@ -262,7 +290,7 @@ export class LocalPolicy {
     const applicable: Rule[] = [];
     let skipped = 0;
     for (const r of counted) {
-      if (this.applies(r, now, amount)) applicable.push(r);
+      if (this.applies(r, now, amount, env)) applicable.push(r);
       else skipped++;
     }
     const fromRule = (m: string): LocalDecision => FORBIDDEN.includes(m)

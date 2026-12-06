@@ -30,6 +30,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 
+use super::policy_expr::Entity;
 use super::action_authorization::{self as authz, Conditions, Decision, DefaultPolicy, PolicyAuthors, RequestContext, Rule};
 
 pub const BUNDLE_VERSION: &str = "cstl-policy-bundle-v1";
@@ -79,6 +80,13 @@ pub struct Bundle {
     /// expire), s'il y en a une.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocked: Option<String>,
+    /// Attributs de l'agent, vu comme l'entite `agent:<nom>` (2026-12-06,
+    /// conditions `when=`). Absent : jamais declare (attributs inconnus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principal_attrs: Option<BTreeMap<String, String>>,
+    /// Ancetres de `agent:<nom>` par `member_of` (hors groupes, deja dans `groups`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub principal_ancestors: Vec<String>,
 }
 
 impl Bundle {
@@ -211,9 +219,17 @@ impl LocalDecider {
             }
         }).collect();
         let set = |v: &[String]| v.iter().cloned().collect::<HashSet<String>>();
+        let mut ancestors = set(&b.principal_ancestors);
+        ancestors.extend(b.groups.iter().map(|g| format!("group:{g}")));
         self.ctx = RequestContext {
             facts: set(&b.facts_true), false_facts: set(&b.facts_false),
-            roles: set(&b.roles), groups: set(&b.groups), ..Default::default()
+            roles: set(&b.roles), groups: set(&b.groups),
+            principal: Some(Entity {
+                id: format!("agent:{}", b.agent),
+                attrs: b.principal_attrs.as_ref().map(|m| m.clone().into_iter().collect()),
+                ancestors,
+            }),
+            ..Default::default()
         };
         self.default = if b.default == "allow" { DefaultPolicy::Allow } else { DefaultPolicy::Deny };
         self.authors = if b.authors == "only" { PolicyAuthors::Only(vec!["*".into()]) } else { PolicyAuthors::Anyone };
@@ -225,6 +241,14 @@ impl LocalDecider {
     /// Decide localement. `now` en secondes unix (les regles datees en
     /// dependent, et un paquet expire ne decide plus rien).
     pub fn decide(&self, action: &str, amount: Option<f64>, now: u64) -> LocalDecision {
+        self.decide_on(action, amount, None, now)
+    }
+
+    /// Avec la ressource de la demande (2026-12-06) : son identifiant
+    /// `<type>:<id>`, ses attributs (`None` : inconnus) et ses ancetres, tels
+    /// que l'application les connait. Sans eux, une condition `when` sur la
+    /// ressource est inconnue : prudence, comme sur le serveur.
+    pub fn decide_on(&self, action: &str, amount: Option<f64>, resource: Option<&Entity>, now: u64) -> LocalDecision {
         let deny = |reason| LocalDecision { allowed: false, reason, rule: None };
         let Some(b) = &self.bundle else { return deny("no_bundle") };
         if now > b.expires_at {
@@ -242,7 +266,10 @@ impl LocalDecider {
         if b.blocked.is_some() || b.server_only.iter().any(|p| matches(p, action)) {
             return deny("server_required");
         }
-        let ctx = RequestContext { now, amount, ..self.ctx.clone() };
+        if resource.is_some_and(|r| !super::policy_expr::is_entity_id(&r.id)) {
+            return deny("invalid_resource");
+        }
+        let ctx = RequestContext { now, amount, resource: resource.cloned(), ..self.ctx.clone() };
         let history_bound = self.rules.iter().any(|r| r.object == action && needs_history(&r.conditions));
         if history_bound {
             return deny("server_required");
@@ -287,8 +314,92 @@ pub fn cli() -> i32 {
         let action = q.get("action").and_then(|x| x.as_str()).unwrap_or_default();
         let amount = q.get("amount").and_then(|x| x.as_f64());
         let now = q.get("now").and_then(|x| x.as_u64()).unwrap_or(load_now);
-        let r = d.decide(action, amount, now);
+        let resource = q.get("resource").filter(|r| !r.is_null()).map(|r| Entity {
+            id: r.get("id").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            attrs: r.get("attrs").and_then(|a| a.as_object()).map(|m| {
+                m.iter().map(|(k, v)| (k.clone(), v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))).collect()
+            }),
+            ancestors: r.get("ancestors").and_then(|a| a.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+        });
+        let r = d.decide_on(action, amount, resource.as_ref(), now);
         serde_json::json!({"allowed": r.allowed, "reason": r.reason, "rule": r.rule})
+    }).collect();
+    println!("{}", serde_json::Value::Array(out));
+    0
+}
+
+/// `cstl_parser --decide-context` (2026-12-06) : la fonction `decide` du
+/// serveur, sur un contexte COMPLET donne en JSON (historique compris), sans
+/// paquet ni signature. Sert a verifier l'analyseur symbolique
+/// (`sdk/python/cstl_analyze.py`) : chaque exemple qu'il construit est rejoue
+/// ici, et doit donner la decision qu'il annonce.
+/// Entree : une liste de cas `{"agent", "action", "default", "authors",
+/// "rules": [{subject, object, modality, authorized, attrs}], "ctx": {now,
+/// amount, facts_true, facts_false, roles, groups, spent: [[t, montant]],
+/// history: [[t, action]], resource: {id, attrs, ancestors}, principal: ...}}`.
+pub fn context_cli() -> i32 {
+    use std::io::Read;
+    let mut input = String::new();
+    if std::io::stdin().read_to_string(&mut input).is_err() {
+        return 2;
+    }
+    let cases: Vec<serde_json::Value> = match serde_json::from_str(&input) {
+        Ok(v) => v,
+        Err(e) => {
+            println!("{}", serde_json::json!({"error": format!("entree illisible : {e}")}));
+            return 2;
+        }
+    };
+    let strs = |v: Option<&serde_json::Value>| -> Vec<String> {
+        v.and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    };
+    let entity = |v: Option<&serde_json::Value>| -> Option<Entity> {
+        let r = v.filter(|r| !r.is_null())?;
+        Some(Entity {
+            id: r.get("id").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            attrs: r.get("attrs").and_then(|a| a.as_object()).map(|m| {
+                m.iter().map(|(k, v)| (k.clone(), v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))).collect()
+            }),
+            ancestors: strs(r.get("ancestors")).into_iter().collect(),
+        })
+    };
+    let out: Vec<serde_json::Value> = cases.iter().map(|c| {
+        let s = |k: &str| c.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
+        let rules: Vec<Rule> = c.get("rules").and_then(|r| r.as_array()).cloned().unwrap_or_default().iter().map(|r| {
+            let attrs: HashMap<String, String> = r.get("attrs").and_then(|a| a.as_object())
+                .map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string())).collect()).unwrap_or_default();
+            let authorized = r.get("authorized").and_then(|x| x.as_bool()).unwrap_or(true);
+            Rule {
+                subject: r.get("subject").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+                object: r.get("object").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+                modality: r.get("modality").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+                authorized, author: None, reason: None,
+                why_ignored: (!authorized).then_some("not_policy_author"),
+                conditions: Conditions::from_attrs(&attrs),
+            }
+        }).collect();
+        let x = c.get("ctx").cloned().unwrap_or_default();
+        let ctx = RequestContext {
+            now: x.get("now").and_then(|v| v.as_u64()).unwrap_or(0),
+            amount: x.get("amount").and_then(|v| v.as_str()).and_then(authz::parse_amount),
+            facts: strs(x.get("facts_true")).into_iter().collect(),
+            false_facts: strs(x.get("facts_false")).into_iter().collect(),
+            roles: strs(x.get("roles")).into_iter().collect(),
+            groups: strs(x.get("groups")).into_iter().collect(),
+            spent: x.get("spent").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|p| {
+                Some((p.get(0)?.as_u64()?, p.get(1)?.as_str().and_then(authz::parse_amount)?))
+            }).collect()).unwrap_or_default(),
+            history: x.get("history").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|p| {
+                Some((p.get(0)?.as_u64()?, p.get(1)?.as_str()?.to_string()))
+            }).collect()).unwrap_or_default(),
+            resource: entity(x.get("resource")),
+            principal: entity(x.get("principal")),
+        };
+        let default = if s("default") == "allow" { DefaultPolicy::Allow } else { DefaultPolicy::Deny };
+        let authors = if s("authors") == "only" { PolicyAuthors::Only(vec!["*".into()]) } else { PolicyAuthors::Anyone };
+        let d = authz::decide(&s("agent"), Some(&s("action")), true, true, &rules, default, &authors, &ctx);
+        serde_json::json!({"allowed": d.allowed, "reason": d.reason, "rule": d.rule})
     }).collect();
     println!("{}", serde_json::Value::Array(out));
     0
@@ -313,10 +424,31 @@ mod tests {
                 rule("MAY", "liquidate", &[]),
                 rule("MUST_NOT", "liquidate", &[("if_fact", "incident_open")]),
                 rule("MAY", "send_email", &[("count_at_most", "3")]),
+                rule("MAY", "refund_ticket", &[("resource_type", "ticket"), ("when", "resource.owner == principal.client")]),
+                rule("MAY", "close_ticket", &[("when", "principal.level >= 2")]),
             ],
             facts_true: vec![], facts_false: vec![], roles: vec![], groups: vec![], stops: vec![],
             governed: vec![], server_only: vec!["wire_*".into()], blocked: None,
+            principal_attrs: Some([("client".to_string(), "c7".to_string()), ("level".to_string(), "3".to_string())].into()),
+            principal_ancestors: vec![],
         }
+    }
+
+    #[test]
+    fn resource_conditions_are_decided_locally_with_the_principal_from_the_bundle() {
+        let key = crate::signing::generate_signing_key();
+        let mut d = LocalDecider::new(&hex::encode(key.verifying_key().to_bytes()), "bot").unwrap();
+        let (b64, sig) = signed(&key, &sample("bot", 1, 1000));
+        d.load(&b64, &sig, 1000).unwrap();
+        let t = |owner: &str| Entity { id: "ticket:9".into(), attrs: Some([("owner".to_string(), owner.to_string())].into()), ancestors: HashSet::new() };
+        assert!(d.decide_on("refund_ticket", None, Some(&t("c7")), 1001).allowed);
+        assert!(!d.decide_on("refund_ticket", None, Some(&t("c8")), 1001).allowed);
+        assert!(!d.decide("refund_ticket", None, 1001).allowed, "sans ressource : inconnu, pas de permission");
+        let other = Entity { id: "order:9".into(), attrs: Some([("owner".to_string(), "c7".to_string())].into()), ancestors: HashSet::new() };
+        assert!(!d.decide_on("refund_ticket", None, Some(&other), 1001).allowed, "autre type de ressource");
+        assert!(d.decide("close_ticket", None, 1001).allowed, "attribut de l'agent, dans le paquet");
+        let bad = Entity { id: "nocolon".into(), ..Default::default() };
+        assert_eq!(d.decide_on("close_ticket", None, Some(&bad), 1001).reason, "invalid_resource");
     }
 
     fn signed(key: &ed25519_dalek::SigningKey, b: &Bundle) -> (String, String) {

@@ -68,7 +68,13 @@ pub fn columns(attrs: &HashMap<String, String>) -> Result<Vec<(String, String)>,
 /// colonnes). `None` si elle est conforme (ou sans schema).
 pub fn violation(relation: &HashMap<String, String>, schemas: &HashMap<String, Vec<(String, String)>>) -> Option<String> {
     let ty = relation.get("type")?;
-    let cols = schemas.get(ty)?;
+    // Entites (2026-12-06) : typees par `SCHEMA subject=entity:<type>`.
+    let key = if ty == "entity" {
+        format!("entity:{}", relation.get("subject")?.split_once(':')?.0)
+    } else {
+        ty.clone()
+    };
+    let cols = schemas.get(&key)?;
     for (k, want) in cols {
         if let Some(v) = relation.get(k) {
             if !check_value(want, v) {
@@ -106,5 +112,14 @@ mod tests {
         assert!(violation(&m(&[("type", "ORDER"), ("amount", "beaucoup")]), &schemas).unwrap().contains("ORDER.amount"));
         assert_eq!(violation(&m(&[("type", "EVENT"), ("amount", "x")]), &schemas), None, "type sans schema");
         assert!(columns(&m(&[("amount", "money")])).is_err());
+    }
+
+    #[test]
+    fn entities_are_typed_by_their_entity_schema() {
+        let cols = columns(&m(&[("type", "SCHEMA"), ("subject", "entity:order"), ("object", "v1"), ("total", "num")])).unwrap();
+        let schemas: HashMap<String, Vec<(String, String)>> = [("entity:order".to_string(), cols)].into();
+        assert_eq!(violation(&m(&[("type", "entity"), ("subject", "order:1"), ("object", "order"), ("total", "80")]), &schemas), None);
+        assert!(violation(&m(&[("type", "entity"), ("subject", "order:1"), ("object", "order"), ("total", "x")]), &schemas).unwrap().contains("entity.total"));
+        assert_eq!(violation(&m(&[("type", "entity"), ("subject", "invoice:1"), ("object", "invoice"), ("total", "x")]), &schemas), None);
     }
 }

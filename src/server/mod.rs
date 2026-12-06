@@ -24,6 +24,8 @@ pub mod emergency;
 pub mod approval;
 pub mod mandate;
 pub mod policy_verify;
+pub mod policy_expr;
+pub mod policy_check;
 pub mod dashboard;
 pub mod workload_identity;
 pub mod oidc;

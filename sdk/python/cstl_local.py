@@ -35,6 +35,8 @@ from typing import Optional
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+import cstl_expr
+
 BUNDLE_VERSION = "cstl-policy-bundle-v1"
 FORBIDDEN = ("MUST_NOT", "FORBID")
 REQUIRED = ("MUST", "REQUIRE")
@@ -151,7 +153,7 @@ def parse_amount(v):
 
 KEYS = ("valid_from", "valid_until", "amount_above", "amount_at_most", "total_above", "total_at_most",
         "total_window_secs", "if_fact", "unless_fact", "priority", "after_action", "within_secs",
-        "count_above", "count_at_most", "count_window_secs")
+        "count_above", "count_at_most", "count_window_secs", "when", "resource_type")
 
 
 def conditions(attrs):
@@ -179,6 +181,14 @@ def conditions(attrs):
         elif k in ("count_above", "count_at_most"):
             n = _u64(v)
             ok, c[k] = n is not None, n
+        elif k == "when":
+            try:
+                c[k] = cstl_expr.parse(v)
+            except cstl_expr.ExprError:
+                ok = False
+        elif k == "resource_type":
+            ok = cstl_expr.is_entity_id(v.strip() + ":x")
+            c[k] = v.strip() if ok else None
         else:
             continue
         if not ok:
@@ -214,14 +224,14 @@ class _Rule:
         s = self.subject
         return s == agent or (s.startswith("role:") and s[5:] in roles) or (s.startswith("group:") and s[6:] in groups)
 
-    def applies(self, now, amount, facts_true, facts_false):
+    def applies(self, now, amount, facts_true, facts_false, env=None):
         c = self.c
         # Comme le serveur : une condition illisible decide de la periode et
         # des faits (prudence), puis le montant est evalue quand meme.
         if c["invalid"]:
             if not self.forbids():
                 return False
-        elif not self._in_force(now, facts_true, facts_false):
+        elif not self._in_force(now, facts_true, facts_false, env or cstl_expr.Env(amount=amount)):
             return False
         if not _has_amount(c):
             return True
@@ -230,7 +240,7 @@ class _Rule:
         return not (c["amount_above"] is not None and amount <= c["amount_above"]) \
             and not (c["amount_at_most"] is not None and amount > c["amount_at_most"])
 
-    def _in_force(self, now, facts_true, facts_false):
+    def _in_force(self, now, facts_true, facts_false, env):
         c = self.c
         if (c["valid_from"] is not None and now < c["valid_from"]) or (c["valid_until"] is not None and now > c["valid_until"]):
             return False
@@ -242,6 +252,16 @@ class _Rule:
                 if not self.forbids():
                     return False
             elif state != wanted:
+                return False
+        if c["resource_type"] is not None:
+            if env.resource is None:
+                if not self.forbids():
+                    return False
+            elif env.resource.etype != c["resource_type"]:
+                return False
+        if c["when"] is not None:
+            v = cstl_expr.evaluate(c["when"], env)
+            if v is False or (v is None and not self.forbids()):
                 return False
         return True
 
@@ -299,6 +319,9 @@ class LocalPolicy:
         self._rules = [_Rule(r) for r in b["rules"]]
         self._facts_true, self._facts_false = set(b["facts_true"]), set(b["facts_false"])
         self._roles, self._groups = set(b["roles"]), set(b["groups"])
+        pa = b.get("principal_attrs")
+        self._principal = cstl_expr.Entity(f"agent:{b['agent']}", dict(pa) if pa is not None else None,
+                                           set(b.get("principal_ancestors") or []) | {f"group:{g}" for g in b["groups"]})
         self.bundle = b
         return b
 
@@ -312,7 +335,11 @@ class LocalPolicy:
             return 0
         return self.bundle["expires_at"] - (int(time.time()) if now is None else now)
 
-    def decide(self, action: str, amount: Optional[float] = None, now: Optional[int] = None) -> LocalDecision:
+    def decide(self, action: str, amount: Optional[float] = None, now: Optional[int] = None,
+               resource: Optional["cstl_expr.Entity"] = None) -> LocalDecision:
+        """`resource` : la ressource de la demande (`cstl_expr.Entity("order:42",
+        {"owner": "c7"})`), telle que l'application la connait. Sans elle, une
+        condition `when` sur la ressource est inconnue (prudence)."""
         b = self.bundle
         if b is None:
             return LocalDecision(False, "no_bundle")
@@ -330,13 +357,16 @@ class LocalPolicy:
             return LocalDecision(False, "server_required")
         if any(r.object == action and _needs_history(r.c) for r in self._rules):
             return LocalDecision(False, "server_required")
+        if resource is not None and not cstl_expr.is_entity_id(resource.id):
+            return LocalDecision(False, "invalid_resource")
+        env = cstl_expr.Env(resource=resource, principal=self._principal, amount=amount)
         only = b["authors"] == "only"
         relevant = [r for r in self._rules if r.object == action and r.targets(b["agent"], self._roles, self._groups)
                     and r.modality in FORBIDDEN + REQUIRED + PERMITTED]
         counted = [r for r in relevant if r.authorized] if only else relevant
         applicable, skipped = [], 0
         for r in counted:
-            if r.applies(now, amount, self._facts_true, self._facts_false):
+            if r.applies(now, amount, self._facts_true, self._facts_false, env):
                 applicable.append(r)
             else:
                 skipped += 1

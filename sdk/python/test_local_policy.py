@@ -103,6 +103,101 @@ def test_python_and_rust_engines_agree_on_random_policies():
     assert compared == 5000
 
 
+ATTRS = ["owner", "total", "paid", "due", "level", "client", "region"]
+WIRE_VALUES = ["c7", "c8", "80", "500", "true", "false", "null", "?", "2026-12-31", "2027-01-01", "eu", "-3.5"]
+
+
+def rand_operand(rng):
+    k = rng.random()
+    if k < 0.45:
+        return f"{rng.choice(['resource', 'principal'])}.{rng.choice(ATTRS + ['type', 'id'])}"
+    if k < 0.55:
+        return rng.choice(["resource", "principal", "context.amount"])
+    return rng.choice(["'c7'", "'eu'", "80", "500", "-3.5", "true", "false", "null", "'2026-12-31'", "order:42", "'x'"])
+
+
+def rand_expr(rng, depth=0):
+    k = rng.random()
+    if depth > 2 or k < 0.45:
+        r = rng.random()
+        if r < 0.1:
+            return f"{rng.choice(['resource', 'principal'])} in {rng.choice(['account:acme', 'group:team', 'order:42'])}"
+        if r < 0.2:
+            return f"{rng.choice(['resource', 'principal'])} has {rng.choice(ATTRS)}"
+        if r < 0.3:
+            return rand_operand(rng)
+        return f"{rand_operand(rng)} {rng.choice(['==', '!=', '<', '<=', '>', '>='])} {rand_operand(rng)}"
+    if k < 0.6:
+        return f"not {rand_expr(rng, depth + 1)}"
+    if k < 0.7:
+        return f"({rand_expr(rng, depth + 1)})"
+    return f"{rand_expr(rng, depth + 1)} {rng.choice(['and', 'or'])} {rand_expr(rng, depth + 1)}"
+
+
+def rand_entity(rng, etypes):
+    if rng.random() < 0.15:
+        return None
+    attrs = None if rng.random() < 0.2 else {a: rng.choice(WIRE_VALUES) for a in rng.sample(ATTRS, rng.randint(0, 4))}
+    anc = rng.sample(["account:acme", "account:other", "group:team"], rng.randint(0, 2))
+    return {"id": f"{rng.choice(etypes)}:{rng.choice(['42', '7'])}", "attrs": attrs, "ancestors": anc}
+
+
+def test_python_and_rust_agree_on_resource_conditions():
+    """Conditions `when` / `resource_type` (2026-12-06) : memes decisions,
+    sur des expressions, ressources et attributs d'agent tires au hasard."""
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin cstl_parser requis")
+    import cstl_expr
+    rng = random.Random(20261206)
+    key = Ed25519PrivateKey.generate()
+    pub = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    compared = 0
+    for n in range(200):
+        bundle = rand_bundle(rng, n)
+        for r in bundle["rules"]:
+            if rng.random() < 0.7:
+                r["attrs"]["when"] = rand_expr(rng) if rng.random() < 0.95 else rng.choice(["resource.x = 1", "(", "foo == 1"])
+            if rng.random() < 0.3:
+                r["attrs"]["resource_type"] = rng.choice(["order", "ticket", "Bad"])
+        if rng.random() < 0.8:
+            bundle["principal_attrs"] = {a: rng.choice(WIRE_VALUES) for a in rng.sample(ATTRS, rng.randint(0, 4))}
+        if rng.random() < 0.3:
+            bundle["principal_ancestors"] = ["account:acme"]
+        b64, sig = sign(key, bundle)
+        queries = [{"action": rng.choice(ACTIONS), "amount": rng.choice([None, 0, 80, 500.5]),
+                    "now": rng.choice([1000, 2500]), "resource": rand_entity(rng, ["order", "ticket"])} for _ in range(20)]
+        inp = json.dumps({"server_key": pub, "agent": AGENT, "bundle": b64, "bundle_sig": sig, "load_now": 1000,
+                          "queries": queries})
+        out = subprocess.run([str(BINARY), "--decide-bundle"], input=inp, capture_output=True, text=True, timeout=30)
+        rust = json.loads(out.stdout)
+        local = cstl_local.LocalPolicy(pub, AGENT)
+        local.load(b64, sig, now=1000)
+        for q, r in zip(queries, rust):
+            res = q["resource"]
+            ent = None if res is None else cstl_expr.Entity(res["id"], res["attrs"], set(res["ancestors"]))
+            d = local.decide(q["action"], q["amount"], now=q["now"], resource=ent)
+            assert (d.allowed, d.reason, d.rule) == (r["allowed"], r["reason"], r["rule"]), (bundle, q, r, d)
+            compared += 1
+    assert compared == 4000
+
+
+def test_expressions_read_and_evaluate_like_the_server():
+    import cstl_expr as x
+    r = x.Entity("order:42", {"owner": "c7", "total": "80", "due": "2026-12-31", "n": "null", "u": "?"}, {"account:acme"})
+    p = x.Entity("agent:bot", {"client": "c7"})
+    env = x.Env(resource=r, principal=p, amount=80)
+    ev = lambda s: x.evaluate(x.parse(s), env)  # noqa: E731
+    assert ev("resource.owner == principal.client and resource.total <= context.amount") is True
+    assert ev("resource in account:acme and not (resource in account:other)") is True
+    assert ev("resource.u == 1") is None and ev("not (resource.u == 1)") is None
+    assert ev("resource.u == 1 and false") is False and ev("resource.u == 1 or true") is True
+    assert ev("resource.due > '2026-06-01'") is True and ev("resource.owner < 'd'") is None
+    assert ev("resource.n == null") is True and ev("resource.n < 1") is None
+    for bad in ["", "resource.owner = 'x'", "foo == 1", "(true", "resource in 'x'", "not " * 40]:
+        with pytest.raises(x.ExprError):
+            x.parse(bad)
+
+
 def test_bundle_checks_in_python():
     key, other = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
     pub = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
