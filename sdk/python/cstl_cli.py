@@ -531,6 +531,52 @@ def cmd_policy_apply(args):
     return 0
 
 
+def cmd_policy_analyze(args):
+    """Analyse symbolique (Z3) d'un fichier de politique, sans serveur
+    (2026-12-06, spec 8.4) : jamais / toujours / parfois permis, ce qu'une
+    nouvelle version permet de plus ou de moins, regles mortes."""
+    try:
+        import cstl_analyze as an
+    except ImportError:
+        raise CliError("l'analyse demande z3 : pip install 'cstl-control[analyze]' (ou z3-solver)") from None
+    rels = [r for r in read_policy(args.file) if r.get("modality")]
+    if not rels:
+        raise CliError(f"{args.file} : aucune regle (relation avec modality)")
+    actions = [args.action] if args.action else sorted({r["object"] for r in rels})
+    try:
+        if args.against:
+            old = [r for r in read_policy(args.against) if r.get("modality")]
+            out = [an.diff(old, rels, args.agent, a, args.authors, args.default) for a in sorted({*actions, *(r["object"] for r in old)})]
+        else:
+            out = []
+            for a in actions:
+                res = an.analyze(rels, args.agent, a, args.authors, args.default)
+                res["dead_rules"] = an.dead_rules(rels, args.agent, a, args.authors, args.default)
+                out.append(res)
+    except an.Unsupported as e:
+        raise CliError(f"analyse impossible : {e}") from None
+    if args.json:
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
+    for res in out:
+        if args.against:
+            if res["equivalent"]:
+                print(f"  =    {args.agent} {res['action']} : memes decisions pour toutes les demandes")
+            if res["widened"]:
+                print(f"PLUS   {args.agent} {res['action']} : permis maintenant, refuse avant, par exemple {json.dumps(res['widened'], ensure_ascii=False)}")
+            if res["narrowed"]:
+                print(f"MOINS  {args.agent} {res['action']} : refuse maintenant, permis avant, par exemple {json.dumps(res['narrowed'], ensure_ascii=False)}")
+            continue
+        print(f"{res['verdict'].upper():9} {args.agent} {res['action']}")
+        if res["allowed_example"] and res["verdict"] == "sometimes":
+            print(f"          permis par exemple : {json.dumps(res['allowed_example'], ensure_ascii=False)}")
+        for d in res["dead_rules"]:
+            why = "ne s'applique jamais" if d["why"] == "never_applies" else "ne change jamais la decision"
+            print(f"          regle {d['index'] + 1} morte ({why}) : {d['rule']['modality']} {d['rule']['object']} {d['rule']['attrs']}")
+    widened = sum(1 for r in out if r.get("widened"))
+    return 3 if (args.against and widened and args.fail_on_widen) else 0
+
+
 def cmd_policy_simulate(args):
     """Ce que changerait ce fichier de politique, sans le publier (2026-12-05)."""
     cfg = load_config(args)
@@ -738,6 +784,16 @@ def parser():
     p.add_argument("--agent", help="agent vise (obligatoire pour une regle sur role: ou group:)")
     p.add_argument("--any-roles", action="store_true", help="essayer toutes les combinaisons des roles cites")
     p.set_defaults(fn=cmd_policy_simulate)
+    p = pol.add_parser("analyze", parents=[common], help="analyse symbolique (Z3), sans serveur : jamais/toujours/parfois, differences, regles mortes")
+    p.add_argument("file", help="fichier .cstl (compact), .json ou .yaml")
+    p.add_argument("--agent", required=True)
+    p.add_argument("--action", help="une action (sinon toutes celles du fichier)")
+    p.add_argument("--against", help="ancienne version : ce que la nouvelle permet de plus ou de moins")
+    p.add_argument("--authors", default="only", choices=("only", "anyone"))
+    p.add_argument("--default", default="deny", choices=("deny", "allow"))
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--fail-on-widen", action="store_true", help="code de sortie 3 si la nouvelle version permet plus (CI)")
+    p.set_defaults(fn=cmd_policy_analyze)
     p = pol.add_parser("show", parents=[common], help="politique effective d'un agent")
     p.add_argument("agent")
     p.add_argument("--format", default="phrases", choices=("phrases", "compact", "symboles"))

@@ -835,7 +835,7 @@ class CstlAgent:
     # -- Couche 9 : autorisation AVANT action (2026-11-20) --------------------
     def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
                        bind_key: bool = False, args=NO_ARGS, mandate: Optional[str] = None,
-                       bind_policy: bool = False) -> Tuple[bool, CstlResponse]:
+                       bind_policy: bool = False, resource: Optional[str] = None) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -853,6 +853,10 @@ class CstlAgent:
             intent["bind_key"] = "true"
         if mandate:
             intent["mandate"] = mandate
+        if resource is not None:
+            # Ressource de l'action (2026-12-06, spec 7.10) : `<type>:<id>`, pour
+            # les regles `when=` / `resource_type=`.
+            intent["resource"] = resource
         if bind_policy:
             # Version de la politique signee dans le jeton (2026-12-05) : la
             # verification en direct refuse le jeton si la politique change.
@@ -992,7 +996,8 @@ class CstlAgent:
 
     def authorize(self, action: str, amount=None, approval_id: Optional[str] = None,
                   wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None, args=NO_ARGS,
-                  mandate: Optional[str] = None, bind_policy: Optional[bool] = None):
+                  mandate: Optional[str] = None, bind_policy: Optional[bool] = None,
+                  resource: Optional[str] = None):
         """Jeton d'autorisation SIGNE par le serveur pour `action` (et pour CE
         montant, s'il est donne), a presenter au systeme vise
         (`cstl_guard.CstlGuard.run`). Leve ActionDenied si l'action est
@@ -1011,13 +1016,13 @@ class CstlAgent:
         # (dict JSON). Le jeton, et l'accord humain s'il en faut un, ne vaudront
         # que pour eux : le systeme vise les verifie (`CstlGuard.run(...,
         # call_args=...)`).
-        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy)
+        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource)
         deadline = time.time() + wait
         while not allowed and resp.fields.get("reason") in ("approval_required", "approval_pending") \
                 and time.time() < deadline:
             approval_id = resp.fields.get("approval_id") or approval_id
             time.sleep(poll)
-            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy)
+            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource)
         token = AuthorizationToken.from_response(resp) if allowed else None
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)

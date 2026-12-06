@@ -1858,18 +1858,109 @@ policies (proptest, which shrinks any counter-example):
 - governed actions never allow more than `decide`;
 - decisions are deterministic; emergency stops cover what they name.
 
-This is not a formal proof like Cedar's: it is a set of invariants tried on
-many policies.
+These are invariants tried on many policies; the formal model is below.
+
+## Toward Cedar: resources, validation, analysis, proof (2026-12-06)
+
+Spec sections 6.6, 6.7, 8.4 and 8.5.
+
+**Resources and `when` conditions.** A rule can now depend on the resource
+and on the agent's own attributes, not only on the action:
+
+```
+RELATION [type=entity, subject=agent:bot, object=agent, client=c42]
+RELATION [type=entity, subject=order:17, object=order, owner=c42, total=80]
+RELATION [type=member_of, subject=order:17, object=account:acme]
+RELATION [type=PERFORM, subject=bot, object=refund_order, modality=MAY, resource_type=order,
+          when="resource.owner == principal.client and resource.total <= 500"]
+```
+
+```python
+bot.authorize("refund_order", resource="order:17")
+```
+
+- `when` reads `resource.<attr>`, `principal.<attr>`, `context.amount`,
+  `resource.type` / `.id`, with `== != < <= > >=`, `and`, `or`, `not`,
+  `in <type>:<id>` (hierarchy through `member_of`, transitive) and
+  `has <attr>`.
+- It is evaluated in three values. An undeclared entity, a missing attribute
+  or a `?` value is unknown, and prudence applies: an unknown `when` keeps a
+  prohibition and gives no permission.
+- With `CSTL_POLICY_AUTHORS`, only entities declared by an author count: an
+  agent cannot declare itself the client of an order.
+- `SCHEMA subject=entity:<type>` types an entity's attributes.
+- The same evaluator in Rust (`src/server/policy_expr.rs`), Python
+  (`cstl_expr.py`) and TypeScript (`expr.ts`). The signed bundle carries
+  the agent's attributes, and `LocalPolicy.decide(action, amount,
+  resource=...)` decides locally. Same decisions as the server on 4,000
+  random requests in each language.
+- **Limit:** the signed token does not carry the resource. Put its id in the
+  exact arguments (`args=`) when a token must serve that resource only.
+
+**Bad rules are refused at publication** (`purpose=policy_rejected`,
+nothing stored): a key that looks like a condition but is not
+(`amount_at_mots`, "vouliez-vous amount_at_most ?"), an unreadable value, a
+`when` that does not parse, compares a number with a text, or names an
+attribute missing from the entity schema, and malformed entities. Before,
+such a rule was stored and silently never applied.
+
+**Symbolic analysis (Z3).** `pip install 'cstl-control[analyze]'`:
+
+```bash
+cstl policy analyze new.json --agent bot --action refund_order --against old.json --fail-on-widen
+```
+
+- `cstl_analyze.analyze(rules, agent, action)`: `never`, `always` or
+  `sometimes`, for **every** request, with an allowed and a denied example.
+- `diff(old, new, ...)`: `equivalent`, or a request the new policy allows
+  in addition (`widened`) or denies in addition (`narrowed`). Exit code 3
+  on a widening, for CI.
+- `dead_rules(...)`: rules that never apply, or can be removed without
+  changing any decision.
+- Covered: amounts, dates, facts, roles, groups, priorities, sequences,
+  counts and totals, `resource_type` and `when`. Not covered: emergency
+  stops, governed actions, approvals, mandates; amounts with more than 6
+  decimals.
+- `sdk/python/test_analyze.py` replays every example in the server's
+  `decide` over 300 random policies, and checks each `never` / `always` /
+  `equivalent` against random requests.
+
+**Formal model of the decision.** `formal/CstlDecide.lean`, checked by the
+Lean 4 kernel in CI (`.github/workflows/formal.yml`):
+- without authors, an applicable prohibition always wins;
+- with no applicable rule, the default decides (both modes);
+- with authors, only authors' rules count; an inapplicable rule changes
+  nothing (both modes);
+- without authors, adding a prohibition never allows more;
+- `govern` never allows what `decide` refuses;
+- Kleene operators are monotone, and prudence holds without authors: what
+  is allowed while a condition is unknown stays allowed once it is known.
+
+`formal/test_formal.py` checks the same statements with Z3, plus prudence
+and monotony in author mode, on **every** policy of up to 8 rules. And the
+server's Rust engine (`cstl_parser --decide-context`), the Lean executable
+and the Python model give the same decisions on thousands of random cases.
+
+Limit: the model starts from the state of each condition. That the server
+evaluates conditions (amounts, dates, `when`) as the model assumes is
+checked by differential tests, not proved. Prudence and monotony in author
+mode are proved by Z3 up to 8 rules, not by Lean for any size.
+
+**Embedded mode with history: not done, on purpose.** Totals, sequences
+and quotas depend on every decision of the agent, including those taken by
+another copy while a bundle is alive. A local decider that counted them
+itself would let two copies spend the same quota. These rules keep
+answering `server_required` locally.
 
 **Still not done** (honestly):
 - a test against a real HashiCorp Vault (only against a test vault written
-  from its documented API). On 2026-12-05 it could not be run here: the
-  container has no Docker daemon, and starting one, or a downloaded Vault
-  binary, was refused by this environment's permissions;
-- a formal proof of the decision engine, like Cedar's (the properties above
-  and the proof of section 8.1 are not a proof of the engine);
-- in Go and Java: trees, compact CSTL, the local engine, approvals,
-  revocation, mandate management;
+  from its documented API). It could not be run here: the container has no
+  Docker daemon, and starting one, or a downloaded Vault binary, was refused
+  by this environment's permissions;
+- a Lean proof of prudence and monotony in author mode for any number of
+  rules (Z3 covers up to 8), and of the condition evaluator itself;
+- in Go and Java: trees, compact CSTL, the local engine, `when` and
+  resources, approvals, revocation, mandate management;
 - certifications and production maturity.
 
 **Not code:** recognition by others (an independent audit, a listing in

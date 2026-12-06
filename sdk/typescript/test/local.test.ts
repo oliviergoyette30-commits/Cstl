@@ -103,6 +103,71 @@ test("le moteur TypeScript et le moteur Rust rendent les memes decisions", { ski
   assert.equal(compared, 5000);
 });
 
+// --- conditions sur la ressource (2026-12-06) ---
+const ATTRS = ["owner", "total", "paid", "due", "level", "client", "region"];
+const WIRE = ["c7", "c8", "80", "500", "true", "false", "null", "?", "2026-12-31", "2027-01-01", "eu", "-3.5"];
+
+function randOperand(r: ReturnType<typeof rng>): string {
+  const k = r.next();
+  if (k < 0.45) return `${r.pick(["resource", "principal"])}.${r.pick([...ATTRS, "type", "id"])}`;
+  if (k < 0.55) return r.pick(["resource", "principal", "context.amount"]);
+  return r.pick(["'c7'", "'eu'", "80", "500", "-3.5", "true", "false", "null", "'2026-12-31'", "order:42", "'x'"]);
+}
+
+function randExpr(r: ReturnType<typeof rng>, depth = 0): string {
+  const k = r.next();
+  if (depth > 2 || k < 0.45) {
+    const x = r.next();
+    if (x < 0.1) return `${r.pick(["resource", "principal"])} in ${r.pick(["account:acme", "group:team", "order:42"])}`;
+    if (x < 0.2) return `${r.pick(["resource", "principal"])} has ${r.pick(ATTRS)}`;
+    if (x < 0.3) return randOperand(r);
+    return `${randOperand(r)} ${r.pick(["==", "!=", "<", "<=", ">", ">="])} ${randOperand(r)}`;
+  }
+  if (k < 0.6) return `not ${randExpr(r, depth + 1)}`;
+  if (k < 0.7) return `(${randExpr(r, depth + 1)})`;
+  return `${randExpr(r, depth + 1)} ${r.pick(["and", "or"])} ${randExpr(r, depth + 1)}`;
+}
+
+function randAttrMap(r: ReturnType<typeof rng>): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (let i = r.int(0, 4); i > 0; i--) m[r.pick(ATTRS)] = r.pick(WIRE);
+  return m;
+}
+
+test("conditions when : le moteur TypeScript et le moteur Rust rendent les memes decisions", { skip }, () => {
+  const r = rng(20261206);
+  let compared = 0;
+  for (let n = 0; n < 200; n++) {
+    const b: Record<string, unknown> & { rules: { attrs: Record<string, string> }[] } = randBundle(r, n);
+    for (const rule of b.rules) {
+      if (r.next() < 0.7) rule.attrs.when = r.next() < 0.95 ? randExpr(r) : r.pick(["resource.x = 1", "(", "foo == 1"]);
+      if (r.next() < 0.3) rule.attrs.resource_type = r.pick(["order", "ticket", "Bad"]);
+    }
+    if (r.next() < 0.8) b.principal_attrs = randAttrMap(r);
+    if (r.next() < 0.3) b.principal_ancestors = ["account:acme"];
+    const [b64, sig] = signBundle(b);
+    const queries = Array.from({ length: 20 }, () => ({
+      action: r.pick(ACTIONS), amount: r.pick([null, 0, 80, 500.5]), now: r.pick([1000, 2500]),
+      resource: r.next() < 0.15 ? null : {
+        id: `${r.pick(["order", "ticket"])}:${r.pick(["42", "7"])}`,
+        attrs: r.next() < 0.2 ? null : randAttrMap(r),
+        ancestors: ["account:acme", "account:other", "group:team"].filter(() => r.next() < 0.4),
+      },
+    }));
+    const input = JSON.stringify({ server_key: pub, agent: AGENT, bundle: b64, bundle_sig: sig, load_now: 1000, queries });
+    const out = spawnSync(binary, ["--decide-bundle"], { input, encoding: "utf8", timeout: 30000 });
+    const rust = JSON.parse(out.stdout) as { allowed: boolean; reason: string; rule: string | null }[];
+    const local = new LocalPolicy(pub, AGENT);
+    local.load(b64, sig, 1000);
+    queries.forEach((q, i) => {
+      const d = local.decide(q.action, q.amount, q.now, q.resource);
+      assert.deepEqual([d.allowed, d.reason, d.rule], [rust[i].allowed, rust[i].reason, rust[i].rule], JSON.stringify({ b, q }));
+      compared++;
+    });
+  }
+  assert.equal(compared, 4000);
+});
+
 test("un paquet falsifie, plus ancien, d'un autre agent ou expire est refuse", () => {
   const b = randBundle(rng(1), 10);
   const local = new LocalPolicy(pub, AGENT);

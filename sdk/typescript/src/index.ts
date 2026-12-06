@@ -6,3 +6,4 @@ export { treeToRelations, relationsToTree, treeHash, TreeError, WIRE_CHUNK, type
 export { encode, encodeSymbols, decode, decodeReport, policyToCompact, policyToSymbols, checkValue, CompactError, MODALITIES, type Rel, type PolicyView } from "./compact.js";
 export { encodeTreeIndented, decodeTreeIndented, treeHeaders, unknown, isUnknown, UNKNOWN, TreeIndentedError, type Counts, type DecodeOptions } from "./tree_indented.js";
 export { LocalPolicy, BundleError, BUNDLE_VERSION, parseTime, parseAmount, type LocalDecision, type Bundle } from "./local.js";
+export { parse as parseWhen, evaluate as evaluateWhen, isEntityId, ExprError, type Entity, type Env, type Expr } from "./expr.js";

@@ -191,7 +191,8 @@ async fn build_policy_bundle(
         store.deontic_rules_for(agent).unwrap_or_default()
     };
     let revoked = revoked_keys(ctx).await;
-    let req_ctx = load_request_context(ctx, authors, agent, None).await;
+    let mut req_ctx = load_request_context(ctx, authors, agent, None).await;
+    load_entities(ctx, authors, agent, None, &mut req_ctx).await;
     let only = matches!(authors, PolicyAuthors::Only(_));
     let rules: Vec<super::embedded::BundleRule> = {
         let reg = ctx.agent_registry.read().await;
@@ -248,6 +249,13 @@ async fn build_policy_bundle(
         facts_true: sorted(&req_ctx.facts), facts_false: sorted(&req_ctx.false_facts),
         roles: sorted(&req_ctx.roles), groups: sorted(&req_ctx.groups),
         stops, governed: GovernedActions::from_env().patterns().to_vec(), server_only, blocked,
+        principal_attrs: req_ctx.principal.as_ref().and_then(|p| p.attrs.clone()).map(|m| m.into_iter().collect()),
+        principal_ancestors: {
+            let mut v: Vec<String> = req_ctx.principal.as_ref().map(|p| p.ancestors.iter()
+                .filter(|a| !a.starts_with("group:")).cloned().collect()).unwrap_or_default();
+            v.sort();
+            v
+        },
     }
 }
 
@@ -335,6 +343,70 @@ async fn load_request_context(
     out
 }
 
+/// Entites de la demande (2026-12-06, policy_expr.rs) : la ressource
+/// `resource` (si la demande en nomme une) et l'agent, `agent:<sender>`, avec
+/// leurs attributs (la declaration `type=entity` la plus recente) et leurs
+/// ancetres (`member_of`, transitif ; les groupes pour l'agent). En mode
+/// `Only`, seules les declarations d'un auteur de politique comptent : un
+/// agent ne peut ni se declarer client d'une commande, ni la rattacher a un
+/// compte.
+async fn load_entities(
+    ctx: &ServerContext,
+    authors: &super::action_authorization::PolicyAuthors,
+    sender: &str,
+    resource: Option<&str>,
+    out: &mut super::action_authorization::RequestContext,
+) {
+    use super::policy_expr::Entity;
+    let principal_id = format!("agent:{sender}");
+    let mut ids = vec![principal_id.as_str()];
+    if let Some(r) = resource {
+        ids.push(r);
+    }
+    let rows = {
+        let store = ctx.adn_store.lock().await;
+        store.entity_relations(&ids).unwrap_or_else(|e| {
+            error!("[Handler] entity_relations failed: {}", e);
+            Vec::new()
+        })
+    };
+    let revoked = revoked_keys(ctx).await;
+    let reg = ctx.agent_registry.read().await;
+    let enforced = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
+    let mut attrs: std::collections::HashMap<String, std::collections::HashMap<String, String>> = std::collections::HashMap::new();
+    let mut edges: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
+    for r in rows {
+        if enforced && why_not_authorized(&r, authors, &reg, &revoked).is_some() {
+            continue;
+        }
+        if r.predicate == "entity" {
+            // La plus recente remplace les precedentes, en entier.
+            attrs.insert(r.subject.clone(), r.attrs.clone());
+        } else if r.attrs.get("member").is_none_or(|v| v.trim().eq_ignore_ascii_case("true")) {
+            edges.entry(r.subject.clone()).or_default().insert(r.object.clone());
+        } else if let Some(set) = edges.get_mut(&r.subject) {
+            set.remove(&r.object);
+        }
+    }
+    let ancestors = |id: &str| {
+        let mut seen = std::collections::HashSet::new();
+        let mut todo: Vec<String> = edges.get(id).map(|s| s.iter().cloned().collect()).unwrap_or_default();
+        while let Some(a) = todo.pop() {
+            if seen.len() >= 256 || !seen.insert(a.clone()) {
+                continue;
+            }
+            if let Some(next) = edges.get(&a) {
+                todo.extend(next.iter().cloned());
+            }
+        }
+        seen
+    };
+    let mut principal = Entity { id: principal_id.clone(), attrs: attrs.get(&principal_id).cloned(), ancestors: ancestors(&principal_id) };
+    principal.ancestors.extend(out.groups.iter().map(|g| format!("group:{g}")));
+    out.principal = Some(principal);
+    out.resource = resource.map(|r| Entity { id: r.to_string(), attrs: attrs.get(r).cloned(), ancestors: ancestors(r) });
+}
+
 /// Premiere violation de schema dans ces relations (voir server/schema.rs),
 /// ou une declaration SCHEMA avec un type inconnu. Avec CSTL_POLICY_AUTHORS,
 /// seuls les schemas poses (et signes) par un auteur de politique comptent ;
@@ -345,6 +417,16 @@ async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::Ha
             return Some(format!("SCHEMA {} : {e}", r.get("subject").map(String::as_str).unwrap_or("?")));
         }
     }
+    let schemas = relation_schemas(ctx).await;
+    if schemas.is_empty() {
+        return None;
+    }
+    relations.iter().find_map(|r| super::schema::violation(r, &schemas))
+}
+
+/// Schemas de relations en vigueur (le plus recent de chaque type). Avec
+/// CSTL_POLICY_AUTHORS, seuls ceux d'un auteur de politique comptent.
+async fn relation_schemas(ctx: &ServerContext) -> std::collections::HashMap<String, Vec<(String, String)>> {
     let rows = {
         let store = ctx.adn_store.lock().await;
         store.schemas_with_authors().unwrap_or_else(|e| {
@@ -352,14 +434,14 @@ async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::Ha
             Vec::new()
         })
     };
+    let mut schemas: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
     if rows.is_empty() {
-        return None;
+        return schemas;
     }
     let authors = super::action_authorization::PolicyAuthors::from_env();
     let enforced = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
     let revoked = revoked_keys(ctx).await;
     let reg = ctx.agent_registry.read().await;
-    let mut schemas: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
     for row in rows {
         if enforced && why_not_authorized(&row, &authors, &reg, &revoked).is_some() {
             continue;
@@ -368,7 +450,22 @@ async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::Ha
             schemas.insert(row.subject.clone(), cols);
         }
     }
-    relations.iter().find_map(|r| super::schema::violation(r, &schemas))
+    schemas
+}
+
+/// Regles et entites mal ecrites (2026-12-06, policy_check.rs) : condition
+/// illisible ou mal orthographiee, `when` illisible ou mal type.
+async fn policy_violation(ctx: &ServerContext, relations: &[std::collections::HashMap<String, String>]) -> Option<String> {
+    let needs_schemas = relations.iter().any(|r| r.contains_key("when"));
+    let schemas = if needs_schemas { relation_schemas(ctx).await } else { Default::default() };
+    // Les schemas d'entites du meme message comptent deja.
+    let mut schemas = schemas;
+    for r in relations.iter().filter(|r| r.get("type").map(String::as_str) == Some("SCHEMA")) {
+        if let (Some(sub), Ok(cols)) = (r.get("subject"), super::schema::columns(r)) {
+            schemas.insert(sub.clone(), cols);
+        }
+    }
+    super::policy_check::violation(relations, &super::policy_check::entity_schemas(&schemas))
 }
 
 /// Arbre qui se reclame d'une source (tree_source=<agent>) sans engagement
@@ -805,6 +902,22 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             warn!("[Handler] Schema rejected for '{}': {}", sig_sender, detail);
                             let response = format!(
                                 "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=schema_rejected, detail={}]\n---END---\n",
+                                wire_text(&detail)
+                            );
+                            send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                            continue;
+                        }
+                    }
+
+                    // STEP 2-policy-check (2026-12-06) : une regle mal ecrite
+                    // (condition illisible ou mal orthographiee, `when` qui ne se
+                    // lit pas ou ne se type pas) est refusee a la publication,
+                    // au lieu d'etre traitee en silence au moment de decider.
+                    if !payload.relations.is_empty() {
+                        if let Some(detail) = policy_violation(&ctx, &payload.relations).await {
+                            warn!("[Handler] Policy rejected for '{}': {}", sig_sender, detail);
+                            let response = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=policy_rejected, detail={}]\n---END---\n",
                                 wire_text(&detail)
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -1767,6 +1880,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let amount_raw = payload.intent.get("amount").cloned();
                         let amount = amount_raw.as_deref().map(super::action_authorization::parse_amount);
                         let mut req_ctx = load_request_context(&ctx, &authors, &sender, amount.flatten()).await;
+                        // Ressource (2026-12-06) : `resource=<type>:<id>`. Illisible -> refus
+                        // (plus bas, comme un montant illisible).
+                        let resource_raw = payload.intent.get("resource").cloned();
+                        let resource_ok = resource_raw.as_deref().is_none_or(super::policy_expr::is_entity_id);
+                        let uses_entities = resource_raw.is_some()
+                            || rules.iter().any(|r| r.conditions.when.is_some() || r.conditions.resource_type.is_some());
+                        if resource_ok && uses_entities {
+                            load_entities(&ctx, &authors, &sender, resource_raw.as_deref(), &mut req_ctx).await;
+                        }
                         // Version de la politique (2026-12-05) : signee dans le jeton,
                         // reverifiee par `token_status` (policy_changed).
                         // Sur demande (`bind_policy=true`) : un verificateur qui ne connait
@@ -1866,6 +1988,11 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         } else if matches!(amount, Some(None)) {
                             super::action_authorization::Decision {
                                 allowed: false, reason: "invalid_amount", rule: None, conflict: false,
+                                superseded: false, ignored: 0, not_applicable: 0,
+                            }
+                        } else if !resource_ok {
+                            super::action_authorization::Decision {
+                                allowed: false, reason: "invalid_resource", rule: None, conflict: false,
                                 superseded: false, ignored: 0, not_applicable: 0,
                             }
                         } else {
@@ -2985,7 +3112,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // commandes_nov), sans sens dans une base de connaissances
                             // publique. Les envoyer a Wikidata ne verifiait rien et
                             // coutait une requete sortante par ligne de l'arbre.
-                            if relation.contains_key("tree") || relation.get("type").map(String::as_str) == Some("tree_commit") {
+                            if relation.contains_key("tree") || matches!(relation.get("type").map(String::as_str), Some("tree_commit" | "entity")) {
                                 return None;
                             }
                             let subject = relation.get("subject").cloned()?;
