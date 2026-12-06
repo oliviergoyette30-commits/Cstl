@@ -16,7 +16,7 @@ Preuves que ce texte suffit :
   (`tests/conformance_vectors_test.rs`) trouvent les mêmes octets et les
   mêmes verdicts.
 - `conformance/run_server_conformance.py` : un testeur de serveur écrit à
-  partir de ce texte seul, sans le SDK. Le serveur de ce dépôt passe 18/18.
+  partir de ce texte seul, sans le SDK. Le serveur de ce dépôt passe 23/23.
 
 En cas de désaccord entre ce texte et ces tests, c'est un bug à signaler.
 
@@ -562,6 +562,10 @@ INTENT_PAYLOAD [purpose=action_request, sender=<agent>, receiver=server, action=
 `resource` (2026-12-06) nomme la ressource visée, `<type>:<id>` (section
 6.6).
 
+`jwt=true` et `audience` (2026-12-06) demandent aussi le jeton en JWT
+d'accès OAuth (section 7.12). Un `request_id` qui a déjà un reçu `ok` ou
+`unknown` est refusé (`already_executed`, `execution_unknown`, section 7.11).
+
 `args_sha256` et `args_b64` (2026-12-05) fixent les **arguments exacts** de
 l'action (section 7.8).
 
@@ -596,7 +600,9 @@ redémarrer, en croyant son audit falsifié.
 - `decision` : `allowed` ou `denied` ;
 - `reason` : par exemple `forbidden`, `no_prohibition` ou
   `default_deny_no_explicit_permission` ;
-- `rule`, si une règle a décidé.
+- `rule`, si une règle a décidé ;
+- `decider` (2026-12-06), quand un décideur externe a été consulté (section
+  7.10).
 
 La réponse est suivie d'un bloc `AUDIT` (section 9).
 
@@ -789,7 +795,8 @@ checked_at=<secondes unix>
 ```
 
 `status` : `valid`, `used` (déjà consommé, voir plus bas), `expired`,
-`revoked` (la clé de l'agent a été révoquée), `stopped` (un arrêt d'urgence
+`revoked` (la clé de l'agent a été révoquée, ou depuis le 2026-12-06 le
+mandat du jeton ou l'un de ses parents, section 7.11), `stopped` (un arrêt d'urgence
 couvre l'agent ou l'action), `policy_changed` (2026-12-05 : le jeton porte
 `policy_hash`, et la politique a changé depuis) ou `unknown`. Le système DOIT refuser tout ce qui
 n'est pas `valid` avec une signature correcte et son propre nonce, y compris
@@ -907,6 +914,141 @@ INTENT_PAYLOAD [purpose=mandate_grant, sender=<émetteur>, receiver=server, mand
 Un mandat plafonné en montant exige un montant dans la demande
 (`mandate_amount` sinon). Le jeton porte alors `mandate` et `on_behalf_of`
 (section 7.3).
+
+### 7.10 Décideur externe : OPA ou Cedar (ajouté le 2026-12-06)
+
+Une entreprise garde ses règles en Rego (OPA) ou en Cedar. CSTL garde ce que
+ces moteurs ne font pas : l'identité prouvée, l'arrêt d'urgence, la
+révocation, les mandats, l'accord humain, le jeton signé, l'usage unique et
+l'audit. Le moteur de l'entreprise décide la règle.
+
+| Variable | Valeur |
+|---|---|
+| `CSTL_DECIDER` | `opa:<url>` (API Data d'OPA) ou `cedar:<politiques.cedar>[;<entités.json>]` |
+| `CSTL_DECIDER_ACTIONS` | motifs des actions confiées au décideur (défaut : toutes) |
+| `CSTL_DECIDER_TIMEOUT_MS` | délai d'OPA, 1 à 60 000 (défaut 2 000) |
+
+- **OPA.** `POST <url>` avec `{"input": {"agent", "action", "amount",
+  "resource", "resource_type", "resource_id", "args", "request_id",
+  "on_behalf_of"}}` (champs absents omis). `{"result": true}` ou
+  `{"result": {"allow": true}}` permet ; `false`, `{"allow": false}` ou un
+  résultat absent (règle non définie) refuse. https obligatoire, sauf vers
+  la machine elle-même.
+- **Cedar** (embarqué). Principal `Agent::"<agent>"`, action
+  `Action::"<action>"`, ressource `<type>::"<id>"` (ou `Resource::"none"`),
+  contexte `{amount: decimal, args: {...}, request_id, on_behalf_of}`. Un
+  montant que `decimal` ne représente pas exactement (plus de 4 décimales)
+  est une erreur, jamais arrondi. Un argument `null` est omis, un nombre non
+  entier devient son texte, une clé `__...` est retirée.
+- **Combinaison**, pour une action confiée au décideur :
+  1. un refus **explicite** de CSTL reste un refus (interdiction d'un
+     auteur, arrêt d'urgence, identité, montant ou ressource illisible) ;
+  2. le refus **par défaut** de CSTL (`default_deny_no_explicit_permission`,
+     `governed_no_policy`, `conditions_not_met`) ne compte pas : le décideur
+     tient lieu de politique ;
+  3. sinon, il faut que le décideur permette. Refus du décideur :
+     `reason=external_denied, rule=decider:<opa|cedar>`. Décideur
+     injoignable, réponse illisible, ou **toute** erreur d'évaluation Cedar
+     (Cedar ignore une politique en erreur ; un `forbid` en erreur ne
+     compterait pas) : `reason=decider_unavailable`. Une permission sans
+     règle CSTL : `reason=external_permitted`.
+  4. Ensuite, comme toujours : cycle de vie, mandats, accord humain, jeton.
+- La réponse porte `decider=<opa|cedar>`. **Le jeton signé ne change pas.**
+- Une configuration illisible empêche le serveur de démarrer.
+- Ces actions ne se décident pas en mode embarqué (section 8.3) : elles sont
+  dans `server_only`.
+
+### 7.11 Reçu d'exécution, idempotence, révocation en vol (ajouté le 2026-12-06)
+
+Un jeton dit qu'une action est **permise**. Le reçu dit qu'elle a **eu
+lieu**. Il est signé par le système qui l'a exécutée, puis par le serveur.
+
+```
+INTENT_PAYLOAD [purpose=execution_receipt, sender=<exécutant>, receiver=server, audit_hash=<du jeton>, status=ok|failed|unknown, result_sha256=<hex>, detail=<nom>, policy_seq=<n>, signature=...]
+```
+
+- `result_sha256` (SHA-256 du résultat) et `detail` (au plus 64 caractères
+  `[A-Za-z0-9_.-]`) sont facultatifs.
+- **Qui rend compte :** les agents de `CSTL_EXECUTORS` (motifs). Sans ce
+  réglage, tout agent enregistré **sauf** l'agent du jeton
+  (`self_receipt`) ; sinon `not_an_executor`.
+- **Un seul reçu par jeton** (`receipt_exists`). `unknown` (délai dépassé,
+  coupure pendant l'appel : on ne sait pas si l'effet a eu lieu) peut être
+  complété une fois, par le même exécutant.
+- Réponse `purpose=execution_recorded`, auditée, avec `receipt_hash` et
+  `server_signature`, signature de la clé du serveur sur :
+
+```
+cstl-execution-receipt-v1
+audit_hash=<...>
+agent=<...>
+action=<...>
+request_id=<...>          (si le jeton en a un)
+executor=<...>
+status=<ok|failed|unknown>
+result_sha256=<hex>       (si donné, en minuscules)
+detail=<...>              (si donné)
+recorded_at=<s>
+```
+
+  `receipt_hash` = `sha256:` + SHA-256 hex de ces octets.
+- **Statut :** `purpose=execution_status`, signé, avec `nonce` (8+
+  caractères) et `audit_hash` ou `request_id` (ses propres demandes). Lu par
+  l'agent du jeton, l'exécutant, un exécutant de `CSTL_EXECUTORS` ou un
+  auteur de politique. Réponse `status=pending|ok|failed|unknown`, signée
+  sur `cstl-execution-status-v1\naudit_hash=..\nagent=..\naction=..\nstatus=..`
+  `[\nexecutor=..\nrecorded_at=..\nreceipt_hash=..]\nnonce=..\nchecked_at=..`.
+- **Idempotence :** un `action_request` signé dont le `request_id` a déjà
+  un reçu `ok` (de cet agent) est refusé sans jeton :
+  `reason=already_executed`, avec `executed_audit_hash`, `executor` et
+  `receipt_hash`. Un reçu `unknown` donne `execution_unknown` (vérifier
+  avant de recommencer). Un reçu `failed` permet de réessayer. Une nouvelle
+  tentative garde le même `request_id` et ajoute un `msg_id` (sinon le
+  serveur y voit un renvoi, section 6.5).
+- **Révocation en vol :** `token_status` (section 7.6) répond `revoked` pour
+  un jeton délivré sous un mandat révoqué, lui ou un parent, et non plus
+  seulement pour une clé révoquée.
+
+### 7.12 Pont OAuth (ajouté le 2026-12-06)
+
+**Jeton CSTL en JWT d'accès.** `action_request` avec `jwt=true` (et
+`audience=<URL ou nom>`, facultatif) : une réponse `allowed` porte aussi
+`access_token=<JWT>, token_type=Bearer`, **hors** du jeton signé (section
+7.3, inchangé).
+
+- En-tête `{"alg": "EdDSA", "typ": "at+jwt", "kid": <empreinte RFC 7638 de
+  la clé du serveur>}`, signé par la clé du serveur (RFC 9068).
+- `iss` = `CSTL_OAUTH_ISSUER`, sinon `CSTL_SERVER_NAME`, sinon `cstl` ;
+  `sub` et `client_id` = l'agent ; `aud` = `audience`, sinon `iss` ; `iat`,
+  `exp` (l'expiration du jeton CSTL), `jti` = son `audit_hash`.
+- `authorization_details` (RFC 9396) : `[{"type": "cstl_action", "actions":
+  [<action>], "request_id", "amount", "args_sha256", "resource",
+  "policy_hash"}]` (champs absents omis).
+- `cnf.jwk` (RFC 7800, clé OKP de l'agent) quand le jeton est lié à sa clé ;
+  `on_behalf_of`, `act.sub` et `mandate` sous un mandat humain.
+- La clé est publiée en JWKS : `GET /.well-known/jwks.json` sur le port
+  REST, sans jeton REST.
+- **Limite :** une API qui ne vérifie que ce JWT ne vérifie ni l'usage
+  unique, ni la preuve de possession, ni les arguments exacts. Le garde CSTL
+  (section 7.3) reste la vérification complète.
+
+**Serveur MCP distant, serveur de ressources OAuth 2.1.** Avec
+`CSTL_MCP_OAUTH_ISSUER`, `CSTL_MCP_OAUTH_JWKS_URL` (https sauf local) et
+`CSTL_MCP_OAUTH_AUDIENCE` (l'URL `/mcp` de ce serveur), `cstl mcp-remote`
+accepte les JWT d'accès de ce serveur d'autorisation en `Authorization:
+Bearer` :
+- RS256, ES256 ou EdDSA ; `kid` connu (JWKS relue au plus toutes les 5 min,
+  et une fois par minute pour un `kid` inconnu) ; `iss`, `aud`, `exp`,
+  `nbf` (60 s de marge) ; portées `CSTL_MCP_OAUTH_SCOPES` dans `scope` ou
+  `scp`. `alg=none` et HS* sont refusés.
+- `GET /.well-known/oauth-protected-resource` (RFC 9728) donne `resource`,
+  `authorization_servers`, `bearer_methods_supported` et `scopes_supported`.
+- Refus : 401 (403 pour `insufficient_scope`) avec `WWW-Authenticate:
+  Bearer resource_metadata="<...>"`, et `error="invalid_token"` quand un
+  jeton a été présenté.
+- Chaque utilisateur agit sous sa propre identité CSTL, `oauth_<sub>` (ou
+  `oauth_<24 premiers hex du SHA-256 de sub>` si `sub` sort de
+  `[A-Za-z0-9_.-]{1,40}`). Le jeton du propriétaire reste valable.
 
 ## 8. Politique effective
 
@@ -1141,6 +1283,7 @@ Toutes ces réponses portent `META [status=error]`, et aucune n'est auditée :
 | `policy_seq_invalid` / `policy_seq_requires_signature` | section 6.4 |
 | `control_denied` | révocation, inscription de clé, arrêt d'urgence ou décision d'accord refusé (sections 5.5, 7.4 et 7.5) |
 | `token_status_rejected` | `audit_hash` ou `nonce` illisible (section 7.6) |
+| `control_denied` (`request=execution_receipt` / `execution_status`) | reçu ou statut refusé (section 7.11) |
 
 ## 11. Ce qui est figé en v1
 
@@ -1164,7 +1307,7 @@ python3 conformance/run_server_conformance.py --port 5050 --server-key cstl_adn.
 
 - Lancer le serveur sans `CSTL_DEV_MODE` et sans `CSTL_POLICY_AUTHORS`.
 - Le testeur vérifie d'abord sa propre implémentation sur les vecteurs,
-  puis exécute 16 contrôles :
+  puis exécute 23 contrôles :
   - C1 à C5 : identité et règles ;
   - C6 à C9 : décisions, jetons et plafonds ;
   - C10 et C11 : audit ;
@@ -1172,3 +1315,7 @@ python3 conformance/run_server_conformance.py --port 5050 --server-key cstl_adn.
   - C13 : message incomplet ;
   - C14 : nom d'action invalide ;
   - C15 et C16 : ordre de l'auteur et reçu signé.
+  - C17 : révocation de sa propre clé ;
+  - C18 : arrêt d'urgence sans auteurs de politique ;
+  - C19 à C22 : le vide (section 6.5) ;
+  - C23 : demande d'action rejouée, sans jeton.

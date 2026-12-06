@@ -1971,6 +1971,121 @@ another copy while a bundle is alive. A local decider that counted them
 itself would let two copies spend the same quota. These rules keep
 answering `server_required` locally.
 
+## Behind OPA or Cedar, after execution, toward OAuth and frameworks (2026-12-06)
+
+Spec sections 7.10, 7.11 and 7.12. English version of the control spec:
+`docs/CSTL_CONTROL_SPEC_v1_EN.md`.
+
+**OPA or Cedar decides, CSTL keeps the rest.** A company that already has
+Rego or Cedar policies keeps them:
+
+```bash
+CSTL_DECIDER=cedar:policies.cedar;entities.json CSTL_DECIDER_ACTIONS="refund_*,wire_*" cargo run --bin cstl_parser
+CSTL_DECIDER=opa:http://127.0.0.1:8181/v1/data/cstl cargo run --bin cstl_parser
+```
+
+- OPA gets `{"input": {agent, action, amount, resource, args, request_id,
+  on_behalf_of}}` and answers `true` or `{"allow": true}`. Cedar is embedded
+  (`cedar-policy` crate): `Agent::"<agent>"`, `Action::"<action>"`, the
+  resource, and `context.amount` as an exact `decimal`.
+- An **explicit** CSTL denial still wins (an author's prohibition, a stop,
+  an unproven identity, a revoked key). The CSTL **default** denial defers
+  to the decider. Otherwise the decider must allow (`external_denied`).
+  Unreachable OPA, an unreadable answer or any Cedar evaluation error:
+  `decider_unavailable` (closed by default). Then mandates, human approval
+  and the signed token, as always. The answer says `decider=opa|cedar`; the
+  token is unchanged.
+- A bad configuration stops the server at start.
+- **Benchmark** (`benchmark/external_decider_benchmark.py`, results in
+  `benchmark/results_external_decider.json`): the same Cedar policy, alone
+  as a stateless PEP, or behind CSTL on the real server. Real executions
+  counted:
+
+  | | Legitimate calls | Attacks that executed |
+  |---|---|---|
+  | Cedar alone | 3/3 | 8/8 |
+  | Cedar behind CSTL | 3/3 | 0/8 |
+
+  The 8 attacks: impersonation, double delivery, arguments swapped in
+  transit, emergency stop, revoked key, a CSTL incident prohibition, email
+  after reading secrets, and a wire transfer with no human. None is a flaw
+  in Cedar: Cedar decides a rule; it has no identity proof, no state and no
+  token by design.
+- Live tests: `sdk/python/test_external_decider_live.py` (Cedar benchmark,
+  an OPA Data API server written in the test, and the real `opa` binary
+  when it is installed; CI downloads OPA 1.23.0). Downloading OPA was
+  refused in this environment, so the real-OPA case runs in CI only.
+
+**Execution receipts and idempotency.** A token says an action is allowed;
+a receipt says it happened.
+
+```python
+rec = gate_agent.report_execution(token, "ok", result=out, server_key=key)   # signed by the executor
+bot.execution_status(request_id="pay-1182", server_key=key)                  # pending | ok | failed | unknown
+bot.authorize("pay", amount=500, request_id="pay-1182")   # after an ok receipt: ActionDenied already_executed
+```
+
+- `CSTL_EXECUTORS=gate_*` names who may report. Without it, any registered
+  agent except the token's own agent (`self_receipt`).
+- One receipt per token (`receipt_exists`); `unknown` (timeout, cut
+  connection) can be completed once by the same executor.
+- The server audits the receipt and signs it (`receipt_hash`,
+  `server_signature`; `cstl_llm_agent.verify_receipt`).
+- A `request_id` with an `ok` receipt gets no new token
+  (`already_executed`); `unknown` gives `execution_unknown`; `failed` allows
+  a retry.
+- `cstl-gate` reports by itself with `"receipts": {"agent": "gate_billing"}`
+  (or `CSTL_GATE_AGENT`): `ok` with the result's hash, `unknown` on an
+  execution error, `failed` when a secret is missing.
+- **In-flight revocation:** revoking a mandate now also stops the tokens it
+  already produced (`token_status` answers `revoked`).
+- Live test: `sdk/python/test_execution_receipts_live.py` (a retried refund
+  through the gate never reaches the database twice).
+
+**OAuth, both ways.**
+- `agent.authorize_oauth("refund_order", "https://billing.example/api",
+  amount=80)` returns the token and an `at+jwt` access token signed EdDSA by
+  the server key, with RFC 9396 `authorization_details`, `cnf.jwk` for a
+  bound token and `on_behalf_of` for a mandate. The key is served at `GET
+  /.well-known/jwks.json` on the REST port. `cstl_oauth.verify_cstl_access_token`
+  checks it in Python. Limit: an API that checks only the JWT gets no
+  single use, no proof of possession and no exact arguments.
+- `cstl mcp-remote` is an OAuth 2.1 resource server with
+  `CSTL_MCP_OAUTH_ISSUER`, `CSTL_MCP_OAUTH_JWKS_URL` and
+  `CSTL_MCP_OAUTH_AUDIENCE` (`CSTL_MCP_OAUTH_SCOPES` optional): RS256,
+  ES256 or EdDSA JWTs; RFC 9728 metadata at
+  `/.well-known/oauth-protected-resource`; `WWW-Authenticate` with
+  `resource_metadata`. Each OAuth user acts as its own CSTL agent,
+  `oauth_<sub>`.
+- Live test: `sdk/python/test_oauth_live.py` (a fake authorization server
+  with RSA and EC keys made by the test; wrong audience, issuer, expiry,
+  `alg=none`, unknown `kid`, forged signature and missing scope refused).
+
+**LangChain, LangGraph, OpenAI Agents SDK** (`sdk/python/cstl_frameworks.py`):
+
+```python
+from cstl_connect import Connector
+from cstl_frameworks import guard_langchain_tool, guard_openai_tool
+c = Connector("agent_support")
+tools = [guard_langchain_tool(t, c, amount_arg="amount") for t in tools]     # also in a LangGraph ToolNode
+agent = Agent(name="support", tools=[guard_openai_tool(refund_order, c, amount_arg="amount")])
+```
+
+- The tool runs only after a verified token (action, agent, amount, exact
+  arguments, single use). A refusal becomes the tool result the model reads
+  (`on_deny="raise"` to raise `ActionDenied`). Same name, description and
+  schema.
+- Live test: `sdk/python/test_frameworks_live.py`, with the real
+  `langchain-core`, `langgraph` (a `StateGraph` with `ToolNode`) and
+  `openai-agents` (a `Runner` with a scripted model). Real executions are
+  counted. Extras: `pip install 'cstl-control[langchain]'`,
+  `'cstl-control[openai-agents]'`.
+
+**Which MCP piece blocks?** The MCP connector (`cstl_mcp_server`,
+`cstl mcp-remote`) **exposes** CSTL to an agent; it blocks nothing by
+itself. What blocks a tool call before the MCP server runs it is
+`cstl-mcp-proxy` (in front of any MCP server) or `@guarded` (inside yours).
+
 **Still not done** (honestly):
 - a test against a real HashiCorp Vault (only against a test vault written
   from its documented API). It could not be run here: the container has no
@@ -1980,6 +2095,9 @@ answering `server_required` locally.
   rules (Z3 covers up to 8), and of the condition evaluator itself;
 - in Go and Java: trees, compact CSTL, the local engine, `when` and
   resources, approvals, revocation, mandate management;
+- a test against the real OPA binary here (download refused in this
+  environment; it runs in CI);
+- receipts, OAuth and the framework guards in TypeScript, Go and Java;
 - certifications and production maturity.
 
 **Not code:** recognition by others (an independent audit, a listing in
