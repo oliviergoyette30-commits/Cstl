@@ -1271,9 +1271,28 @@ restart. Since 2026-12-03, the long-running guards do so by default, since a
 restart otherwise made still-valid tokens usable again:
 - `cstl-gate` keeps it in `<config>.replay.db`;
 - `cstl-a2a-proxy` keeps it in `~/.cstl/a2a_replay_<name>.db`;
-- `--replay-db none` keeps it in memory. The Rust equivalent is
-`server_key::verify_authorization`. Live test:
-`sdk/python/test_mandatory_authorization_live.py`.
+- `--replay-db none` keeps it in memory.
+
+Live test: `sdk/python/test_mandatory_authorization_live.py`.
+
+**Rust: one guard that checks everything** (2026-12-06). An outside review
+found that a Rust target had to chain four calls itself
+(`verify_authorization`, `verify_proof`, `verify_args`,
+`UsedTokens::consume`), and that forgetting one failed silently.
+`server::guard::Guard` now does all of it in one call, in the order of spec
+section 7.3, and is closed by default (bound key and fixed arguments
+required unless the target opts out):
+
+```rust
+let guard = Guard::new(server_public_hex)?;            // from <db>.server_key.pub
+let token = Guard::token_from_fields(&answer_fields).ok_or(..)?;
+guard.run(&token, &Call::new("refund_order").amount("80").args(&args).proof(proof, body), || refund())?;
+```
+
+It hashes the executed arguments itself (`canonical_args`, same bytes as
+Python and TypeScript, checked on the shared vectors). Live test:
+`sdk/python/test_rust_guard_live.py`: on real server tokens and every
+tampering, Rust and Python give the same verdict.
 
 The same server key also **signs every link of the audit chain**. Startup
 re-verifies each signature and refuses to start if one is invalid,

@@ -19,6 +19,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.iter().any(|a| a == "--decide-context") {
         std::process::exit(cstl_parser::server::embedded::context_cli());
     }
+    if args.iter().any(|a| a == "--guard-check") {
+        std::process::exit(cstl_parser::server::guard::check_cli());
+    }
     if args.iter().any(|a| a == "--decide-bundle") {
         std::process::exit(cstl_parser::server::embedded::cli());
     }

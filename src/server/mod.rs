@@ -16,6 +16,7 @@ pub mod quorum;
 pub mod quorum_wire;
 pub mod action_authorization;
 pub mod server_key;
+pub mod guard;
 pub mod vault_signer;
 pub mod signed_config;
 pub mod schema;
