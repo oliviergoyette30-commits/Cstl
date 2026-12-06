@@ -42,7 +42,7 @@ use std::time::Duration;
 
 pub enum Engine {
     Opa { url: String, client: reqwest::Client },
-    Cedar { policies: cedar_policy::PolicySet, entities: cedar_policy::Entities },
+    Cedar { policies: Box<cedar_policy::PolicySet>, entities: Box<cedar_policy::Entities> },
 }
 
 pub struct Decider {
@@ -132,7 +132,7 @@ impl Decider {
                         .map_err(|e| format!("CSTL_DECIDER : {p} illisible : {e}"))?
                 }
             };
-            Engine::Cedar { policies, entities }
+            Engine::Cedar { policies: Box::new(policies), entities: Box::new(entities) }
         } else {
             return Err(format!("CSTL_DECIDER={spec} : attendu opa:<url> ou cedar:<politiques.cedar>[;<entites.json>]"));
         };

@@ -257,7 +257,37 @@ def load_config(path):
     return config
 
 
-def make_handler(config, guard):
+def make_reporter(config):
+    """Recus d'execution (2026-12-06, spec 7.11) : avec `"receipts": {"agent":
+    "gate_billing", "host": "127.0.0.1", "port": 5050}` (ou CSTL_GATE_AGENT),
+    la garde rend compte de chaque execution au serveur, signee de SA cle :
+    ok (avec l'empreinte du resultat), failed, ou unknown. None sinon."""
+    r = dict(config.get("receipts") or {})
+    name = r.get("agent") or os.environ.get("CSTL_GATE_AGENT")
+    if not name:
+        return None
+    import io
+    from contextlib import redirect_stdout
+    import cstl_llm_agent as m
+    with redirect_stdout(io.StringIO()):
+        agent = m.CstlAgent(name, "none", host=r.get("host", os.environ.get("CSTL_HOST", "127.0.0.1")),
+                            port=int(r.get("port", os.environ.get("CSTL_PORT", "5050"))))
+        if not agent.register():
+            raise SystemExit(f"cstl-gate : enregistrement de l'agent des recus {name} refuse")
+    import threading
+    lock = threading.Lock()
+
+    def report(token, status, result=None, detail=None):
+        try:
+            with lock, redirect_stdout(io.StringIO()):
+                return agent.report_execution(token, status, result=result, detail=detail)
+        except Exception as e:  # noqa: BLE001
+            print(f"cstl-gate : recu non enregistre ({e})", file=sys.stderr)
+            return None
+    return report
+
+
+def make_handler(config, guard, reporter=None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -333,10 +363,20 @@ def make_handler(config, guard):
                 import cstl_secrets
                 if isinstance(e, cstl_secrets.SecretError):
                     # Ferme par defaut : sans le secret, l'operation ne part pas.
+                    if reporter:
+                        reporter(token, "failed", detail="secret_unavailable")
                     return self._send(502, {"error": "secret_indisponible", "detail": str(e)[:300]})
+                # Une erreur en cours d'appel (delai, coupure) ne dit pas si l'effet
+                # a eu lieu : `unknown`, pas `failed`, pour qu'on ne reessaie pas
+                # a l'aveugle (spec 7.11).
+                if reporter:
+                    reporter(token, "unknown", detail="execution_error")
                 return self._send(500, {"error": "execution_echouee", "detail": str(e)[:500]})
-            self._send(200, {"ok": True, "operation": name, "agent": token.agent, "audit_hash": token.audit_hash,
-                             "result": result})
+            out = {"ok": True, "operation": name, "agent": token.agent, "audit_hash": token.audit_hash, "result": result}
+            if reporter:
+                rec = reporter(token, "ok", result=result)
+                out["receipt_hash"] = rec.get("receipt_hash") if rec else None
+            self._send(200, out)
 
     return Handler
 
@@ -355,21 +395,26 @@ def serve(listen, config, server_key, replay_db=None):
     require_args = bool(config["require_args"]) if "require_args" in config else env_flag("CSTL_REQUIRE_ARGS", True)
     return ThreadingHTTPServer((host, int(port)), make_handler(config, CstlGuard(server_key, replay_db=replay_db,
                                                                                  require_proof=require,
-                                                                                 require_args=require_args)))
+                                                                                 require_args=require_args),
+                                                               make_reporter(config)))
 
 
-def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None, mandate=None):
+def call(agent, url, operation, params, *, action=None, amount=None, timeout=300, bind_key=None, mandate=None,
+         request_id=None):
     """Cote agent : jeton pour l'action de l'operation, puis execution par la
     garde. Retourne (statut HTTP, reponse JSON). ActionDenied si refuse.
     Le jeton est lie a la cle de l'agent et presente avec sa preuve, par defaut
     depuis 2026-12-03 -- un jeton intercepte ne sert a rien. `bind_key=False`
-    (ou CSTL_BIND_TOKENS=0) pour une garde ancienne."""
+    (ou CSTL_BIND_TOKENS=0) pour une garde ancienne. `request_id` (2026-12-06) :
+    cle d'idempotence ; une nouvelle tentative avec la meme cle est refusee
+    (`already_executed`) si la garde a deja rendu compte d'un succes."""
     from cstl_a2a import encode_token
     from cstl_guard import env_flag
     if bind_key is None:
         bind_key = env_flag("CSTL_BIND_TOKENS", True)
     # Le jeton fixe les params exacts (2026-12-05) : la garde n'execute qu'eux.
-    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key, args=params, mandate=mandate)
+    token = agent.authorize(action or operation, amount=amount, bind_key=bind_key, args=params, mandate=mandate,
+                            request_id=request_id)
     body = json.dumps({"operation": operation, "params": params}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if token.agent_key is not None:

@@ -14,6 +14,7 @@ import socket
 import time
 import argparse
 import hashlib
+import secrets
 import uuid
 from pathlib import Path
 from typing import Optional, Tuple
@@ -514,11 +515,56 @@ def check_wire_values(intent, relations):
                 raise ValueError(f"{where}, champ {k!r} : valeur vide (politique du vide : le serveur la refuse)")
 
 
+def result_sha256(result) -> str:
+    """Empreinte d'un resultat d'execution : octets tels quels, texte en
+    UTF-8, autre valeur en JSON canonique (comme les arguments)."""
+    if isinstance(result, (bytes, bytearray)):
+        data = bytes(result)
+    elif isinstance(result, str):
+        data = result.encode("utf-8")
+    else:
+        from cstl_guard import canonical_args
+        data = canonical_args(result)
+    return hashlib.sha256(data).hexdigest()
+
+
+def receipt_message(f: dict) -> str:
+    """Octets du recu signes par le serveur (spec 7.11)."""
+    m = f"cstl-execution-receipt-v1\naudit_hash={f['audit_hash']}\nagent={f['agent']}\naction={f['action']}"
+    if f.get("request_id"):
+        m += f"\nrequest_id={f['request_id']}"
+    m += f"\nexecutor={f['executor']}\nstatus={f['status']}"
+    if f.get("result_sha256"):
+        m += f"\nresult_sha256={f['result_sha256'].lower()}"
+    if f.get("detail"):
+        m += f"\ndetail={f['detail']}"
+    return m + f"\nrecorded_at={f['recorded_at']}"
+
+
+def _verify_server(server_key: str, msg: str, sig: str, what: str, resp=None):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(server_key.strip())).verify(bytes.fromhex(sig), msg.encode())
+    except Exception:  # noqa: BLE001
+        raise ControlDenied(what, "bad_server_signature", resp)
+
+
+def verify_receipt(fields: dict, server_key: str) -> None:
+    """Verifie un recu d'execution : signature du serveur et empreinte.
+    Leve ControlDenied sinon."""
+    msg = receipt_message(fields)
+    if "sha256:" + hashlib.sha256(msg.encode()).hexdigest() != fields.get("receipt_hash"):
+        raise ControlDenied("execution_receipt", "bad_receipt_hash")
+    _verify_server(server_key, msg, fields.get("server_signature", ""), "execution_receipt")
+
+
 class ActionDenied(Exception):
     """Action refusee par le serveur CSTL (CstlAgent.act)."""
 
-    def __init__(self, action: str, reason: str, rule: Optional[str] = None):
+    def __init__(self, action: str, reason: str, rule: Optional[str] = None, fields: Optional[dict] = None):
         self.action, self.reason, self.rule = action, reason, rule
+        # Champs de la reponse (2026-12-06) : `executed_audit_hash`, `decider`...
+        self.fields = dict(fields or {})
         super().__init__(f"action '{action}' refusee : {reason}" + (f" ({rule})" if rule else ""))
 
 
@@ -711,6 +757,52 @@ class CstlAgent:
             raise ControlDenied(purpose, resp.fields.get("reason", resp.purpose), resp)
         return resp.fields
 
+    def report_execution(self, token, status: str = "ok", result=None, detail: Optional[str] = None,
+                         server_key: Optional[str] = None) -> dict:
+        """Recu d'execution (2026-12-06, spec 7.11), par le systeme qui a
+        EXECUTE l'action (une gate, un proxy), signe de sa cle. `token` : le
+        jeton (ou son `audit_hash`) ; `status` : ok, failed ou unknown ;
+        `result` : le resultat (octets, texte ou JSON), dont seule l'empreinte
+        sha256 part. Avec `server_key`, verifie la signature du serveur sur le
+        recu. Leve ControlDenied si refuse (receipt_exists, self_receipt...)."""
+        audit_hash = getattr(token, "audit_hash", token)
+        fields = {"audit_hash": audit_hash, "status": status, "detail": detail}
+        if result is not None:
+            fields["result_sha256"] = result_sha256(result)
+        out = self._control("execution_receipt", fields)
+        if server_key is not None:
+            verify_receipt(out, server_key)
+        return out
+
+    def execution_status(self, token=None, request_id: Optional[str] = None,
+                         server_key: Optional[str] = None) -> dict:
+        """Statut d'execution signe par le serveur (2026-12-06) : `pending`
+        (jeton delivre, aucun recu), `ok`, `failed` ou `unknown`. Par jeton (ou
+        `audit_hash`), ou par `request_id` pour ses propres demandes. Avec
+        `server_key`, la signature et le nonce sont verifies."""
+        nonce = secrets.token_hex(16)
+        intent = {"nonce": nonce}
+        if token is not None:
+            intent["audit_hash"] = getattr(token, "audit_hash", token)
+        elif request_id is not None:
+            intent["request_id"] = request_id
+        else:
+            raise ValueError("token ou request_id")
+        resp = self._send_signed("execution_status", "server", [], intent)
+        if resp.purpose != "execution_status":
+            raise ControlDenied("execution_status", resp.fields.get("reason", resp.purpose), resp)
+        f = dict(resp.fields)
+        if server_key is not None:
+            if f.get("nonce") != nonce:
+                raise ControlDenied("execution_status", "bad_nonce", resp)
+            msg = (f"cstl-execution-status-v1\naudit_hash={f['audit_hash']}\nagent={f['agent']}\naction={f['action']}"
+                   f"\nstatus={f['status']}")
+            if "executor" in f:
+                msg += f"\nexecutor={f['executor']}\nrecorded_at={f['recorded_at']}\nreceipt_hash={f['receipt_hash']}"
+            msg += f"\nnonce={nonce}\nchecked_at={f['checked_at']}"
+            _verify_server(server_key, msg, f.get("signature", ""), "execution_status", resp)
+        return f
+
     def grant_mandate(self, holder: str, actions, expires_in: int = 3600, max_amount=None,
                       uses: Optional[int] = None, parent: Optional[str] = None, args=NO_ARGS,
                       text: Optional[str] = None, mandate_id: Optional[str] = None) -> str:
@@ -835,7 +927,8 @@ class CstlAgent:
     # -- Couche 9 : autorisation AVANT action (2026-11-20) --------------------
     def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
                        bind_key: bool = False, args=NO_ARGS, mandate: Optional[str] = None,
-                       bind_policy: bool = False, resource: Optional[str] = None) -> Tuple[bool, CstlResponse]:
+                       bind_policy: bool = False, resource: Optional[str] = None,
+                       request_id: Optional[str] = None) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -844,7 +937,12 @@ class CstlAgent:
         # request_id unique : sans lui, deux demandes identiques ont le meme
         # hash et la seconde est traitee comme un renvoi -- une seule trace
         # dans la chaine d'audit pour deux demandes reelles.
-        intent = {"action": action, "request_id": uuid.uuid4().hex}
+        # `request_id` donne (2026-12-06) : la cle d'idempotence de l'action.
+        # Une nouvelle tentative garde le meme request_id (un recu `ok` ou
+        # `unknown` la refuse) ; `msg_id` la distingue d'un renvoi.
+        intent = {"action": action, "request_id": request_id or uuid.uuid4().hex}
+        if request_id:
+            intent["msg_id"] = uuid.uuid4().hex
         if amount is not None:
             intent["amount"] = str(amount)
         if approval_id:
@@ -997,7 +1095,7 @@ class CstlAgent:
     def authorize(self, action: str, amount=None, approval_id: Optional[str] = None,
                   wait: float = 0, poll: float = 2.0, bind_key: Optional[bool] = None, args=NO_ARGS,
                   mandate: Optional[str] = None, bind_policy: Optional[bool] = None,
-                  resource: Optional[str] = None):
+                  resource: Optional[str] = None, request_id: Optional[str] = None):
         """Jeton d'autorisation SIGNE par le serveur pour `action` (et pour CE
         montant, s'il est donne), a presenter au systeme vise
         (`cstl_guard.CstlGuard.run`). Leve ActionDenied si l'action est
@@ -1016,19 +1114,19 @@ class CstlAgent:
         # (dict JSON). Le jeton, et l'accord humain s'il en faut un, ne vaudront
         # que pour eux : le systeme vise les verifie (`CstlGuard.run(...,
         # call_args=...)`).
-        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource)
+        allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource, request_id)
         deadline = time.time() + wait
         while not allowed and resp.fields.get("reason") in ("approval_required", "approval_pending") \
                 and time.time() < deadline:
             approval_id = resp.fields.get("approval_id") or approval_id
             time.sleep(poll)
-            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource)
+            allowed, resp = self.request_action(action, amount, approval_id, bind_key, args, mandate, bind_policy, resource, request_id)
         token = AuthorizationToken.from_response(resp) if allowed else None
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)
             if reason in ("approval_required", "approval_pending"):
                 raise ApprovalRequired(action, reason, resp.fields.get("approval_id") or approval_id)
-            raise ActionDenied(action, reason, resp.fields.get("rule"))
+            raise ActionDenied(action, reason, resp.fields.get("rule"), resp.fields)
         return token
 
     def prove(self, token, body: bytes = b"") -> str:

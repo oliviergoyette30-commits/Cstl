@@ -79,6 +79,7 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "vault_addr", env: "CSTL_VAULT_ADDR", kind: Kind::Text },
     Setting { key: "vault_transit_key", env: "CSTL_VAULT_TRANSIT_KEY", kind: Kind::Text },
     Setting { key: "vault_transit_mount", env: "CSTL_VAULT_TRANSIT_MOUNT", kind: Kind::Text },
+    Setting { key: "executors", env: "CSTL_EXECUTORS", kind: Kind::Names },
     Setting { key: "decider", env: "CSTL_DECIDER", kind: Kind::Text },
     Setting { key: "decider_actions", env: "CSTL_DECIDER_ACTIONS", kind: Kind::Names },
     Setting { key: "vault_key_version", env: "CSTL_VAULT_KEY_VERSION", kind: Kind::Int(1, 1_000_000) },

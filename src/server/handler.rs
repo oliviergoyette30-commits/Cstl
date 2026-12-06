@@ -1191,7 +1191,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             let reg = ctx.agent_registry.read().await;
                                             reg.agents.iter().find(|a| a.name == agent).and_then(|a| a.public_key.clone())
                                         };
-                                        let revoked = [key.as_deref(), current.as_deref()].into_iter().flatten()
+                                        // Revocation en vol (2026-12-06) : un mandat revoque (ou un
+                                        // de ses parents) arrete aussi les jetons deja delivres.
+                                        let mandate_revoked = match store.issued_token_extra(&audit_hash) {
+                                            Ok(Some((Some(m), _))) => store.mandate_chain(&m, super::mandate::MAX_DEPTH)
+                                                .map(|c| c.is_empty() || c.iter().any(|x| x.revoked)).unwrap_or(true),
+                                            Ok(_) => false,
+                                            Err(_) => true,
+                                        };
+                                        let revoked = mandate_revoked || [key.as_deref(), current.as_deref()].into_iter().flatten()
                                             .any(|k| store.is_key_revoked(k).unwrap_or(true));
                                         let stops = store.emergency_stops().unwrap_or_else(|_| vec![("all".into(), String::new(), None)]);
                                         if now > expires {
@@ -1472,6 +1480,65 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // Revue des agents (2026-12-05) : pour un parrain ou un auteur de
                     // politique, chaque agent enregistre, son parrain, l'expiration du
                     // parrainage et sa derniere decision. Un bloc AGENT par agent.
+                    // Statut d'execution (2026-12-06, spec 7.11) : lecture signee par le
+                    // serveur, avec le nonce du demandeur. Par `audit_hash` (le jeton),
+                    // ou par `request_id` (les demandes de l'agent lui-meme).
+                    if payload.intent.get("purpose").map(String::as_str) == Some("execution_status") {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let nonce = payload.intent.get("nonce").cloned().unwrap_or_default();
+                        let authors = super::action_authorization::PolicyAuthors::from_env();
+                        let is_author = matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(&sender);
+                        let denied = |why: &str| format!(
+                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                             INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=execution_status, reason={why}]\n---END---\n",
+                            wire_name(Some(&sender)));
+                        let response = if !identity_proven {
+                            denied("signature_required")
+                        } else if nonce.len() < 8 || !super::action_authorization::is_valid_action(&nonce) {
+                            denied("invalid_nonce")
+                        } else {
+                            let store = ctx.adn_store.lock().await;
+                            let hash = match (payload.intent.get("audit_hash"), payload.intent.get("request_id")) {
+                                (Some(h), _) => Some(h.clone()),
+                                (None, Some(r)) if super::action_authorization::is_valid_action(r) =>
+                                    store.receipt_for_request(&sender, r).ok().flatten().map(|x| x.audit_hash)
+                                        .or_else(|| store.token_for_request(&sender, r).ok().flatten()),
+                                _ => None,
+                            }.filter(|h| h.strip_prefix("sha256:").is_some_and(|x| x.len() == 64 && x.chars().all(|c| c.is_ascii_hexdigit())));
+                            match hash {
+                                None => denied("token_unknown"),
+                                Some(h) => match store.issued_token(&h) {
+                                    Ok(Some((agent, action, _, _))) => {
+                                        let receipt = store.receipt(&h).ok().flatten();
+                                        if !(agent == sender || is_author || receipt.as_ref().is_some_and(|r| r.executor == sender)
+                                             || super::receipt::is_executor(&sender)) {
+                                            denied("not_authorized")
+                                        } else {
+                                            let now = chrono::Utc::now().timestamp();
+                                            let status = receipt.as_ref().map(|r| r.status.as_str()).unwrap_or("pending");
+                                            let extra = receipt.as_ref().map(|r| format!(
+                                                "\nexecutor={}\nrecorded_at={}\nreceipt_hash={}", r.executor, r.at, r.receipt_hash)).unwrap_or_default();
+                                            let msg = format!("cstl-execution-status-v1\naudit_hash={h}\nagent={agent}\naction={action}\nstatus={status}{extra}\nnonce={nonce}\nchecked_at={now}");
+                                            format!(
+                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                                 INTENT_PAYLOAD [purpose=execution_status, sender=server, receiver={sender}, audit_hash={h}, agent={agent}, action={action}, status={status}{}{}, nonce={nonce}, checked_at={now}, signature={}]\n---END---\n",
+                                                receipt.as_ref().map(|r| format!(", executor={}, recorded_at={}, receipt_hash={}", r.executor, r.at, r.receipt_hash)).unwrap_or_default(),
+                                                receipt.as_ref().and_then(|r| r.result_sha256.as_deref()).map(|x| format!(", result_sha256={x}")).unwrap_or_default(),
+                                                ctx.server_key.sign_hex(msg.as_bytes())
+                                            )
+                                        }
+                                    }
+                                    _ => denied("token_unknown"),
+                                },
+                            }
+                        };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
                     if payload.intent.get("purpose").map(String::as_str) == Some("agent_review") {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
                         let identity_proven = registered_pubkey_for_sender.is_some()
@@ -1548,7 +1615,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
                         matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor")
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1583,7 +1650,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
                         .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor"))
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1728,6 +1795,52 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 }
                                 (None, _) => Err("missing_agent"),
                             }
+                        } else if purpose == "execution_receipt" {
+                            // Recu d'execution (2026-12-06, spec 7.11) : le systeme qui a
+                            // execute dit ce qui s'est passe, signe de SA cle. Un seul recu
+                            // par jeton ; `unknown` peut etre complete une fois.
+                            let status = get("status").unwrap_or_default();
+                            let result = get("result_sha256");
+                            let detail = get("detail");
+                            match get("audit_hash") {
+                                None => Err("missing_audit_hash"),
+                                Some(_) if !matches!(status.as_str(), "ok" | "failed" | "unknown") => Err("invalid_status"),
+                                Some(_) if result.as_deref().is_some_and(|r| !super::server_key::is_sha256_hex(r)) => Err("invalid_result_sha256"),
+                                Some(_) if detail.as_deref().is_some_and(|d| d.len() > 64 || !valid_name(d)) => Err("invalid_detail"),
+                                Some(h) => {
+                                    let store = ctx.adn_store.lock().await;
+                                    match (store.issued_token(&h), store.issued_token_extra(&h)) {
+                                        (Ok(Some((agent, action, _, _))), Ok(extra)) => {
+                                            let request_id = extra.and_then(|e| e.1);
+                                            if !super::receipt::may_report(&sender, &agent) {
+                                                Err(if sender == agent { "self_receipt" } else { "not_an_executor" })
+                                            } else {
+                                                let r = super::receipt::Receipt {
+                                                    audit_hash: &h, agent: &agent, action: &action, request_id: request_id.as_deref(),
+                                                    executor: &sender, status: &status, result_sha256: result.as_deref(),
+                                                    detail: detail.as_deref(), recorded_at: now,
+                                                };
+                                                let msg = r.message();
+                                                let rh = super::receipt::hash(&msg);
+                                                match store.record_receipt(&h, &agent, &action, request_id.as_deref(), &sender, &status,
+                                                                           result.as_deref(), detail.as_deref(), now, &rh) {
+                                                    Ok(crate::adn_store::ReceiptWrite::Exists) => Err("receipt_exists"),
+                                                    Ok(_) => Ok(format!(
+                                                        "audit_hash={h}, agent={agent}, action={action}{}, executor={sender}, status={status}{}{}, recorded_at={now}, receipt_hash={rh}, server_signature={}",
+                                                        request_id.as_deref().map(|r| format!(", request_id={r}")).unwrap_or_default(),
+                                                        result.as_deref().map(|r| format!(", result_sha256={r}")).unwrap_or_default(),
+                                                        detail.as_deref().map(|d| format!(", detail={d}")).unwrap_or_default(),
+                                                        ctx.server_key.sign_hex(msg.as_bytes()),
+                                                    )),
+                                                    Err(e) => { error!("[Handler] record_receipt failed: {}", e); Err("store_error") }
+                                                }
+                                            }
+                                        }
+                                        (Ok(None), _) => Err("token_unknown"),
+                                        _ => Err("store_error"),
+                                    }
+                                }
+                            }
                         } else if purpose == "key_enroll" {
                             match (get("agent"), get("public_key")) {
                                 _ if !is_author => Err("not_authorized"),
@@ -1793,6 +1906,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     "mandate_grant" => "mandate_recorded",
                                     "mandate_revoke" => "mandate_revoked",
                                     "agent_sponsor" => "agent_sponsored",
+                                    "execution_receipt" => "execution_recorded",
                                     _ => "emergency_stop_set",
                                 };
                                 format!(
@@ -1867,6 +1981,26 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let response = format!(
                                 "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={shown_sender}, action={shown_action}, decision=denied, reason={why}, stored=false]\n---END---\n"
+                            );
+                            send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                            continue;
+                        }
+                        // Idempotence (2026-12-06, spec 7.11) : une demande dont un recu
+                        // dit deja `ok` (ou `unknown` : resultat incertain) ne recoit pas
+                        // de nouveau jeton. Un recu `failed` permet de reessayer.
+                        let done_before = match payload.intent.get("request_id").filter(|r| super::action_authorization::is_valid_action(r)) {
+                            Some(rid) => ctx.adn_store.lock().await.receipt_for_request(&sender, rid).ok().flatten(),
+                            None => None,
+                        };
+                        if let Some(r) = done_before.filter(|_| registered_pubkey_for_sender.is_some() && sig_check == SignatureCheck::Valid
+                                                                 && embedded_pubkey == registered_pubkey_for_sender) {
+                            let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
+                            let why = if r.status == "ok" { "already_executed" } else { "execution_unknown" };
+                            let response = format!(
+                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={sender}, action={shown_action}, decision=denied, reason={why}, \
+                                 executed_audit_hash={}, executor={}, receipt_hash={}, stored=false]\n---END---\n",
+                                r.audit_hash, r.executor, r.receipt_hash
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                             continue;
@@ -2245,7 +2379,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // Pour la verification en direct (purpose=token_status).
                             if let Err(e) = ctx.adn_store.lock().await.record_issued_token(
                                 &auth.audit_hash, &auth.agent, &auth.action, registered_pubkey_for_sender.as_deref(), auth.expires_at as i64,
-                                auth.policy_hash.as_deref(), auth.amount.as_deref(),
+                                auth.policy_hash.as_deref(), auth.amount.as_deref(), auth.mandate.as_deref(), Some(auth.request_id.as_str()),
                             ) {
                                 error!("[Handler] record_issued_token failed: {}", e);
                             }
