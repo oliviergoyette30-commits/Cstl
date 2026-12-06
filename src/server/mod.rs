@@ -19,6 +19,7 @@ pub mod server_key;
 pub mod guard;
 pub mod external_decider;
 pub mod receipt;
+pub mod oauth;
 pub mod vault_signer;
 pub mod signed_config;
 pub mod schema;
@@ -314,6 +315,7 @@ impl CstlNativeServer {
                 ));
             }
         }
+        oauth::set_public_key(&server_key.public_hex());
         let server_key = Arc::new(server_key);
         let has_signed = adn_store
             .has_signed_audit_entries()

@@ -258,8 +258,61 @@ border-radius:8px;padding:12px;overflow-wrap:anywhere;user-select:all}}code{{ove
 <body><main><h1>{title}</h1>{body}</main></body></html>"""
 
 
+class OAuthResource:
+    """Serveur de ressources OAuth 2.1 (2026-12-06, spec MCP Authorization,
+    RFC 9728). Avec CSTL_MCP_OAUTH_ISSUER, CSTL_MCP_OAUTH_JWKS_URL et
+    CSTL_MCP_OAUTH_AUDIENCE (l'URL de ce serveur, /mcp compris), un client
+    MCP qui a obtenu un JWT d'acces aupres de ce serveur d'autorisation
+    l'envoie en `Authorization: Bearer`. Chaque utilisateur (`sub`) agit sous
+    sa propre identite CSTL, `oauth_<sub>` : ses regles, son audit, ses refus.
+    CSTL_MCP_OAUTH_SCOPES : portees exigees (separees par des espaces)."""
+
+    def __init__(self, issuer, jwks_url, audience, scopes=(), fetch=None):
+        import cstl_oauth
+        if not (issuer and jwks_url and audience):
+            raise SystemExit("OAuth : CSTL_MCP_OAUTH_ISSUER, CSTL_MCP_OAUTH_JWKS_URL et CSTL_MCP_OAUTH_AUDIENCE ensemble")
+        self.issuer, self.audience, self.scopes = issuer, audience, tuple(scopes)
+        try:
+            self.jwks = cstl_oauth.JwksCache(jwks_url, fetch=fetch)
+        except cstl_oauth.OAuthError as e:
+            raise SystemExit(f"OAuth : {e.reason}")
+
+    @classmethod
+    def from_env(cls):
+        if not os.environ.get("CSTL_MCP_OAUTH_ISSUER"):
+            return None
+        return cls(os.environ["CSTL_MCP_OAUTH_ISSUER"], os.environ.get("CSTL_MCP_OAUTH_JWKS_URL"),
+                   os.environ.get("CSTL_MCP_OAUTH_AUDIENCE"), os.environ.get("CSTL_MCP_OAUTH_SCOPES", "").split())
+
+    def metadata(self):
+        return {"resource": self.audience, "authorization_servers": [self.issuer],
+                "bearer_methods_supported": ["header"], "scopes_supported": list(self.scopes) or None,
+                "resource_name": "CSTL"}
+
+    def metadata_url(self):
+        from urllib.parse import urlsplit
+        u = urlsplit(self.audience)
+        return f"{u.scheme}://{u.netloc}/.well-known/oauth-protected-resource"
+
+    def identify(self, jwt):
+        """(who, None) ou (None, raison)."""
+        import cstl_oauth
+        try:
+            claims = cstl_oauth.verify_jwt(jwt, self.jwks, issuer=self.issuer, audience=self.audience,
+                                           required_scopes=self.scopes)
+        except cstl_oauth.OAuthError as e:
+            return None, e.reason
+        sub = claims.get("sub")
+        if not isinstance(sub, str) or not sub:
+            return None, "missing_sub"
+        import hashlib
+        import re
+        tag = sub if re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", sub) else hashlib.sha256(sub.encode()).hexdigest()[:24]
+        return {"id": f"oauth_{tag}", "oauth": True, "status": "active", "agent": "principal", "sub": sub}, None
+
+
 class Remote:
-    def __init__(self, token, origins=DEFAULT_ORIGINS, billing=None):
+    def __init__(self, token, origins=DEFAULT_ORIGINS, billing=None, oauth=None):
         if not token or len(token) < 32:
             raise SystemExit("jeton requis (CSTL_MCP_TOKEN ou --token), 32 caracteres au moins : "
                              "cstl-mcp-remote --new-token")
@@ -267,6 +320,7 @@ class Remote:
         self.origins = set(origins)
         self.bridge = local.Bridge()
         self.billing = billing                           # cstl_billing.Billing, ou None
+        self.oauth = oauth                               # OAuthResource, ou None
         self.client_bridges = {}                         # id du client -> son identite CSTL
         self.extras = []                                 # groupes d'outils proteges par @guarded
         if os.environ.get("CSTL_DEMO_TOOLS") == "1":
@@ -319,6 +373,8 @@ class Remote:
     def agent_name(who):
         """L'identite CSTL d'un agent de client : client_<id> pour l'agent
         principal (inchange), client_<id>_<agent> pour les autres."""
+        if who.get("oauth"):
+            return who["id"]
         import cstl_billing
         agent = who.get("agent") or cstl_billing.MAIN_AGENT
         return f"client_{who['id']}" if agent == cstl_billing.MAIN_AGENT else f"client_{who['id']}_{agent}"
@@ -363,7 +419,7 @@ class Remote:
 
     def answer(self, msg, who=OWNER):
         disabled = not self.send_tools and (msg.get("params") or {}).get("name") in SEND_TOOLS
-        if who != OWNER and msg.get("method") == "tools/call" and not disabled:
+        if who != OWNER and not who.get("oauth") and msg.get("method") == "tools/call" and not disabled:
             ok, why = self.billing.charge(who["id"])
             if not ok:
                 return {"jsonrpc": "2.0", "id": msg.get("id"), "result": {"content": [{"type": "text", "text":
@@ -449,10 +505,26 @@ def make_handler(remote):
             if origin and origin not in remote.origins:
                 self._err(403, -32000, "origine refusee")
                 return None
-            who = remote.identify(self.path, self.headers.get("Authorization"), self.headers.get("X-CSTL-Agent"))
+            auth = self.headers.get("Authorization") or ""
+            who, oauth_error = None, None
+            if remote.oauth is not None and p.rstrip("/") == "/mcp" and auth.startswith("Bearer ") and auth.count(".") == 2:
+                who, oauth_error = remote.oauth.identify(auth[7:].strip())
+            else:
+                who = remote.identify(self.path, auth or None, self.headers.get("X-CSTL-Agent"))
             if who is None:
-                self._send(401, {"error": "jeton absent ou invalide"}, {"WWW-Authenticate": "Bearer"})
+                challenge = "Bearer"
+                if remote.oauth is not None:
+                    # RFC 9728 section 5.1 : ou trouver le serveur d'autorisation.
+                    challenge = f'Bearer resource_metadata="{remote.oauth.metadata_url()}"'
+                    if oauth_error:
+                        challenge += (', error="insufficient_scope"' if oauth_error == "insufficient_scope"
+                                      else ', error="invalid_token"')
+                self._send(403 if oauth_error == "insufficient_scope" else 401,
+                           {"error": "jeton absent ou invalide", **({"reason": oauth_error} if oauth_error else {})},
+                           {"WWW-Authenticate": challenge})
                 return None
+            if who != OWNER and who.get("oauth"):
+                return who
             if who != OWNER and who["status"] != "active":
                 self._err(402, -32002, f"abonnement {who['status']} : paiement requis pour utiliser cette cle")
                 return None
@@ -534,6 +606,10 @@ def make_handler(remote):
                 return self._send(200, {"ok": True})
             if self.path.split("?")[0] == "/merci" and remote.billing is not None:
                 return self._thanks()
+            if remote.oauth is not None and self.path.split("?")[0] in (
+                    "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
+                meta = {k: v for k, v in remote.oauth.metadata().items() if v is not None}
+                return self._send(200, meta, {"Cache-Control": "max-age=300"})
             if self._guard() is not None:
                 self._send(405, None, {"Allow": "POST, DELETE"})
 
@@ -604,7 +680,7 @@ def main(argv=None):
         if not os.environ.get("CSTL_STRIPE_WEBHOOK_SECRET"):
             sys.stderr.write("[cstl-mcp-remote] ATTENTION : CSTL_STRIPE_WEBHOOK_SECRET absent : "
                              "seules les cles gratuites peuvent devenir actives\n")
-    remote = Remote(args.token, DEFAULT_ORIGINS + tuple(args.allow_origin), billing)
+    remote = Remote(args.token, DEFAULT_ORIGINS + tuple(args.allow_origin), billing, OAuthResource.from_env())
     host, _, port = args.listen.rpartition(":")
     httpd = ThreadingHTTPServer((host or "127.0.0.1", int(port)), make_handler(remote))
     scheme = "http"

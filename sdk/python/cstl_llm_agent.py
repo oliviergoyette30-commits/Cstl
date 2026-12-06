@@ -928,7 +928,8 @@ class CstlAgent:
     def request_action(self, action: str, amount=None, approval_id: Optional[str] = None,
                        bind_key: bool = False, args=NO_ARGS, mandate: Optional[str] = None,
                        bind_policy: bool = False, resource: Optional[str] = None,
-                       request_id: Optional[str] = None) -> Tuple[bool, CstlResponse]:
+                       request_id: Optional[str] = None, jwt: bool = False,
+                       audience: Optional[str] = None) -> Tuple[bool, CstlResponse]:
         """Demande au serveur, AVANT d'agir, si `action` est autorisee pour cet
         agent d'apres l'historique des obligations / interdictions. `amount` :
         montant de l'action, pour les regles `amount_above`/`amount_at_most`
@@ -943,6 +944,11 @@ class CstlAgent:
         intent = {"action": action, "request_id": request_id or uuid.uuid4().hex}
         if request_id:
             intent["msg_id"] = uuid.uuid4().hex
+        if jwt:
+            # Pont OAuth (2026-12-06) : le meme jeton, aussi en JWT d'acces.
+            intent["jwt"] = "true"
+            if audience:
+                intent["audience"] = audience
         if amount is not None:
             intent["amount"] = str(amount)
         if approval_id:
@@ -1128,6 +1134,21 @@ class CstlAgent:
                 raise ApprovalRequired(action, reason, resp.fields.get("approval_id") or approval_id)
             raise ActionDenied(action, reason, resp.fields.get("rule"), resp.fields)
         return token
+
+    def authorize_oauth(self, action: str, audience: str, amount=None, **kw):
+        """Jeton CSTL ET JWT d'acces OAuth (2026-12-06, spec 7.12) pour une
+        API qui ne sait verifier qu'un JWT : `(token, access_token)`. Le JWT
+        est signe par la cle du serveur (EdDSA), pour `audience`, avec
+        `authorization_details` (RFC 9396). ActionDenied si refuse."""
+        from cstl_guard import AuthorizationToken
+        allowed, resp = self.request_action(action, amount, kw.get("approval_id"), kw.get("bind_key", False),
+                                            kw.get("args", NO_ARGS), kw.get("mandate"), kw.get("bind_policy", False),
+                                            kw.get("resource"), kw.get("request_id"), True, audience)
+        token = AuthorizationToken.from_response(resp) if allowed else None
+        jwt = resp.fields.get("access_token")
+        if token is None or not jwt:
+            raise ActionDenied(action, resp.fields.get("reason", resp.purpose), resp.fields.get("rule"), resp.fields)
+        return token, jwt
 
     def prove(self, token, body: bytes = b"") -> str:
         """Preuve de possession d'un jeton lie (2026-12-02) : signature, par la

@@ -636,6 +636,11 @@ pub fn create_router(
         .route("/v1/dashboard", get(dashboard_html))
         .route("/v1/dashboard.json", get(dashboard_json))
         .route("/v1/replica/snapshot", get(replica_snapshot))
+        // Cle publique du serveur en JWKS (2026-12-06, oauth.rs) : pour les API
+        // qui verifient le JWT d'acces CSTL. Publique, comme toute cle publique.
+        .route("/.well-known/jwks.json", get(|| async {
+            ([(axum::http::header::CACHE_CONTROL, "max-age=300")], Json(super::oauth::jwks()))
+        }))
         .with_state(state)
 }
 
@@ -723,7 +728,7 @@ pub fn require_token(router: Router, token: String) -> Router {
         let cookie = cookie.clone();
         async move {
             let path = req.uri().path().to_string();
-            if matches!(path.as_str(), "/v1/message" | "/health" | "/") {
+            if matches!(path.as_str(), "/v1/message" | "/health" | "/" | "/.well-known/jwks.json") {
                 return next.run(req).await;
             }
             let bearer = req.headers().get(axum::http::header::AUTHORIZATION)

@@ -2376,6 +2376,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     .filter(|r| super::action_authorization::is_valid_action(r)),
                             };
                             let sig = ctx.server_key.sign_hex(auth.message().as_bytes());
+                            // Pont OAuth (2026-12-06, oauth.rs) : `jwt=true` -> le meme jeton
+                            // en JWT d'acces EdDSA (RFC 9068 / 9396), hors du jeton signe.
+                            let access_token = payload.intent.get("jwt").filter(|v| v.as_str() == "true").and_then(|_| {
+                                let aud = payload.intent.get("audience").map(String::as_str).filter(|a| super::oauth::valid_audience(a));
+                                super::oauth::access_token(&auth, &ctx.server_key.public_hex(),
+                                    &super::oauth::Extra { audience: aud, resource: resource_raw.as_deref().filter(|_| resource_ok) },
+                                    |b| ctx.server_key.sign_hex(b))
+                            });
                             // Pour la verification en direct (purpose=token_status).
                             if let Err(e) = ctx.adn_store.lock().await.record_issued_token(
                                 &auth.audit_hash, &auth.agent, &auth.action, registered_pubkey_for_sender.as_deref(), auth.expires_at as i64,
@@ -2393,7 +2401,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     + &auth.mandate.as_deref().map(|m| format!(", mandate={m}")).unwrap_or_default()
                                     + &auth.on_behalf_of.as_deref().map(|o| format!(", on_behalf_of={o}")).unwrap_or_default(),
                                 ctx.server_key.public_hex(), sig
-                            )
+                            ) + &access_token.map(|t| format!(", access_token={t}, token_type=Bearer")).unwrap_or_default()
                         } else {
                             String::new()
                         };
