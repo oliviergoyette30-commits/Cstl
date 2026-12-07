@@ -8,11 +8,10 @@
 # - publish_pypi : le paquet `amthego` sur PyPI, par publication de
 #   confiance (aucun mot de passe dans le depot). A configurer une fois sur
 #   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
-# - publish_npm : le SDK TypeScript `amthego` sur npm. Premiere fois : un jeton
-#   npm (secret NPM_TOKEN, environnement `npm`) ; ensuite, de preference, la
-#   publication de confiance de npmjs.com (Settings du paquet > Trusted
-#   publisher : ce depot, workflow `release.yml`, environnement `npm`) et le
-#   secret supprime.
+# - publish_npm : le SDK TypeScript `amthego` sur npm, par publication de
+#   confiance (npmjs.com, Settings du paquet > Trusted publisher : ce depot,
+#   workflow `release.yml`, environnement `npm`), sans jeton. La version est
+#   mise en attente (npm stage) ; le proprietaire l'approuve sur npmjs.com.
 # - publish_image : l'image Docker sur ghcr.io/<proprietaire>/amthego, avec le
 #   jeton GITHUB_TOKEN du workflow.
 name: release
@@ -133,7 +132,8 @@ jobs:
         run: npm install -g npm@latest
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - name: Publie
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Publication de confiance (OIDC), sans jeton : la version est mise en
+      # attente (npm stage) et ne devient publique qu'apres l'approbation du
+      # proprietaire sur npmjs.com, avec sa double authentification.
+      - name: Met la version en attente
+        run: npm stage publish --access public

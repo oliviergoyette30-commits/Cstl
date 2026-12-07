@@ -92,7 +92,10 @@ below).
 Tests: `cd sdk/typescript && npm install && npm test` (vectors, then live
 tests against `target/debug/amthe_parser`).
 Publication on npm as `amthego`: `release.yml`, input `publish_npm`
-(2026-12-07; steps in `docs/ABONNEMENTS.md`).
+(2026-12-07; steps in `docs/ABONNEMENTS.md`). The job uses npm trusted
+publishing with no token. It only stages the version (`npm stage publish`),
+and the owner approves it on npmjs.com with 2FA. Since 0.1.1, the package
+also loads with `require("amthego")` on Node 20.19+ and 22.12+.
 
 ## From Go or Java (2026-12-05)
 

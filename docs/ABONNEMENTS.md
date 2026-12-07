@@ -100,20 +100,20 @@ une correction sortira en 0.1.1.
 2. Sur GitHub, dépôt amthego : **Settings > Environments > New environment**
    `pypi`.
 
-**npm** (`npm install amthego`) :
-1. Sur npmjs.com : un compte, puis **Access Tokens > Generate New Token**
-   (« Granular », droit d'écriture, tous les paquets ; npm ne permet pas de
-   viser un paquet qui n'existe pas encore).
-2. Sur GitHub : **Settings > Environments > New environment** `npm`, puis
-   dans cet environnement **Add environment secret** `NPM_TOKEN` = ce jeton.
-3. Après la première publication : sur npmjs.com, paquet `amthego` >
-   **Settings > Trusted publisher** (GitHub, ce dépôt, workflow
-   `release.yml`, environnement `npm`), puis supprimez le secret et le
-   jeton.
+**npm** (`npm install amthego`), déjà en place depuis le 2026-12-07 :
+- sur npmjs.com, paquet `amthego` > **Settings > Trusted Publisher** : GitHub,
+  ce dépôt, workflow `release.yml`, environnement `npm`, sans cocher
+  « Allow npm publish » ;
+- sur GitHub, l'environnement `npm`, sans secret.
+
+GitHub met la version **en attente** (`npm stage publish`), sans jeton. Elle
+ne devient publique qu'après votre approbation sur npmjs.com, avec votre
+double authentification. Un compte GitHub volé ne suffit donc pas à publier.
 
 **L'image Docker** (le serveur, que le README du paquet Python indique) se
 publie au même endroit. Ensuite, sur GitHub, **Packages > amthego > Package
 settings > Change visibility > Public**.
 
 **Lancer** : onglet **Actions > release > Run workflow**, cochez ce que vous
-publiez (PyPI, npm, image), **Run workflow**.
+publiez (PyPI, npm, image), **Run workflow**. Pour npm, approuvez ensuite la
+version en attente sur npmjs.com.
