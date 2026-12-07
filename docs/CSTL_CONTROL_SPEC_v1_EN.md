@@ -1,5 +1,8 @@
 # CSTL control — specification v1 (frozen 2026-11-25)
 
+> CSTL: **Control, Security, Transport, Language**. Before 2026-12-07:
+> *Compressed Semantic Transfer Language*.
+
 > English translation (2026-12-06) of `docs/CSTL_CONTROLE_SPEC_v1.md`. The
 > French text is the reference; if the two disagree, report it as a bug.
 >

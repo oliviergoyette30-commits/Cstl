@@ -2,6 +2,9 @@
 > It is kept for its history and its audit notes; many statements here are out of date.
 > The current description is in [`README.md`](../README.md).
 
+> Note (2026-12-07) : CSTL signifie maintenant **Control, Security,
+> Transport, Language**. Ce document historique garde l'ancien nom.
+
 # CSTL v5.1 — Compressed Semantic Transfer Language with Ed25519 Identity & Dynamic Agent Registration
 
 > The first wire format designed natively for LLM-to-LLM communication.

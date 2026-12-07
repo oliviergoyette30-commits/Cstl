@@ -2,7 +2,7 @@
 name = "cstl_parser"
 version = "5.0.0"
 edition = "2021"
-description = "CSTL v5.0.0 — Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
+description = "CSTL (Control, Security, Transport, Language) v5.0.0 — Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
 authors = ["Olivier Goyette"]
 license = "BUSL-1.1"
 

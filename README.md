@@ -1,5 +1,15 @@
 # CSTL — a control layer for AI agents
 
+**CSTL** stands for **Control, Security, Transport, Language**:
+- **Control:** what an agent may do, decided before it acts;
+- **Security:** signed identities, signed tokens and a signed audit;
+- **Transport:** the signed wire between agents and servers;
+- **Language:** the format itself, readable by people and by models.
+
+The name first meant *Compressed Semantic Transfer Language*
+(`docs/HISTORIQUE_README_v5_1.md`); it changed on 2026-12-07, when the
+project had become much more than a compressed format.
+
 CSTL decides what an AI agent may **do**, proves who asked, and keeps a
 record nobody can quietly rewrite.
 

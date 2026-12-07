@@ -1,5 +1,9 @@
 # CSTL contrôle — spécification v1 (figée le 2026-11-25)
 
+> CSTL : **Control, Security, Transport, Language** (contrôle, sécurité,
+> transport, langage). Avant le 2026-12-07 : *Compressed Semantic Transfer
+> Language*.
+
 > Licence de ce document : Apache License 2.0 (voir `LICENSING.md`), pour qu'on puisse écrire librement un client ou un serveur compatible.
 
 Ce document fixe ce qu'il faut pour **écrire un client ou un serveur

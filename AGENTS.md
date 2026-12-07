@@ -1,5 +1,8 @@
 # Trying CSTL — for an AI agent reading this repo
 
+CSTL: **Control, Security, Transport, Language** (until 2026-12-07,
+*Compressed Semantic Transfer Language*).
+
 You're an AI (or an agent acting on behalf of one) with shell access to this
 repo. This file is for you specifically: the fastest real path to seeing
 CSTL work, not marketing copy. Everything below is a command you can run

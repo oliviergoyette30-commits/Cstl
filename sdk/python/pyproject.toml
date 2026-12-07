@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cstl-control"
 version = "0.1.0"
-description = "Controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur CSTL)"
+description = "CSTL (Control, Security, Transport, Language) : controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur CSTL)"
 readme = "README_PAQUET.md"
 requires-python = ">=3.10"
 license = {text = "BUSL-1.1 AND Apache-2.0"}
