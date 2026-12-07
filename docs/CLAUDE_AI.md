@@ -59,6 +59,32 @@ Ce qu'il faut savoir sur l'hébergement Render :
   avec Docker dans l'environnement de développement. Si elle échoue chez
   Render (mémoire, temps), envoie le message d'erreur.
 
+## Un connecteur déployé avant le renommage (2026-12-07)
+
+Le projet s'appelait CSTL. Un service Render créé avant le 2026-12-07 garde
+ses variables `CSTL_*` (`CSTL_MCP_TOKEN`, `CSTL_GITHUB_TOKEN`...). Au
+redéploiement :
+
+- `amthe cloud` reprend chaque `CSTL_X` sous `AMTHE_X` quand celle-ci
+  manque, et l'écrit au journal (les noms, jamais les valeurs). Le jeton
+  reste le même, donc **l'adresse du connecteur dans claude.ai ne change
+  pas**. Si un Blueprint resynchronisé ajoute un `AMTHE_MCP_TOKEN` neuf,
+  l'ancien `CSTL_MCP_TOKEN` garde la main pour la même raison.
+- Les clés de clients déjà vendues (`cstlk_...`) restent valables ; les
+  nouvelles commencent par `amthek_`.
+- `render.yaml` garde le nom du service (`cstl`) et du disque (`cstl-data`)
+  déjà créés : les changer ferait créer un nouveau service, avec un nouveau
+  jeton et un disque vide.
+- Le serveur repart sur une base neuve (`amthe_adn.db`) : l'ancienne
+  (`cstl_adn.db`) reste sur le disque, mais ses signatures sont celles de
+  l'ancien protocole. La politique est republiée depuis `AMTHE_POLICY` à
+  chaque démarrage, donc rien n'est à refaire. La base des clients
+  (`billing.db`) est gardée telle quelle.
+
+Pour finir proprement, dans Render > Environment : renommez chaque `CSTL_X`
+en `AMTHE_X` **en gardant sa valeur** (surtout le jeton), puis redéployez.
+Le journal ne doit plus afficher « reprise(s) sous AMTHE_* ».
+
 ## 1. Ce qu'il faut
 - Le dépôt Amthe, avec Docker, ou avec Rust et Python 3.10 ou plus.
 - Une façon de publier un port en HTTPS sur internet :

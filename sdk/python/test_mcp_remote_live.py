@@ -316,3 +316,63 @@ def test_github_tools_reach_github_only_with_a_signed_token(tmp_path):
         p.terminate()
         p.wait(timeout=15)
         gh.shutdown()
+
+
+def test_cloud_mode_keeps_a_deployment_made_before_the_rename(tmp_path):
+    """Un service deja deploye (Render) avant le renommage du 2026-12-07 garde
+    ses variables CSTL_* et ses cles de clients cstlk_... Au redeploiement,
+    le connecteur doit repartir avec le MEME jeton (donc la meme adresse dans
+    claude.ai) et accepter les cles deja vendues. Un AMTHE_MCP_TOKEN neuf,
+    ajoute par un Blueprint resynchronise, ne doit pas changer l'adresse."""
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin amthe_parser requis")
+    sys.path.insert(0, str(SDK))
+    import amthe_billing
+    token = "Lg+/" + uuid.uuid4().hex + uuid.uuid4().hex[:4]
+    port = 8769
+    (tmp_path / "home").mkdir()
+    db = tmp_path / "billing.db"
+    bill = amthe_billing.Billing(str(db))
+    sid, _ = bill.create("communaute", note="client d'avant")
+    old_key = "cstlk_" + uuid.uuid4().hex
+    bill.db.execute("UPDATE subscribers SET key_hash=? WHERE id=?", (amthe_billing.key_hash(old_key), sid))
+    bill.db.commit()
+    bill.db.close()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AMTHE_", "CSTL_"))}
+    env.update({"HOME": str(tmp_path / "home"), "AMTHE_BINARY": str(BINARY), "AMTHE_DATA": str(tmp_path / "data"),
+                "AMTHE_PORT": "5890", "AMTHE_REST_PORT": "8890", "PORT": str(port),
+                # les variables telles que Render les garde depuis l'ancien render.yaml
+                "CSTL_MCP_TOKEN": token, "CSTL_MCP_AGENT": "agent_claude", "CSTL_DEMO_TOOLS": "0",
+                "CSTL_MCP_BILLING_DB": str(db),
+                "CSTL_POLICY": 'agent_claude MUST_NOT delete_repo "irreversible"',
+                # ce qu'un Blueprint resynchronise ajouterait (generateValue)
+                "AMTHE_MCP_TOKEN": "n" * 40})
+    log = tmp_path / "cloud.log"
+    p = subprocess.Popen([sys.executable, str(SDK / "amthe_cli.py"), "cloud"], cwd=tmp_path, env=env,
+                         stdout=open(log, "w"), stderr=subprocess.STDOUT)
+    try:
+        assert wait(port), log.read_text()
+        text = log.read_text()
+        assert "reprise(s) sous AMTHE_*" in text and "politique publiee : 1 relation(s)" in text, text
+        assert token not in text, "le jeton ne doit jamais aller au journal"
+        from urllib.parse import quote
+        url = f"http://127.0.0.1:{port}/mcp/{quote(token, safe='/+=')}"
+        sid_, _ = init(url)
+        st, _, r = post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                              "params": {"name": "amthe_authorize", "arguments": {"action": "delete_repo"}}},
+                        {"Mcp-Session-Id": sid_})
+        out = json.loads(r["result"]["content"][0]["text"])
+        assert out["allowed"] is False and out["reason"] == "forbidden", out
+        hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+        assert post(f"http://127.0.0.1:{port}/mcp/{'n' * 40}", hello)[0] == 401
+        # la cle d'un client d'avant le renommage marche encore
+        st, _, r = post(f"http://127.0.0.1:{port}/mcp/{old_key}",
+                        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                         "params": {"protocolVersion": "2025-06-18"}})
+        assert st == 200 and "result" in r, (st, r)
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            p.kill()
