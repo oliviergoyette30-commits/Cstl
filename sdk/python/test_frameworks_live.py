@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-test_frameworks_live.py -- CSTL autour des outils LangChain, LangGraph et du
+test_frameworks_live.py -- AMTHE autour des outils LangChain, LangGraph et du
 SDK OpenAI Agents (2026-12-06), avec les VRAIS paquets et le vrai serveur.
 
 Aucun modele n'est appele : LangGraph recoit des appels d'outils ecrits ici,
@@ -26,16 +26,16 @@ def setup():
     import os
     old = os.environ.get("HOME")
     os.environ["HOME"] = str(work)
-    import cstl_llm_agent as m
-    from cstl_connect import Connector
+    import amthe_llm_agent as m
+    from amthe_connect import Connector
     name = f"agent_{uuid.uuid4().hex[:6]}"
     with redirect_stdout(io.StringIO()):
-        owner = m.CstlAgent("owner_ops", "none", port=port)
+        owner = m.AmtheAgent("owner_ops", "none", port=port)
         assert owner.register()
         owner.send_relations("server", [
             {"type": "PERFORM", "subject": name, "object": "refund_order", "modality": "MAY", "amount_at_most": "100"},
             {"type": "PERFORM", "subject": name, "object": "lookup_order", "modality": "MAY"}])
-    key = (work / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (work / "amthe_adn.db.server_key.pub").read_text().strip()
     yield Connector(name, server_key=key, port=port)
     proc.terminate()
     proc.wait(timeout=15)
@@ -68,16 +68,16 @@ def tools_with_counter():
 
 
 def test_langchain_tool(setup):
-    from cstl_frameworks import guard_langchain_tool
-    from cstl_llm_agent import ActionDenied
+    from amthe_frameworks import guard_langchain_tool
+    from amthe_llm_agent import ActionDenied
     done, (refund, delete, _) = tools_with_counter()
     g_refund = guard_langchain_tool(refund, setup, amount_arg="amount")
     assert g_refund.name == "refund_order" and g_refund.args == refund.args
     assert g_refund.invoke({"order_id": 42, "amount": 80}) == "refunded 80.0 on 42"
     out = g_refund.invoke({"order_id": 42, "amount": 500})
-    assert out.startswith("Refuse par CSTL") and ("conditions_not_met" in out or "default_deny" in out), out
+    assert out.startswith("Refuse par AMTHE") and ("conditions_not_met" in out or "default_deny" in out), out
     out = guard_langchain_tool(delete, setup).invoke({"customer": "c1"})
-    assert "Refuse par CSTL" in out
+    assert "Refuse par AMTHE" in out
     with pytest.raises(ActionDenied):
         guard_langchain_tool(delete, setup, on_deny="raise").invoke({"customer": "c1"})
     assert done == [("refund_order", 42, 80.0)]
@@ -89,7 +89,7 @@ def test_langgraph_tool_node_in_a_graph(setup):
     from langgraph.graph import END, START, StateGraph
     from langgraph.graph.message import add_messages
     from langgraph.prebuilt import ToolNode
-    from cstl_frameworks import guard_langchain_tool
+    from amthe_frameworks import guard_langchain_tool
     done, tools = tools_with_counter()
     guarded = [guard_langchain_tool(t, setup, amount_arg="amount" if t.name == "refund_order" else None) for t in tools]
 
@@ -113,7 +113,7 @@ def test_langgraph_tool_node_in_a_graph(setup):
     out = g.compile().invoke({"messages": []})
     results = {m.tool_call_id: m.content for m in out["messages"] if isinstance(m, ToolMessage)}
     assert results["c1"] == "order 7: 80 EUR" and results["c2"] == "refunded 80.0 on 7"
-    assert results["c3"].startswith("Refuse par CSTL") and results["c4"].startswith("Refuse par CSTL")
+    assert results["c3"].startswith("Refuse par AMTHE") and results["c4"].startswith("Refuse par AMTHE")
     assert sorted(done) == sorted([("lookup_order", 7), ("refund_order", 7, 80.0)])
 
 
@@ -124,7 +124,7 @@ def test_openai_agents_runner(setup):
     from agents.models.interface import Model
     from agents.usage import Usage
     from openai.types.responses import ResponseFunctionToolCall, ResponseOutputMessage, ResponseOutputText
-    from cstl_frameworks import guard_openai_tool
+    from amthe_frameworks import guard_openai_tool
     set_tracing_disabled(True)
     done, seen = [], []
 
@@ -157,4 +157,4 @@ def test_openai_agents_runner(setup):
     assert result.final_output == "done"
     assert done == [(42, 80.0)]
     outputs = [o["output"] for o in seen[-1]]
-    assert any(str(o).startswith("Refuse par CSTL") for o in outputs) and "refunded 80.0" in outputs, outputs
+    assert any(str(o).startswith("Refuse par AMTHE") for o in outputs) and "refunded 80.0" in outputs, outputs

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scoreur de fidelite multi-hop CSTL. Usage: python3 hop_scorer.py REF.cstl HOP.cstl [condition run hop model]"""
+"""Scoreur de fidelite multi-hop AMTHE. Usage: python3 hop_scorer.py REF.amthe HOP.amthe [condition run hop model]"""
 import re, sys, hashlib
 
 def norm(s): return re.sub(r'\s+', ' ', s.strip())
@@ -34,8 +34,8 @@ def extract(text):
 
 def structure(text):
     s = {}
-    s['hashbang'] = text.lstrip().startswith('#!CSTL v5.0.0 MODE=A')
-    s['line2'] = 'Mets ta réponse CSTL dans un bloc de code' in text or 'Mets ta reponse CSTL' in text
+    s['hashbang'] = text.lstrip().startswith('#!AMTHE v5.0.0 MODE=A')
+    s['line2'] = 'Mets ta réponse AMTHE dans un bloc de code' in text or 'Mets ta reponse AMTHE' in text
     s['end'] = '---END---' in text
     return s
 
@@ -45,7 +45,7 @@ def main():
     ref = open(ref_path, encoding='utf-8').read()
     hop = open(hop_path, encoding='utf-8').read().replace('\x0c', '')
     # Extraire le bloc code si la reponse contient du texte autour
-    cb = re.search(r'```(?:cstl)?\s*(#!CSTL.*---END---)', hop, re.S)
+    cb = re.search(r'```(?:amthe)?\s*(#!AMTHE.*---END---)', hop, re.S)
     if cb: hop = cb.group(1)
     ri, hi = extract(ref), extract(hop)
     rs, hs = structure(ref), structure(hop)

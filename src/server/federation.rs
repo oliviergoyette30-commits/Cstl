@@ -1,16 +1,16 @@
-//! Federation entre serveurs CSTL (2026-11-25).
+//! Federation entre serveurs AMTHE (2026-11-25).
 //!
-//! Le serveur A (`CSTL_SERVER_NAME=acme`) atteste, signe par SA cle de
+//! Le serveur A (`AMTHE_SERVER_NAME=acme`) atteste, signe par SA cle de
 //! serveur, qu'un de ses agents a telle cle publique :
-//!   cstl-federation-v1\nissuer=acme\nagent=bot\npublic_key=<hex>\nissued_at=<s>\nexpires_at=<s>
+//!   amthe-federation-v1\nissuer=acme\nagent=bot\npublic_key=<hex>\nissued_at=<s>\nexpires_at=<s>
 //! (`purpose=identity_assertion`, demande signee par l'agent lui-meme).
 //!
-//! Le serveur B, qui fait confiance a A (`CSTL_FEDERATION_PEERS=acme:<cle
+//! Le serveur B, qui fait confiance a A (`AMTHE_FEDERATION_PEERS=acme:<cle
 //! publique hex de A>,...`), enregistre alors l'agent sous le nom
 //! `acme.bot`, avec EXACTEMENT cette cle, sur presentation de l'attestation
 //! dans son `agent_register`. Les regles de B s'ecrivent pour `acme.bot`.
 //!
-//! - L'attestation expire apres `CSTL_FEDERATION_TTL_SECS` (3600) ; au-dela,
+//! - L'attestation expire apres `AMTHE_FEDERATION_TTL_SECS` (3600) ; au-dela,
 //!   B refuse les messages de `acme.bot` (`federation_expired`) jusqu'a une
 //!   nouvelle attestation. Une cle revoquee chez A ne peut plus en obtenir :
 //!   la revocation atteint B en au plus ce delai.
@@ -18,15 +18,15 @@
 //!   sont reserves aux agents du pair.
 
 pub fn message(issuer: &str, agent: &str, public_key: &str, issued_at: i64, expires_at: i64) -> String {
-    format!("cstl-federation-v1\nissuer={issuer}\nagent={agent}\npublic_key={public_key}\nissued_at={issued_at}\nexpires_at={expires_at}")
+    format!("amthe-federation-v1\nissuer={issuer}\nagent={agent}\npublic_key={public_key}\nissued_at={issued_at}\nexpires_at={expires_at}")
 }
 
 pub fn server_name() -> String {
-    std::env::var("CSTL_SERVER_NAME").ok().filter(|v| valid_label(v)).unwrap_or_else(|| "cstl".to_string())
+    std::env::var("AMTHE_SERVER_NAME").ok().filter(|v| valid_label(v)).unwrap_or_else(|| "amthe".to_string())
 }
 
 pub fn ttl_secs() -> i64 {
-    std::env::var("CSTL_FEDERATION_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600)
+    std::env::var("AMTHE_FEDERATION_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600)
 }
 
 /// Nom de serveur : lettres, chiffres, `_` et `-` (pas de point : il separe
@@ -37,7 +37,7 @@ pub fn valid_label(s: &str) -> bool {
 
 /// Pairs de confiance : `nom:cle_hex,...`. Une entree illisible est ignoree.
 pub fn peers() -> Vec<(String, String)> {
-    std::env::var("CSTL_FEDERATION_PEERS").unwrap_or_default().split(',')
+    std::env::var("AMTHE_FEDERATION_PEERS").unwrap_or_default().split(',')
         .filter_map(|e| {
             let (n, k) = e.trim().split_once(':')?;
             (valid_label(n) && k.len() == 64 && k.chars().all(|c| c.is_ascii_hexdigit())).then(|| (n.to_string(), k.to_ascii_lowercase()))

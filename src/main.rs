@@ -1,8 +1,8 @@
-//! CSTL-Native Server
+//! AMTHE-Native Server
 //! Main entry point - starts TCP listener on port 5050 (5000 est souvent pris par AirPlay Receiver sur macOS)
 
-use cstl_parser::server::CstlNativeServer;
-use cstl_parser::agent_discovery::AgentCard;
+use amthe_parser::server::AmtheNativeServer;
+use amthe_parser::agent_discovery::AgentCard;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -17,25 +17,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // seule cle publique, puis s'arrete. Voir server/replica.rs.
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--decide-context") {
-        std::process::exit(cstl_parser::server::embedded::context_cli());
+        std::process::exit(amthe_parser::server::embedded::context_cli());
     }
     if args.iter().any(|a| a == "--guard-check") {
-        std::process::exit(cstl_parser::server::guard::check_cli());
+        std::process::exit(amthe_parser::server::guard::check_cli());
     }
     if args.iter().any(|a| a == "--decide-bundle") {
-        std::process::exit(cstl_parser::server::embedded::cli());
+        std::process::exit(amthe_parser::server::embedded::cli());
     }
     if args.iter().any(|a| a == "--decider-check") {
-        std::process::exit(cstl_parser::server::external_decider::cli());
+        std::process::exit(amthe_parser::server::external_decider::cli());
     }
     if args.iter().any(|a| a == "--verify-replica") {
-        std::process::exit(cstl_parser::server::replica::cli(&args));
+        std::process::exit(amthe_parser::server::replica::cli(&args));
     }
-    eprintln!("🚀 CSTL-Native Server v1.0");
+    eprintln!("🚀 AMTHE-Native Server v1.0");
     eprintln!("===========================");
     // Configuration signee par le proprietaire (2026-12-02), lue et appliquee
     // AVANT tout le reste : voir server/signed_config.rs.
-    let signed_config = match cstl_parser::server::signed_config::load_and_apply("cstl_adn.db") {
+    let signed_config = match amthe_parser::server::signed_config::load_and_apply("amthe_adn.db") {
         Ok(c) => c,
         Err(e) => {
             eprintln!("❌ Demarrage impossible (configuration signee) : {e}");
@@ -45,17 +45,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(c) = &signed_config {
         eprintln!("🔏 Configuration signee par {} (config_seq={}, {} reglage(s))", c.owner, c.seq, c.settings.len());
     }
-    // 2026-12-02 (revue d'attaque) : sans CSTL_ACTION_DEFAULT=deny, une action
-    // sans regle est permise. `cstl serve`, `cstl cloud` et compose.yaml
+    // 2026-12-02 (revue d'attaque) : sans AMTHE_ACTION_DEFAULT=deny, une action
+    // sans regle est permise. `amthe serve`, `amthe cloud` et compose.yaml
     // refusent par defaut ; le binaire lance seul garde l'ancien comportement,
     // mais le dit.
-    if cstl_parser::server::action_authorization::DefaultPolicy::from_env()
-        == cstl_parser::server::action_authorization::DefaultPolicy::Allow
+    if amthe_parser::server::action_authorization::DefaultPolicy::from_env()
+        == amthe_parser::server::action_authorization::DefaultPolicy::Allow
     {
-        eprintln!("⚠️  Action sans regle : PERMISE. Pour la refuser (recommande) : CSTL_ACTION_DEFAULT=deny");
+        eprintln!("⚠️  Action sans regle : PERMISE. Pour la refuser (recommande) : AMTHE_ACTION_DEFAULT=deny");
     }
     // Decideur externe (2026-12-06) : une configuration illisible arrete tout.
-    match cstl_parser::server::external_decider::init() {
+    match amthe_parser::server::external_decider::init() {
         Ok(Some(d)) => eprintln!("⚖️  Decideur externe : {} pour {}", d.name(), d.actions.join(",")),
         Ok(None) => {}
         Err(e) => {
@@ -63,9 +63,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(1);
         }
     }
-    let spiffe = cstl_parser::server::workload_identity::SpiffePolicy::from_env();
+    let spiffe = amthe_parser::server::workload_identity::SpiffePolicy::from_env();
     if spiffe.trust_domain.is_some() && spiffe.path_prefix.is_none() {
-        eprintln!("⚠️  SPIFFE sans CSTL_SPIFFE_PATH_PREFIX : seul le dernier segment du chemin donne le nom ; \
+        eprintln!("⚠️  SPIFFE sans AMTHE_SPIFFE_PATH_PREFIX : seul le dernier segment du chemin donne le nom ; \
                    un autre espace de noms du meme domaine peut parler au nom d'un agent.");
     }
 
@@ -73,8 +73,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // (qui paniquent avec un backtrace Rust brut) pour que le processus puisse sortir
     // proprement avec un message actionnable si la base ADN est corrompue/verrouillee
     // au demarrage (trouvaille de l'audit du repo, 2026-09-04).
-    // Ports configurables (2026-11-20) : CSTL_PORT (TCP, defaut 5050) et
-    // CSTL_REST_PORT (API REST, defaut 8000). Codes en dur avant : deux
+    // Ports configurables (2026-11-20) : AMTHE_PORT (TCP, defaut 5050) et
+    // AMTHE_REST_PORT (API REST, defaut 8000). Codes en dur avant : deux
     // serveurs ne pouvaient pas tourner sur la meme machine.
     let port_from_env = |name: &str, default: u16| -> u16 {
         match std::env::var(name) {
@@ -85,15 +85,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => default,
         }
     };
-    // `cstl_parser --rotate-server-key` (2026-11-21) : remplace la cle du
+    // `amthe_parser --rotate-server-key` (2026-11-21) : remplace la cle du
     // serveur, puis s'arrete. L'historique est d'abord verifie avec la cle
     // actuelle (try_with_data_path refuse un historique compromis) ; les
     // maillons deja ecrits restent verifiables avec l'ancienne cle, les
     // suivants seront signes par la nouvelle.
     if std::env::args().any(|a| a == "--rotate-server-key") {
         // Le passage d'une cle locale au coffre charge d'abord la cle locale.
-        std::env::set_var("CSTL_ROTATING_SERVER_KEY", "1");
-        let server = match CstlNativeServer::try_with_data_path(0, "cstl_adn.db") {
+        std::env::set_var("AMTHE_ROTATING_SERVER_KEY", "1");
+        let server = match AmtheNativeServer::try_with_data_path(0, "amthe_adn.db") {
             Ok(s) => s,
             Err(msg) => {
                 eprintln!("❌ Rotation impossible : {msg}");
@@ -113,7 +113,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 eprintln!("✅ Cle du serveur remplacee a seq={at_seq}");
                 eprintln!("   ancienne : {}", server.server_key.public_hex());
                 eprintln!("   nouvelle : {}", new.public_hex());
-                eprintln!("   A mettre a jour : CSTL_SERVER_PUBLIC_KEY, la cle des gardes (CstlGuard) et celle du temoin (--server-key).");
+                eprintln!("   A mettre a jour : AMTHE_SERVER_PUBLIC_KEY, la cle des gardes (AmtheGuard) et celle du temoin (--server-key).");
                 std::process::exit(0);
             }
             Err(e) => {
@@ -122,9 +122,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    let tcp_port = port_from_env("CSTL_PORT", 5050);
-    let rest_port = port_from_env("CSTL_REST_PORT", 8000);
-    let server = match CstlNativeServer::try_with_data_path(tcp_port, "cstl_adn.db") {
+    let tcp_port = port_from_env("AMTHE_PORT", 5050);
+    let rest_port = port_from_env("AMTHE_REST_PORT", 8000);
+    let server = match AmtheNativeServer::try_with_data_path(tcp_port, "amthe_adn.db") {
         Ok(server) => server,
         Err(msg) => {
             eprintln!("❌ Demarrage impossible: {msg}");
@@ -134,7 +134,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Anti-retour en arriere, puis inscription d'une NOUVELLE configuration
     // dans la chaine d'audit (2026-12-02).
     if let Some(c) = &signed_config {
-        match cstl_parser::server::signed_config::confirm(c, &server.server_key, "cstl_adn.db") {
+        match amthe_parser::server::signed_config::confirm(c, &server.server_key, "amthe_adn.db") {
             Err(e) => {
                 eprintln!("❌ Demarrage impossible (configuration signee) : {e}");
                 std::process::exit(1);
@@ -144,7 +144,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let store = server.adn_store.lock().await;
                 let raw = c.payload.raw.clone();
                 let recorded = store.save_audit_entry(&entry)
-                    .and_then(|_| store.put(&entry.hash, &raw, Some("cstl_config"), Some(&c.owner), 1.0,
+                    .and_then(|_| store.put(&entry.hash, &raw, Some("amthe_config"), Some(&c.owner), 1.0,
                                             Some(&entry.parent_hash), None, None))
                     .and_then(|_| store.put_relations(&entry.hash, &c.payload.relations));
                 if let Err(e) = recorded {
@@ -161,7 +161,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // REMPLACAIT ce registre : apres chaque redemarrage du binaire, tous les
     // agents enregistres avec une cle etaient oublies, et n'importe qui
     // pouvait reprendre leur nom avec sa propre cle (verifie en direct).
-    if cstl_parser::server::dev_mode() {
+    if amthe_parser::server::dev_mode() {
         let mut registry = server.agent_registry.write().await;
         for (name, caps, trust) in [("alice", ["communication", "arbitration"], 0.95), ("bob", ["communication", "fact_checking"], 0.85)] {
             if !registry.agents.iter().any(|a| a.name == name) {
@@ -175,16 +175,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 });
             }
         }
-        eprintln!("✅ CSTL_DEV_MODE : agents de demonstration alice, bob (sans cle)");
+        eprintln!("✅ AMTHE_DEV_MODE : agents de demonstration alice, bob (sans cle)");
     }
     let known = server.agent_registry.read().await.agents.len();
     eprintln!("✅ {known} agent(s) connu(s) (recharges depuis la base)");
 
     eprintln!("📡 Starting server on port {tcp_port}...");
-    eprintln!("💬 Ready to receive CSTL payloads\n");
+    eprintln!("💬 Ready to receive AMTHE payloads\n");
 
     // Couche 5c: Start REST API server on port 8000 in parallel with TCP server
-    // This allows HTTP access to audit trail while TCP server handles CSTL payloads
+    // This allows HTTP access to audit trail while TCP server handles AMTHE payloads
     let adn_store_for_rest = server.adn_store.clone();
     let chain_for_rest = server.chain.clone();
     let deontic_for_rest = server.deontic.clone();
@@ -193,7 +193,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     eprintln!("🌐 Starting REST API server on port {rest_port}...");
     eprintln!("   GET /health → health check");
-    eprintln!("   POST /v1/message → message JSON (meme traitement que le fil CSTL)");
+    eprintln!("   POST /v1/message → message JSON (meme traitement que le fil AMTHE)");
     eprintln!("   GET /audit/{{case_id}} → audit trail JSON");
     eprintln!("   POST /audit/query → filter audit by date/entity/action");
     eprintln!("   GET /audit/stats → audit statistics");
@@ -210,7 +210,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("   GET /calibration/agents/{{agent_name}} → one agent's calibration\n");
 
     let rest_api_handle = tokio::spawn(async move {
-        if let Err(e) = cstl_parser::server::rest_api::start_rest_api(
+        if let Err(e) = amthe_parser::server::rest_api::start_rest_api(
             adn_store_for_rest,
             chain_for_rest,
             deontic_for_rest,

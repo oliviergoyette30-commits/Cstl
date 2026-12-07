@@ -1,69 +1,69 @@
-# CSTL, cle en main, avec Docker :
+# AMTHE, cle en main, avec Docker :
 #
 #   docker compose up -d                                        # construit et demarre le serveur
-#   docker compose exec -T cstl cstl policy apply - < policy.cstl   # publie votre politique
-#   docker compose exec cstl cstl agent add agent_support
-#   docker compose exec cstl cstl check agent_support refund_order --amount 80
-#   docker compose exec cstl cstl status
-#   docker compose exec cstl cstl demo                          # 7 verifications, "7/7"
+#   docker compose exec -T amthe amthe policy apply - < policy.amthe   # publie votre politique
+#   docker compose exec amthe amthe agent add agent_support
+#   docker compose exec amthe amthe check agent_support refund_order --amount 80
+#   docker compose exec amthe amthe status
+#   docker compose exec amthe amthe demo                          # 7 verifications, "7/7"
 #
-# Une politique d'exemple : `cstl init` (avec le paquet Python), ou
-# sdk/python/cstl_cli.py (EXAMPLE_POLICY). Changez l'auteur avec
-# CSTL_OWNER=mon_auteur docker compose up -d.
+# Une politique d'exemple : `amthe init` (avec le paquet Python), ou
+# sdk/python/amthe_cli.py (EXAMPLE_POLICY). Changez l'auteur avec
+# AMTHE_OWNER=mon_auteur docker compose up -d.
 #
-# - Les donnees (base, cle du serveur, audit) sont dans le volume cstl-data,
-#   les cles des agents crees dans le conteneur dans cstl-keys : gardez-les.
+# - Les donnees (base, cle du serveur, audit) sont dans le volume amthe-data,
+#   les cles des agents crees dans le conteneur dans amthe-keys : gardez-les.
 # - Le port 5050 n'est publie que sur 127.0.0.1. Pour l'ouvrir au reseau,
-#   ajoutez TLS (CSTL_TLS_CERT_PATH, CSTL_TLS_KEY_PATH) avant de changer l'adresse.
+#   ajoutez TLS (AMTHE_TLS_CERT_PATH, AMTHE_TLS_KEY_PATH) avant de changer l'adresse.
 # - Le tableau de bord (port 8000) n'ecoute que dans le conteneur :
-#   docker compose exec cstl python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/v1/dashboard.json').read().decode())"
+#   docker compose exec amthe python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/v1/dashboard.json').read().decode())"
 services:
-  cstl:
+  amthe:
     build: .
-    image: cstl:local
+    image: amthe:local
     restart: unless-stopped
     ports:
       - "127.0.0.1:5050:5050"
     environment:
-      CSTL_OWNER: ${CSTL_OWNER:-owner_ops}
-      CSTL_POLICY_AUTHORS: ${CSTL_OWNER:-owner_ops}
-      CSTL_ACTION_DEFAULT: ${CSTL_ACTION_DEFAULT:-deny}
-      CSTL_ANOMALY_MAX_PER_MIN: ${CSTL_ANOMALY_MAX_PER_MIN:-60}
+      AMTHE_OWNER: ${AMTHE_OWNER:-owner_ops}
+      AMTHE_POLICY_AUTHORS: ${AMTHE_OWNER:-owner_ops}
+      AMTHE_ACTION_DEFAULT: ${AMTHE_ACTION_DEFAULT:-deny}
+      AMTHE_ANOMALY_MAX_PER_MIN: ${AMTHE_ANOMALY_MAX_PER_MIN:-60}
       # TLS automatique (2026-12-02) : le conteneur ecoute sur 0.0.0.0, donc le
-      # serveur cree /data/cstl_adn.db.tls_ca.crt a donner aux clients
-      # (CSTL_TLS_CA_PATH). Depuis l'hote : docker compose cp cstl:/data/cstl_adn.db.tls_ca.crt .
-      CSTL_TLS_SANS: cstl
-      CSTL_DATA: /data
-      CSTL_APPROVERS: ${CSTL_APPROVERS:-}
-      CSTL_APPROVAL_ACTIONS: ${CSTL_APPROVAL_ACTIONS:-}
+      # serveur cree /data/amthe_adn.db.tls_ca.crt a donner aux clients
+      # (AMTHE_TLS_CA_PATH). Depuis l'hote : docker compose cp amthe:/data/amthe_adn.db.tls_ca.crt .
+      AMTHE_TLS_SANS: amthe
+      AMTHE_DATA: /data
+      AMTHE_APPROVERS: ${AMTHE_APPROVERS:-}
+      AMTHE_APPROVAL_ACTIONS: ${AMTHE_APPROVAL_ACTIONS:-}
     volumes:
-      - cstl-data:/data
-      - cstl-keys:/root/.cstl
+      - amthe-data:/data
+      - amthe-keys:/root/.amthe
 
   # Connecteur pour claude.ai (facultatif) : docs/CLAUDE_AI.md.
-  #   export CSTL_MCP_TOKEN=$(openssl rand -hex 32)       # gardez-le : il fait partie de l adresse
+  #   export AMTHE_MCP_TOKEN=$(openssl rand -hex 32)       # gardez-le : il fait partie de l adresse
   #   docker compose --profile claude up -d
   # Puis exposez 127.0.0.1:8765 en HTTPS (Caddy, Cloudflare Tunnel).
   mcp-remote:
-    image: cstl:local
+    image: amthe:local
     profiles: ["claude"]
     restart: unless-stopped
-    depends_on: [cstl]
-    entrypoint: ["cstl-mcp-remote", "--listen", "0.0.0.0:8765"]
+    depends_on: [amthe]
+    entrypoint: ["amthe-mcp-remote", "--listen", "0.0.0.0:8765"]
     ports:
       - "127.0.0.1:8765:8765"
     environment:
-      CSTL_HOST: cstl
-      CSTL_PORT: "5050"
-      CSTL_AGENT: ${CSTL_MCP_AGENT:-agent_claude}
-      CSTL_MCP_TOKEN: ${CSTL_MCP_TOKEN:-}
-      CSTL_TLS_CA_PATH: /cstl-data/cstl_adn.db.tls_ca.crt
-      CSTL_TLS_SERVER_NAME: cstl
+      AMTHE_HOST: amthe
+      AMTHE_PORT: "5050"
+      AMTHE_AGENT: ${AMTHE_MCP_AGENT:-agent_claude}
+      AMTHE_MCP_TOKEN: ${AMTHE_MCP_TOKEN:-}
+      AMTHE_TLS_CA_PATH: /amthe-data/amthe_adn.db.tls_ca.crt
+      AMTHE_TLS_SERVER_NAME: amthe
     volumes:
-      - cstl-mcp-keys:/root/.cstl
-      - cstl-data:/cstl-data:ro
+      - amthe-mcp-keys:/root/.amthe
+      - amthe-data:/amthe-data:ro
 
 volumes:
-  cstl-mcp-keys:
-  cstl-data:
-  cstl-keys:
+  amthe-mcp-keys:
+  amthe-data:
+  amthe-keys:

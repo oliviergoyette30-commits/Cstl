@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/tree_compression_benchmark.py -- l'arbre indente CSTL face au JSON,
+scripts/tree_compression_benchmark.py -- l'arbre indente AMTHE face au JSON,
 APRES compression (2026-11-27, question d'Olivier : « on n'a jamais essaye la
 compression avec l'arbre indente »).
 
@@ -10,7 +10,7 @@ Ici, ce sont les donnees elles-memes, dans les formes que lit un modele :
   json         JSON compact (separateurs sans espaces)
   json_indent  JSON indente (2 espaces), ce qu'on envoie souvent a un modele
   toon         TOON (encodeur fidele, quand il sait representer le document)
-  arbre        arbre indente CSTL (`encode_tree_indented`)
+  arbre        arbre indente AMTHE (`encode_tree_indented`)
   arbre_n      arbre indente avec comptes locaux `/N`
   strict       forme strict (`encode_objects_json`)
 
@@ -40,7 +40,7 @@ import zstandard
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import cstl_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 import nested_benchmark as nb  # noqa: E402
 import toon_lite  # noqa: E402
 
@@ -57,10 +57,10 @@ def render(fmt, d):
     if fmt == "toon":
         return toon_lite.encode_nested(d)
     if fmt == "arbre":
-        return cstl_compact.encode_tree_indented(d)
+        return amthe_compact.encode_tree_indented(d)
     if fmt == "arbre_n":
-        return cstl_compact.encode_tree_indented(d, counts="line")
-    return cstl_compact.encode_objects_json(d)
+        return amthe_compact.encode_tree_indented(d, counts="line")
+    return amthe_compact.encode_objects_json(d)
 
 
 def decode(fmt, text):
@@ -69,8 +69,8 @@ def decode(fmt, text):
     if fmt == "toon":
         return toon_lite.decode_nested(text)
     if fmt.startswith("arbre"):
-        return cstl_compact.decode_tree_indented(text)
-    return cstl_compact.decode_objects_json(text)
+        return amthe_compact.decode_tree_indented(text)
+    return amthe_compact.decode_objects_json(text)
 
 
 def representable(fmt, d):

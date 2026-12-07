@@ -1,16 +1,16 @@
 //! Escalade vers un humain (2026-11-25).
 //!
-//! Une action listee dans `CSTL_APPROVAL_ACTIONS` (noms exacts ou `prefixe*`)
+//! Une action listee dans `AMTHE_APPROVAL_ACTIONS` (noms exacts ou `prefixe*`)
 //! n'obtient son jeton qu'apres l'accord SIGNE d'un approbateur :
 //!   1. l'agent demande l'action ; si les regles la permettent, la reponse est
 //!      `decision=denied, reason=approval_required, approval_id=<id>` ;
-//!   2. un approbateur (`CSTL_APPROVERS`, sinon les auteurs de politique de
-//!      `CSTL_POLICY_AUTHORS`), jamais l'agent lui-meme, envoie
+//!   2. un approbateur (`AMTHE_APPROVERS`, sinon les auteurs de politique de
+//!      `AMTHE_POLICY_AUTHORS`), jamais l'agent lui-meme, envoie
 //!      `purpose=approval_decision, approval_id=<id>, decision=approve|reject` ;
 //!   3. l'agent redemande la MEME action, pour le MEME montant, avec
 //!      `approval_id=<id>` : les regles et l'arret d'urgence sont reevalues, et
 //!      l'accord est consomme (usage unique). Il expire apres
-//!      `CSTL_APPROVAL_TTL_SECS` (3600 par defaut) a compter de la demande.
+//!      `AMTHE_APPROVAL_TTL_SECS` (3600 par defaut) a compter de la demande.
 //!
 //! Sans approbateur configure, une action a accord n'est jamais permise
 //! (prudence).
@@ -37,14 +37,14 @@ pub struct ApprovalPolicy {
 
 impl ApprovalPolicy {
     pub fn from_env() -> Self {
-        let approvers = match parse_patterns(std::env::var("CSTL_APPROVERS").ok()) {
+        let approvers = match parse_patterns(std::env::var("AMTHE_APPROVERS").ok()) {
             v if !v.is_empty() => v,
-            _ => parse_patterns(std::env::var("CSTL_POLICY_AUTHORS").ok()),
+            _ => parse_patterns(std::env::var("AMTHE_POLICY_AUTHORS").ok()),
         };
         ApprovalPolicy {
-            actions: parse_patterns(std::env::var("CSTL_APPROVAL_ACTIONS").ok()),
+            actions: parse_patterns(std::env::var("AMTHE_APPROVAL_ACTIONS").ok()),
             approvers,
-            ttl_secs: std::env::var("CSTL_APPROVAL_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600),
+            ttl_secs: std::env::var("AMTHE_APPROVAL_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600),
         }
     }
 

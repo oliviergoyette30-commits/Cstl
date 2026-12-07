@@ -1,5 +1,5 @@
 // Arbres : memes relations, meme empreinte que le SDK Python (vecteurs produits
-// par cstl_compact.tree_to_relations / tree_hash), et relecture identique.
+// par amthe_compact.tree_to_relations / tree_hash), et relecture identique.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

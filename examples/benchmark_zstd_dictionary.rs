@@ -3,8 +3,8 @@
 /// dictionnaire je crois". Deux dictionnaires DIFFERENTS sont en jeu ici,
 /// et il faut les mesurer separement plutot que les confondre :
 ///
-/// 1. Le dictionnaire CSTL fait main (`stable_dictionary.rs` /
-///    `text_dictionary.rs`) -- entraine sur le VOCABULAIRE SEMANTIQUE CSTL
+/// 1. Le dictionnaire AMTHE fait main (`stable_dictionary.rs` /
+///    `text_dictionary.rs`) -- entraine sur le VOCABULAIRE SEMANTIQUE AMTHE
 ///    (opcodes, mots courants des DEFINE/CONSTRAINTS). C'est le candidat
 ///    MODE_DICTIONARIES deja dans master.rs.
 /// 2. Le mecanisme de dictionnaire NATIF de zstd (`zstd::dict::from_samples`,
@@ -15,9 +15,9 @@
 ///
 /// Est-ce que (2) ajoute quelque chose au-dessus de (1) + gzip/zstd sans
 /// dictionnaire ? Mesure directe, pas une supposition.
-use cstl_parser::compression::master::master_compress;
-use cstl_parser::compression::structural::encode_structural;
-use cstl_parser::compression::wai_core::encode_varint;
+use amthe_parser::compression::master::master_compress;
+use amthe_parser::compression::structural::encode_structural;
+use amthe_parser::compression::wai_core::encode_varint;
 use std::collections::HashMap;
 use zstd::dict::{DecoderDictionary, EncoderDictionary};
 use zstd::bulk::{Compressor, Decompressor};
@@ -87,14 +87,14 @@ fn bench(label: &str, n_relations: usize, entity_pool: usize, enc_dict: &Encoder
     assert_eq!(roundtrip, flat, "roundtrip zstd+dictionnaire casse pour {label}");
 
     println!(
-        "{label}\n  flux brut: {}o\n  master_compress (dict CSTL maison vs gzip, meilleur des 2): {}o\n  zstd(3) sans dictionnaire:                       {}o\n  zstd(3) AVEC dictionnaire entraine (zdict):      {}o\n",
+        "{label}\n  flux brut: {}o\n  master_compress (dict AMTHE maison vs gzip, meilleur des 2): {}o\n  zstd(3) sans dictionnaire:                       {}o\n  zstd(3) AVEC dictionnaire entraine (zdict):      {}o\n",
         flat.len(), master.len(), zstd_plain.len(), zstd_dict.len(),
     );
 }
 
 fn main() {
-    println!("=== zstd AVEC dictionnaire entraine vs master_compress (dict CSTL maison) vs zstd sans dictionnaire ===");
-    println!("    Dictionnaire zstd entraine sur 40 messages CSTL varies (seeds 0..40), teste sur un message JAMAIS vu (seed=999)\n");
+    println!("=== zstd AVEC dictionnaire entraine vs master_compress (dict AMTHE maison) vs zstd sans dictionnaire ===");
+    println!("    Dictionnaire zstd entraine sur 40 messages AMTHE varies (seeds 0..40), teste sur un message JAMAIS vu (seed=999)\n");
 
     // Corpus d'entrainement : messages varies en taille/pool, DIFFERENTS
     // du message de test (seed 999) -- sinon le dictionnaire "connaitrait"

@@ -2,32 +2,32 @@
 """Groupe de controle (2026-10-06, demande explicite d'Olivier : "il
 faudrait le comparer avec le texte naturel") -- meme corpus de 18 items,
 meme modele, meme infra d'appel API que
-kappa_generate_v2_deterministic_literals.py, mais SANS passer par CSTL du
+kappa_generate_v2_deterministic_literals.py, mais SANS passer par AMTHE du
 tout : juste une paraphrase directe texte->texte par le LLM.
 
 Pourquoi ce groupe de controle est necessaire : jusqu'ici, tout desaccord
-de juge etait attribue soit a la structure CSTL, soit a la couche de
-reconstruction en prose -- implicitement, on suppose que SANS CSTL, les 3
+de juge etait attribue soit a la structure AMTHE, soit a la couche de
+reconstruction en prose -- implicitement, on suppose que SANS AMTHE, les 3
 juges seraient unanimes. Rien ne le prouve. Un LLM qui paraphrase un texte
-directement (sans round-trip CSTL) peut lui aussi introduire les memes
+directement (sans round-trip AMTHE) peut lui aussi introduire les memes
 glissements de temps verbal, de synonymie, ou d'ambiguite de surface qu'on
-a mesures et corriges cote CSTL (medium_005/edge_003 : temps verbal ;
+a mesures et corriges cote AMTHE (medium_005/edge_003 : temps verbal ;
 complex_003 : synonymie verbale). Si le kappa/AC1/PABAK du groupe de
-controle est du MEME ordre que celui du pipeline CSTL, la conclusion change
-du tout au tout : le "bruit" mesure n'est pas un defaut du pipeline CSTL,
-c'est le bruit de fond normal de toute paraphrase LLM, CSTL ou pas. Si au
-contraire CSTL mesure NETTEMENT moins bien que la paraphrase directe, c'est
+controle est du MEME ordre que celui du pipeline AMTHE, la conclusion change
+du tout au tout : le "bruit" mesure n'est pas un defaut du pipeline AMTHE,
+c'est le bruit de fond normal de toute paraphrase LLM, AMTHE ou pas. Si au
+contraire AMTHE mesure NETTEMENT moins bien que la paraphrase directe, c'est
 une preuve reelle d'une perte de fidelite imputable specifiquement au
-round-trip CSTL.
+round-trip AMTHE.
 
 Protocole deliberement identique a celui de
 kappa_generate_v2_deterministic_literals.py pour rester comparable :
 - Meme corpus (importe directement, pas duplique).
 - Meme modele (ANTHROPIC_MODEL, meme defaut).
 - Un seul appel LLM par item (paraphrase directe), au lieu de deux
-  (encode_to_cstl + reconstruct_from_cstl) -- pas de masquage de
+  (encode_to_amthe + reconstruct_from_amthe) -- pas de masquage de
   litteraux ici, cette couche-la n'existe que pour proteger les valeurs
-  pendant le transit CSTL ; sans CSTL il n'y a rien a proteger.
+  pendant le transit AMTHE ; sans AMTHE il n'y a rien a proteger.
 - Meme format de judge_prompt (TEXT A / TEXT B, PRESERVED/NOT_PRESERVED),
   a soumettre aux MEMES 3 juges externes (ChatGPT, Gemini, Mistral) pour
   que les deux kappas soient calcules sur le meme protocole de jugement.
@@ -49,7 +49,7 @@ JUDGE_PROMPT_FILE = Path("judge_prompt_baseline.txt")
 # dans CORPUS (20 items au total) mais volontairement exclus du lot juge
 # depuis le debut de ce diagnostic (voir
 # claude/KAPPA_V2_18ITEMS_FINDINGS_2026-10-05.md). Les exclure ici aussi
-# est necessaire pour que la comparaison CSTL vs paraphrase directe porte
+# est necessaire pour que la comparaison AMTHE vs paraphrase directe porte
 # sur EXACTEMENT le meme ensemble d'items des deux cotes.
 EXCLUDED = {"complex_002", "edge_001"}
 ITEMS = {k: v for k, v in CORPUS.items() if k not in EXCLUDED}
@@ -75,12 +75,12 @@ def main():
             results = {}
 
     print(f"Modele: {MODEL}")
-    print(f"Corpus: {len(ITEMS)} textes (groupe de controle, PAS de CSTL)\n")
+    print(f"Corpus: {len(ITEMS)} textes (groupe de controle, PAS de AMTHE)\n")
 
     for i, (text_id, entry) in enumerate(ITEMS.items(), 1):
         original = entry["text"]
         print(f"[{i}/{len(CORPUS)}] {text_id} ({entry['diff']})")
-        print("    paraphrase directe (sans CSTL)...")
+        print("    paraphrase directe (sans AMTHE)...")
         paraphrase = natural_paraphrase(original)
         results[text_id] = {
             "diff": entry["diff"],

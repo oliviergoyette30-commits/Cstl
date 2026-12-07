@@ -2,8 +2,8 @@
 //!
 //! Deux lacunes face aux concurrents directs, un seul mecanisme :
 //!   - **intention humaine** (aiAuthZ) : une action listee dans
-//!     `CSTL_INTENT_ACTIONS` n'est permise que si elle decoule d'une demande
-//!     SIGNEE d'un humain (`CSTL_PRINCIPALS`). Un agent piege par une
+//!     `AMTHE_INTENT_ACTIONS` n'est permise que si elle decoule d'une demande
+//!     SIGNEE d'un humain (`AMTHE_PRINCIPALS`). Un agent piege par une
 //!     injection n'a pas cette demande : il n'obtient rien, meme si les
 //!     regles le permettraient ;
 //!   - **delegation** (Mandato, Okta) : un agent transmet a un autre une
@@ -49,18 +49,18 @@ fn pattern_matches(p: &str, name: &str) -> bool {
     }
 }
 
-/// Humains dont un mandat vaut intention (`CSTL_PRINCIPALS`, noms ou `prefixe*`).
+/// Humains dont un mandat vaut intention (`AMTHE_PRINCIPALS`, noms ou `prefixe*`).
 pub fn principals() -> Vec<String> {
-    patterns_from(std::env::var("CSTL_PRINCIPALS").ok())
+    patterns_from(std::env::var("AMTHE_PRINCIPALS").ok())
 }
 
 pub fn is_principal(name: &str) -> bool {
     principals().iter().any(|p| pattern_matches(p, name))
 }
 
-/// Actions qui exigent une intention humaine (`CSTL_INTENT_ACTIONS`).
+/// Actions qui exigent une intention humaine (`AMTHE_INTENT_ACTIONS`).
 pub fn intent_required(action: &str) -> bool {
-    patterns_from(std::env::var("CSTL_INTENT_ACTIONS").ok()).iter().any(|p| pattern_matches(p, action))
+    patterns_from(std::env::var("AMTHE_INTENT_ACTIONS").ok()).iter().any(|p| pattern_matches(p, action))
 }
 
 /// Motif d'action valide : un nom d'action, ou un prefixe suivi de `*`.
@@ -129,7 +129,7 @@ pub fn check_grant(m: &Mandate, parent: Option<&Mandate>, now: i64) -> Result<()
 pub struct Granted {
     /// L'auteur du mandat racine.
     pub root: String,
-    /// La racine est un humain de `CSTL_PRINCIPALS` : intention humaine.
+    /// La racine est un humain de `AMTHE_PRINCIPALS` : intention humaine.
     pub human_intent: bool,
     /// Agents (non humains) de la chaine, qui doivent eux-memes avoir le droit.
     pub delegators: Vec<String>,
@@ -259,22 +259,22 @@ pub mod lifecycle {
         std::env::var(name).ok().unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
     }
 
-    /// `CSTL_REQUIRE_SPONSOR=1` : un agent sans parrain valide n'obtient aucun jeton.
+    /// `AMTHE_REQUIRE_SPONSOR=1` : un agent sans parrain valide n'obtient aucun jeton.
     pub fn required() -> bool {
-        matches!(std::env::var("CSTL_REQUIRE_SPONSOR").ok().as_deref().map(str::trim), Some("1" | "true" | "yes" | "on"))
+        matches!(std::env::var("AMTHE_REQUIRE_SPONSOR").ok().as_deref().map(str::trim), Some("1" | "true" | "yes" | "on"))
     }
 
-    /// Qui peut parrainer (`CSTL_SPONSORS`, sinon les auteurs de politique).
+    /// Qui peut parrainer (`AMTHE_SPONSORS`, sinon les auteurs de politique).
     pub fn is_sponsor(name: &str, authors: &crate::server::action_authorization::PolicyAuthors) -> bool {
-        let list = patterns("CSTL_SPONSORS");
+        let list = patterns("AMTHE_SPONSORS");
         if list.is_empty() {
             return matches!(authors, crate::server::action_authorization::PolicyAuthors::Only(_)) && authors.includes(name);
         }
         list.iter().any(|p| match p.strip_suffix('*') { Some(q) => name.starts_with(q), None => p == name })
     }
 
-    /// Duree maximale d'un parrainage, en jours (`CSTL_AGENT_MAX_DAYS`, 90).
+    /// Duree maximale d'un parrainage, en jours (`AMTHE_AGENT_MAX_DAYS`, 90).
     pub fn max_days() -> i64 {
-        std::env::var("CSTL_AGENT_MAX_DAYS").ok().and_then(|v| v.trim().parse().ok()).filter(|d| *d > 0).unwrap_or(90)
+        std::env::var("AMTHE_AGENT_MAX_DAYS").ok().and_then(|v| v.trim().parse().ok()).filter(|d| *d > 0).unwrap_or(90)
     }
 }

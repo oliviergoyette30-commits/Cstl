@@ -27,7 +27,7 @@ lue dans nested_writing_gemma-4-31b-it_passe1/passe3.json) :
 - Cout OpenRouter : 5,37 $.
 
 Usage : python3 scripts/multi_model_summary.py
-        python3 scripts/multi_model_summary.py --export docs/BENCHMARK_CSTL.md
+        python3 scripts/multi_model_summary.py --export docs/BENCHMARK_AMTHE.md
   (--export ecrit le rapport complet a partager, et la meme chose en JSON a
   cote : tableaux, protocole, et comment y ajouter un modele)
 """
@@ -52,35 +52,35 @@ def models():
 def main():
     unknown = json.loads((S / "unknown_benchmark.json").read_text()) if (S / "unknown_benchmark.json").exists() else {}
     fmt_cell = lambda a, b: f"{a}/{b}" if b else "-"  # noqa: E731
-    print("LECTURE (questions justes)            json      toon      cstl_indent")
+    print("LECTURE (questions justes)            json      toon      amthe_indent")
     for m in models():
         p = S / f"nested_comprehension_{m}.json"
         if p.exists():
             rows = json.loads(p.read_text())["rows"]
-            print(f"  {m:34} " + "  ".join(f"{fmt_cell(*score(rows, f)):>8}" for f in ("json", "toon", "cstl_indent")))
-    print("\nECRITURE (documents identiques)       json      toon      cstl_indent_ligne (strict)")
+            print(f"  {m:34} " + "  ".join(f"{fmt_cell(*score(rows, f)):>8}" for f in ("json", "toon", "amthe_indent")))
+    print("\nECRITURE (documents identiques)       json      toon      amthe_indent_ligne (strict)")
     for m in models():
         p = S / f"nested_writing_{m}.json"
         if not p.exists():
             continue
         rows = json.loads(p.read_text())["rows"]
         cells = []
-        for f in ("json", "toon", "cstl_indent_ligne"):
+        for f in ("json", "toon", "amthe_indent_ligne"):
             r = [x for x in rows if x["format"] == f and x.get("ok") is not None]
             cells.append(fmt_cell(sum(x["exact"] for x in r), len(r)))
         print(f"  {m:34} " + "  ".join(f"{c:>8}" for c in cells))
-    print("\nVIDE QUI PARLE (questions justes)    json_naif   json   toon   cstl_indent")
+    print("\nVIDE QUI PARLE (questions justes)    json_naif   json   toon   amthe_indent")
     for key, rows in sorted(unknown.items()):
         if not key.startswith("comprehension_"):
             continue
         m = key[len("comprehension_"):]
-        print(f"  {m:34} " + "  ".join(f"{fmt_cell(*score(rows, f)):>7}" for f in ("json_naif", "json", "toon", "cstl_indent")))
+        print(f"  {m:34} " + "  ".join(f"{fmt_cell(*score(rows, f)):>7}" for f in ("json_naif", "json", "toon", "amthe_indent")))
 
 
 # ------------------------------------------------------------------ export
 
-LABELS = {"json": "JSON compact", "toon": "TOON", "cstl_indent": "CSTL arbre indente",
-          "cstl_indent_ligne": "CSTL arbre indente + /N", "json_naif": "JSON naif (inconnu -> null)"}
+LABELS = {"json": "JSON compact", "toon": "TOON", "amthe_indent": "AMTHE arbre indente",
+          "amthe_indent_ligne": "AMTHE arbre indente + /N", "json_naif": "JSON naif (inconnu -> null)"}
 
 
 def collect():
@@ -94,7 +94,7 @@ def collect():
         if p.exists():
             rows = json.loads(p.read_text())["rows"]
             entry["lecture"] = {f: dict(zip(("justes", "total"), score(rows, f)))
-                                for f in ("json", "toon", "cstl_indent", "cstl_indent_ligne") if score(rows, f)[1]}
+                                for f in ("json", "toon", "amthe_indent", "amthe_indent_ligne") if score(rows, f)[1]}
         p = S / f"nested_writing_{m}.json"
         if m == "gemma-4-31b-it":     # passes 1 et 3, enregistrees a part
             rows = (json.loads((S / "nested_writing_gemma-4-31b-it_passe1.json").read_text())["rows"]
@@ -102,7 +102,7 @@ def collect():
         else:
             rows = json.loads(p.read_text())["rows"] if p.exists() else []
         ecr = {}
-        for f in ("json", "toon", "cstl_indent_ligne"):
+        for f in ("json", "toon", "amthe_indent_ligne"):
             r = [x for x in rows if x["format"] == f and x.get("ok") is not None]
             if r:
                 ecr[f] = {"identiques_strict": sum(x["exact"] for x in r),
@@ -112,11 +112,11 @@ def collect():
         u = unknown.get(f"comprehension_{name}")
         if u:
             entry["vide_qui_parle"] = {f: dict(zip(("justes", "total"), score(u, f)))
-                                       for f in ("json_naif", "json", "toon", "cstl_indent") if score(u, f)[1]}
+                                       for f in ("json_naif", "json", "toon", "amthe_indent") if score(u, f)[1]}
     return data
 
 
-FORMATS4 = ("json", "toon", "cstl_indent", "cstl_indent_ligne")
+FORMATS4 = ("json", "toon", "amthe_indent", "amthe_indent_ligne")
 
 
 def real_summary(real):
@@ -128,7 +128,7 @@ def real_summary(real):
         elif key.startswith("writing_"):
             m = key[len("writing_"):]
             d = {}
-            for f in ("json", "toon", "cstl_indent_ligne"):
+            for f in ("json", "toon", "amthe_indent_ligne"):
                 r = [x for x in rows if x and x["format"] == f and x.get("ok") is not None]
                 if r:
                     d[f] = (sum(x["exact"] for x in r), sum(x["exact_lenient"] for x in r), len(r))
@@ -172,7 +172,7 @@ def export(md_path):
 
     L = []
     w = L.append
-    w("# Banc d'essai CSTL : resultats complets et comment participer\n")
+    w("# Banc d'essai AMTHE : resultats complets et comment participer\n")
     w("Genere par `scripts/multi_model_summary.py --export` a partir des resultats bruts du depot "
       "(`scripts/nested_*.json`, `scripts/unknown_benchmark.json`). Aucun chiffre n'est ecrit a la main.\n")
     w("## Ce qui est mesure\n")
@@ -189,8 +189,8 @@ def export(md_path):
     w("Les jeux en erreur d'API sont exclus du total (x/y), jamais comptes faux.\n")
     w("## Taille (tokens du tokenizer Gemini)\n")
     w("| Format | Donnees imbriquees (12 jeux) | Vide qui parle (6 jeux) |\n|---|---|---|")
-    for f, lab in (("json", "JSON compact"), ("toon", "TOON"), ("cstl_indent", "CSTL arbre indente"),
-                   ("cstl_indent_ligne", "CSTL arbre indente + /N")):
+    for f, lab in (("json", "JSON compact"), ("toon", "TOON"), ("amthe_indent", "AMTHE arbre indente"),
+                   ("amthe_indent_ligne", "AMTHE arbre indente + /N")):
         t = tokens.get(f)
         w(f"| {lab} | {t} ({100 * (t - tokens['json']) / tokens['json']:+.0f} %) | {utok.get(f, '-')} |")
     w("")
@@ -199,14 +199,14 @@ def export(md_path):
     for m, d in data.items():
         if "lecture" in d:
             l = d["lecture"]
-            w(f"| {m} | {cell(l, 'json')} | {cell(l, 'toon')} | {cell(l, 'cstl_indent')} | {cell(l, 'cstl_indent_ligne')} |")
+            w(f"| {m} | {cell(l, 'json')} | {cell(l, 'toon')} | {cell(l, 'amthe_indent')} | {cell(l, 'amthe_indent_ligne')} |")
     w("\n## 2. Ecriture (documents identiques au JSON de depart)\n")
     w("| Modele | JSON | TOON | Arbre indente + /N (strict) | Arbre indente + /N (tolerant) |\n|---|---|---|---|---|")
     for m, d in data.items():
         if "ecriture" in d:
             e = d["ecriture"]
             w(f"| {m} | {cell(e, 'json', 'identiques_strict')} | {cell(e, 'toon', 'identiques_strict')} | "
-              f"{cell(e, 'cstl_indent_ligne', 'identiques_strict')} | {cell(e, 'cstl_indent_ligne', 'identiques_tolerant')} |")
+              f"{cell(e, 'amthe_indent_ligne', 'identiques_strict')} | {cell(e, 'amthe_indent_ligne', 'identiques_tolerant')} |")
     w("\nLe mode tolerant (`decode_tree_indented(texte, lenient=True)`) est celui que la documentation recommande "
       "pour un texte ecrit par un modele : un compte faux devient un avertissement, des colonnes finales peuvent "
       "manquer, un champ facultatif peut etre ecrit `nom=valeur` meme s'il est en colonne. Rien n'est devine : "
@@ -216,7 +216,7 @@ def export(md_path):
     for m, d in data.items():
         if "vide_qui_parle" in d:
             v = d["vide_qui_parle"]
-            w(f"| {m} | {cell(v, 'json_naif')} | {cell(v, 'json')} | {cell(v, 'toon')} | {cell(v, 'cstl_indent')} |")
+            w(f"| {m} | {cell(v, 'json_naif')} | {cell(v, 'json')} | {cell(v, 'toon')} | {cell(v, 'amthe_indent')} |")
     tot = {}
     for d in data.values():
         for test, key in (("lecture", "justes"), ("vide_qui_parle", "justes")):
@@ -230,11 +230,11 @@ def export(md_path):
     w("\n## Totaux\n")
     w("| Test | JSON | TOON | Arbre indente | Arbre indente + /N |\n|---|---|---|---|---|")
     pct = lambda t: f"{t[0]}/{t[1]} ({100 * t[0] / t[1]:.1f} %)" if t and t[1] else "-"  # noqa: E731
-    w("| Lecture | " + " | ".join(pct(tot.get(("lecture", f))) for f in ("json", "toon", "cstl_indent", "cstl_indent_ligne")) + " |")
+    w("| Lecture | " + " | ".join(pct(tot.get(("lecture", f))) for f in ("json", "toon", "amthe_indent", "amthe_indent_ligne")) + " |")
     w("| Ecriture stricte | " + " | ".join(pct(tot.get(("identiques_strict", f))) for f in ("json", "toon")) + " | - | "
-      + pct(tot.get(("identiques_strict", "cstl_indent_ligne"))) + " |")
-    w("| Ecriture tolerante | - | - | - | " + pct(tot.get(("identiques_tolerant", "cstl_indent_ligne"))) + " |")
-    w("| Vide qui parle | " + " | ".join(pct(tot.get(("vide_qui_parle", f))) for f in ("json", "toon", "cstl_indent")) + " | - |")
+      + pct(tot.get(("identiques_strict", "amthe_indent_ligne"))) + " |")
+    w("| Ecriture tolerante | - | - | - | " + pct(tot.get(("identiques_tolerant", "amthe_indent_ligne"))) + " |")
+    w("| Vide qui parle | " + " | ".join(pct(tot.get(("vide_qui_parle", f))) for f in ("json", "toon", "amthe_indent")) + " | - |")
     w(f"\nJSON naif sur le vide qui parle : {pct(tot.get(('vide_qui_parle', 'json_naif')))}.\n")
     # ---------------- donnees reelles, tokenizers, passes (2026-11-24)
     real_path = S / "real_data_results.json"
@@ -254,17 +254,17 @@ def export(md_path):
         w("| Modele | JSON | TOON | Arbre indente + /N |\n|---|---|---|---|")
         for m, d in rs["ecriture"].items():
             w(f"| {m} | " + " | ".join(f"{d[f][0]}/{d[f][2]} / {d[f][1]}/{d[f][2]}" if f in d else "-"
-                                       for f in ("json", "toon", "cstl_indent_ligne")) + " |")
+                                       for f in ("json", "toon", "amthe_indent_ligne")) + " |")
         if rs.get("tokens"):
             w("\n**Tokens d'entree comptes par chaque fournisseur** (usage.prompt_tokens, sur les memes documents ; "
               "« commun » = les documents que TOON relit) :\n")
             w("| Tokenizer | Reel : JSON | Reel : arbre indente | Ecart | Synthetique : JSON | Synthetique : arbre "
               "indente | Ecart |\n|---|---|---|---|---|---|---|")
             for m, t in rs["tokens"].items():
-                w(f"| {m} | {t['reel_json']} | {t['reel_cstl_indent']} | "
-                  f"{100 * (t['reel_cstl_indent'] - t['reel_json']) / t['reel_json']:+.0f} % | "
-                  f"{t['synthetique_json']} | {t['synthetique_cstl_indent']} | "
-                  f"{100 * (t['synthetique_cstl_indent'] - t['synthetique_json']) / t['synthetique_json']:+.0f} % |")
+                w(f"| {m} | {t['reel_json']} | {t['reel_amthe_indent']} | "
+                  f"{100 * (t['reel_amthe_indent'] - t['reel_json']) / t['reel_json']:+.0f} % | "
+                  f"{t['synthetique_json']} | {t['synthetique_amthe_indent']} | "
+                  f"{100 * (t['synthetique_amthe_indent'] - t['synthetique_json']) / t['synthetique_json']:+.0f} % |")
         w("")
     if rs_passes := passes_summary():
         out["passes"] = rs_passes
@@ -277,9 +277,9 @@ def export(md_path):
         w("")
     w("## Reproduire\n")
     w("| Element | Ou |\n|---|---|")
-    w("| Grammaire du format | `docs/CSTL_ARBRE_INDENTE_SPEC.md` |")
-    w("| Encodeur et decodeur de reference | `sdk/python/cstl_compact.py` (`encode_tree_indented`, "
-      "`decode_tree_indented`) ; tests : `sdk/python/test_cstl_compact.py` |")
+    w("| Grammaire du format | `docs/AMTHE_ARBRE_INDENTE_SPEC.md` |")
+    w("| Encodeur et decodeur de reference | `sdk/python/amthe_compact.py` (`encode_tree_indented`, "
+      "`decode_tree_indented`) ; tests : `sdk/python/test_amthe_compact.py` |")
     w("| Jeux imbriques (12) et questions | `scripts/nested_benchmark.py` : `gen()`, `questions()` (graines fixes) |")
     w("| Consignes exactes, notation | meme fichier : `NOTES`, invite dans `main()`, `same()`, `extract_answer()` |")
     w("| Ecriture | `scripts/nested_writing_benchmark.py` : `prompt()`, decodeurs, `leaves()` |")
@@ -296,24 +296,24 @@ def export(md_path):
     w("**Avec une cle d'API** (Gemini : `gemini-*`, `gemma-*` ; OpenRouter : `fournisseur/modele`, par ex. "
       "`openai/gpt-5-mini`) :\n")
     w("```bash\nM=openai/gpt-5-mini        # le modele a tester\n"
-      "python3 scripts/nested_benchmark.py --comprehension $M --formats json,toon,cstl_indent,cstl_indent_ligne --resume\n"
-      "python3 scripts/nested_writing_benchmark.py $M --formats json,toon,cstl_indent_ligne --resume\n"
+      "python3 scripts/nested_benchmark.py --comprehension $M --formats json,toon,amthe_indent,amthe_indent_ligne --resume\n"
+      "python3 scripts/nested_writing_benchmark.py $M --formats json,toon,amthe_indent_ligne --resume\n"
       "python3 scripts/unknown_benchmark.py --comprehension $M --resume\n"
-      "python3 scripts/multi_model_summary.py --export docs/BENCHMARK_CSTL.md\n```\n")
+      "python3 scripts/multi_model_summary.py --export docs/BENCHMARK_AMTHE.md\n```\n")
     w("Cles : `GEMINI_API_KEY`, ou `OPENROUTER_API_KEY`. `--resume` ne repose que ce qui manque ou a echoue "
       "sur une erreur d'API. Les resultats bruts (toutes les reponses) vont dans `scripts/` ; proposer une PR "
       "avec ces fichiers.\n")
-    w("**Sans code** (fenetre de discussion, n'importe quel modele) : `scripts/cstl_essai_tout_en_un.py` est un "
+    w("**Sans code** (fenetre de discussion, n'importe quel modele) : `scripts/amthe_essai_tout_en_un.py` est un "
       "seul fichier Python sans dependance.\n")
-    w("```bash\npython3 cstl_essai_tout_en_un.py consignes essais/   # 7 consignes a coller, une conversation chacune\n"
+    w("```bash\npython3 amthe_essai_tout_en_un.py consignes essais/   # 7 consignes a coller, une conversation chacune\n"
       "# enregistrer chaque premiere reponse dans essais/<test>.reponse.txt\n"
-      "python3 cstl_essai_tout_en_un.py verifier essais/\n```\n")
+      "python3 amthe_essai_tout_en_un.py verifier essais/\n```\n")
     w("Regles pour un resultat valable : une NOUVELLE conversation par consigne, la PREMIERE reponse telle quelle "
       "(sans demander de correction), et le modele ne doit pas voir le script ni le verificateur.\n")
     w("## Limites\n")
     w("- Donnees generees (commandes, organisation, contrats, dossiers patients), pas encore de donnees reelles.")
     w("- Une passe par question ; des ecarts de 1 a 3 points sont dans le bruit.")
-    w("- Les modeles ont vu enormement de JSON a l'entrainement et aucun CSTL : l'arbre indente part avec ce handicap.")
+    w("- Les modeles ont vu enormement de JSON a l'entrainement et aucun AMTHE : l'arbre indente part avec ce handicap.")
     Path(md_path).write_text("\n".join(L) + "\n")
     print(f"Ecrit : {md_path} et {Path(md_path).with_suffix('.json')}")
 

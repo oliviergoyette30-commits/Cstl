@@ -1,23 +1,23 @@
-//! Pont OAuth (2026-12-06, spec 7.12) : le jeton CSTL en JWT d'acces.
+//! Pont OAuth (2026-12-06, spec 7.12) : le jeton AMTHE en JWT d'acces.
 //!
 //! Beaucoup d'API ne savent verifier qu'un JWT OAuth. Avec `jwt=true` dans
 //! `action_request`, la reponse `allowed` porte aussi `access_token=<JWT>` :
 //! - en-tete `{"alg": "EdDSA", "typ": "at+jwt", "kid": <empreinte RFC 7638>}`,
-//!   signe par la CLE DU SERVEUR (la meme que le jeton CSTL) ;
-//! - `iss` (`CSTL_OAUTH_ISSUER`, sinon `CSTL_SERVER_NAME`, sinon `cstl`),
+//!   signe par la CLE DU SERVEUR (la meme que le jeton AMTHE) ;
+//! - `iss` (`AMTHE_OAUTH_ISSUER`, sinon `AMTHE_SERVER_NAME`, sinon `amthe`),
 //!   `sub` = l'agent, `aud` (`audience=` de la demande, sinon `iss`), `iat`,
-//!   `exp` = l'expiration du jeton CSTL, `jti` = son `audit_hash` ;
+//!   `exp` = l'expiration du jeton AMTHE, `jti` = son `audit_hash` ;
 //! - `authorization_details` (RFC 9396) : un objet `{"type":
-//!   "cstl_action", "actions": [action], "amount", "args_sha256",
+//!   "amthe_action", "actions": [action], "amount", "args_sha256",
 //!   "resource", "request_id", "policy_hash"}` ;
 //! - `cnf.jwk` (RFC 7800) quand le jeton est lie a la cle de l'agent, et
 //!   `act`/`on_behalf_of` quand un mandat humain le porte.
 //!
 //! La cle publique est servie en JWKS sur le port REST :
 //! `GET /.well-known/jwks.json` (public, sans jeton REST). Une API qui sait
-//! verifier un JWT EdDSA accepte alors CSTL sans code CSTL. Limite : elle ne
+//! verifier un JWT EdDSA accepte alors AMTHE sans code AMTHE. Limite : elle ne
 //! verifie ni l'usage unique, ni la preuve de possession, ni les arguments,
-//! sauf si elle le fait elle-meme ; le garde CSTL reste la verification
+//! sauf si elle le fait elle-meme ; le garde AMTHE reste la verification
 //! complete.
 
 use base64::Engine;
@@ -46,11 +46,11 @@ pub fn kid(public_hex: &str) -> Option<String> {
 }
 
 pub fn issuer() -> String {
-    ["CSTL_OAUTH_ISSUER", "CSTL_SERVER_NAME"].iter()
+    ["AMTHE_OAUTH_ISSUER", "AMTHE_SERVER_NAME"].iter()
         .filter_map(|k| std::env::var(k).ok())
         .map(|v| v.trim().to_string())
         .find(|v| !v.is_empty())
-        .unwrap_or_else(|| "cstl".to_string())
+        .unwrap_or_else(|| "amthe".to_string())
 }
 
 /// `audience=` d'une demande : une URL ou un nom, sans espace ni guillemet.
@@ -63,11 +63,11 @@ pub struct Extra<'a> {
     pub resource: Option<&'a str>,
 }
 
-/// Le JWT d'acces d'un jeton CSTL. `sign` signe les octets (cle du serveur).
+/// Le JWT d'acces d'un jeton AMTHE. `sign` signe les octets (cle du serveur).
 pub fn access_token(auth: &super::server_key::Authorization, server_public_hex: &str, extra: &Extra<'_>,
                     sign: impl Fn(&[u8]) -> String) -> Option<String> {
     let iss = issuer();
-    let mut detail = json!({"type": "cstl_action", "actions": [auth.action], "request_id": auth.request_id});
+    let mut detail = json!({"type": "amthe_action", "actions": [auth.action], "request_id": auth.request_id});
     let d = detail.as_object_mut()?;
     if let Some(a) = &auth.amount { d.insert("amount".into(), a.clone().into()); }
     if let Some(h) = &auth.args_sha256 { d.insert("args_sha256".into(), h.clone().into()); }

@@ -7,18 +7,18 @@
 //! d'entanglement sur un sous-graphe Wikidata borne -- deux entites dont les
 //! VOISINAGES se recoupent fortement mais qui n'ont AUCUNE relation directe connue
 //! sont un signal (pas une preuve) qu'une relation existe peut-etre entre elles. Le
-//! moteur propose alors une relation CSTL speculative a sigma delibrement bas
+//! moteur propose alors une relation AMTHE speculative a sigma delibrement bas
 //! (`ASSUMES`, jamais `KNOWS`/`BELIEVES`) -- a valider ensuite par
 //! ExecutionLab/RestrictedCouncil, pas a accepter tel quel.
 //!
 //! Ce que ce module NE fait PAS et n'a jamais pretendu faire: deviner LE TYPE de
 //! relation (predicat) entre deux entites -- seulement QU'une relation merite
-//! d'etre investiguee. `to_cstl_relation()` emet volontairement `type=ASSUMES` sans
+//! d'etre investiguee. `to_amthe_relation()` emet volontairement `type=ASSUMES` sans
 //! predicat specifique plus fin; c'est a un humain ou un check downstream de
 //! qualifier la nature exacte du lien, si le signal est retenu.
 //!
 //! Verification honnete: la logique pure de ce fichier (coefficient de
-//! recouvrement, formule de sigma, formatage CSTL) est testee ici sans reseau.
+//! recouvrement, formule de sigma, formatage AMTHE) est testee ici sans reseau.
 //! L'orchestration reseau (`KbVerifier::query_generic_neighbors`/`resolve_label`/
 //! `has_direct_relation`/`detect_entanglement`, ajoutee a `src/kb_verify.rs`) ne
 //! peut PAS etre verifiee en direct contre le VRAI wikidata.org depuis ce
@@ -99,12 +99,12 @@ impl EntanglementHypothesis {
         }
     }
 
-    /// Formate la relation CSTL speculative telle que decrite dans README.md
+    /// Formate la relation AMTHE speculative telle que decrite dans README.md
     /// (section "Future Architecture — Level 4"): `ASSUMES ... [sigma=...
     /// source=hypothesis_engine derived_from=common_neighbour_pattern]`. Utilise le
     /// label resolu si disponible, sinon le QID brut -- jamais d'echec silencieux,
     /// le sujet/objet doivent toujours designer quelque chose d'identifiable.
-    pub fn to_cstl_relation(&self) -> String {
+    pub fn to_amthe_relation(&self) -> String {
         let subject = self.subject_label.clone().unwrap_or_else(|| self.subject_qid.clone());
         let object = self.object_label.clone().unwrap_or_else(|| self.object_qid.clone());
         format!(
@@ -176,13 +176,13 @@ mod tests {
     }
 
     #[test]
-    fn test_to_cstl_relation_uses_labels_when_available() {
+    fn test_to_amthe_relation_uses_labels_when_available() {
         let h = EntanglementHypothesis::new(
             "Q7186", "Q37463",
             Some("Marie Curie".to_string()), Some("Irène Joliot-Curie".to_string()),
             5, 0.8,
         );
-        let rel = h.to_cstl_relation();
+        let rel = h.to_amthe_relation();
         assert!(rel.contains("type=ASSUMES"));
         assert!(rel.contains("subject=Marie Curie"));
         assert!(rel.contains("object=Irène Joliot-Curie"));
@@ -193,9 +193,9 @@ mod tests {
     }
 
     #[test]
-    fn test_to_cstl_relation_falls_back_to_qid_without_label() {
+    fn test_to_amthe_relation_falls_back_to_qid_without_label() {
         let h = EntanglementHypothesis::new("Q1", "Q2", None, None, 3, 0.5);
-        let rel = h.to_cstl_relation();
+        let rel = h.to_amthe_relation();
         assert!(rel.contains("subject=Q1"));
         assert!(rel.contains("object=Q2"));
     }

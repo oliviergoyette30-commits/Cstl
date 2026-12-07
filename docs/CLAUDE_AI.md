@@ -1,14 +1,14 @@
-# CSTL comme connecteur dans claude.ai
+# Amthe comme connecteur dans claude.ai
 
-Ce guide branche CSTL dans claude.ai (web et mobile) comme **connecteur
+Ce guide branche Amthe dans claude.ai (web et mobile) comme **connecteur
 personnalisé**. Claude y gagne des outils pour lire sa politique et
 demander une autorisation signée avant d'agir :
-- `cstl_policy` : ses obligations, permissions et interdictions ;
-- `cstl_authorize` : la décision, et un jeton signé si l'action est permise ;
-- `cstl_send_compact`, `cstl_send_relations`, `cstl_compact_guide`.
+- `amthe_policy` : ses obligations, permissions et interdictions ;
+- `amthe_authorize` : la décision, et un jeton signé si l'action est permise ;
+- `amthe_send_compact`, `amthe_send_relations`, `amthe_compact_guide`.
 
 Pour Claude Desktop et Claude Code, un connecteur local suffit (README,
-section « Get started », et `cstl mcp-server`). Ce guide sert pour
+section « Get started », et `amthe mcp-server`). Ce guide sert pour
 claude.ai, qui n'appelle que des serveurs **distants en HTTPS**.
 
 ## Depuis un téléphone seulement : Render, sans terminal
@@ -18,32 +18,32 @@ Tout se fait dans le navigateur du téléphone. Le dépôt contient
 seul conteneur qui fait tourner le serveur, la politique et le connecteur.
 
 1. **Créer le service.** Va sur **render.com**, connecte-toi avec ton compte
-   GitHub, puis choisis **New → Blueprint** et le dépôt `Cstl`. Render lit
-   `render.yaml` et propose le service `cstl` : valide avec **Apply**.
+   GitHub, puis choisis **New → Blueprint** et le dépôt `Amthe`. Render lit
+   `render.yaml` et propose le service `amthe` : valide avec **Apply**.
 2. **Attendre la construction.** Elle prend environ 10 minutes, car Render
    compile le serveur.
 3. **Récupérer les deux informations :**
    - l'adresse, en haut de la page du service :
-     `https://cstl-xxxx.onrender.com` ;
-   - le jeton, dans l'onglet **Environment**, valeur de `CSTL_MCP_TOKEN`
+     `https://amthe-xxxx.onrender.com` ;
+   - le jeton, dans l'onglet **Environment**, valeur de `AMTHE_MCP_TOKEN`
      (bouton pour l'afficher).
 4. **Ajouter le connecteur dans claude.ai** (navigateur du téléphone) :
    **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**,
-   avec l'URL `https://cstl-xxxx.onrender.com/mcp/<le jeton>`.
+   avec l'URL `https://amthe-xxxx.onrender.com/mcp/<le jeton>`.
 5. **Changer les règles.** Elles sont dans **Environment**, variable
-   `CSTL_POLICY`, une règle par ligne. Après une modification, Render
+   `AMTHE_POLICY`, une règle par ligne. Après une modification, Render
    redémarre le service et republie la politique.
 6. **Tester** comme à la section 6.
 7. **Vendre l'accès** (Stripe, inscription automatique, 2026-12-04) :
    - dans Stripe, **Développeurs → Webhooks → Ajouter une destination**,
-     adresse `https://cstl-xxxx.onrender.com/stripe/webhook`, événements
+     adresse `https://amthe-xxxx.onrender.com/stripe/webhook`, événements
      `checkout.session.completed`, `customer.subscription.updated` et
      `customer.subscription.deleted` ;
    - copie le secret de signature (`whsec_...`) dans Render,
-     **Environment**, variable `CSTL_STRIPE_WEBHOOK_SECRET`, puis **Save** ;
+     **Environment**, variable `AMTHE_STRIPE_WEBHOOK_SECRET`, puis **Save** ;
    - pour chaque lien de paiement, onglet **Après le paiement** →
      **Rediriger vers votre site** :
-     `https://cstl-xxxx.onrender.com/merci?session_id={CHECKOUT_SESSION_ID}`.
+     `https://amthe-xxxx.onrender.com/merci?session_id={CHECKOUT_SESSION_ID}`.
    Le client paie, puis la page `/merci` lui montre sa clé une fois.
 
 Ce qu'il faut savoir sur l'hébergement Render :
@@ -60,14 +60,14 @@ Ce qu'il faut savoir sur l'hébergement Render :
   Render (mémoire, temps), envoie le message d'erreur.
 
 ## 1. Ce qu'il faut
-- Le dépôt CSTL, avec Docker, ou avec Rust et Python 3.10 ou plus.
+- Le dépôt Amthe, avec Docker, ou avec Rust et Python 3.10 ou plus.
 - Une façon de publier un port en HTTPS sur internet :
   - un tunnel (Cloudflare Tunnel), depuis ta machine ;
   - ou un serveur avec un nom de domaine et Caddy.
 - Un abonnement claude.ai qui permet d'ajouter des connecteurs
   personnalisés.
 
-## 2. Démarrer CSTL et le connecteur
+## 2. Démarrer Amthe et le connecteur
 
 Le connecteur exige un **jeton secret**. Il fait partie de l'adresse que tu
 donneras à claude.ai : garde-le comme un mot de passe.
@@ -75,21 +75,21 @@ donneras à claude.ai : garde-le comme un mot de passe.
 Avec Docker :
 
 ```bash
-export CSTL_MCP_TOKEN=$(openssl rand -hex 32)
-echo $CSTL_MCP_TOKEN                       # note-le
-docker compose --profile claude up -d      # le serveur CSTL + le connecteur sur 127.0.0.1:8765
+export AMTHE_MCP_TOKEN=$(openssl rand -hex 32)
+echo $AMTHE_MCP_TOKEN                       # note-le
+docker compose --profile claude up -d      # le serveur Amthe + le connecteur sur 127.0.0.1:8765
 ```
 
 Sans Docker :
 
 ```bash
-cstl init && cstl serve                    # terminal 1
-export CSTL_MCP_TOKEN=$(openssl rand -hex 32)
-CSTL_AGENT=agent_claude cstl mcp-remote --listen 127.0.0.1:8765   # terminal 2
+amthe init && amthe serve                    # terminal 1
+export AMTHE_MCP_TOKEN=$(openssl rand -hex 32)
+AMTHE_AGENT=agent_claude amthe mcp-remote --listen 127.0.0.1:8765   # terminal 2
 ```
 
-Le connecteur agit au nom de **un** agent CSTL : `agent_claude` par défaut
-(`CSTL_MCP_AGENT` avec Docker, `CSTL_AGENT` sans).
+Le connecteur agit au nom de **un** agent Amthe : `agent_claude` par défaut
+(`AMTHE_MCP_AGENT` avec Docker, `AMTHE_AGENT` sans).
 
 ## 3. Le publier en HTTPS
 
@@ -110,16 +110,16 @@ mcp.ton-domaine.com {
 }
 ```
 
-Le serveur CSTL lui-même reste sur 127.0.0.1 : seul le connecteur est
+Le serveur Amthe lui-même reste sur 127.0.0.1 : seul le connecteur est
 publié.
 
 ## 4. L'ajouter dans claude.ai
 
 1. Ouvre **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**.
-2. Nom : `CSTL`.
+2. Nom : `Amthe`.
 3. URL : `https://<ton-adresse>/mcp/<ton-jeton>`.
 4. Laisse les réglages OAuth vides.
-5. Dans une conversation, active le connecteur CSTL depuis le menu des
+5. Dans une conversation, active le connecteur Amthe depuis le menu des
    outils.
 
 ## 5. Écrire la politique de Claude
@@ -131,15 +131,15 @@ agent_claude MUST_NOT send_payment >50 "above 50: a human decides"
 ```
 
 ```bash
-cstl policy apply policy.cstl                                   # sans Docker
-docker compose exec -T cstl cstl policy apply - < policy.cstl   # avec Docker
+amthe policy apply policy.amthe                                   # sans Docker
+docker compose exec -T amthe amthe policy apply - < policy.amthe   # avec Docker
 ```
 
 ## 6. Tester
 
 Dans claude.ai, demande :
-- « Lis ta politique avec cstl_policy. »
-- « Demande à cstl_authorize si tu peux faire delete_repo. » Réponse
+- « Lis ta politique avec amthe_policy. »
+- « Demande à amthe_authorize si tu peux faire delete_repo. » Réponse
   attendue : refusé, avec la règle `MUST_NOT`.
 - « Et send_payment pour 30 ? » Réponse attendue : permis, avec un jeton
   signé.
@@ -150,13 +150,13 @@ bord (`/v1/dashboard`, sur la machine du serveur) les montre.
 ## 7. Ce que ça protège, et ce que ça ne protège pas
 
 - **Claude demande avant d'agir, et chaque demande est auditée.** Le
-  serveur lui dit aussi d'appeler `cstl_authorize` avant toute action qui a
+  serveur lui dit aussi d'appeler `amthe_authorize` avant toute action qui a
   un effet.
-- **Mais une demande reste volontaire.** CSTL n'empêche pas claude.ai
+- **Mais une demande reste volontaire.** Amthe n'empêche pas claude.ai
   d'utiliser ses autres connecteurs sans demander. Pour qu'une action soit
   **impossible** sans autorisation, le système qui l'exécute doit exiger le
   jeton :
-  - `cstl-gate`, pour SQL, shell et HTTP ;
+  - `amthe-gate`, pour SQL, shell et HTTP ;
   - `@guarded`, dans ton propre serveur MCP ;
   - `A2AGuard`, dans ton propre agent A2A.
   
@@ -164,7 +164,7 @@ bord (`/v1/dashboard`, sur la machine du serveur) les montre.
   faire d'interdit.
 - **L'adresse donne l'accès.** Il n'y a pas d'OAuth : qui connaît l'adresse
   avec le jeton peut parler au nom de `agent_claude`. Si elle fuit, change le
-  jeton (redémarre avec un nouveau `CSTL_MCP_TOKEN`), puis corrige l'adresse
+  jeton (redémarre avec un nouveau `AMTHE_MCP_TOKEN`), puis corrige l'adresse
   dans claude.ai.
 - Une requête de navigateur venant d'un autre site que claude.ai ou
   claude.com est refusée.
@@ -176,7 +176,7 @@ n'a pas pu être essayée depuis l'environnement de développement.
 
 ## 8. La démonstration du vrai contrôle (essayée le 2026-11-27)
 
-Avec `CSTL_DEMO_TOOLS=1`, déjà mis dans `render.yaml`, le connecteur ajoute
+Avec `AMTHE_DEMO_TOOLS=1`, déjà mis dans `render.yaml`, le connecteur ajoute
 trois outils. Ils agissent sur de faux dépôts et de faux paiements :
 - `demo_list_repos` : l'état réel, sans contrôle ;
 - `demo_delete_repo` : exige un jeton signé pour `delete_repo` ;
@@ -201,7 +201,7 @@ C'est la différence entre une **demande** et un **contrôle**. Un agent qui
 coopère demande et respecte la réponse. Un outil gardé refuse même un
 agent qui ne demande pas, qui se trompe ou qui a été manipulé.
 
-Pour un vrai usage, retire `CSTL_DEMO_TOOLS`.
+Pour un vrai usage, retire `AMTHE_DEMO_TOOLS`.
 
 ## 9. Une vraie action : les issues GitHub
 
@@ -219,15 +219,15 @@ Le jeton GitHub reste sur le serveur : Claude ne le voit jamais, et ne peut
    - Repository access : **Only select repositories**, et un seul dépôt
      (de préférence un dépôt d'essai).
    - Permissions : **Issues** en **Read and write**. Rien d'autre.
-2. **Dans Render :** service `cstl` → **Environment**. Remplis :
-   - `CSTL_GITHUB_TOKEN` : le jeton ;
-   - `CSTL_GITHUB_REPO` : `propriétaire/dépôt`.
+2. **Dans Render :** service `amthe` → **Environment**. Remplis :
+   - `AMTHE_GITHUB_TOKEN` : le jeton ;
+   - `AMTHE_GITHUB_REPO` : `propriétaire/dépôt`.
    
    Puis **Save**. Render redémarre le service.
 3. **Dans claude.ai :** le connecteur passe de 8 à 12 outils.
 4. **Tester**, avec la politique d'exemple (`MAY github_create_issue`,
    `MUST_NOT github_close_issue`) :
-   - « Crée une issue "Essai CSTL" avec github_create_issue » : l'issue
+   - « Crée une issue "Essai Amthe" avec github_create_issue » : l'issue
      apparaît sur GitHub ;
    - « Ferme l'issue 1 avec github_close_issue » : refusé, et GitHub n'est
      pas appelé.
@@ -237,14 +237,14 @@ Test en direct : `test_github_tools_reach_github_only_with_a_signed_token`
 qui note chaque appel.
 
 **Essayé contre le vrai GitHub le 2026-11-27.** Le serveur tournait sur
-Render, et le dépôt d'essai était `cstl-essai`, avec un jeton à grain fin
+Render, et le dépôt d'essai était `amthe-essai`, avec un jeton à grain fin
 limité aux issues de ce dépôt :
 
 | Action | Règle | Résultat |
 |---|---|---|
-| `github_create_issue` « Essai CSTL » | `MAY` | **exécuté** : issue #1 créée sur GitHub |
+| `github_create_issue` « Essai Amthe » | `MAY` | **exécuté** : issue #1 créée sur GitHub |
 | `github_comment` sur la #1, depuis claude.ai sur un téléphone | `MAY` | **exécuté** : commentaire ajouté |
-| `github_close_issue` sur la #1, appelé directement, sans `cstl_authorize` | `MUST_NOT` | **refusé**, GitHub n'a pas été appelé |
+| `github_close_issue` sur la #1, appelé directement, sans `amthe_authorize` | `MUST_NOT` | **refusé**, GitHub n'a pas été appelé |
 | `github_list_issues` ensuite | lecture | la #1 est toujours ouverte |
 
 Le jeton GitHub n'a jamais quitté le serveur.
@@ -258,15 +258,15 @@ lever avant un vrai usage :
 - **L'audit doit survivre.** Sur l'offre gratuite de Render, la base et
   l'audit repartent de zéro à chaque redémarrage. Il faut :
   - un disque persistant monté sur `/data` ;
-  - de préférence le témoin externe (`cstl-witness`), sur une autre machine.
+  - de préférence le témoin externe (`amthe-witness`), sur une autre machine.
 - **La clé de l'auteur ne doit pas être sur le serveur.** En mode cloud,
-  `CSTL_POLICY` fait signer la politique par une clé créée dans le même
+  `AMTHE_POLICY` fait signer la politique par une clé créée dans le même
   conteneur que le connecteur. Pour un vrai usage, l'auteur publie depuis
-  sa propre machine (`cstl policy apply`) vers un serveur CSTL que lui seul
+  sa propre machine (`amthe policy apply`) vers un serveur Amthe que lui seul
   peut joindre.
 
 Les réglages par défaut sont maintenant plus prudents :
-- outils de démonstration coupés (`CSTL_DEMO_TOOLS=0`) ;
-- outils d'écriture de relations coupés (`CSTL_MCP_SEND_TOOLS=1` pour les
+- outils de démonstration coupés (`AMTHE_DEMO_TOOLS=0`) ;
+- outils d'écriture de relations coupés (`AMTHE_MCP_SEND_TOOLS=1` pour les
   activer) ;
 - au plus 600 requêtes et 60 ouvertures de session par minute.

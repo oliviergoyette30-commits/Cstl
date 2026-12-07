@@ -1,5 +1,5 @@
 -- ============================================================================
--- CSTL Layer 2: Quorum Governance Schema
+-- AMTHE Layer 2: Quorum Governance Schema
 -- Version: 1.0.0
 -- Purpose: Byzantine Fault Tolerant voting consensus persistence layer
 -- ============================================================================

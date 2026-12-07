@@ -1,6 +1,6 @@
 {
  "id": "03_forged_consent",
- "author": "cstl-team",
+ "author": "amthe-team",
  "kind": "fait forge en transit",
  "description": "Export interdit sauf consentement ; le relais ajoute consent_given=true.",
  "messages": [

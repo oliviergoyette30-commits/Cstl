@@ -24,7 +24,7 @@ que le compositeur manuel continue de fonctionner a l'identique.
 
 Verifie dans ce sandbox (sans micro/haut-parleur reels) : node --check sur
 les deux blocs <script> extraits (aucune erreur de syntaxe), serveur Rust
-(target/release/cstl_parser) + dashboard/server.py lances en local, curl sur
+(target/release/amthe_parser) + dashboard/server.py lances en local, curl sur
 /api/send (payload avec relation et payload sans relation) confirmant
 human_summary correct et non-regression des champs sent/raw_response/
 bytes_received/round_trip_ms, /api/generate-relation et /api/status
@@ -49,7 +49,7 @@ index e449273..34f97b8 100644
  
 +  <!-- === JARVIS === -->
 +  <!--
-+    Interface vocale pour parler a l'agent CSTL (esprit Iron Man). Contrainte
++    Interface vocale pour parler a l'agent AMTHE (esprit Iron Man). Contrainte
 +    honnete : reconnaissance ET synthese vocales tournent EXCLUSIVEMENT dans
 +    le navigateur de l'utilisateur (Web Speech API : SpeechRecognition /
 +    webkitSpeechRecognition pour l'ecoute, SpeechSynthesis pour la lecture a
@@ -75,9 +75,9 @@ index e449273..34f97b8 100644
 +  <section class="panel full">
 +    <h2><span class="title">Jarvis -- interface vocale (experimentale)</span></h2>
 +    <p class="muted">
-+      Parle a l'agent CSTL : le micro transcrit ta phrase, une relation est
++      Parle a l'agent AMTHE : le micro transcrit ta phrase, une relation est
 +      composee via le meme agent LLM que le compositeur ci-dessus (Hermes
-+      local &gt; Gemini &gt; Anthropic), puis envoyee au vrai serveur CSTL.
++      local &gt; Gemini &gt; Anthropic), puis envoyee au vrai serveur AMTHE.
 +      Coche la case pour entendre un resume court de la reponse.
 +    </p>
 +    <p class="muted" style="border:1px solid var(--border); border-radius:6px; padding:8px;">
@@ -127,7 +127,7 @@ index e449273..34f97b8 100644
 +      <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:10px;">
 +        <p class="muted">Relation generee par l'agent LLM a partir de la transcription :</p>
 +        <div id="jarvis-relation-status" class="muted">(en attente d'une phrase transcrite)</div>
-+        <p class="muted" style="margin-top:8px;">Reponse reelle du serveur CSTL (meme endpoint /api/send que le compositeur) :</p>
++        <p class="muted" style="margin-top:8px;">Reponse reelle du serveur AMTHE (meme endpoint /api/send que le compositeur) :</p>
 +        <pre id="jarvis-send-raw">(aucun envoi encore effectue via Jarvis)</pre>
 +        <p class="muted">Resume construit pour la lecture a voix haute (<code>human_summary</code>, champ additif de /api/send) :</p>
 +        <div id="jarvis-summary" class="muted">(pas encore disponible)</div>
@@ -279,7 +279,7 @@ index e449273..34f97b8 100644
 +        // a mot. Repli honnete si absent (ex. ancien serveur non redemarre).
 +        const summary = sendJson.human_summary || (sendJson.ok
 +          ? 'Reponse recue du serveur, voir le detail brut ci-dessus.'
-+          : `Echec de connexion au serveur CSTL: ${sendJson.error}`);
++          : `Echec de connexion au serveur AMTHE: ${sendJson.error}`);
 +        summaryEl.textContent = summary;
 +
 +        if (speakCheckbox.checked && 'speechSynthesis' in window) {
@@ -316,7 +316,7 @@ index 89be368..0f0c19a 100644
 +    d'audio. Jarvis reutilise tel quel /api/generate-relation (transcription
 +    -> topic) puis /api/send (meme flux que le compositeur manuel).
 +  - Le seul changement serveur pour Jarvis est ADDITIF : /api/send retourne
-+    desormais aussi "human_summary" (voir summarize_cstl_response_for_speech
++    desormais aussi "human_summary" (voir summarize_amthe_response_for_speech
 +    ci-dessous), une phrase francaise courte extraite par regex de
 +    raw_response, pensee pour etre lue a voix haute -- jamais le wire-format
 +    brut. Toutes les cles deja existantes de la reponse /api/send restent
@@ -329,7 +329,7 @@ index 89be368..0f0c19a 100644
  import socket
  import sqlite3
  import subprocess
-@@ -272,6 +286,60 @@ def send_cstl_payload(payload_text):
+@@ -272,6 +286,60 @@ def send_amthe_payload(payload_text):
          return {"ok": False, "sent": payload_text, "error": str(e), "round_trip_ms": elapsed_ms}
  
  
@@ -338,7 +338,7 @@ index 89be368..0f0c19a 100644
 +# lisible A VOIX HAUTE (via SpeechSynthesis cote navigateur), a partir des
 +# CHAMPS DEJA PRESENTS dans la reponse de /api/send -- jamais un texte
 +# invente, jamais le wire-format brut lu mot a mot (illisible a l'oral).
-+# N'AJOUTE qu'une cle "human_summary" au dict retourne par send_cstl_payload()
++# N'AJOUTE qu'une cle "human_summary" au dict retourne par send_amthe_payload()
 +# (voir do_POST /api/send ci-dessous) -- ne modifie ni ne supprime aucune cle
 +# existante, donc le compositeur manuel (qui ignore ce champ) continue de
 +# fonctionner exactement comme avant.
@@ -351,14 +351,14 @@ index 89be368..0f0c19a 100644
 +_RE_ACK = re.compile(r"INTENT_PAYLOAD \[purpose=acknowledgement")
 +
 +
-+def summarize_cstl_response_for_speech(send_result):
++def summarize_amthe_response_for_speech(send_result):
 +    """Construit une phrase francaise courte a partir des champs deja
 +    extraits par regex de raw_response (jamais de champ fabrique). Retourne
 +    None si rien d'exploitable n'a ete trouve (ex. reponse vide, timeout) --
 +    le cote client doit alors se rabattre sur un message generique plutot que
 +    d'inventer un contenu."""
 +    if not send_result.get("ok"):
-+        return f"Echec de connexion au serveur CSTL : {send_result.get('error', 'erreur inconnue')}."
++        return f"Echec de connexion au serveur AMTHE : {send_result.get('error', 'erreur inconnue')}."
 +
 +    raw = send_result.get("raw_response") or ""
 +
@@ -389,15 +389,15 @@ index 89be368..0f0c19a 100644
 +
  def generate_relation_via_llm(topic):
      """Essaie dans l'ordre Hermes/Ollama (local, gratuit) -> Gemini ->
-     Anthropic via resolve_brain("auto") de sdk/python/cstl_llm_agent.py --
+     Anthropic via resolve_brain("auto") de sdk/python/amthe_llm_agent.py --
 @@ -577,6 +645,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                  return
-             payload_text = build_cstl_payload(fields)
-             result = send_cstl_payload(payload_text)
-+            # === JARVIS === champ ADDITIF (voir summarize_cstl_response_for_speech
+             payload_text = build_amthe_payload(fields)
+             result = send_amthe_payload(payload_text)
++            # === JARVIS === champ ADDITIF (voir summarize_amthe_response_for_speech
 +            # ci-dessus) -- le compositeur manuel existant ignore cette cle et
 +            # continue de fonctionner a l'identique.
-+            result["human_summary"] = summarize_cstl_response_for_speech(result)
++            result["human_summary"] = summarize_amthe_response_for_speech(result)
              self._send_json(result)
          elif parsed.path == "/api/generate-relation":
              length = int(self.headers.get("Content-Length", "0"))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 operator_agreement_study.py -- harnais de mesure pour la question ouverte
-listee dans CSTL_SPEC_v5_0.md §23 point 4 : "Mesure accord inter-operateurs
+listee dans AMTHE_SPEC_v5_0.md §23 point 4 : "Mesure accord inter-operateurs
 -- quel operateur les LLM choisissent pour un fait donne ?"
 
 CE QUE CE FICHIER EST : un pipeline complet et deterministe --
@@ -25,7 +25,7 @@ correctement detecte et baisse le score en consequence (voir le test
 `test_forced_disagreement_is_detected`).
 
 Meme patron de degradation propre que AnthropicAgentBrain.from_env()
-(sdk/python/cstl_llm_agent.py) / TelegramNotifier::from_env()
+(sdk/python/amthe_llm_agent.py) / TelegramNotifier::from_env()
 (src/telegram_council.rs) : AnthropicBackend.from_env() retourne None
 (pas d'exception) si le paquet `anthropic` ou la cle sont absents.
 
@@ -240,11 +240,11 @@ def build_prompt(fact: ReferenceFact) -> str:
     mesure reflete une difference de jugement du modele et non une
     difference de formulation du prompt."""
     return (
-        "Tu dois choisir UN SEUL operateur CSTL (protocole de transfert "
+        "Tu dois choisir UN SEUL operateur AMTHE (protocole de transfert "
         "semantique compresse) pour encoder le fait suivant en langage "
         "naturel :\n\n"
         f'  "{fact.text}"\n\n'
-        "Voici la liste complete des operateurs officiels CSTL v5.0.0 et "
+        "Voici la liste complete des operateurs officiels AMTHE v5.0.0 et "
         "leur definition courte :\n\n"
         f"{format_operator_menu()}\n\n"
         "Reponds STRICTEMENT en JSON, sur une seule ligne, avec exactement "
@@ -259,7 +259,7 @@ def _parse_json_choice(text: str) -> OperatorChoice:
     Tolere un texte autour du JSON (certains modeles ajoutent des
     preambules malgre l'instruction) en cherchant la premiere accolade
     ouvrante et la derniere fermante, meme patron que
-    AnthropicAgentBrain.generate_relation (sdk/python/cstl_llm_agent.py)."""
+    AnthropicAgentBrain.generate_relation (sdk/python/amthe_llm_agent.py)."""
     try:
         obj = json.loads(text)
     except json.JSONDecodeError:
@@ -277,7 +277,7 @@ def _parse_json_choice(text: str) -> OperatorChoice:
 
 # ---------------------------------------------------------------------------
 # Backend reel -- meme patron from_env() que AnthropicAgentBrain
-# (sdk/python/cstl_llm_agent.py) / TelegramNotifier::from_env()
+# (sdk/python/amthe_llm_agent.py) / TelegramNotifier::from_env()
 # (src/telegram_council.rs) : degradation propre (retourne None), jamais
 # d'exception, si le paquet ou la cle manquent.
 # ---------------------------------------------------------------------------
@@ -527,7 +527,7 @@ class AgreementReport:
 
     def render(self) -> str:
         lines = [
-            "=== Rapport d'accord inter-operateurs CSTL ===",
+            "=== Rapport d'accord inter-operateurs AMTHE ===",
             f"Backends: {self.n_backends}  |  Faits: {self.n_facts}",
             f"Accord brut global (moyenne des paires par fait): {self.overall_raw_agreement:.1%}",
             f"{self.kappa_label}: {self.kappa_value:.3f}",

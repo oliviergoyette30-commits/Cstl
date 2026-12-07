@@ -1,4 +1,4 @@
-//! src/compression/master.rs — Master Compresseur CSTL : compose
+//! src/compression/master.rs — Master Compresseur AMTHE : compose
 //! `structural` (Couche 1, 3 flux) avec DEUX dictionnaires reseau stable
 //! pre-remplis + un troisieme mecanisme sans table (2026-09-29, revise le
 //! meme jour -- reponse a "il faut qu'il y ait DEUX dictionnaires reseau
@@ -15,7 +15,7 @@
 //!   `variable_delta.rs`) -> delta zigzag + varint, SANS TABLE. Remplace
 //!   l'ancien `order1_rans::encode` adaptatif, qui serialisait sa propre
 //!   table de frequences par message -- de l'overhead pur sur un message
-//!   court, le cas CSTL typique, pour un flux qui ne peut de toute facon
+//!   court, le cas AMTHE typique, pour un flux qui ne peut de toute facon
 //!   pas etre partage entre messages.
 //! - `ids` (identifiants "prefixe+chiffres" de `relations.id`/
 //!   `uncertainty.identifier`, voir `structural::try_parse_id`) -> DEJA
@@ -26,7 +26,7 @@
 //!   par construction).
 //!
 //! Portee assumee, a repeter ici (voir `structural.rs` pour le detail) :
-//! couvre `defines`/`relations`/`uncertainty` d'un `CstlPayload`, pas le
+//! couvre `defines`/`relations`/`uncertainty` d'un `AmthePayload`, pas le
 //! payload complet. PAS branche dans `server/handler.rs`.
 //!
 //! Format de sortie (mode DICTIONARIES, 0x00) : `[varint len(stable)]
@@ -38,7 +38,7 @@
 //! Reponse directe a la question d'Olivier -- "pour le rendement
 //! vitesse/poids, quelle est la meilleure solution" a ete mesuree
 //! (`examples/benchmark_master_vs_gzip_sizes.rs`) : les dictionnaires
-//! ci-dessus gagnent sous ~15-20 relations (message CSTL typique), gzip
+//! ci-dessus gagnent sous ~15-20 relations (message AMTHE typique), gzip
 //! gagne au-dessus, et le seuil reel depend de la taille ET du taux de
 //! repetition ensemble, pas de la taille seule -- un seuil fixe se
 //! tromperait dans certains cas deja mesures (voir benchmark). Plutot que
@@ -87,15 +87,15 @@ const MODE_ZSTD_DICT: u8 = 0x02;
 
 /// Dictionnaire zstd NATIF (zdict/COVER), entraine une fois hors-ligne par
 /// `examples/train_zstd_dictionary.rs` sur un corpus synthetique large de
-/// flux structurels CSTL, et EMBARQUE dans le binaire -- jamais transmis
+/// flux structurels AMTHE, et EMBARQUE dans le binaire -- jamais transmis
 /// sur le fil, memes octets des deux cotes (compresseur et decompresseur)
 /// par construction (meme binaire). Mesure (voir
 /// `examples/benchmark_zstd_dictionary.rs`, 2026-10-02) : bat le mode
 /// MODE_DICTIONARIES (dictionnaires semantiques maison) de 23 a 47% sur
 /// la grille de tailles testee, y compris hors distribution
 /// d'entrainement. A re-generer (pas a la main -- re-executer l'exemple)
-/// si le vocabulaire CSTL change significativement.
-const ZSTD_DICT_BYTES: &[u8] = include_bytes!("zstd_cstl_dict.bin");
+/// si le vocabulaire AMTHE change significativement.
+const ZSTD_DICT_BYTES: &[u8] = include_bytes!("zstd_amthe_dict.bin");
 
 fn zstd_encoder_dict() -> &'static EncoderDictionary<'static> {
     static DICT: OnceLock<EncoderDictionary<'static>> = OnceLock::new();
@@ -415,7 +415,7 @@ mod tests {
 
         let text_equivalent = "DEFINE Tenant AS Party [id=e001]\nDEFINE Landlord AS Party [id=e002]\nDEFINE Rent AS Obligation [id=e003]\nCONSTRAINTS [\n  (MUST) Tenant PERFORM Rent [id=r001]\n  [MUST_NOT] Tenant ARR.ACCESS SecurityDeposit [id=r002]\n]\n---END---\n";
         println!(
-            "MASTER (dictionnaires separes): {} octets | ancienne approche (1 flux, 1 table adaptative): 393 octets | texte CSTL: {} octets | ratio vs texte: {:.1}% | ratio vs ancienne approche: {:.1}%",
+            "MASTER (dictionnaires separes): {} octets | ancienne approche (1 flux, 1 table adaptative): 393 octets | texte AMTHE: {} octets | ratio vs texte: {:.1}% | ratio vs ancienne approche: {:.1}%",
             compressed.len(), text_equivalent.len(),
             100.0 * compressed.len() as f64 / text_equivalent.len() as f64,
             100.0 * compressed.len() as f64 / 393.0
@@ -472,7 +472,7 @@ mod tests {
         text.push_str("]\n---END---\n");
 
         println!(
-            "MASTER corpus plus large (dictionnaires separes): {} octets | texte CSTL equivalent: {} octets | ratio: {:.1}%",
+            "MASTER corpus plus large (dictionnaires separes): {} octets | texte AMTHE equivalent: {} octets | ratio: {:.1}%",
             compressed.len(), text.len(),
             100.0 * compressed.len() as f64 / text.len() as f64
         );

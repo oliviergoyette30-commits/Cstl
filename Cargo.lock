@@ -18,6 +18,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "amthe_parser"
+version = "5.0.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "cedar-policy",
+ "chrono",
+ "criterion",
+ "dashmap",
+ "ed25519-dalek",
+ "env_logger",
+ "flate2",
+ "governor",
+ "hex",
+ "lazy_static",
+ "log",
+ "lz4_flex",
+ "proptest",
+ "prost",
+ "prost-derive",
+ "rand 0.8.8",
+ "rcgen",
+ "reqwest",
+ "ring",
+ "rusqlite",
+ "rustls",
+ "rustls-pemfile",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-rustls",
+ "unicode-normalization",
+ "uuid",
+ "wiremock",
+ "x509-parser",
+ "zstd",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -672,46 +712,6 @@ checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
  "hybrid-array",
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "cstl_parser"
-version = "5.0.0"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "cedar-policy",
- "chrono",
- "criterion",
- "dashmap",
- "ed25519-dalek",
- "env_logger",
- "flate2",
- "governor",
- "hex",
- "lazy_static",
- "log",
- "lz4_flex",
- "proptest",
- "prost",
- "prost-derive",
- "rand 0.8.8",
- "rcgen",
- "reqwest",
- "ring",
- "rusqlite",
- "rustls",
- "rustls-pemfile",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "tokio-rustls",
- "unicode-normalization",
- "uuid",
- "wiremock",
- "x509-parser",
- "zstd",
 ]
 
 [[package]]

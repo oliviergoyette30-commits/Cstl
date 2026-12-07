@@ -2,14 +2,14 @@
 """
 test_spiffe_live.py -- identite de charge de travail SPIFFE en TLS mutuel,
 contre le VRAI serveur (2026-11-25). Le certificat client porte
-spiffe://acme.org/sa/<nom> ; avec CSTL_SPIFFE_TRUST_DOMAIN=acme.org, la
+spiffe://acme.org/sa/<nom> ; avec AMTHE_SPIFFE_TRUST_DOMAIN=acme.org, la
 connexion ne peut parler qu'au nom de <nom> :
   - le bon agent s'enregistre et agit ;
   - un autre agent, meme avec SA propre cle valide, est refuse sur cette
     connexion (spiffe_identity_mismatch) ;
   - un certificat d'un autre domaine de confiance est refuse ;
-  - avec CSTL_SPIFFE_REQUIRED, un certificat sans identifiant SPIFFE aussi.
-Saute si cstl_parser ou openssl manque.
+  - avec AMTHE_SPIFFE_REQUIRED, un certificat sans identifiant SPIFFE aussi.
+Saute si amthe_parser ou openssl manque.
 """
 import contextlib
 import io
@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 5858, 8888
 
@@ -48,10 +48,10 @@ def issue(d, name, cn, ext):
 @pytest.fixture(scope="module")
 def pki():
     if not BINARY.exists() or not shutil.which("openssl"):
-        pytest.skip("cstl_parser et openssl requis")
+        pytest.skip("amthe_parser et openssl requis")
     class Dir(type(Path())):
         bot = ""
-    d = Dir(tempfile.mkdtemp(prefix="cstl_spiffe_"))
+    d = Dir(tempfile.mkdtemp(prefix="amthe_spiffe_"))
     openssl(d, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
             "-subj", "/CN=acme-ca", "-addext", "basicConstraints=critical,CA:TRUE",
             "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
@@ -64,12 +64,12 @@ def pki():
 
 
 def start(pki, required):
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_KB_VERIFY": "off",
-           "CSTL_TLS_CERT_PATH": str(pki / "server.pem"), "CSTL_TLS_KEY_PATH": str(pki / "server.p8"),
-           "CSTL_TLS_REQUIRE_MUTUAL_AUTH": "true", "CSTL_TLS_CLIENT_CA_PATH": str(pki / "ca.pem"),
-           "CSTL_SPIFFE_TRUST_DOMAIN": "acme.org", "CSTL_SPIFFE_REQUIRED": "true" if required else "false"}
-    env.pop("CSTL_DEV_MODE", None)
-    work = tempfile.mkdtemp(prefix="cstl_spiffe_srv_")
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST), "AMTHE_KB_VERIFY": "off",
+           "AMTHE_TLS_CERT_PATH": str(pki / "server.pem"), "AMTHE_TLS_KEY_PATH": str(pki / "server.p8"),
+           "AMTHE_TLS_REQUIRE_MUTUAL_AUTH": "true", "AMTHE_TLS_CLIENT_CA_PATH": str(pki / "ca.pem"),
+           "AMTHE_SPIFFE_TRUST_DOMAIN": "acme.org", "AMTHE_SPIFFE_REQUIRED": "true" if required else "false"}
+    env.pop("AMTHE_DEV_MODE", None)
+    work = tempfile.mkdtemp(prefix="amthe_spiffe_srv_")
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -82,12 +82,12 @@ def start(pki, required):
 
 def agent_with_cert(pki, monkeypatch, name, cert):
     monkeypatch.setenv("HOME", str(pki))
-    monkeypatch.setenv("CSTL_TLS_CA_PATH", str(pki / "ca.pem"))
-    monkeypatch.setenv("CSTL_TLS_CLIENT_CERT_PATH", str(pki / f"{cert}.pem"))
-    monkeypatch.setenv("CSTL_TLS_CLIENT_KEY_PATH", str(pki / f"{cert}.key"))
-    import cstl_llm_agent as m
+    monkeypatch.setenv("AMTHE_TLS_CA_PATH", str(pki / "ca.pem"))
+    monkeypatch.setenv("AMTHE_TLS_CLIENT_CERT_PATH", str(pki / f"{cert}.pem"))
+    monkeypatch.setenv("AMTHE_TLS_CLIENT_KEY_PATH", str(pki / f"{cert}.key"))
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
-        return m.CstlAgent(name, "none", port=PORT)
+        return m.AmtheAgent(name, "none", port=PORT)
 
 
 def register(a):

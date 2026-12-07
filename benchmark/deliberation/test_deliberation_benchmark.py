@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Banc de deliberation : le calcul des scores, la lecture des reponses JSON,
-et la condition cstl_v6 de bout en bout avec des modeles deterministes contre
-le vrai serveur (2026-11-26). Saute la partie serveur si cstl_parser manque."""
+et la condition amthe_v6 de bout en bout avec des modeles deterministes contre
+le vrai serveur (2026-11-26). Saute la partie serveur si amthe_parser manque."""
 import json
 import sys
 from pathlib import Path
@@ -50,21 +50,21 @@ class Fake:
         return r
 
 
-def test_cstl_condition_end_to_end_with_deterministic_models():
-    if not (REPO / "target" / "debug" / "cstl_parser").exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
+def test_amthe_condition_end_to_end_with_deterministic_models():
+    if not (REPO / "target" / "debug" / "amthe_parser").exists():
+        pytest.skip("cargo build --bin amthe_parser requis")
     truth = CASE["actions"]
 
     def proposer(prompt, n):
         lines = [f"RELATION [type=PERFORM, subject=ai_agent, object={a}, modality={m}, sigma=0.9]" for a, m in list(truth.items())[:2]]
-        return "#!CSTL v5.0.0 MODE=A\n" + "\n".join(lines) + "\n---END---"
+        return "#!AMTHE v5.0.0 MODE=A\n" + "\n".join(lines) + "\n---END---"
 
     def supporter(name):
         def reply(prompt, n):
             ids = [ln.split("subject=")[1].split(",")[0] for ln in prompt.splitlines() if "type=point" in ln]
             me = [ln for ln in prompt.splitlines() if "type=point" in ln]
             lines = [f"RELATION [type=supports, subject={name}, object={i}, sigma=0.9]" for i, ln in zip(ids, me) if f"{name}:" not in ln]
-            return "#!CSTL v5.0.0 MODE=A\n" + "\n".join(lines or [f"RELATION [type=abstains, subject={name}, object=p1, sigma=0.5]"]) + "\n---END---"
+            return "#!AMTHE v5.0.0 MODE=A\n" + "\n".join(lines or [f"RELATION [type=abstains, subject={name}, object=p1, sigma=0.5]"]) + "\n---END---"
         return reply
 
     proc, port, key = b.start_server()
@@ -87,7 +87,7 @@ def test_cstl_condition_end_to_end_with_deterministic_models():
 
         b.cd.Deliberation.system_prompt = capture
         try:
-            dec, tokens, extra = b.run_cstl(CASE, models, port, key)
+            dec, tokens, extra = b.run_amthe(CASE, models, port, key)
         finally:
             b.cd.Deliberation.system_prompt = orig
     finally:

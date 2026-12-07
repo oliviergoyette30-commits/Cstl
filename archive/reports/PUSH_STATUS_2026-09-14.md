@@ -1,4 +1,4 @@
-# CSTL v5.1/v5.2 Push Status — 2026-09-14
+# Amthe v5.1/v5.2 Push Status — 2026-09-14
 
 ## Commits Ready to Push (9 total)
 
@@ -35,9 +35,9 @@ Rust layers:
 - src/adn_store.rs (updated)
 
 Python layers:
-- sdk/python/cstl_obsidian_bridge.py (Couche 6)
-- sdk/python/cstl_llm_agent.py (Feature C)
-- sdk/python/cstl_signing.py (cross-validation)
+- sdk/python/amthe_obsidian_bridge.py (Couche 6)
+- sdk/python/amthe_llm_agent.py (Feature C)
+- sdk/python/amthe_signing.py (cross-validation)
 - sdk/python/test_adn_server.py (Couche 5c tests)
 - sdk/python/test_obsidian_bridge.py (Couche 6 tests)
 

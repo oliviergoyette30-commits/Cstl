@@ -1,9 +1,9 @@
-//! CSTL v5.0.0 — Validateur sémantique — VERSION FINALE
+//! AMTHE v5.0.0 — Validateur sémantique — VERSION FINALE
 //!
 //! Confirmée contre le code source réel lu sur Termux (ast.rs, parser.rs) :
 //! - Relation { subject, operator, object, attrs: Vec<Field>, modality: Option<String>, line }
 //! - Field { name, type_hint, value, line }
-//! - CstlDocument.relations: Vec<Relation> contient À LA FOIS les lignes de
+//! - AmtheDocument.relations: Vec<Relation> contient À LA FOIS les lignes de
 //!   RELATIONS et de CONSTRAINTS (parser.rs ligne 355 : même chemin de code,
 //!   is_modality() détermine juste si `modality` est rempli ou non).
 //! - AUCUN besoin d'extracteur de triplets : self.relations.push(rel) existe
@@ -108,11 +108,11 @@ pub fn official_operators() -> &'static [&'static str] {
 ///   - PERFORM/ARR/ARR.CREATE/ARR.PRODUCE/ARR.JOIN/ARR.ACCESS ->
 ///     check_temporal_contradiction (via `PERFORMED_OPERATORS` ; ARR.JOIN/
 ///     ARR.ACCESS ajoutes 2026-10-28, meme famille "Causalite" que les 3
-///     autres au spec CSTL_SPEC_v5_0.md:378, oubli corrige, pas une
+///     autres au spec AMTHE_SPEC_v5_0.md:378, oubli corrige, pas une
 ///     distinction nouvelle)
 ///   - RESEMBLES/CO_LOCATES/OPPOSES -> check_symmetric_operator_redundancy
 ///     (2026-10-28 : symetrie par definition du predicat ET confirmee
-///     explicitement par CSTL_SPEC_v5_0.md:396 pour OPPOSES, meme caractere
+///     explicitement par AMTHE_SPEC_v5_0.md:396 pour OPPOSES, meme caractere
 ///     que W602/CONTRADICTS)
 ///   - EQUALS/OPPOSES      -> aussi check_equals_vs_opposition,
 ///     check_equals_transitivity (2026-10-28 : identite totale vs exclusion
@@ -127,7 +127,7 @@ pub fn official_operators() -> &'static [&'static str] {
 ///     sujet=objet est une malformation structurelle, pas une regle
 ///     d'usage)
 ///   - ASSUMES             -> check_assumes_calibration (2026-10-28 :
-///     applique le contrat sigma deja promis par CSTL_SPEC_v5_0.md §10.4
+///     applique le contrat sigma deja promis par AMTHE_SPEC_v5_0.md §10.4
 ///     (0.30-0.75), meme famille que KNOWS/DOUBTS deja câbles ; distinct de
 ///     l'antonyme manquant, volontairement laisse de cote, voir
 ///     GRANDFATHERED_UNDEFINED_OPERATORS ci-dessous)
@@ -176,7 +176,7 @@ pub(crate) const OPERATORS_WITH_FORMAL_SEMANTICS: &[&str] = &[
 ///     concerne QUE l'antonyme manquant, pas toute semantique pour cet
 ///     operateur ; ASSUMES lui-meme vient d'en gagner une (calibration
 ///     sigma, voir ci-dessus) sur un fondement totalement different
-///     (contrat sigma deja promis par CSTL_SPEC_v5_0.md §10.4, pas un
+///     (contrat sigma deja promis par AMTHE_SPEC_v5_0.md §10.4, pas un
 ///     antonyme speculatif).
 ///   - POSSESSES : usage double documente (attribut/valeur vs role
 ///     thematique, voir THEMATIC_ARGUMENT_OPERATOR) -- aucune detection
@@ -264,7 +264,7 @@ pub const DISJUNCTION_OPERATOR: &str = "EITHER_OR";
 /// verbes distincts, structurellement necessaires pour la detection de
 /// contradiction via `EPISTEMIC_ANTONYMS`), l'emotion est un ensemble
 /// ouvert sans valeur ajoutee mesuree pour le raisonnement deontique de
-/// CSTL au-dela de la polarite et de la cible -- exploser le catalogue en
+/// AMTHE au-dela de la polarite et de la cible -- exploser le catalogue en
 /// dizaines d'operateurs d'emotion violerait l'economie deja etablie par
 /// `value=`/`manner=`, et chaque entree supplementaire dans
 /// OFFICIAL_OPERATORS coute un octet d'encodage positionnel irreversible
@@ -333,7 +333,7 @@ pub const THEMATIC_ARGUMENT_OPERATOR: &str = "INVOLVES";
 pub const CONDITION_SATISFACTION_OPERATOR: &str = "SATISFIES";
 
 /// Antonyme officiel de `BELIEVES` (2026-09-23) -- trouvaille du test de
-/// comprehension AI-to-AI (`cstl_comprehension_test.py`, item edge_001,
+/// comprehension AI-to-AI (`amthe_comprehension_test.py`, item edge_001,
 /// "Alice does not believe Bob left early"): avant ce fix, aucun antonyme
 /// n'existait pour BELIEVES/KNOWS/ASSUMES dans OFFICIAL_OPERATORS, donc
 /// l'encodeur a improvise "DISBELIEVES" -- un mot qui PASSAIT quand meme
@@ -448,7 +448,7 @@ pub fn negotiation_status_for(purpose: &str) -> Option<&'static str> {
 pub const FORBIDDEN_MODALITIES: &[&str] = &["MUST_NOT", "FORBID"];
 pub const REQUIRED_MODALITIES:  &[&str] = &["MUST", "REQUIRE"];
 // FIX 2026-10-28 : ARR.JOIN et ARR.ACCESS manquaient ici alors que
-// CSTL_SPEC_v5_0.md ligne 378 les classe explicitement dans la MEME
+// AMTHE_SPEC_v5_0.md ligne 378 les classe explicitement dans la MEME
 // categorie "Causalite" que ARR/ARR.CREATE/ARR.PRODUCE (les 5 ARR.*
 // representent tous un agent qui PERFORME une action causale -- creer,
 // rejoindre, produire, acceder). Ce n'etait pas une distinction semantique
@@ -595,7 +595,7 @@ impl<'a> SemanticValidator<'a> {
     /// 2026-09-03) : server::validator::check_sdl_operator_whitelist() appelle
     /// UNIQUEMENT ce check (pas validate() en entier, qui suppose un format de
     /// bloc/valeur -- "sujet OP cible" en une seule string -- que le parser reel
-    /// ne produit jamais) sur des Relation adaptees depuis un vrai CstlPayload.
+    /// ne produit jamais) sur des Relation adaptees depuis un vrai AmthePayload.
     pub fn check_operator_whitelist(&self) -> Vec<SemanticError> {
         let mut errors: Vec<SemanticError> = self.all.iter()
             .filter(|r| !r.operator.is_empty())
@@ -822,7 +822,7 @@ impl<'a> SemanticValidator<'a> {
     /// jamais un rejet : declarer les deux sens n'est pas une erreur, juste
     /// redondant.
     fn check_symmetric_operator_redundancy(&self) -> Vec<SemanticError> {
-        // OPPOSES ajoute 2026-10-28 : CSTL_SPEC_v5_0.md:396 le classe
+        // OPPOSES ajoute 2026-10-28 : AMTHE_SPEC_v5_0.md:396 le classe
         // explicitement "Symetrique" dans le MEME tableau que RESEMBLES/
         // CO_LOCATES ci-dessous -- oublie initialement ici malgre une
         // couverture deja donnee a OPPOSES par check_equals_vs_opposition
@@ -1078,7 +1078,7 @@ impl<'a> SemanticValidator<'a> {
         errors
     }
 
-    /// W613 (2026-10-28) -- CSTL_SPEC_v5_0.md §10.4 promet deja
+    /// W613 (2026-10-28) -- AMTHE_SPEC_v5_0.md §10.4 promet deja
     /// "ASSUMES | Hypothese de travail | Non | 0.30-0.75" dans le MEME
     /// tableau qui documente KNOWS (>=0.80, W604 ci-dessus) et DOUBTS
     /// (<=0.50, W605 juste au-dessus) -- un contrat deja pose par le spec
@@ -1094,7 +1094,7 @@ impl<'a> SemanticValidator<'a> {
                         errors.push(SemanticError {
                             code: "W613".to_string(),
                             message: format!(
-                                "ASSUMES with sigma={:.2} — ASSUMES implies a working hypothesis; expected sigma in [0.30, 0.75] (CSTL_SPEC_v5_0.md §10.4)",
+                                "ASSUMES with sigma={:.2} — ASSUMES implies a working hypothesis; expected sigma in [0.30, 0.75] (AMTHE_SPEC_v5_0.md §10.4)",
                                 s
                             ),
                             line: r.line,
@@ -1545,7 +1545,7 @@ mod tests {
 
     #[test]
     fn test_epistemic_antonym_violation_detected() {
-        // Trouvaille du 2026-09-23 (cstl_comprehension_test.py, item edge_001):
+        // Trouvaille du 2026-09-23 (amthe_comprehension_test.py, item edge_001):
         // avant ce fix, BELIEVES et DISBELIEVES sur le meme (sujet, objet)
         // ne declenchaient rien -- aucun lien entre les deux operateurs.
         let data = vec![
@@ -1863,7 +1863,7 @@ mod tests {
 
     #[test]
     fn test_opposes_reverse_redundancy_w609() {
-        // CSTL_SPEC_v5_0.md:396 classe OPPOSES "Symetrique" -- oubli
+        // AMTHE_SPEC_v5_0.md:396 classe OPPOSES "Symetrique" -- oubli
         // dans SYMMETRIC_OPERATORS corrige le meme soir.
         let data = vec![
             rel("a", "OPPOSES", "b", 0.9, "n", None),

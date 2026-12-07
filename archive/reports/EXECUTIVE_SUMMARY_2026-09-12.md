@@ -1,8 +1,8 @@
-# CSTL v5.0.0 — Résumé Exécutif (2026-09-12)
+# Amthe v5.0.0 — Résumé Exécutif (2026-09-12)
 
 ## Synthèse Générale
 
-CSTL (Cryptographic Sustainable Trusted Ledger) v5.0.0 est **production-ready pour réseaux internes de confiance**. La plateforme déploie 7/9 couches architecturales avec signature Ed25519, consensus Byzantine 2/3, et audit immuable.
+Amthe (Cryptographic Sustainable Trusted Ledger) v5.0.0 est **production-ready pour réseaux internes de confiance**. La plateforme déploie 7/9 couches architecturales avec signature Ed25519, consensus Byzantine 2/3, et audit immuable.
 
 ### Points Clés
 - ✅ **260 tests unitaires** passant
@@ -20,15 +20,15 @@ CSTL (Cryptographic Sustainable Trusted Ledger) v5.0.0 est **production-ready po
 | Cryptographie | 9/10 | Ed25519 RFC 8032, aucune faiblesse connue |
 | Concurrence | 9/10 | Arc<Mutex> correct, pas de data races |
 | Sécurité | 7.5/10 | Fort en interne, besoin TLS pour internet |
-| Documentation | 8/10 | Format CSTL excellent, docs architecture complètes |
+| Documentation | 8/10 | Format Amthe excellent, docs architecture complètes |
 | Tests | 8.5/10 | 260 tests + 24 intégration, tous passant |
 
 ---
 
 ## Travail Complété Cette Session
 
-### 1️⃣ Analyse Multangle Élite (903 lignes CSTL)
-**Fichier:** `RAPPORT_EXPERT_FINAL_v5_0_0_2026-09-12.cstl`
+### 1️⃣ Analyse Multangle Élite (903 lignes Amthe)
+**Fichier:** `RAPPORT_EXPERT_FINAL_v5_0_0_2026-09-12.amthe`
 
 Analyse en 11 sections:
 - Architecture 9-layer
@@ -59,8 +59,8 @@ Analyse en 11 sections:
 **Fichier:** `IMMEDIATE_FIXES_v5_1_2026-09-12.md`
 
 **Changements:**
-- `cstl_llm_agent.py` ligne 185: claude-3-5-sonnet-20241022 → **claude-3-5-sonnet-20250515**
-- `cstl_llm_agent.py` ligne 204: gemini-pro → **gemini-1.5-pro**
+- `amthe_llm_agent.py` ligne 185: claude-3-5-sonnet-20241022 → **claude-3-5-sonnet-20250515**
+- `amthe_llm_agent.py` ligne 204: gemini-pro → **gemini-1.5-pro**
 
 **Impact:** Tous 3 agents LLM maintenant opérationnels
 
@@ -160,10 +160,10 @@ Analyse en 11 sections:
 
 | Document | Format | Lignes | Audience |
 |----------|--------|--------|----------|
-| RAPPORT_EXPERT_FINAL_v5_0_0 | CSTL | 903 | Technical elite, decision makers |
+| RAPPORT_EXPERT_FINAL_v5_0_0 | Amthe | 903 | Technical elite, decision makers |
 | V5_1_ACTION_PLAN | Markdown | 412 | Development team, architects |
 | IMMEDIATE_FIXES_v5_1 | Markdown | 96 | Operations, deployment |
-| STATUS_COMPLET | CSTL | 687 | Comprehensive reference |
+| STATUS_COMPLET | Amthe | 687 | Comprehensive reference |
 | EXECUTIVE_SUMMARY | Markdown | This | Management, quick reference |
 
 **Total:** 2,098 lignes d'analyse + roadmap

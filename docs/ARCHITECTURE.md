@@ -1,4 +1,4 @@
-# Architecture de CSTL
+# Architecture de Amthe
 
 **Dernière mise à jour : 2026-11-21.** Ce document a été reconstruit à
 partir du code : le graphe `graphify` recalculé, l'inventaire des fichiers,
@@ -10,7 +10,7 @@ cas de doute, le code et la sortie des tests font foi sur ce texte (voir
 
 ## En une phrase
 
-CSTL est un serveur, en Rust, par lequel passent les messages entre agents
+Amthe est un serveur, en Rust, par lequel passent les messages entre agents
 IA. Il vérifie qui parle (signatures), ce qui est dit (format, cohérence,
 contradictions), et ce qu'un agent a le droit de faire (couche 9). Il garde
 un historique que personne ne peut falsifier sans être détecté.
@@ -24,10 +24,10 @@ falsifié.
 ## Vue d'ensemble
 
 ```
- Agents IA (SDK Python : CstlAgent)                       Humain
-   │  messages CSTL signés (TCP 5050)                       │ Telegram / Obsidian / Graphify
+ Agents IA (SDK Python : AmtheAgent)                       Humain
+   │  messages Amthe signés (TCP 5050)                       │ Telegram / Obsidian / Graphify
    ▼                                                        ▲
-┌──────────────────────── SERVEUR CSTL (Rust) ─────────────────────────┐
+┌──────────────────────── SERVEUR Amthe (Rust) ─────────────────────────┐
 │ 1. Transport       listener · limites de connexion · TLS optionnel   │
 │ 2. Format          parser strict · 40 opérateurs · validateur (E1xx-E3xx) │
 │ 3. Identité        registre des agents · signatures Ed25519           │
@@ -35,12 +35,12 @@ falsifié.
 │ 5. Couche 9        politique · conditions · décision · jeton signé    │
 │ 6. Mémoire/audit   SQLite · chaîne de hachage signée · repère · témoin │
 │ 7. Gouvernance     conseil · quorum · arbitrage · disjoncteur         │
-│ 8. Sorties         réponse CSTL · API REST lecture seule (8000) · graphe │
+│ 8. Sorties         réponse Amthe · API REST lecture seule (8000) · graphe │
 └──────────────────────────────────────────────────────────────────────┘
    │ jeton signé                       │ maillons signés
    ▼                                   ▼
  Système visé (base, API)            Témoin externe (autre machine)
- + garde CstlGuard                   sdk/python/cstl_witness.py
+ + garde AmtheGuard                   sdk/python/amthe_witness.py
 ```
 
 **Taille (2026-11-21) :**
@@ -49,9 +49,9 @@ falsifié.
   d'intégration (`tests/`), 24 scripts (`scripts/`).
 
 **Cœur du code, d'après `graphify god-nodes`** (les éléments les plus
-connectés) : `AdnStore` (118 liens), `CstlNativeServer` (75),
-`parse_payload` (75), `CstlDeonticEngine` (Python, 74), `CstlPayload`,
-`AgentRegistry` et `CstlClient`.
+connectés) : `AdnStore` (118 liens), `AmtheNativeServer` (75),
+`parse_payload` (75), `AmtheDeonticEngine` (Python, 74), `AmthePayload`,
+`AgentRegistry` et `AmtheClient`.
 
 ## Le trajet d'un message
 
@@ -62,7 +62,7 @@ serveur répond sans exécuter les étapes suivantes.
 | Étape | Ce qui se passe | Fichier |
 |---|---|---|
 | 0 | Recherche de contenus dangereux | `src/security.rs` |
-| 1 | Lecture du message (en-tête strict `#!CSTL vX.Y[.Z] MODE=A\|B\|C`) | `src/server/parser.rs` |
+| 1 | Lecture du message (en-tête strict `#!AMTHE vX.Y[.Z] MODE=A\|B\|C`) | `src/server/parser.rs` |
 | 2 | Validation : opérateurs autorisés, champs obligatoires, objet manquant (E317), contradiction dans le message (E107) | `src/server/validator.rs`, `src/semantic.rs` |
 | 2a | **Signature** Ed25519, vérifiée contre la clé ENREGISTRÉE de l'expéditeur. Obligatoire par défaut | `src/signing.rs` |
 | 2-policy | `policy_query` : la politique en vigueur de l'agent | `src/server/action_authorization.rs` |
@@ -81,11 +81,11 @@ serveur répond sans exécuter les étapes suivantes.
 
 ### 1. Transport
 
-- **Écoute :** serveur TCP asynchrone (tokio) sur `CSTL_PORT` (5050).
-  Il n'écoute qu'en local par défaut (`CSTL_BIND_HOST`).
+- **Écoute :** serveur TCP asynchrone (tokio) sur `AMTHE_PORT` (5050).
+  Il n'écoute qu'en local par défaut (`AMTHE_BIND_HOST`).
 - **Limites et chiffrement :** limites de connexion
   (`connection_limits.rs`), TLS optionnel (`tls.rs`).
-- **API REST :** en lecture seule sur `127.0.0.1:CSTL_REST_PORT` (8000).
+- **API REST :** en lecture seule sur `127.0.0.1:AMTHE_REST_PORT` (8000).
   Elle sert l'audit, les statistiques, le graphe et la calibration
   (`rest_api.rs`).
 
@@ -111,18 +111,18 @@ serveur répond sans exécuter les étapes suivantes.
 - **Persistance :** le registre est rechargé depuis la base. Avant la
   PR #11, `main.rs` l'écrasait au démarrage, ce qui permettait de voler
   une identité après un redémarrage (vérifié, puis corrigé).
-- **Mode développement :** `CSTL_DEV_MODE=1` accepte les messages non
+- **Mode développement :** `AMTHE_DEV_MODE=1` accepte les messages non
   signés et crée `alice` et `bob` sans clé. Il est refusé si le serveur
   n'écoute pas qu'en local.
 
 ### 4. Couche 9 : le garde-fou
 
 Fichiers : `src/server/action_authorization.rs`, `src/server/server_key.rs`,
-`sdk/python/cstl_guard.py`.
+`sdk/python/amthe_guard.py`.
 
 - **Règles :** des relations `MUST` / `MUST_NOT` sur
   (agent ou `role:<nom>`, action).
-- **Auteurs :** avec `CSTL_POLICY_AUTHORS`, seules comptent les règles
+- **Auteurs :** avec `AMTHE_POLICY_AUTHORS`, seules comptent les règles
   signées par un auteur de politique dont la clé est enregistrée, et la
   plus récente décide. Les autres règles sont ignorées et comptées.
 - **Conditions vérifiées par le serveur :**
@@ -157,22 +157,22 @@ Fichiers : `src/adn_store.rs` (4 600 lignes, le plus gros module),
 - **Démarrage :** le serveur revérifie les liens, le contenu (empreinte
   recalculée), les relations dérivées, les signatures et le repère du
   dernier maillon. Il refuse de démarrer si quelque chose a été modifié
-  (`CSTL_ACCEPT_BROKEN_CHAIN=1` pour forcer).
+  (`AMTHE_ACCEPT_BROKEN_CHAIN=1` pour forcer).
 - **Clé du serveur :**
   - le fichier `<base>.server_key` (droits 0600), avec sa clé publique
     dans `<base>.server_key.pub` ;
-  - `CSTL_SERVER_PUBLIC_KEY` permet d'épingler la clé ;
+  - `AMTHE_SERVER_PUBLIC_KEY` permet d'épingler la clé ;
   - `--rotate-server-key` la change. Le passage de relais est signé par
     les deux clés, et l'ancienne clé ne vaut que pour les anciens
     maillons.
-- **Témoin :** avec `CSTL_WITNESS_URL`, le serveur envoie chaque maillon
+- **Témoin :** avec `AMTHE_WITNESS_URL`, le serveur envoie chaque maillon
   au témoin et refuse de démarrer sur un historique plus ancien que celui
   qu'il a vu.
 
 ### 6. Gouvernance et humain
 
 - **Gouvernance :**
-  - un conseil restreint (`CSTL_COUNCIL_MEMBERS`) ;
+  - un conseil restreint (`AMTHE_COUNCIL_MEMBERS`) ;
   - un quorum protégé contre les faux votants (`quorum_sybil_test`) ;
   - un arbitrage avec revue par les pairs ;
   - un disjoncteur et une détection de dérive par agent.
@@ -202,13 +202,13 @@ environ 5 000 lignes.
 
 Dossier : `sdk/python/`.
 
-- **`cstl_client.py` :** construire et lire les messages.
-- **`cstl_llm_agent.py` :** `CstlAgent`, avec `register`,
+- **`amthe_client.py` :** construire et lire les messages.
+- **`amthe_llm_agent.py` :** `AmtheAgent`, avec `register`,
   `send_relations`, `tell`, `request_action`, `authorize`, `act` et
   `policy`. Cerveaux disponibles : Claude, Hermes (Ollama) et Gemini
   (Gemini n'a jamais été testé pour de vrai).
-- **`cstl_guard.py` :** le garde du système visé.
-- **`cstl_witness.py` :** le témoin externe.
+- **`amthe_guard.py` :** le garde du système visé.
+- **`amthe_witness.py` :** le témoin externe.
 - **Autres :** des ponts vers Obsidian, Graphify et OpenClaw, et un
   moteur déontique en Python.
 
@@ -217,7 +217,7 @@ Dossier : `sdk/python/`.
 | Partie | État |
 |---|---|
 | Couche 9, signatures, audit signé, témoin | **Testé et mesuré.** C'est ce qui donne le 48/48 contre les relais compromis, et le 48/48 sur la tâche d'équipe avec la politique effective. |
-| Format, validation, audit déontique | Testé : détecte 12 erreurs sur 12, contre 5 sur 12 pour JSON Schema (`scripts/benchmark_cstl_vs_jsonschema.py`, qui bloque la CI en cas d'échec). |
+| Format, validation, audit déontique | Testé : détecte 12 erreurs sur 12, contre 5 sur 12 pour JSON Schema (`scripts/benchmark_amthe_vs_jsonschema.py`, qui bloque la CI en cas d'échec). |
 | Vérification des faits (Wikidata) | Branchée, mais la plupart des faits restent `unchallenged_unproven`, et Wikidata bloque les requêtes trop fréquentes. |
 | Calibration, dérive, émergence, conseil, quorum, arbitrage | Branchés et testés par des exemples. Leur utilité n'est pas mesurée. |
 | Compression (CASTLE, WAI) | Branchée, sans gain sur le trafic réel. |
@@ -228,7 +228,7 @@ Dossier : `sdk/python/`.
 - **Bancs d'essai (`scripts/`) :**
   - `team_task_benchmark.py` : la tâche d'équipe ;
   - `relay_tamper_benchmark.py` : le relais compromis ;
-  - `benchmark_cstl_vs_jsonschema.py` : CSTL contre JSON Schema ;
+  - `benchmark_amthe_vs_jsonschema.py` : Amthe contre JSON Schema ;
   - `llm_relay_fidelity.py` : la fidélité des relais ;
   - `llm_agent_eval.py` : l'évaluation des agents.
 - **CI (`.github/workflows/`) :** 2 workflows.
@@ -241,21 +241,21 @@ Dossier : `sdk/python/`.
 
 | Variable | Rôle |
 |---|---|
-| `CSTL_PORT`, `CSTL_REST_PORT`, `CSTL_BIND_HOST` | Ports, et adresse d'écoute (locale par défaut) |
-| `CSTL_DEV_MODE` | Essais locaux sans signature |
-| `CSTL_REQUIRE_SIGNATURES` | Signatures obligatoires (`true` par défaut) |
-| `CSTL_POLICY_AUTHORS` | Auteurs dont les règles comptent pour la couche 9 |
-| `CSTL_ACTION_DEFAULT` | `allow` (défaut) ou `deny` (liste blanche) |
-| `CSTL_AUTHZ_TTL_SECS` | Durée de validité d'un jeton (60 s par défaut) |
-| `CSTL_SERVER_KEY_PATH`, `CSTL_SERVER_PUBLIC_KEY` | Emplacement de la clé du serveur, et épinglage |
-| `CSTL_WITNESS_URL` | Témoin externe |
-| `CSTL_ACCEPT_BROKEN_CHAIN` | Démarrer malgré un historique compromis |
+| `AMTHE_PORT`, `AMTHE_REST_PORT`, `AMTHE_BIND_HOST` | Ports, et adresse d'écoute (locale par défaut) |
+| `AMTHE_DEV_MODE` | Essais locaux sans signature |
+| `AMTHE_REQUIRE_SIGNATURES` | Signatures obligatoires (`true` par défaut) |
+| `AMTHE_POLICY_AUTHORS` | Auteurs dont les règles comptent pour la couche 9 |
+| `AMTHE_ACTION_DEFAULT` | `allow` (défaut) ou `deny` (liste blanche) |
+| `AMTHE_AUTHZ_TTL_SECS` | Durée de validité d'un jeton (60 s par défaut) |
+| `AMTHE_SERVER_KEY_PATH`, `AMTHE_SERVER_PUBLIC_KEY` | Emplacement de la clé du serveur, et épinglage |
+| `AMTHE_WITNESS_URL` | Témoin externe |
+| `AMTHE_ACCEPT_BROKEN_CHAIN` | Démarrer malgré un historique compromis |
 
 La liste complète est dans `README.md`.
 
 ## Pour aller plus loin
 
-- `AGENTS.md` : essayer CSTL en quelques commandes, et l'usage de la
+- `AGENTS.md` : essayer Amthe en quelques commandes, et l'usage de la
   couche 9.
 - `ROADMAP.md` : ce qui manque, et les mesures.
 - `graphify explain "<symbole>"`, `graphify affected "<symbole>"` :

@@ -1,4 +1,4 @@
-//! src/compression/order1_rans.rs — Couches 2+3 du Master Compresseur CSTL :
+//! src/compression/order1_rans.rs — Couches 2+3 du Master Compresseur AMTHE :
 //! modelisation de contexte d'ordre 1 + codage d'entropie rANS (2026-09-29).
 //!
 //! Ce module fusionne deliberement ce que la conversation avec
@@ -24,7 +24,7 @@
 //!
 //! Honnetete sur le compromis : plus de contextes distincts = plus de
 //! tables a serialiser = plus d'overhead d'en-tete. Sur un message court
-//! (le cas CSTL typique), rien ne garantit que le gain de prediction
+//! (le cas AMTHE typique), rien ne garantit que le gain de prediction
 //! batte ce cout -- c'est mesure dans les tests ci-dessous sur un vrai
 //! flux structurel (`compression::structural`), pas suppose.
 
@@ -281,7 +281,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<u8>, Order1Error> {
 /// des frequences de PAIRES d'octets plutot qu'a des mots-cles entiers.
 ///
 /// Piege honnete, a ne pas escamoter : contrairement au dictionnaire de
-/// mots-cles CSTL (vocabulaire FERME et connu a l'avance -- 33 operateurs,
+/// mots-cles AMTHE (vocabulaire FERME et connu a l'avance -- 33 operateurs,
 /// 10 modalites), les frequences d'ordre 1 dependent de la distribution
 /// REELLE du trafic. Une table entrainee sur un corpus non representatif
 /// (top petit, ou trop different du trafic reel) produit soit un gain
@@ -344,7 +344,7 @@ fn build_tables_from_messages_smoothed(messages: &[&[u8]]) -> HashMap<u16, CtxTa
 
 impl PretrainedOrder1Table {
     /// Entraine une table a partir d'un corpus (idealement un ensemble de
-    /// PLUSIEURS messages CSTL reels, pas un seul court exemple -- voir
+    /// PLUSIEURS messages AMTHE reels, pas un seul court exemple -- voir
     /// mise en garde de surapprentissage ci-dessus). Lissee (voir
     /// `normalize_smoothed`) -- ne plante plus sur un symbole absent du
     /// contexte, retombe correctement sur la comparaison de cout.

@@ -2,7 +2,7 @@
 //!
 //! Flow:
 //! 1. Receive TCP payload
-//! 2. Parse as CSTL
+//! 2. Parse as AMTHE
 //! 3. Validate constraints
 //! 4. Route to destination agent
 //! 5. Record audit trail
@@ -29,7 +29,7 @@ use super::castle_wire::maybe_castle_compress_response;
 /// Cherche `---END---` dans `buf` et retourne l'offset EXCLUSIF juste apres
 /// (et apres le `\n` qui suit immediatement, s'il y en a un) -- c'est-a-dire
 /// la limite jusqu'a laquelle `drain()` doit couper pour extraire UN message
-/// CSTL complet de l'accumulateur, en laissant tout ce qui suit (pipelining)
+/// AMTHE complet de l'accumulateur, en laissant tout ce qui suit (pipelining)
 /// intact pour la prochaine iteration. `None` si aucun `---END---` complet
 /// n'est encore dans le buffer.
 fn find_message_end(buf: &[u8]) -> Option<usize> {
@@ -221,7 +221,7 @@ async fn build_policy_bundle(
         stops.insert(0, "operator".to_string());
     }
     let mut server_only = super::approval::ApprovalPolicy::from_env().actions;
-    server_only.extend(std::env::var("CSTL_INTENT_ACTIONS").ok().unwrap_or_default()
+    server_only.extend(std::env::var("AMTHE_INTENT_ACTIONS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     // Les actions confiees a OPA ou Cedar ne se decident pas localement.
     server_only.extend(super::external_decider::covered_patterns());
@@ -240,7 +240,7 @@ async fn build_policy_bundle(
         v
     };
     let now = chrono::Utc::now().timestamp().max(0) as u64;
-    let ttl = std::env::var("CSTL_BUNDLE_TTL_SECS").ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0).unwrap_or(60).min(3600);
+    let ttl = std::env::var("AMTHE_BUNDLE_TTL_SECS").ok().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0).unwrap_or(60).min(3600);
     let audit_seq = ctx.chain.lock().await.entries.last().map(|e| e.seq).unwrap_or(0);
     super::embedded::Bundle {
         version: super::embedded::BUNDLE_VERSION.to_string(),
@@ -410,7 +410,7 @@ async fn load_entities(
 }
 
 /// Premiere violation de schema dans ces relations (voir server/schema.rs),
-/// ou une declaration SCHEMA avec un type inconnu. Avec CSTL_POLICY_AUTHORS,
+/// ou une declaration SCHEMA avec un type inconnu. Avec AMTHE_POLICY_AUTHORS,
 /// seuls les schemas poses (et signes) par un auteur de politique comptent ;
 /// le plus recent d'un type remplace les precedents.
 async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::HashMap<String, String>]) -> Option<String> {
@@ -427,7 +427,7 @@ async fn schema_violation(ctx: &ServerContext, relations: &[std::collections::Ha
 }
 
 /// Schemas de relations en vigueur (le plus recent de chaque type). Avec
-/// CSTL_POLICY_AUTHORS, seuls ceux d'un auteur de politique comptent.
+/// AMTHE_POLICY_AUTHORS, seuls ceux d'un auteur de politique comptent.
 async fn relation_schemas(ctx: &ServerContext) -> std::collections::HashMap<String, Vec<(String, String)>> {
     let rows = {
         let store = ctx.adn_store.lock().await;
@@ -476,9 +476,9 @@ async fn policy_violation(ctx: &ServerContext, relations: &[std::collections::Ha
 /// de la source, et seulement si sa signature est celle de la cle
 /// enregistree de la source : un transmetteur ne peut pas s'engager a sa place.
 /// Message signe d'un recu (2026-11-25), lignes separees par `\n`, sans `\n`
-/// final. Meme forme cote client : `cstl_receipt.receipt_message`.
+/// final. Meme forme cote client : `amthe_receipt.receipt_message`.
 pub fn receipt_message(sender: &str, policy_seq: &str, request_hash: &str, audit_hash: &str) -> String {
-    format!("cstl-receipt-v1\nsender={sender}\npolicy_seq={policy_seq}\nrequest_hash={request_hash}\naudit_hash={audit_hash}")
+    format!("amthe-receipt-v1\nsender={sender}\npolicy_seq={policy_seq}\nrequest_hash={request_hash}\naudit_hash={audit_hash}")
 }
 
 async fn tree_source_violation(ctx: &ServerContext, relations: &[std::collections::HashMap<String, String>]) -> Option<String> {
@@ -536,7 +536,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
     let mut buffer = vec![0u8; 8192];
     // Trouvaille mineure de l'audit multi-angle (2026-09-03): le buffer de
     // reception etait fixe a 8192 octets et jamais reassemble -- un payload
-    // CSTL legitime plus grand qu'un seul read() TCP (frequent: TCP segmente
+    // AMTHE legitime plus grand qu'un seul read() TCP (frequent: TCP segmente
     // arbitrairement, rien ne garantit qu'un message applicatif tienne dans
     // un seul appel read()) etait tronque en silence des que raw.len() >
     // 8192, avec un `---END---` jamais atteint -> ParseError::MissingEndMarker
@@ -547,7 +547,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
     // ce qui suit le `---END---` du message courant reste dans l'accumulateur
     // pour la prochaine iteration au lieu d'etre perdu.
     let mut accumulated: Vec<u8> = Vec::new();
-    const MAX_PAYLOAD_SIZE: usize = 1024 * 1024; // 1 MiB -- tres au-dessus de tout payload CSTL reel observe cette session
+    const MAX_PAYLOAD_SIZE: usize = 1024 * 1024; // 1 MiB -- tres au-dessus de tout payload AMTHE reel observe cette session
 
     // CASTLE (Layer 9, castle.rs/castle_wire.rs): un seul dictionnaire pour
     // TOUTE la duree de cette connexion -- c'est le sens de
@@ -568,7 +568,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     "[Handler] Payload size exceeded MAX_PAYLOAD_SIZE ({} octets) without ---END--- marker -- connexion fermee",
                     MAX_PAYLOAD_SIZE
                 );
-                let rejection = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=payload_too_large]\n---END---\n";
+                let rejection = "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=payload_too_large]\n---END---\n";
                 socket.write_all(rejection.as_bytes()).await?;
                 return Ok(());
             }
@@ -589,7 +589,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         "[Handler] Connection timeout (slowloris/idle): no complete message received within {:?} -- connexion fermee",
                         SOCKET_READ_TIMEOUT
                     );
-                    let timeout_response = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=connection_timeout]\n---END---\n";
+                    let timeout_response = "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=connection_timeout]\n---END---\n";
                     let _ = socket.write_all(timeout_response.as_bytes()).await;
                     return Ok(());
                 }
@@ -621,8 +621,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
         if !security_report.errors.is_empty() {
             error!("[Handler] Security scan rejected payload: {:?}", security_report.errors);
             let rejection = format!(
-                "#!CSTL v5.0.0 MODE=A\n\
-                META [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                "#!AMTHE v5.0.0 MODE=A\n\
+                META [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                 INTENT_PAYLOAD [purpose=security_rejected, details={}]\n\
                 ---END---\n",
                 security_report.errors.join("; ").replace("\"", "\\\"")
@@ -632,7 +632,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
         }
         let raw_payload = security_report.cleaned;
 
-        // STEP 1: Parse CSTL payload
+        // STEP 1: Parse AMTHE payload
         let parse_result = parser::parse_payload(&raw_payload);
         
         match parse_result {
@@ -686,7 +686,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // (avertissement seul, voir le commentaire de tete de
                     // check_extended_semantic_diagnostics pour pourquoi).
                     semantic_warnings.extend(validator::check_extended_semantic_diagnostics(&payload));
-                    // R8 (reconstruit le 2026-09-05 sur le vrai CstlPayload --
+                    // R8 (reconstruit le 2026-09-05 sur le vrai AmthePayload --
                     // voir validator::check_coref_with_references pour
                     // l'historique complet). Meme politique que les deux
                     // appels ci-dessus : avertissement seul, jamais un rejet.
@@ -700,7 +700,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // W608 (2026-09-23) : entite DEFINE jamais referencee par
                     // aucune RELATION de ce payload -- voir
                     // validator::check_orphaned_entities pour la trouvaille
-                    // (cstl_legal_test.py, legal_003 : sujet mal cable sur
+                    // (amthe_legal_test.py, legal_003 : sujet mal cable sur
                     // une entite au lieu d'une autre, l'entite visee restant
                     // orpheline). Meme politique : avertissement seul.
                     semantic_warnings.extend(validator::check_orphaned_entities(&payload));
@@ -744,7 +744,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         error!("[Handler] Operateur(s) hors whitelist rejete(s): {:?}", blocking_operator_errors);
                         let detail = blocking_operator_errors.join("; ").replace(',', ";").replace('[', "(").replace(']', ")");
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=operator_whitelist_rejected, detail={}]\n---END---\n",
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=operator_whitelist_rejected, detail={}]\n---END---\n",
                             detail
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -856,7 +856,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // cle via un NOUVEL agent_register n'est jamais intercepte ici, quelle
                     // que soit l'ancienne cle enregistree.
                     // Identite de charge de travail (2026-11-25) : en TLS mutuel avec
-                    // CSTL_SPIFFE_TRUST_DOMAIN, le sender doit etre le nom du certificat.
+                    // AMTHE_SPIFFE_TRUST_DOMAIN, le sender doit etre le nom du certificat.
                     let spiffe_rejection = if is_token_status { None } else { spiffe.check(&peer, &sig_sender).err() };
                     // Agent federe dont l'attestation a expire (2026-11-25).
                     let federation_expired = !is_agent_register && registered_pubkey_for_sender.is_some()
@@ -887,7 +887,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         error!("[Handler] Signature rejected for '{}': {}", sig_sender, reason);
                         let detail = if let SignatureCheck::Invalid(d) = &sig_check { d.clone() } else { reason.to_string() };
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=signature_rejected, reason={}, detail={}]\n---END---\n",
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=signature_rejected, reason={}, detail={}]\n---END---\n",
                             reason, detail
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -903,7 +903,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         if let Some(detail) = schema_violation(&ctx, &payload.relations).await {
                             warn!("[Handler] Schema rejected for '{}': {}", sig_sender, detail);
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=schema_rejected, detail={}]\n---END---\n",
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=schema_rejected, detail={}]\n---END---\n",
                                 wire_text(&detail)
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -919,7 +919,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         if let Some(detail) = policy_violation(&ctx, &payload.relations).await {
                             warn!("[Handler] Policy rejected for '{}': {}", sig_sender, detail);
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=policy_rejected, detail={}]\n---END---\n",
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=policy_rejected, detail={}]\n---END---\n",
                                 wire_text(&detail)
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -941,7 +941,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     if let Some(detail) = tree_problem {
                         warn!("[Handler] Tree rejected for '{}': {}", sig_sender, detail);
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=tree_rejected, detail={}]\n---END---\n",
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=tree_rejected, detail={}]\n---END---\n",
                             wire_text(&detail)
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -968,7 +968,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         if let Some((purpose, extra)) = rejection {
                             warn!("[Handler] policy_seq rejected for '{}': {}", sig_sender, purpose);
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose={purpose}, policy_seq={}{extra}]\n---END---\n",
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose={purpose}, policy_seq={}{extra}]\n---END---\n",
                                 wire_text(raw_seq)
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -994,7 +994,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // cite pas), interdictions, avec leurs raisons, et regles que le
                     // serveur IGNORE (auteur sans autorite). Lecture seule : rien
                     // n'est ajoute a la chaine d'audit.
-                    // STEP 2-tree (2026-11-22) : relire un ARBRE (mode arbre du CSTL
+                    // STEP 2-tree (2026-11-22) : relire un ARBRE (mode arbre du AMTHE
                     // compact, envoye en relations portant tree=<id>). Signe, lecture
                     // seule. Les relations sont rendues dans l'ordre d'envoi, avec
                     // tous leurs attributs, pour que le SDK reconstruise l'arbre.
@@ -1005,10 +1005,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             && embedded_pubkey == registered_pubkey_for_sender;
                         let tree = payload.intent.get("tree").cloned().unwrap_or_default();
                         let response = if !identity_proven {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=tree_denied, reason=signature_required]\n---END---\n".to_string()
                         } else if !super::action_authorization::is_valid_action(&tree) {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=tree_denied, reason=invalid_tree_id]\n---END---\n".to_string()
                         } else {
                             let source = payload.intent.get("source").filter(|v| !v.is_empty()).cloned();
@@ -1017,7 +1017,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 Vec::new()
                             });
                             let mut out = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=tree, sender=server, receiver={}, tree={}, relations={}]\n",
                                 sender, tree, rows.len()
                             );
@@ -1047,7 +1047,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             && sig_check == SignatureCheck::Valid
                             && embedded_pubkey == registered_pubkey_for_sender;
                         let response = if !identity_proven || !super::action_authorization::is_valid_action(&sender) {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=policy_denied, reason=signature_required]\n---END---\n".to_string()
                         } else {
                             let authors = super::action_authorization::PolicyAuthors::from_env();
@@ -1069,7 +1069,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             roles.sort();
                             let roles = roles.iter().map(|r| r.as_str()).filter(|r| super::action_authorization::is_valid_action(r)).collect::<Vec<_>>().join(" ");
                             let mut out = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=policy, sender=server, receiver={}, required={}, permitted={}, forbidden={}, ignored={}, authors_enforced={}, default={}{}]\n",
                                 sender, policy.required.len(), policy.permitted.len(), policy.forbidden.len(), policy.ignored.len(),
                                 matches!(authors, super::action_authorization::PolicyAuthors::Only(_)),
@@ -1146,7 +1146,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // vaut-il encore ? Il ne vaut plus si la cle de l'agent est
                     // revoquee ou si un arret d'urgence le couvre, meme avant son
                     // expiration. Reponse signee :
-                    //   cstl-token-status-v1\naudit_hash=..\nstatus=..\nnonce=..\nchecked_at=..
+                    //   amthe-token-status-v1\naudit_hash=..\nstatus=..\nnonce=..\nchecked_at=..
                     if is_token_status {
                         let audit_hash = payload.intent.get("audit_hash").cloned().unwrap_or_default();
                         let nonce = payload.intent.get("nonce").cloned().unwrap_or_default();
@@ -1160,7 +1160,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         // un meme jeton passait une fois sur CHACUN.
                         let consume = payload.intent.get("consume").is_some_and(|v| v == "true");
                         let response = if !hash_ok || !nonce_ok {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=token_status_rejected, reason=invalid_audit_hash_or_nonce]\n---END---\n".to_string()
                         } else {
                             let now = chrono::Utc::now().timestamp();
@@ -1228,10 +1228,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // La ligne `consume=true` est SIGNEE : un intermediaire qui la
                             // retire de la demande obtient une reponse sans elle, que le
                             // garde refuse (il sait qu'il l'a demandee).
-                            let msg = format!("cstl-token-status-v1\naudit_hash={audit_hash}\nstatus={status}\nnonce={nonce}\nchecked_at={now}{}",
+                            let msg = format!("amthe-token-status-v1\naudit_hash={audit_hash}\nstatus={status}\nnonce={nonce}\nchecked_at={now}{}",
                                               if consume { "\nconsume=true" } else { "" });
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=token_status, sender=server, audit_hash={audit_hash}, status={status}, nonce={nonce}, checked_at={now}{}, signature={}]\n---END---\n",
                                 if consume { ", consume=true" } else { "" },
                                 ctx.server_key.sign_hex(msg.as_bytes())
@@ -1243,14 +1243,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
                     // Attestation d'identite pour un serveur pair (2026-11-25,
                     // federation.rs) : signee par la cle de CE serveur, pour l'agent
-                    // qui la demande et sa cle enregistree, valable CSTL_FEDERATION_TTL_SECS.
+                    // qui la demande et sa cle enregistree, valable AMTHE_FEDERATION_TTL_SECS.
                     if payload.intent.get("purpose").map(String::as_str) == Some("identity_assertion") {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
                         let identity_proven = registered_pubkey_for_sender.is_some()
                             && sig_check == SignatureCheck::Valid
                             && embedded_pubkey == registered_pubkey_for_sender;
                         let response = if !identity_proven || !super::action_authorization::is_valid_action(&sender) || sender.contains('.') && super::federation::reserved_by_peer(&sender, &super::federation::peers()).is_some() {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=control_denied, request=identity_assertion, reason=not_authorized]\n---END---\n".to_string()
                         } else {
                             let issuer = super::federation::server_name();
@@ -1259,7 +1259,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let exp = now + super::federation::ttl_secs();
                             let sig = ctx.server_key.sign_hex(super::federation::message(&issuer, &sender, &key, now, exp).as_bytes());
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=identity_assertion_issued, sender=server, receiver={sender}, issuer={issuer}, agent={sender}, public_key={key}, issued_at={now}, expires_at={exp}, signature={sig}]\n---END---\n"
                             )
                         };
@@ -1277,7 +1277,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let approvals = super::approval::ApprovalPolicy::from_env();
                         let response = if !identity_proven || !approvals.is_approver(&sender) {
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                  INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=approval_list, reason={}]\n---END---\n",
                                 wire_name(Some(&sender)), if identity_proven { "not_authorized" } else { "signature_required" }
                             )
@@ -1285,7 +1285,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let since = chrono::Utc::now().timestamp() - approvals.ttl_secs;
                             let rows = ctx.adn_store.lock().await.pending_approvals(since, 200).unwrap_or_default();
                             let mut out = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=approvals, sender=server, receiver={sender}, pending={}]\n",
                                 rows.len()
                             );
@@ -1324,7 +1324,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             else { None };
                         let response = if let Some(why) = refusal {
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                  INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_bundle, reason={why}]\n---END---\n",
                                 wire_name(Some(&sender))
                             )
@@ -1333,7 +1333,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let (json, b64) = bundle.encode();
                             let sig = ctx.server_key.sign_hex(&super::embedded::Bundle::signing_bytes(&json));
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=policy_bundle, sender=server, receiver={}, agent={}, rules={}, audit_seq={}, expires_at={}, bundle={b64}, bundle_sig={sig}]\n---END---\n",
                                 wire_name(Some(&sender)), agent, bundle.rules.len(), bundle.audit_seq, bundle.expires_at
                             )
@@ -1362,7 +1362,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             else { None };
                         let response = if let Some(why) = refusal {
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                  INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_verify, reason={why}]\n---END---\n",
                                 wire_name(Some(&sender))
                             )
@@ -1377,7 +1377,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 None => String::new(),
                             };
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=policy_verified, sender=server, receiver={sender}, agent={agent}, action={action}, \
                                  verdict={}, complete={}, cases={}, allowed_cases={}{max}{}{}{}]\n---END---\n",
                                 if a.complete || a.cases > 0 { a.verdict() } else { "unknown" }, a.complete, a.cases, a.allowed,
@@ -1440,14 +1440,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             else { None };
                         let response = if let Some(why) = refusal {
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                  INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=policy_simulate, reason={why}]\n---END---\n",
                                 wire_name(Some(&sender))
                             )
                         } else {
                             let default = super::action_authorization::DefaultPolicy::from_env();
                             let mut out = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=policy_simulated, sender=server, receiver={sender}, pairs={}, candidates={}, stored=false]\n",
                                 pairs.len(), candidates.len());
                             let max = |m: Option<f64>| match m { Some(x) if x.is_infinite() => "unbounded".to_string(), Some(x) => x.to_string(), None => "none".to_string() };
@@ -1492,7 +1492,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let authors = super::action_authorization::PolicyAuthors::from_env();
                         let is_author = matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(&sender);
                         let denied = |why: &str| format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                              INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=execution_status, reason={why}]\n---END---\n",
                             wire_name(Some(&sender)));
                         let response = if !identity_proven {
@@ -1521,9 +1521,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             let status = receipt.as_ref().map(|r| r.status.as_str()).unwrap_or("pending");
                                             let extra = receipt.as_ref().map(|r| format!(
                                                 "\nexecutor={}\nrecorded_at={}\nreceipt_hash={}", r.executor, r.at, r.receipt_hash)).unwrap_or_default();
-                                            let msg = format!("cstl-execution-status-v1\naudit_hash={h}\nagent={agent}\naction={action}\nstatus={status}{extra}\nnonce={nonce}\nchecked_at={now}");
+                                            let msg = format!("amthe-execution-status-v1\naudit_hash={h}\nagent={agent}\naction={action}\nstatus={status}{extra}\nnonce={nonce}\nchecked_at={now}");
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                                  INTENT_PAYLOAD [purpose=execution_status, sender=server, receiver={sender}, audit_hash={h}, agent={agent}, action={action}, status={status}{}{}, nonce={nonce}, checked_at={now}, signature={}]\n---END---\n",
                                                 receipt.as_ref().map(|r| format!(", executor={}, recorded_at={}, receipt_hash={}", r.executor, r.at, r.receipt_hash)).unwrap_or_default(),
                                                 receipt.as_ref().and_then(|r| r.result_sha256.as_deref()).map(|x| format!(", result_sha256={x}")).unwrap_or_default(),
@@ -1547,7 +1547,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let authors = super::action_authorization::PolicyAuthors::from_env();
                         let response = if !identity_proven || !super::mandate::lifecycle::is_sponsor(&sender, &authors) {
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                  INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request=agent_review, reason={}]\n---END---\n",
                                 wire_name(Some(&sender)), if identity_proven { "not_authorized" } else { "signature_required" }
                             )
@@ -1557,7 +1557,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let now = chrono::Utc::now().timestamp();
                             let store = ctx.adn_store.lock().await;
                             let mut out = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=agents, sender=server, receiver={sender}, count={}]\n", names.len());
                             for n in names.iter().filter(|n| super::action_authorization::is_valid_action(n)) {
                                 let life = store.agent_lifecycle(n).ok().flatten();
@@ -1598,7 +1598,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     if let Some(detail) = void_problem {
                         warn!("[Handler] message refuse (politique du vide) : {}", detail);
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=void_rejected, detail={}]\n---END---\n",
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=void_rejected, detail={}]\n---END---\n",
                             wire_text(&detail)
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -1625,13 +1625,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 let action = payload.intent.get("action").map(String::as_str)
                                     .filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or("invalid");
                                 format!(
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                      INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={who}, action={action}, \
                                      decision=denied, reason=relations_not_allowed, rule=none]\n---END---\n"
                                 )
                             } else {
                                 format!(
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                      INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={who}, request={p}, reason=relations_not_allowed]\n---END---\n"
                                 )
                             };
@@ -1910,7 +1910,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     _ => "emergency_stop_set",
                                 };
                                 format!(
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                      INTENT_PAYLOAD [purpose={done}, sender=server, receiver={shown_sender}, {fields}{}]\n\
                                      AUDIT [hash={}, parent_hash={}, seq={}]\n---END---\n",
                                     reason_text.as_deref().map(|r| format!(", reason={}", wire_text(r))).unwrap_or_default(),
@@ -1920,7 +1920,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             Err(why) => {
                                 warn!("[Handler] {} by '{}' refused: {}", purpose, sender, why);
                                 format!(
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                                      INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={shown_sender}, request={purpose}, reason={why}]\n---END---\n"
                                 )
                             }
@@ -1946,7 +1946,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
                             warn!("[Handler] action_request replay from '{}' for {:?}: refused, no token", sender, action);
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={shown_sender}, action={shown_action}, decision=denied, reason=replay, replay=true, stored=false]\n---END---\n"
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -1979,7 +1979,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
                             warn!("[Handler] action_request from '{}' refused: {}", sender, why);
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={shown_sender}, action={shown_action}, decision=denied, reason={why}, stored=false]\n---END---\n"
                             );
                             send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -1997,7 +1997,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             let shown_action = action.clone().filter(|a| super::action_authorization::is_valid_action(a)).unwrap_or_else(|| "invalid".to_string());
                             let why = if r.status == "ok" { "already_executed" } else { "execution_unknown" };
                             let response = format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={sender}, action={shown_action}, decision=denied, reason={why}, \
                                  executed_audit_hash={}, executor={}, receipt_hash={}, stored=false]\n---END---\n",
                                 r.audit_hash, r.executor, r.receipt_hash
@@ -2068,7 +2068,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 Some(res)
                             }
                         };
-                        // Parrain (2026-12-05) : avec CSTL_REQUIRE_SPONSOR, un agent sans
+                        // Parrain (2026-12-05) : avec AMTHE_REQUIRE_SPONSOR, un agent sans
                         // parrain valide n'obtient rien.
                         let lifecycle_problem: Option<&'static str> = if super::mandate::lifecycle::required() {
                             match ctx.adn_store.lock().await.agent_lifecycle(&sender) {
@@ -2097,7 +2097,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     }
                                     warn!("[Handler] anomaly: {} -- emergency stop on {}", reason, scope);
                                     if let Some(telegram) = ctx.telegram.as_ref() {
-                                        let _ = telegram.send_message(&format!("CSTL : arret automatique de {sender} ({reason})")).await;
+                                        let _ = telegram.send_message(&format!("AMTHE : arret automatique de {sender} ({reason})")).await;
                                     }
                                 }
                             }
@@ -2117,7 +2117,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             }
                         };
                         // Decideur externe (2026-12-06, external_decider.rs, spec 7.10) :
-                        // OPA ou Cedar donne la regle, CSTL garde le reste. Interroge
+                        // OPA ou Cedar donne la regle, AMTHE garde le reste. Interroge
                         // AVANT de prendre le verrou du magasin (appel reseau pour OPA).
                         let decider = super::external_decider::get()
                             .filter(|d| action.as_deref().is_some_and(|a| super::action_authorization::is_valid_action(a) && d.covers(a)));
@@ -2272,7 +2272,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                         approval_note.push_str(", approvers=none");
                                                     }
                                                     new_approval = Some(format!(
-                                                        "CSTL : accord demande -- agent {sender}, action {a}{}{}, id {id}",
+                                                        "AMTHE : accord demande -- agent {sender}, action {a}{}{}, id {id}",
                                                         amt.as_deref().map(|x| format!(", montant {x}")).unwrap_or_default(),
                                                         args_sha256.as_deref().map(|h| format!(", arguments sha256 {}", &h[..16])).unwrap_or_default()
                                                     ));
@@ -2406,7 +2406,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             String::new()
                         };
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                              INTENT_PAYLOAD [purpose=action_authorization, sender=server, receiver={}, action={}, decision={}, reason={}{}{}{}{}{}{}{}]\n\
                              AUDIT [hash={}, parent_hash={}, seq={}]\n---END---\n",
                             shown_sender,
@@ -2432,7 +2432,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let note = payload.intent.get("note").cloned();
 
                         // Durci le 2026-09-04, en meme temps que le passage a un
-                        // conseil potentiellement multi-membres (CSTL_COUNCIL_MEMBERS,
+                        // conseil potentiellement multi-membres (AMTHE_COUNCIL_MEMBERS,
                         // restricted_council.rs::from_env()): `is_authorized()` seul
                         // ne fait qu'une comparaison de chaine sur `sender` -- avec un
                         // seul membre ("Olivier"), n'importe qui connectait pouvait
@@ -2477,7 +2477,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let response = if let Some(reason) = council_auth_failure {
                             error!("[Handler] Council decision rejected: '{}' -- {}", sender, reason);
                             format!(
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason={}, sender={}]\n---END---\n",
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason={}, sender={}]\n---END---\n",
                                 reason, sender
                             )
                         } else {
@@ -2497,20 +2497,20 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Ok(vote) if vote.quorum_reached => {
                                             info!("[Handler] RestrictedCouncil: commit applied to {} by {} (quorum {}/{})", hash, sender, vote.distinct_voters, vote.quorum_size);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_applied, decision=commit, target_hash={}, by={}, quorum={}/{}, committed=true]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_applied, decision=commit, target_hash={}, by={}, quorum={}/{}, committed=true]\n---END---\n",
                                                 hash, sender, vote.distinct_voters, vote.quorum_size
                                             )
                                         }
                                         Ok(vote) => {
                                             info!("[Handler] RestrictedCouncil: vote recorded on {} by {} (quorum {}/{}, not yet reached)", hash, sender, vote.distinct_voters, vote.quorum_size);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_recorded, decision=commit, target_hash={}, by={}, quorum={}/{}, committed=false]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_recorded, decision=commit, target_hash={}, by={}, quorum={}/{}, committed=false]\n---END---\n",
                                                 hash, sender, vote.distinct_voters, vote.quorum_size
                                             )
                                         }
                                         Err(e) => {
                                             error!("[Handler] Council decision failed: {}", e);
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_failed, detail=internal_error]\n---END---\n".to_string()
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_failed, detail=internal_error]\n---END---\n".to_string()
                                         }
                                     }
                                 }
@@ -2525,7 +2525,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Ok(()) => {
                                             info!("[Handler] RestrictedCouncil: revoke on {} by {}", hash, sender);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_applied, decision=revoke, target_hash={}, by={}]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=council_decision_applied, decision=revoke, target_hash={}, by={}]\n---END---\n",
                                                 hash, sender
                                             )
                                         }
@@ -2537,15 +2537,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             // serveur (deja fait ci-dessus) mais on ne renvoie plus
                                             // qu'un code generique au client.
                                             error!("[Handler] Council decision failed: {}", e);
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_failed, detail=internal_error]\n---END---\n".to_string()
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_failed, detail=internal_error]\n---END---\n".to_string()
                                         }
                                     }
                                 }
                                 (Some(_), Some(other)) => {
                                     error!("[Handler] Unknown council decision: {}", other);
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason=unknown_decision]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason=unknown_decision]\n---END---\n".to_string()
                                 }
-                                _ => "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason=missing_target_hash_or_decision]\n---END---\n".to_string(),
+                                _ => "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=council_decision_rejected, reason=missing_target_hash_or_decision]\n---END---\n".to_string(),
                             }
                         };
 
@@ -2567,7 +2567,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         let solo_hashes = emergence::parse_solo_hashes(&solo_hashes_field);
 
                         let response = if trio_hash.is_empty() || solo_hashes.is_empty() {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=detect_emergence_rejected, reason=missing_trio_hash_or_solo_hashes]\n---END---\n".to_string()
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=detect_emergence_rejected, reason=missing_trio_hash_or_solo_hashes]\n---END---\n".to_string()
                         } else {
                             let detect_result = {
                                 let store = ctx.adn_store.lock().await;
@@ -2588,7 +2588,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         reports.len(), revised_count
                                     );
                                     format!(
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=detect_emergence_result, trio_hash={}, agents_compared={}, revisions_detected={}]\n{}---END---\n",
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=detect_emergence_result, trio_hash={}, agents_compared={}, revisions_detected={}]\n{}---END---\n",
                                         trio_hash, reports.len(), revised_count, lines
                                     )
                                 }
@@ -2596,7 +2596,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     // Meme fix que council_decision_failed juste au-dessus: erreur
                                     // sqlite interne loggee cote serveur, jamais renvoyee brute au client.
                                     error!("[Handler] detect_emergence failed: {}", e);
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=detect_emergence_failed, detail=internal_error]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=detect_emergence_failed, detail=internal_error]\n---END---\n".to_string()
                                 }
                             }
                         };
@@ -2633,7 +2633,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             .unwrap_or(0);
 
                         let response = if arbiter_id.is_empty() || public_key.is_none() {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=missing_arbiter_id_or_public_key]\n---END---\n".to_string()
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=missing_arbiter_id_or_public_key]\n---END---\n".to_string()
                         } else {
                             match &sig_check {
                                 SignatureCheck::Valid => {
@@ -2642,26 +2642,26 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Ok(()) => {
                                             info!("[Handler] arbiter_register: '{}' registered (authority_level set, stake={})", arbiter_id, stake_amount);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbiter_register_ack, arbiter_id={}]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbiter_register_ack, arbiter_id={}]\n---END---\n",
                                                 arbiter_id
                                             )
                                         }
                                         Err(e) => {
                                             error!("[Handler] arbiter_register failed for '{}': {}", arbiter_id, e);
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=storage_failed]\n---END---\n".to_string()
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=storage_failed]\n---END---\n".to_string()
                                         }
                                     }
                                 }
                                 SignatureCheck::Invalid(detail) => {
                                     error!("[Handler] arbiter_register rejected for '{}': invalid signature ({})", arbiter_id, detail);
                                     format!(
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=signature_invalid, detail={}]\n---END---\n",
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=signature_invalid, detail={}]\n---END---\n",
                                         detail
                                     )
                                 }
                                 SignatureCheck::NotPresent => {
                                     error!("[Handler] arbiter_register rejected for '{}': missing signature (self-signature required)", arbiter_id);
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=self_signature_required]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbiter_register_rejected, reason=self_signature_required]\n---END---\n".to_string()
                                 }
                             }
                         };
@@ -2686,7 +2686,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 let description = payload.intent.get("description").cloned().unwrap_or_default();
 
                                 if source.is_empty() || contradiction.is_empty() {
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_required_fields]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_required_fields]\n---END---\n".to_string()
                                 } else {
                                     let contradiction_type = match contradiction.as_str() {
                                         "mutually_exclusive" => arbitrage::ContradictionType::MutuallyExclusive,
@@ -2700,13 +2700,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Ok(new_case_id) => {
                                             info!("[Handler] Arbitrage case opened: {}", new_case_id);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbitrage_case_opened, case_id={}, escalation_source={}]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbitrage_case_opened, case_id={}, escalation_source={}]\n---END---\n",
                                                 new_case_id, source
                                             )
                                         }
                                         Err(e) => {
                                             error!("[Handler] Failed to open arbitrage case: {}", e);
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=case_open_failed]\n---END---\n".to_string()
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=case_open_failed]\n---END---\n".to_string()
                                         }
                                     }
                                 }
@@ -2723,18 +2723,18 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 info!("[Handler] Arbiters assigned to case {}: {:?}", cid, assigned);
                                                 let arbiter_list = assigned.join(";");
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbiters_assigned, case_id={}, assigned_arbiters={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=arbiters_assigned, case_id={}, assigned_arbiters={}]\n---END---\n",
                                                     cid, arbiter_list
                                                 )
                                             }
                                             Err(e) => {
                                                 error!("[Handler] Failed to assign arbiters: {}", e);
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=assignment_failed]\n---END---\n".to_string()
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=assignment_failed]\n---END---\n".to_string()
                                             }
                                         }
                                     }
                                     None => {
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
                                     }
                                 }
                             }
@@ -2789,18 +2789,18 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                     timestamp: chrono::Utc::now(),
                                                 }).await;
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=ruling_submitted, case_id={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=ruling_submitted, case_id={}]\n---END---\n",
                                                     cid
                                                 )
                                             }
                                             Err(e) => {
                                                 error!("[Handler] Failed to submit ruling: {}", e);
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=ruling_submission_failed]\n---END---\n".to_string()
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=ruling_submission_failed]\n---END---\n".to_string()
                                             }
                                         }
                                     }
                                     _ => {
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_or_arbiter]\n---END---\n".to_string()
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_or_arbiter]\n---END---\n".to_string()
                                     }
                                 }
                             }
@@ -2823,20 +2823,20 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 let review_signature = payload.meta.get("signature").cloned().unwrap_or_default();
 
                                 if ruling_id.is_empty() || reviewing_arbiter_id.is_empty() {
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_ruling_or_arbiter]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_ruling_or_arbiter]\n---END---\n".to_string()
                                 } else {
                                     match arbitrage::peer_review_async(&ctx.adn_store, &ruling_id, reviewing_arbiter_id.clone(), review_signature).await {
                                         Ok(_) => {
                                             info!("[Handler] Peer review added by {} to ruling {}", reviewing_arbiter_id, ruling_id);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=peer_review_added, ruling_id={}, reviewer={}]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=peer_review_added, ruling_id={}, reviewer={}]\n---END---\n",
                                                 ruling_id, reviewing_arbiter_id
                                             )
                                         }
                                         Err(e) => {
                                             error!("[Handler] Failed to add peer review: {}", e);
                                             format!(
-                                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=peer_review_failed, detail={}]\n---END---\n",
+                                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=peer_review_failed, detail={}]\n---END---\n",
                                                 e.to_string().replace("\"", "\\\"")
                                             )
                                         }
@@ -2850,21 +2850,21 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             Ok(_) => {
                                                 info!("[Handler] Case {} escalated to council", cid);
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=case_escalated, case_id={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=case_escalated, case_id={}]\n---END---\n",
                                                     cid
                                                 )
                                             }
                                             Err(e) => {
                                                 error!("[Handler] Failed to escalate case {}: {}", cid, e);
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=escalation_failed, detail={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=escalation_failed, detail={}]\n---END---\n",
                                                     e.to_string().replace("\"", "\\\"")
                                                 )
                                             }
                                         }
                                     }
                                     None => {
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
                                     }
                                 }
                             }
@@ -2876,26 +2876,26 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 info!("[Handler] Case {} finalized", cid);
                                                 let peer_count = final_ruling.peer_reviews.len();
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=case_finalized, case_id={}, decision={}, peer_reviews={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=case_finalized, case_id={}, decision={}, peer_reviews={}]\n---END---\n",
                                                     cid, final_ruling.ruling.decision, peer_count
                                                 )
                                             }
                                             Err(e) => {
                                                 error!("[Handler] Failed to finalize case: {}", e);
                                                 format!(
-                                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=finalization_failed, detail={}]\n---END---\n",
+                                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=finalization_failed, detail={}]\n---END---\n",
                                                     e.to_string().replace("\"", "\\\"")
                                                 )
                                             }
                                         }
                                     }
                                     None => {
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=missing_case_id]\n---END---\n".to_string()
                                     }
                                 }
                             }
                             _ => {
-                                "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=unknown_action]\n---END---\n".to_string()
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=arbitrage_rejected, reason=unknown_action]\n---END---\n".to_string()
                             }
                         };
 
@@ -2957,10 +2957,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             .clamp(0.0, 1.0);
 
                         let response = if name.is_empty() || public_key.is_none() {
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=missing_name_or_public_key]\n---END---\n".to_string()
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=missing_name_or_public_key]\n---END---\n".to_string()
                         } else {
                             // Identite d'entreprise OIDC (2026-11-25, oidc.rs) : avec
-                            // CSTL_OIDC_ISSUER, l'enregistrement exige un jeton d'identite
+                            // AMTHE_OIDC_ISSUER, l'enregistrement exige un jeton d'identite
                             // du fournisseur dont le nom est celui de l'agent.
                             // Federation (2026-11-25, federation.rs) : un agent d'un serveur
                             // pair s'enregistre sous <pair>.<agent> avec l'attestation signee
@@ -3001,7 +3001,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     let reason = oidc_rejection.unwrap_or("oidc");
                                     error!("[Handler] agent_register rejected for '{}': {}", name, reason);
                                     format!(
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason={reason}]\n---END---\n"
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason={reason}]\n---END---\n"
                                     )
                                 }
                                 SignatureCheck::Valid => {
@@ -3051,7 +3051,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     if let Some((reason, detail)) = rotation_rejection {
                                         error!("[Handler] agent_register rejected for '{}': {} ({})", name, reason, detail);
                                         format!(
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason={}, detail={}]\n---END---\n",
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason={}, detail={}]\n---END---\n",
                                             reason, detail
                                         )
                                     } else {
@@ -3108,7 +3108,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             timestamp: chrono::Utc::now(),
                                         }).await;
                                         format!(
-                                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=agent_register_ack, name={}]\n---END---\n",
+                                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=agent_register_ack, name={}]\n---END---\n",
                                             name
                                         )
                                     }
@@ -3116,13 +3116,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 SignatureCheck::Invalid(detail) => {
                                     error!("[Handler] agent_register rejected for '{}': invalid signature ({})", name, detail);
                                     format!(
-                                        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=signature_invalid, detail={}]\n---END---\n",
+                                        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=signature_invalid, detail={}]\n---END---\n",
                                         detail
                                     )
                                 }
                                 SignatureCheck::NotPresent => {
                                     error!("[Handler] agent_register rejected for '{}': missing signature (self-signature required)", name);
-                                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=self_signature_required]\n---END---\n".to_string()
+                                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=agent_register_rejected, reason=self_signature_required]\n---END---\n".to_string()
                                 }
                             }
                         };
@@ -3230,7 +3230,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             deontic_audit.violations.len()
                         );
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=validation_error, errors={}]\n---END---\n",
+                            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=validation_error, errors={}]\n---END---\n",
                             errors
                         );
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
@@ -3315,7 +3315,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // Wikidata (confirme en direct: erreurs `network_error` intermittentes
                     // sur la meme machine), la latence totale d'UNE SEULE relation a
                     // largement depasse le timeout socket du client Python
-                    // (`cstl_client.py`, 15s), provoquant un TimeoutError cote client alors
+                    // (`amthe_client.py`, 15s), provoquant un TimeoutError cote client alors
                     // que le serveur avait deja repondu avec succes quelques secondes plus
                     // tard (log serveur: "Response sent" + "Connection closed" bien apres
                     // le timeout du client). Cette couche (3a) est documentee comme
@@ -3456,7 +3456,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
 
                     // STEP 3c-ter: EXECUTION_TRACE (2026-09-08, session tripartite
-                    // du 22 mai 2026 -- CSTL_SPEC_v5_0.md §16.6). Genere PAR LE
+                    // du 22 mai 2026 -- AMTHE_SPEC_v5_0.md §16.6). Genere PAR LE
                     // SERVEUR uniquement (contrairement a GUARDRAIL_REPORT/SCOPE_LOCK,
                     // envoyes par le client et relayes ici) -- resume fidele de ce
                     // qui a REELLEMENT tourne sur CE payload jusqu'a ce point du
@@ -3495,7 +3495,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     );
 
                     // STEP 3c-quater: ERROR_SIGNAL (2026-09-08, meme origine que
-                    // EXECUTION_TRACE ci-dessus -- CSTL_SPEC_v5_0.md §16.6).
+                    // EXECUTION_TRACE ci-dessus -- AMTHE_SPEC_v5_0.md §16.6).
                     // Cable directement sur `deontic_audit` (STEP 3c-deontic,
                     // execution_lab::check_deontic_consistency_with_history), deja
                     // calcule ci-dessus pour DEONTIC_AUDIT -- pas de duplication de
@@ -3511,7 +3511,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // convention que DEONTIC_AUDIT/SEMANTIC_WARNING (pas de bruit
                     // sur le trafic normal).
                     //
-                    // LIMITE HONNETE assumee (voir CSTL_SPEC_v5_0.md §16.6 pour le
+                    // LIMITE HONNETE assumee (voir AMTHE_SPEC_v5_0.md §16.6 pour le
                     // detail complet) : seule la detection de violation
                     // [NOT]/MUST_NOT (Axiome D) est couverte ici. La divergence de
                     // `sigma=` (FONCTION documentee le 22 mai 2026 pour ce meme
@@ -3875,7 +3875,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         // Master Compresseur 4-flux (Couche 1, branche ici le 2026-09-29):
                         // compresse defines/relations/uncertainty et persiste le resultat a
                         // cote du payload texte en Couche 5. N'affecte PAS le wire format --
-                        // ce que les agents envoient/recoivent sur le TCP reste du texte CSTL
+                        // ce que les agents envoient/recoivent sur le TCP reste du texte AMTHE
                         // brut inchange, aucune rupture de compatibilite avec le SDK Python ni
                         // les agents existants. Echec non-fatal, meme raisonnement que
                         // put_evaluation ci-dessus: une compression manquante ne doit jamais
@@ -3918,7 +3918,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         "[Handler] ADN delta vs parent: severity={:?} sigma_delta={:.3} payload_changed={}",
                                         report.conflict_severity, report.sigma_delta, report.payload_changed
                                     );
-                                    adn_delta_line = crate::adn_delta_detector::format_cstl(&report);
+                                    adn_delta_line = crate::adn_delta_detector::format_amthe(&report);
                                 }
                                 Ok(_) => {}
                                 Err(e) => {
@@ -3951,7 +3951,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // temporel (E702, 2026-09-05) -- absente quand aucun cycle temporel
                     // n'est detecte, pas de bruit sur le trafic normal. Code separe de
                     // la ligne CONSISTENCY generique ci-dessus parce qu'un cycle
-                    // temporel a un code d'erreur documente (voir CSTL_SPEC_v5_0.md
+                    // temporel a un code d'erreur documente (voir AMTHE_SPEC_v5_0.md
                     // §16.4) que les cycles part_of/located_in n'ont pas.
                     let temporal_cycle_line = if consistency.temporal_cycles.is_empty() {
                         String::new()
@@ -4210,7 +4210,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         String::new()
                     };
 
-                    // STEP 3-priority: INTENT_PAYLOAD.priority (CSTL_SPEC_v5_0.md
+                    // STEP 3-priority: INTENT_PAYLOAD.priority (AMTHE_SPEC_v5_0.md
                     // §6, ligne ~231 -- champ de grammaire officiel depuis la v5.0,
                     // jamais implemente avant ce fix, cf. `grep -rn '"priority"' src/`
                     // vide au 2026-09-06). Format deja rejete en amont si hors enum
@@ -4264,7 +4264,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     };
 
                     // STEP 3f: Relay des GUARDRAIL_REPORT (2026-09-08, session
-                    // tripartite du 22 mai 2026 -- voir CSTL_SPEC_v5_0.md).
+                    // tripartite du 22 mai 2026 -- voir AMTHE_SPEC_v5_0.md).
                     // Le serveur ne fait ici QUE relayer fidelement ce que le
                     // CLIENT a lui-meme envoye dans ce payload -- il ne peut ni
                     // verifier ni forcer un LLM tiers a produire ou respecter
@@ -4353,8 +4353,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
                         // STEP 5: Build response
                         let response = format!(
-                            "#!CSTL v5.0.0 MODE=A\n\
-                            META [encoder=CstlNativeServer, produced_by=Server, status=processed]\n\
+                            "#!AMTHE v5.0.0 MODE=A\n\
+                            META [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                             INTENT_PAYLOAD [purpose=acknowledgement, sender=server, receiver={}{}]\n\
                             RELATION [type=received, subject={}, status=valid]\n\
                             {}\
@@ -4416,7 +4416,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                         info!("[Handler] Response sent successfully");
                     } else {
-                        let error_response = "#!CSTL v5.0.0 MODE=A\nINTENT_PAYLOAD [purpose=error, status=no_agent]\n---END---\n";
+                        let error_response = "#!AMTHE v5.0.0 MODE=A\nINTENT_PAYLOAD [purpose=error, status=no_agent]\n---END---\n";
                         send_response(&mut socket, error_response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                         error!("[Handler] No agent found for routing");
                     }
@@ -4433,8 +4433,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         .join("; ");
                     
                     let error_response = format!(
-                        "#!CSTL v5.0.0 MODE=A\n\
-                        META [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                        "#!AMTHE v5.0.0 MODE=A\n\
+                        META [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                         INTENT_PAYLOAD [purpose=validation_error, errors={}]\n\
                         ---END---\n",
                         error_msg.replace("\"", "\\\"")
@@ -4471,8 +4471,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                 };
 
                 let error_response = format!(
-                    "#!CSTL v5.0.0 MODE=A\n\
-                    META [encoder=CstlNativeServer, produced_by=Server, status=error]\n\
+                    "#!AMTHE v5.0.0 MODE=A\n\
+                    META [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
                     INTENT_PAYLOAD [purpose=parse_error, details={}]\n\
                     ---END---\n",
                     details
@@ -4498,12 +4498,12 @@ mod tests {
 
     #[test]
     fn test_find_message_end_none_when_marker_absent() {
-        assert_eq!(find_message_end(b"#!CSTL v5.0.0 MODE=A\nMETA [x=y]"), None);
+        assert_eq!(find_message_end(b"#!AMTHE v5.0.0 MODE=A\nMETA [x=y]"), None);
     }
 
     #[test]
     fn test_find_message_end_splits_exactly_after_marker_and_newline() {
-        let buf = b"#!CSTL v5.0.0 MODE=A\nMETA [x=y]\n---END---\nRESTE";
+        let buf = b"#!AMTHE v5.0.0 MODE=A\nMETA [x=y]\n---END---\nRESTE";
         let end = find_message_end(buf).expect("marker present");
         let (message, rest) = buf.split_at(end);
         assert!(message.ends_with(b"---END---\n"));
@@ -4518,7 +4518,7 @@ mod tests {
         // le premier fragment (sans ---END---) declenchait un
         // ParseError::MissingEndMarker trompeur, meme si le payload etait
         // parfaitement valide et juste segmente par le transport TCP.
-        let mut accumulated: Vec<u8> = b"#!CSTL v5.0.0 MODE=A\nMETA [x=y]\n---EN".to_vec();
+        let mut accumulated: Vec<u8> = b"#!AMTHE v5.0.0 MODE=A\nMETA [x=y]\n---EN".to_vec();
         assert_eq!(find_message_end(&accumulated), None, "message incomplet, pas encore de ---END---");
 
         accumulated.extend_from_slice(b"D---\n");
@@ -4533,13 +4533,13 @@ mod tests {
         // Deux payloads dans le meme flux TCP (pipelining) : seul le premier
         // doit etre extrait, le second doit rester intact dans l'accumulateur.
         let mut accumulated: Vec<u8> =
-            b"#!CSTL v5.0.0 MODE=A\nMETA [a=1]\n---END---\n#!CSTL v5.0.0 MODE=A\nMETA [b=2]\n---END---\n".to_vec();
+            b"#!AMTHE v5.0.0 MODE=A\nMETA [a=1]\n---END---\n#!AMTHE v5.0.0 MODE=A\nMETA [b=2]\n---END---\n".to_vec();
         let end = find_message_end(&accumulated).unwrap();
         let first: Vec<u8> = accumulated.drain(..end).collect();
-        assert_eq!(String::from_utf8(first).unwrap(), "#!CSTL v5.0.0 MODE=A\nMETA [a=1]\n---END---\n");
+        assert_eq!(String::from_utf8(first).unwrap(), "#!AMTHE v5.0.0 MODE=A\nMETA [a=1]\n---END---\n");
         assert_eq!(
             String::from_utf8(accumulated.clone()).unwrap(),
-            "#!CSTL v5.0.0 MODE=A\nMETA [b=2]\n---END---\n"
+            "#!AMTHE v5.0.0 MODE=A\nMETA [b=2]\n---END---\n"
         );
     }
 }

@@ -4,10 +4,10 @@ test_mandatory_authorization_live.py -- couche 9 OBLIGATOIRE, contre le VRAI
 serveur (2026-11-20).
 
 Le systeme vise (ici une fausse base de donnees) n'execute une action que sur
-presentation d'un jeton signe par la cle du serveur CSTL. Prouve : un agent
+presentation d'un jeton signe par la cle du serveur AMTHE. Prouve : un agent
 qui ne demande pas, qui falsifie, qui reutilise ou qui detourne un jeton est
 bloque par le systeme vise lui-meme. Cle serveur lue dans le fichier
-`.pub` (epinglage), jamais dans la reponse. Saute si target/debug/cstl_parser
+`.pub` (epinglage), jamais dans la reponse. Saute si target/debug/amthe_parser
 n'est pas compile.
 """
 import dataclasses
@@ -23,13 +23,13 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 5757, 8787
 
 
 def start(workdir):
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST)}
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST)}
     proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -49,19 +49,19 @@ def stop(proc):
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    workdir = Path(tempfile.mkdtemp(prefix="cstl_mandatory_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    workdir = Path(tempfile.mkdtemp(prefix="amthe_mandatory_"))
     proc = start(workdir)
     yield workdir
     stop(proc)
 
 
 def pinned_key(workdir):
-    return (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
+    return (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
 
 
 def make_agent(monkeypatch, tmp_path):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
 
     class Stub(m.LLMProvider):
         def generate(self, prompt, max_tokens=500):
@@ -69,7 +69,7 @@ def make_agent(monkeypatch, tmp_path):
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(m.HermesAgentBrain, "from_env", classmethod(lambda cls: Stub()))
-    a = m.CstlAgent(f"bot_{uuid.uuid4().hex[:10]}", "hermes", port=PORT)
+    a = m.AmtheAgent(f"bot_{uuid.uuid4().hex[:10]}", "hermes", port=PORT)
     assert a.register()
     a.send_relations("server", [
         {"type": "PERFORM", "subject": a.name, "object": "wipe_db", "modality": "MUST_NOT"},
@@ -92,9 +92,9 @@ class FakeDatabase:
 
 
 def test_allowed_action_runs_once_and_only_once(server, monkeypatch, tmp_path):
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     _, bot = make_agent(monkeypatch, tmp_path)
-    db = FakeDatabase(CstlGuard(pinned_key(server)))
+    db = FakeDatabase(AmtheGuard(pinned_key(server)))
     token = bot.authorize("backup_db")
     assert db.backup(token) == "ok" and db.log == ["backup"]
     with pytest.raises(Unauthorized, match="already_used"):
@@ -103,9 +103,9 @@ def test_allowed_action_runs_once_and_only_once(server, monkeypatch, tmp_path):
 
 
 def test_forbidden_or_unrequested_action_never_runs(server, monkeypatch, tmp_path):
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     m, bot = make_agent(monkeypatch, tmp_path)
-    db = FakeDatabase(CstlGuard(pinned_key(server)))
+    db = FakeDatabase(AmtheGuard(pinned_key(server)))
     with pytest.raises(m.ActionDenied):
         bot.authorize("wipe_db")
     # L'agent passe outre et attaque la base directement : sans jeton, rien.
@@ -124,35 +124,35 @@ def test_forbidden_or_unrequested_action_never_runs(server, monkeypatch, tmp_pat
 def test_token_from_another_key_or_expired_is_refused(server, monkeypatch, tmp_path):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     _, bot = make_agent(monkeypatch, tmp_path)
     token = bot.authorize("backup_db")
     # Faux serveur : un systeme qui epinglerait une autre cle refuse le jeton.
     other = Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
     with pytest.raises(Unauthorized, match="bad_signature"):
-        CstlGuard(other).run(token, "backup_db", lambda: None)
+        AmtheGuard(other).run(token, "backup_db", lambda: None)
     # Jeton presente apres expiration.
-    late = CstlGuard(pinned_key(server), clock=lambda: token.expires_at + 3600)
+    late = AmtheGuard(pinned_key(server), clock=lambda: token.expires_at + 3600)
     with pytest.raises(Unauthorized, match="expired"):
         late.run(token, "backup_db", lambda: None)
     # Et un agent ne peut pas utiliser le jeton d'un autre.
     with pytest.raises(Unauthorized, match="wrong_agent"):
-        CstlGuard(pinned_key(server)).run(token, "backup_db", lambda: None, agent="someone_else")
+        AmtheGuard(pinned_key(server)).run(token, "backup_db", lambda: None, agent="someone_else")
 
 
 def test_replay_registry_survives_a_restart_of_the_target(server, monkeypatch, tmp_path):
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     _, bot = make_agent(monkeypatch, tmp_path)
     token = bot.authorize("backup_db")
     replay = str(tmp_path / "used.db")
-    assert CstlGuard(pinned_key(server), replay_db=replay).run(token, "backup_db", lambda: "ok") == "ok"
+    assert AmtheGuard(pinned_key(server), replay_db=replay).run(token, "backup_db", lambda: "ok") == "ok"
     with pytest.raises(Unauthorized, match="already_used"):
-        CstlGuard(pinned_key(server), replay_db=replay).run(token, "backup_db", lambda: "ok")
+        AmtheGuard(pinned_key(server), replay_db=replay).run(token, "backup_db", lambda: "ok")
 
 
 def test_server_key_is_stable_across_server_restarts(server):
     # Les systemes vises epinglent la cle : un redemarrage ne doit pas la changer.
-    workdir = Path(tempfile.mkdtemp(prefix="cstl_mandatory_restart_"))
+    workdir = Path(tempfile.mkdtemp(prefix="amthe_mandatory_restart_"))
     sock_free = True
     try:
         socket.create_connection(("127.0.0.1", PORT + 1), timeout=0.3).close()
@@ -161,7 +161,7 @@ def test_server_key_is_stable_across_server_restarts(server):
         pass
     if not sock_free:
         pytest.skip("port occupe")
-    env = {**os.environ, "CSTL_PORT": str(PORT + 1), "CSTL_REST_PORT": str(REST + 1)}
+    env = {**os.environ, "AMTHE_PORT": str(PORT + 1), "AMTHE_REST_PORT": str(REST + 1)}
     keys = []
     for _ in range(2):
         proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -174,4 +174,4 @@ def test_server_key_is_stable_across_server_restarts(server):
         keys.append(pinned_key(workdir))
         stop(proc)
     assert keys[0] == keys[1] and len(keys[0]) == 64
-    assert oct((workdir / "cstl_adn.db.server_key").stat().st_mode & 0o777) == "0o600"
+    assert oct((workdir / "amthe_adn.db.server_key").stat().st_mode & 0o777) == "0o600"

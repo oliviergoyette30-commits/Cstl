@@ -23,7 +23,7 @@ Intégration de 11 tactiques sans perte :
 
 Nouveaux fichiers :
 - WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE.rs (~850 lignes)
-- WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl (documentation CSTL)
+- WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe (documentation AMTHE)
 - src/wai_compression.rs (module Rust intégré)
 
 Tests : 269/269 passing (6 nouveaux tests compression)
@@ -32,22 +32,22 @@ Compression estimée : 98.4% reduction payload unique / 85.7% amortized batch
 Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl    | 234 ++++++++
+ WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe    | 234 ++++++++
  WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE.rs | 545 ++++++++++++++++++
  src/lib.rs                                    |   1 +
  src/wai_compression.rs                        | 297 ++++++++++
  4 files changed, 1077 insertions(+)
- create mode 100644 WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl
+ create mode 100644 WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe
  create mode 100644 WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE.rs
  create mode 100644 src/wai_compression.rs
 
-diff --git a/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl b/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl
+diff --git a/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe b/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe
 new file mode 100644
 index 0000000..6147c22
 --- /dev/null
-+++ b/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.cstl
++++ b/WAI_ENCYCLOPEDIE_COMPRESSION_COMPLETE.amthe
 @@ -0,0 +1,234 @@
-+#!CSTL v5.0.0 MODE=A
++#!AMTHE v5.0.0 MODE=A
 +META [encoder=Compression_Specialist, domain=WAI_Layer_10_Ultimate_Encyclopedia, language=français_technique, timestamp=2026-09-12T15:00:00Z, authority=complete_taxonomy]
 +INTENT_PAYLOAD [purpose=comprehensive_compression_architecture, subject=WAI_All_Lossless_Tactics_Integrated, scope=encyclopedic_implementation]
 +
@@ -100,11 +100,11 @@ index 0000000..6147c22
 +RELATION [subject=Bit_Packing_Sub_Byte, predicate=compression_factor, object=8x_density_improvement_on_boolean_fields]
 +RELATION [subject=Bit_Packing_Sub_Byte, predicate=implementation, object=BitPacker_struct_write_bits_method_mask_shift_byte_alignment]
 +
-+RELATION [subject=Bit_Packing_Use_Cases_CSTL, predicate=use_case_1, object=public_key_present_1_bit]
-+RELATION [subject=Bit_Packing_Use_Cases_CSTL, predicate=use_case_2, object=signature_valid_1_bit]
-+RELATION [subject=Bit_Packing_Use_Cases_CSTL, predicate=use_case_3, object=is_rotation_1_bit]
-+RELATION [subject=Bit_Packing_Use_Cases_CSTL, predicate=use_case_4, object=purpose_type_2_3_bits_register_communicate_escalate]
-+RELATION [subject=Bit_Packing_Use_Cases_CSTL, predicate=combined_payload_flags, object=8_boolean_fields_reduce_from_8_bytes_to_1_byte]
++RELATION [subject=Bit_Packing_Use_Cases_AMTHE, predicate=use_case_1, object=public_key_present_1_bit]
++RELATION [subject=Bit_Packing_Use_Cases_AMTHE, predicate=use_case_2, object=signature_valid_1_bit]
++RELATION [subject=Bit_Packing_Use_Cases_AMTHE, predicate=use_case_3, object=is_rotation_1_bit]
++RELATION [subject=Bit_Packing_Use_Cases_AMTHE, predicate=use_case_4, object=purpose_type_2_3_bits_register_communicate_escalate]
++RELATION [subject=Bit_Packing_Use_Cases_AMTHE, predicate=combined_payload_flags, object=8_boolean_fields_reduce_from_8_bytes_to_1_byte]
 +
 +DEFINE [term=bit_level_alignment, definition=Exploit_suboctet_granularity_when_field_values_span_0_to_small_integer_range_saves_7_of_8_bytes_per_field]
 +
@@ -116,9 +116,9 @@ index 0000000..6147c22
 +RELATION [subject=Delta_Encoding_Differential, predicate=compression_factor, object=Reduce_timestamp_storage_4_bytes_to_1_byte_when_delta_less_than_128]
 +RELATION [subject=Delta_Encoding_Differential, predicate=implementation, object=delta_encode_function_subtract_previous_varint_encode_result]
 +
-+RELATION [subject=Delta_Encoding_CSTL_Application, predicate=field_1, object=PARENT_HASH_sequential_entries_differ_by_small_hash_prefix]
-+RELATION [subject=Delta_Encoding_CSTL_Application, predicate=field_2, object=timestamp_most_messages_arrive_within_1_second_delta_fits_1_byte]
-+RELATION [subject=Delta_Encoding_CSTL_Application, predicate=field_3, object=trust_score_updates_gradual_change_not_dramatic]
++RELATION [subject=Delta_Encoding_AMTHE_Application, predicate=field_1, object=PARENT_HASH_sequential_entries_differ_by_small_hash_prefix]
++RELATION [subject=Delta_Encoding_AMTHE_Application, predicate=field_2, object=timestamp_most_messages_arrive_within_1_second_delta_fits_1_byte]
++RELATION [subject=Delta_Encoding_AMTHE_Application, predicate=field_3, object=trust_score_updates_gradual_change_not_dramatic]
 +
 +DEFINE [term=differential_predictability, definition=When_values_form_arithmetic_sequence_or_smooth_curve_delta_encoding_exploits_locality_reducing_entropy]
 +
@@ -130,9 +130,9 @@ index 0000000..6147c22
 +RELATION [subject=Move_To_Front_MTF, predicate=example_sequence, object=a_a_a_b_b_c_becomes_0_0_0_1_0_2_after_mtf]
 +RELATION [subject=Move_To_Front_MTF, predicate=implementation, object=MoveToFront_struct_symbols_vec_encode_method_find_remove_insert]
 +
-+RELATION [subject=Move_To_Front_CSTL_Benefit, predicate=stage_before_rle, object=MTF_output_has_high_zero_concentration]
-+RELATION [subject=Move_To_Front_CSTL_Benefit, predicate=stage_before_huffman, object=MTF_reshapes_frequency_distribution_favoring_small_values]
-+RELATION [subject=Move_To_Front_CSTL_Benefit, predicate=dynamic_adaptation, object=MTF_adapts_to_runtime_frequency_changes_no_static_table_needed]
++RELATION [subject=Move_To_Front_AMTHE_Benefit, predicate=stage_before_rle, object=MTF_output_has_high_zero_concentration]
++RELATION [subject=Move_To_Front_AMTHE_Benefit, predicate=stage_before_huffman, object=MTF_reshapes_frequency_distribution_favoring_small_values]
++RELATION [subject=Move_To_Front_AMTHE_Benefit, predicate=dynamic_adaptation, object=MTF_adapts_to_runtime_frequency_changes_no_static_table_needed]
 +
 +DEFINE [term=adaptive_symbol_reordering, definition=MTF_dynamically_adjusts_to_local_patterns_unlike_static_Huffman_tree_allowing_one_pass_compression]
 +
@@ -144,9 +144,9 @@ index 0000000..6147c22
 +RELATION [subject=Run_Length_Encoding_RLE, predicate=compression_factor_long, object=100_byte_run_reduces_to_3_bytes_97_percent_compression]
 +RELATION [subject=Run_Length_Encoding_RLE, predicate=implementation, object=rle_encode_scan_for_repeats_emit_marker_or_literal]
 +
-+RELATION [subject=Run_Length_Encoding_CSTL_Scenarios, predicate=scenario_1, object=Repeated_RELATION_triple_blocks_common_after_MTF]
-+RELATION [subject=Run_Length_Encoding_CSTL_Scenarios, predicate=scenario_2, object=Repeated_zero_bytes_after_MTF_stage]
-+RELATION [subject=Run_Length_Encoding_CSTL_Scenarios, predicate=scenario_3, object=Repeated_PARENT_HASH_suffix_identical_across_chain]
++RELATION [subject=Run_Length_Encoding_AMTHE_Scenarios, predicate=scenario_1, object=Repeated_RELATION_triple_blocks_common_after_MTF]
++RELATION [subject=Run_Length_Encoding_AMTHE_Scenarios, predicate=scenario_2, object=Repeated_zero_bytes_after_MTF_stage]
++RELATION [subject=Run_Length_Encoding_AMTHE_Scenarios, predicate=scenario_3, object=Repeated_PARENT_HASH_suffix_identical_across_chain]
 +
 +DEFINE [term=run_elimination, definition=Dedicate_special_marker_to_signal_repetitions_avoiding_literal_storage_of_identical_bytes_adjacent_to_each_other]
 +
@@ -158,8 +158,8 @@ index 0000000..6147c22
 +RELATION [subject=Succinct_Dictionary_Index, predicate=storage_frequency, object=Vec_u32_decay_sorting_popular_symbols_early]
 +RELATION [subject=Succinct_Dictionary_Index, predicate=compression_factor, object=agent_12_chars_becomes_0x01_1_byte_92_percent_reduction]
 +
-+RELATION [subject=Succinct_Dictionary_CSTL_221_Symbols, predicate=domains, object=Layers_Cryptography_Registry_Protocol_Compression_Governance_Audit_Byzantine]
-+RELATION [subject=Succinct_Dictionary_CSTL_221_Symbols, predicate=example_entries, object=agent_0x01_registry_0x02_signature_0x03_public_key_0x04_Ed25519_0x05]
++RELATION [subject=Succinct_Dictionary_AMTHE_221_Symbols, predicate=domains, object=Layers_Cryptography_Registry_Protocol_Compression_Governance_Audit_Byzantine]
++RELATION [subject=Succinct_Dictionary_AMTHE_221_Symbols, predicate=example_entries, object=agent_0x01_registry_0x02_signature_0x03_public_key_0x04_Ed25519_0x05]
 +
 +DEFINE [term=content_addressable_reference, definition=Each_of_221_universal_terms_mapped_to_unique_ID_allowing_sender_receiver_to_replace_long_strings_with_single_bytes]
 +
@@ -183,9 +183,9 @@ index 0000000..6147c22
 +RELATION [subject=ANS_Asymmetric_Numeral_Systems, predicate=advantage_vs_arithmetic, object=No_rounding_errors_constant_time_decoding]
 +RELATION [subject=ANS_Asymmetric_Numeral_Systems, predicate=implementation_reference, object=Zstandard_compression_library_uses_ANS_internally]
 +
-+RELATION [subject=ANS_Integration_CSTL, predicate=stage, object=Final_pass_after_all_prior_tactics_applied]
-+RELATION [subject=ANS_Integration_CSTL, predicate=input_characteristics, object=Already_high_entropy_reduction_from_preceding_stages]
-+RELATION [subject=ANS_Integration_CSTL, predicate=compression_gain, object=Additional_5_to_10_percent_reduction_on_already_compressed_data]
++RELATION [subject=ANS_Integration_AMTHE, predicate=stage, object=Final_pass_after_all_prior_tactics_applied]
++RELATION [subject=ANS_Integration_AMTHE, predicate=input_characteristics, object=Already_high_entropy_reduction_from_preceding_stages]
++RELATION [subject=ANS_Integration_AMTHE, predicate=compression_gain, object=Additional_5_to_10_percent_reduction_on_already_compressed_data]
 +
 +DEFINE [term=entropy_coding_limit, definition=ANS_approaches_Shannon_entropy_bound_no_statistical_method_can_exceed_this_ceiling]
 +
@@ -202,7 +202,7 @@ index 0000000..6147c22
 +
 +---SECTION: TACTIC_11_NORMALIZATION_NFC---
 +
-+RELATION [subject=Unicode_NFC_Normalization, predicate=already_applied, object=CSTL_v5_0_0_signing_bytes_function_includes_NFC]
++RELATION [subject=Unicode_NFC_Normalization, predicate=already_applied, object=AMTHE_v5_0_0_signing_bytes_function_includes_NFC]
 +RELATION [subject=Unicode_NFC_Normalization, predicate=benefit_compression, object=Composed_forms_shorter_than_decomposed_e_single_char_vs_e_combining_acute]
 +RELATION [subject=Unicode_NFC_Normalization, predicate=integration_position, object=Occurs_before_all_other_tactics_in_pipeline]
 +
@@ -210,7 +210,7 @@ index 0000000..6147c22
 +
 +DEFINE [term=end_to_end_example, definition=Full_payload_transformed_through_entire_pipeline]
 +
-+EXAMPLE [name=Full_Pipeline_CSTL_Message, stages=[
++EXAMPLE [name=Full_Pipeline_AMTHE_Message, stages=[
 +  {stage=0_input, data=RELATION_subject_agent_registry_predicate_status_object_active, bytes=50},
 +  {stage=1_semantic_ontology, data=RELATION_0x01_0x02_0x03_0x04_active, bytes=8},
 +  {stage=2_varint_zigzag, data=varint_encoded_ids_reduced_continuation_bytes, bytes=6},
@@ -229,9 +229,9 @@ index 0000000..6147c22
 +RELATION [subject=WAI_Encoder_Ultra_Structure, predicate=module, object=WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE_rs_850_lines]
 +RELATION [subject=WAI_Encoder_Ultra_Structure, predicate=functions, object=varint_zigzag_encode_decode_bit_packing_mtf_rle_delta_succinct_dict_predictive]
 +
-+RELATION [subject=WAI_Integration_CSTL_v5_0_0, predicate=deployment_path, object=src_server_wai_rs_import_WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE]
-+RELATION [subject=WAI_Integration_CSTL_v5_0_0, predicate=handler_integration, object=handler_rs_apply_compression_stages_before_tcp_write_all]
-+RELATION [subject=WAI_Integration_CSTL_v5_0_0, predicate=listener_integration, object=listener_rs_apply_decompression_stages_after_tcp_read_exact]
++RELATION [subject=WAI_Integration_AMTHE_v5_0_0, predicate=deployment_path, object=src_server_wai_rs_import_WAI_LAYER_10_ADVANCED_COMPRESSION_COMPLETE]
++RELATION [subject=WAI_Integration_AMTHE_v5_0_0, predicate=handler_integration, object=handler_rs_apply_compression_stages_before_tcp_write_all]
++RELATION [subject=WAI_Integration_AMTHE_v5_0_0, predicate=listener_integration, object=listener_rs_apply_decompression_stages_after_tcp_read_exact]
 +
 +---SECTION: PERFORMANCE_CHARACTERISTICS---
 +
@@ -272,7 +272,7 @@ index 0000000..6147c22
 +
 +CONCLUSION_1 [statement=All_11_lossless_compression_tactics_successfully_integrated_into_WAI_v5_0_0]
 +
-+CONCLUSION_2 [statement=Compression_pipeline_achieves_98_point_4_percent_reduction_on_typical_CSTL_message]
++CONCLUSION_2 [statement=Compression_pipeline_achieves_98_point_4_percent_reduction_on_typical_AMTHE_message]
 +
 +CONCLUSION_3 [statement=CPU_cost_remains_sub_millisecond_negligible_against_network_latency]
 +
@@ -817,7 +817,7 @@ index 0000000..1b47956
 +}
 +
 +// ============================================================================
-+// RÉSUMÉ D'INTÉGRATION À CSTL v5.0.0
++// RÉSUMÉ D'INTÉGRATION À AMTHE v5.0.0
 +// ============================================================================
 +//
 +// 1. VARINTS ZIGZAG : Pour tous les INTENT_PAYLOAD.trust_score, timestamps

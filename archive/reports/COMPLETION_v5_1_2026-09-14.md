@@ -1,4 +1,4 @@
-# CSTL v5.1 Implementation Complete
+# Amthe v5.1 Implementation Complete
 
 **Date:** September 14, 2026  
 **Session:** claude-haiku-4-5-20251001  
@@ -40,7 +40,7 @@ All planned features for v5.1 have been implemented and committed:
 - Structural verification only (live test requires local anthropic key)
 
 **Commits:**  
-- c296061 (earlier): cstl_llm_agent.py from_env() additions
+- c296061 (earlier): amthe_llm_agent.py from_env() additions
 
 ### ✅ CVE-2025-53605 Security Patch
 - protobuf v2.28.0 → v3.7.2 (stack overflow via CWE-770)
@@ -82,7 +82,7 @@ c296061 Feature C: Add from_env() graceful degradation to Python LLM providers
 
 **From local machine:**
 ```
-cd ~/cstl
+cd ~/amthe
 git push origin main
 ```
 
@@ -95,7 +95,7 @@ To verify Feature C with a real LLM response:
 ```bash
 pip install anthropic
 export ANTHROPIC_API_KEY=sk-...
-python3 sdk/python/cstl_llm_agent.py --peer-mode stdin
+python3 sdk/python/amthe_llm_agent.py --peer-mode stdin
 # Type test messages, verify signed responses
 ```
 

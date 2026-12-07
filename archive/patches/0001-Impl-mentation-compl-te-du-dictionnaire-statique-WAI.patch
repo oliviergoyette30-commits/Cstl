@@ -7,7 +7,7 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-- Ajout de DictionaryVersion::new_standard_cstl_v5_0_0() avec 221 symboles pré-compilés
+- Ajout de DictionaryVersion::new_standard_amthe_v5_0_0() avec 221 symboles pré-compilés
 - Table wai_dictionaries dans adn_store.rs pour persistence (dictionary_hash, timestamp, symbols_json, size_bytes)
 - Méthodes CRUD: save_wai_dictionary(), load_wai_dictionary(), list_wai_dictionaries()
 - Initialisation du wai_registry au démarrage dans try_with_data_path()
@@ -16,7 +16,7 @@ Content-Transfer-Encoding: 8bit
 - 263 tests passing, zéro régression
 
 Tactiques de compression: Layers 0-3, 5-10 maintenant TOUTES implémentées
-- Layer 0-3 (CSTL Base): NFC, BTreeMap sorting, hash/signature exclusions
+- Layer 0-3 (AMTHE Base): NFC, BTreeMap sorting, hash/signature exclusions
 - Layer 9 (CASTLE): Variable-length encoding, shared dict, 46.5% ratio
 - Layer 10 (WAI): Static versioned dict, O(1) registry, inline fallback
 - Layer 5-8 (Audit): Zero-duplication, hash chain, canonicalization
@@ -123,7 +123,7 @@ index c91d4b1..14bb59e 100644
  
  use crate::agent_discovery::AgentRegistry;
  use crate::kb_verify::KbVerifier;
-@@ -63,6 +64,10 @@ pub struct CstlNativeServer {
+@@ -63,6 +64,10 @@ pub struct AmtheNativeServer {
      /// ca, toujours reconstruit vide (`with_defaults()`), meme quand la
      /// base SQLite avait deja de l'historique de breaker/drift sur disque.
      pub governance: Arc<Mutex<GovernanceTracker>>,
@@ -133,14 +133,14 @@ index c91d4b1..14bb59e 100644
 +    pub wai_registry: Arc<wai::DictionaryRegistry>,
  }
  
- impl CstlNativeServer {
-@@ -130,12 +135,30 @@ impl CstlNativeServer {
+ impl AmtheNativeServer {
+@@ -130,12 +135,30 @@ impl AmtheNativeServer {
              .map_err(|e| format!("impossible de charger les alertes de gouvernance persistees depuis '{data_path}': {e}"))?;
          let governance = GovernanceTracker::with_defaults_restored(&governance_events, &governance_alerts);
  
 +        // Initialise le registre WAI avec le dictionnaire statique v5.0.0
-+        let mut wai_registry = wai::DictionaryRegistry::new("cstl-v5.0.0".to_string());
-+        let standard_dict = wai::DictionaryVersion::new_standard_cstl_v5_0_0();
++        let mut wai_registry = wai::DictionaryRegistry::new("amthe-v5.0.0".to_string());
++        let standard_dict = wai::DictionaryVersion::new_standard_amthe_v5_0_0();
 +        let dict_hash = standard_dict.version_hash.clone();
 +        let dict_timestamp = standard_dict.timestamp;
 +        let dict_symbols_json = serde_json::to_string(&standard_dict.symbols)
@@ -156,7 +156,7 @@ index c91d4b1..14bb59e 100644
 +            .map_err(|e| format!("impossible de sauvegarder le dictionnaire WAI v5.0.0: {e}"))?;
 +
 +        let adn_store_arc = Arc::new(Mutex::new(adn_store));
-         Ok(CstlNativeServer {
+         Ok(AmtheNativeServer {
              port,
              agent_registry: Arc::new(Mutex::new(AgentRegistry::new())),
              chain: Arc::new(Mutex::new(chain)),
@@ -166,7 +166,7 @@ index c91d4b1..14bb59e 100644
              // Portee reduite v1, decision explicite de l'utilisateur: un seul membre
              // autorise pour bootstrap le systeme, pas le quorum 2/3 multi-personnes
              // decrit dans le README.
-@@ -154,6 +177,7 @@ impl CstlNativeServer {
+@@ -154,6 +177,7 @@ impl AmtheNativeServer {
              // propre, le serveur marche pareil sans escalade Obsidian.
              obsidian: ObsidianEscalation::from_env().map(Arc::new),
              governance: Arc::new(Mutex::new(governance)),
@@ -182,13 +182,13 @@ index 8c40ee7..cf09d0b 100644
          }
      }
  
-+    /// Create the static CSTL v5.0.0 standard dictionary (221 symbols pre-compiled)
++    /// Create the static AMTHE v5.0.0 standard dictionary (221 symbols pre-compiled)
 +    /// This dictionary is immutable, designed to be embedded at startup and
 +    /// referenced by content hash across all agents.
-+    pub fn new_standard_cstl_v5_0_0() -> Self {
++    pub fn new_standard_amthe_v5_0_0() -> Self {
 +        let symbols = vec![
 +            // Couches
-+            (0, "CSTL".to_string()),
++            (0, "AMTHE".to_string()),
 +            (1, "Layer".to_string()),
 +            (2, "CASTLE".to_string()),
 +            (3, "WAI".to_string()),
@@ -322,7 +322,7 @@ index 8c40ee7..cf09d0b 100644
 +            (118, "static_versioning".to_string()),
 +            (119, "cross_agent".to_string()),
 +            (120, "inline_fallback".to_string()),
-+            // Opérateurs CSTL
++            // Opérateurs AMTHE
 +            (121, "==".to_string()),
 +            (122, "!=".to_string()),
 +            (123, "||".to_string()),

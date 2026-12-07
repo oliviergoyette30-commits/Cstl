@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-scripts/data_types_benchmark.py -- le CSTL compact reste-t-il le plus
+scripts/data_types_benchmark.py -- le AMTHE compact reste-t-il le plus
 court, et aussi bien compris, sur AUTRE CHOSE que des politiques ?
 (2026-11-22)
 
 Pourquoi : tous les bancs precedents portaient sur des politiques (regles
-MUST/MUST_NOT avec conditions), le terrain pour lequel le CSTL compact a ete
+MUST/MUST_NOT avec conditions), le terrain pour lequel le AMTHE compact a ete
 concu. Les agents s'echangent bien d'autres choses. Ce test en couvre cinq :
   taches        delegation : qui fait quoi, statut, echeance, dependances
   faits         sujet, predicat, objet, source, confiance (la forme
-                naturelle de CSTL : des relations)
+                naturelle de AMTHE : des relations)
   commandes     tableau regulier : id, client, montant, statut, date (le
                 terrain favori de TOON)
   evenements    journal irregulier : horodatage, agent, evenement, champs
@@ -20,12 +20,12 @@ QUATRE FORMATS, memes donnees :
   json          JSON compact, champs absents omis
   toon          TOON (`toon_lite.py`, tableaux uniformes, null pour un champ
                 absent : sa meilleure forme)
-  cstl          CSTL complet, une RELATION [type=..., subject=..., object=..., ...]
+  amthe          AMTHE complet, une RELATION [type=..., subject=..., object=..., ...]
                 par element
-  cstl_compact  CSTL compact (`sdk/python/cstl_compact.py`). Hors politiques,
+  amthe_compact  AMTHE compact (`sdk/python/amthe_compact.py`). Hors politiques,
                 il n'a que sa forme generale : REL <type> <subject> <object> cle=valeur
 
-Pour CSTL, chaque element devient une relation : `subject` et `object`
+Pour AMTHE, chaque element devient une relation : `subject` et `object`
 portent les deux champs principaux, le reste devient des attributs. La
 legende de chaque jeu de donnees (identique pour tous les formats) dit a
 quoi correspondent subject et object.
@@ -39,23 +39,23 @@ RESULTAT (2026-11-22, vraie API, 3 passes x 20 jeux de donnees, 180 questions) :
                  Haiku     Opus
   json           179       178          2 006
   toon           176       178          1 185
-  cstl           178       174          2 146
-  cstl_compact   177       177          1 571
-  par type, tokens (json / toon / cstl / cstl_compact) :
+  amthe           178       174          2 146
+  amthe_compact   177       177          1 571
+  par type, tokens (json / toon / amthe / amthe_compact) :
     taches       1 788 /   973 / 1 922 / 1 362
     faits        1 958 / 1 054 / 2 009 / 1 478
     commandes    1 862 /   995 / 2 052 / 1 492
     evenements   1 962 / 1 540 / 2 177 / 1 585
     negociation  2 457 / 1 364 / 2 570 / 1 940
-- Hors politiques, TOON est le plus court : le CSTL compact coute 33 % de
+- Hors politiques, TOON est le plus court : le AMTHE compact coute 33 % de
   tokens de plus (1 571 contre 1 185), car il repete le nom de chaque champ
   (status=, due=) a chaque ligne, alors que TOON l'ecrit une fois dans son
   en-tete. Seule exception, le journal irregulier : 1 585 contre 1 540.
-- Le CSTL compact reste 22 % plus court que le JSON compact et 27 % plus
-  court que le CSTL complet.
+- Le AMTHE compact reste 22 % plus court que le JSON compact et 27 % plus
+  court que le AMTHE complet.
 - La comprehension est la meme dans les quatre formats (174 a 179 sur 180).
 - Sur les politiques (`format_short_benchmark.py`), c'etait l'inverse : le
-  CSTL compact etait 25 % plus court que TOON, parce que les regles ont des
+  AMTHE compact etait 25 % plus court que TOON, parce que les regles ont des
   conditions facultatives que TOON doit remplir de null.
 
 Usage :
@@ -75,9 +75,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import relay_tamper_benchmark as rt  # noqa: E402
 import toon_lite  # noqa: E402
-import cstl_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 
-FORMATS = ("json", "toon", "cstl", "cstl_compact", "cstl_tableau", "cstl_symboles")
+FORMATS = ("json", "toon", "amthe", "amthe_compact", "amthe_tableau", "amthe_symboles")
 TYPES = ("taches", "faits", "commandes", "evenements", "negociation")
 SIZES = (20, 60)
 SEEDS = (1, 2)
@@ -87,12 +87,12 @@ NOTES = {
     "json": "Format : JSON.",
     "toon": ("Format : TOON. « nom[N]{champ1,champ2,...}: » puis une ligne par element, valeurs dans l'ordre des "
              "champs ; null = champ absent."),
-    "cstl": ("Format : CSTL. Une ligne RELATION [type=..., subject=..., object=..., cle=valeur, ...] par element."),
-    "cstl_compact": ("Format : CSTL compact. Une ligne « REL <type> <subject> <object> cle=valeur ... » par element."),
-    "cstl_symboles": ("Format : CSTL compact sans mot-cle. « <TYPE>[N]: col1 col2 ... » puis une ligne par element : "
+    "amthe": ("Format : AMTHE. Une ligne RELATION [type=..., subject=..., object=..., cle=valeur, ...] par element."),
+    "amthe_compact": ("Format : AMTHE compact. Une ligne « REL <type> <subject> <object> cle=valeur ... » par element."),
+    "amthe_symboles": ("Format : AMTHE compact sans mot-cle. « <TYPE>[N]: col1 col2 ... » puis une ligne par element : "
                       "les 2 premieres valeurs sont subject et object, puis les colonnes annoncees dans l'ordre ; "
                       "« - » = champ absent."),
-    "cstl_tableau": ("Format : CSTL compact en tableau. « <TYPE>[N] subject object col1 col2 ... » puis une ligne par "
+    "amthe_tableau": ("Format : AMTHE compact en tableau. « <TYPE>[N] subject object col1 col2 ... » puis une ligne par "
                      "element, valeurs dans l'ordre des colonnes ; « - » = champ absent."),
 }
 
@@ -112,7 +112,7 @@ def gen(kind, n, seed):
             recs.append(r)
         legend = ("Taches : id, assignee (l'agent charge de la tache), status (todo, doing, done, blocked), due "
                   "(echeance), priority (1 = la plus haute), depends_on (tache dont elle depend, si elle existe). "
-                  "En CSTL : type=TASK, subject = id, object = assignee.")
+                  "En AMTHE : type=TASK, subject = id, object = assignee.")
         a = rnd.choice(AGENTS)
         done = {r["id"] for r in recs if r["status"] == "done"}
         q = [(f"Combien de taches de priorite 1 ne sont pas au statut done ?",
@@ -131,7 +131,7 @@ def gen(kind, n, seed):
                  "object": rnd.choice(subjects + ["paris", "berlin", "acme_corp"]), "source": rnd.choice(sources),
                  "confidence": round(rnd.choice([0.3, 0.5, 0.7, 0.8, 0.9, 0.95]), 2)} for i in range(n)]
         legend = ("Faits : id, subject, predicate, object, source (d'ou vient le fait), confidence (0 a 1). "
-                  "En CSTL : type = predicate, subject = subject, object = object.")
+                  "En AMTHE : type = predicate, subject = subject, object = object.")
         e = rnd.choice(subjects)
         s = rnd.choice(sources)
         q = [(f"Combien de faits ont la source {s} et une confidence d'au moins 0.8 ?",
@@ -142,7 +142,7 @@ def gen(kind, n, seed):
               "(0 s'il n'y en a pas)",
               round(sum(r["confidence"] for r in recs if r["predicate"] == "supplies") /
                     max(1, sum(r["predicate"] == "supplies" for r in recs)), 2))]
-        for r in recs:   # pour CSTL : le predicat devient le type de relation
+        for r in recs:   # pour AMTHE : le predicat devient le type de relation
             r["_type"] = r["predicate"].upper()
         return recs, None, "subject", "object", legend, q
     if kind == "commandes":
@@ -151,7 +151,7 @@ def gen(kind, n, seed):
                  "currency": rnd.choice(["EUR", "EUR", "USD"]), "status": rnd.choice(["paid", "pending", "refunded"]),
                  "date": f"2026-11-{rnd.randint(1, 30):02d}"} for i in range(n)]
         legend = ("Commandes : id, client, amount, currency (EUR ou USD), status (paid, pending, refunded), date. "
-                  "En CSTL : type=ORDER, subject = id, object = client.")
+                  "En AMTHE : type=ORDER, subject = id, object = client.")
         c = rnd.choice(clients)
         q = [(f"Quel est le montant total, en EUR, des commandes paid de {c} ? (un nombre)",
               sum(r["amount"] for r in recs if r["client"] == c and r["status"] == "paid" and r["currency"] == "EUR")),
@@ -176,7 +176,7 @@ def gen(kind, n, seed):
             recs.append(r)
         legend = ("Evenements (dans l'ordre chronologique) : id, ts (horodatage), agent, event (login, tool_call, "
                   "error, handoff, logout) ; selon l'evenement : tool et ms (duree en millisecondes) pour tool_call, "
-                  "code pour error, to (agent qui recoit) pour handoff. En CSTL : type=EVENT, subject = agent, "
+                  "code pour error, to (agent qui recoit) pour handoff. En AMTHE : type=EVENT, subject = agent, "
                   "object = event.")
         a = rnd.choice(AGENTS)
         q = [(f"Combien d'erreurs de code E500 l'agent {a} a-t-il eues ?",
@@ -200,7 +200,7 @@ def gen(kind, n, seed):
         recs.append(r)
     legend = ("Negociation (dans l'ordre d'envoi) : id, from, to, item, price (prix unitaire), qty, kind (offer, counter, "
               "accept, reject), reply_to (message auquel il repond, s'il existe), condition (si elle existe). "
-              "En CSTL : type=OFFER, subject = from, object = item.")
+              "En AMTHE : type=OFFER, subject = from, object = item.")
     it = rnd.choice(items)
     last = [r for r in recs if r["item"] == it and r["kind"] in ("offer", "counter")]
     accepted = {r["reply_to"] for r in recs if r["kind"] == "accept" and r.get("reply_to")}
@@ -235,11 +235,11 @@ def render(fmt, kind, recs, rtype, subj, obj):
             fields += [k for k in r if k not in fields]
         return toon_lite.encode({kind: [{f: r.get(f) for f in fields} for r in clean]})
     rels = to_relations(recs, rtype, subj, obj)
-    if fmt == "cstl_tableau":
-        return cstl_compact.encode(rels, table=True)
-    if fmt == "cstl_symboles":
-        return cstl_compact.encode_symbols(rels)
-    return rt.render_relations(rels) if fmt == "cstl" else cstl_compact.encode(rels)
+    if fmt == "amthe_tableau":
+        return amthe_compact.encode(rels, table=True)
+    if fmt == "amthe_symboles":
+        return amthe_compact.encode_symbols(rels)
+    return rt.render_relations(rels) if fmt == "amthe" else amthe_compact.encode(rels)
 
 
 # ---------------------------------------------------------------- evaluation

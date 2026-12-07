@@ -39,7 +39,7 @@ pub struct Arbiter {
     pub arbiter_id: String,
     pub public_key: String,
     pub authority_level: AuthorityLevel,
-    pub stake_amount: u64, // en satoshis ou tokens CSTL
+    pub stake_amount: u64, // en satoshis ou tokens AMTHE
     pub registered_at: DateTime<Utc>,
     pub is_active: bool,
 }
@@ -839,7 +839,7 @@ mod tests {
             String::new(), // Empty description simulates malicious input
         ).await;
 
-        // The operation should succeed even with empty description, as it's valid CSTL
+        // The operation should succeed even with empty description, as it's valid AMTHE
         assert!(result.is_ok());
         let case_id = result.unwrap();
         assert!(case_id.starts_with("case_"));

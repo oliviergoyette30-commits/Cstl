@@ -10,7 +10,7 @@
 //!    frequences inventees (187, 156, 203...) -- la doc du projet
 //!    (`WAI_V5_1_VERIFICATION_COMPLETE_2026-09-14.md`) affirmait que cette
 //!    table venait d'une "vraie distribution de tokens Claude/Gemini" ;
-//!    aucune trace d'un tel calcul n'existe dans le depot. Un payload CSTL
+//!    aucune trace d'un tel calcul n'existe dans le depot. Un payload AMTHE
 //!    reel (minuscules, chiffres, ponctuation, crochets) n'a presque aucun
 //!    octet dans cette table de 10 symboles.
 //! 2. `generate_state_table()` construisait une table en ROUND-ROBIN
@@ -61,7 +61,7 @@
 //!
 //! Verification : roundtrip exact teste sur chaines aleatoires (toutes
 //! tailles 0..=2000, alphabet complet 0..=255), sur texte re-injecte
-//! (les 3 payloads CSTL du test de comprehension a 3 bras), et sur les cas
+//! (les 3 payloads AMTHE du test de comprehension a 3 bras), et sur les cas
 //! limites (vide, 1 octet, 1 seul symbole distinct, 256 symboles distincts
 //! equiprobables -- pire cas pour un coder entropique, doit rester proche
 //! de la taille d'entree, jamais rompre le roundtrip).
@@ -98,7 +98,7 @@ impl std::error::Error for FseEncoderError {}
 /// 12 bits (4096) est le compromis standard rANS/FSE: assez de resolution
 /// pour approcher l'entropie reelle, assez petit pour que l'en-tete de
 /// table (256 x compte, encode en varint) reste negligeable sur des blocs
-/// de quelques centaines d'octets comme un payload CSTL.
+/// de quelques centaines d'octets comme un payload AMTHE.
 const PROB_BITS: u32 = 12;
 const PROB_SCALE: u32 = 1 << PROB_BITS;
 /// Seuil de renormalisation (RANS_BYTE_L) -- standard ryg_rans: 1<<23.
@@ -198,7 +198,7 @@ impl NormalizedFreqTable {
     /// Retrouve le symbole dont l'intervalle [cum[s], cum[s]+freq[s]) contient `slot`.
     fn symbol_for_slot(&self, slot: u32) -> u8 {
         // Recherche lineaire sur 256 entrees -- suffisant pour des blocs de
-        // la taille d'un payload CSTL (pas un chemin chaud haute frequence).
+        // la taille d'un payload AMTHE (pas un chemin chaud haute frequence).
         // Recherche binaire possible en optimisation ulterieure si besoin.
         for sym in 0..256 {
             if slot >= self.cum[sym] && slot < self.cum[sym + 1] {
@@ -211,7 +211,7 @@ impl NormalizedFreqTable {
     fn serialize(&self) -> Vec<u8> {
         // Compte le nombre de symboles presents, puis (symbole, freq) pour
         // chacun -- bien plus compact que 256 entrees fixes quand
-        // l'alphabet reel est petit (cas typique d'un payload CSTL en ASCII).
+        // l'alphabet reel est petit (cas typique d'un payload AMTHE en ASCII).
         let present: Vec<(u8, u32)> = (0..256)
             .filter(|&s| self.freq[s] > 0)
             .map(|s| (s as u8, self.freq[s]))
@@ -539,10 +539,10 @@ mod tests {
     }
 
     #[test]
-    fn test_fse_encoder_roundtrip_cstl_payload() {
-        // Un vrai payload CSTL du test de comprehension a 3 bras (2026-09-27),
+    fn test_fse_encoder_roundtrip_amthe_payload() {
+        // Un vrai payload AMTHE du test de comprehension a 3 bras (2026-09-27),
         // pas un exemple jouet -- mesure honnete sur du contenu reel du projet.
-        let cstl = "#!CSTL v5.0.0 MODE=A\n\
+        let amthe = "#!AMTHE v5.0.0 MODE=A\n\
 META [encoder=ThreeArmTest, produced_by=ThreeArmTest]\n\
 INTENT_PAYLOAD [purpose=comprehension_test_3, sender=a, receiver=b]\n\
 DEFINE Employee AS Role [id=e001]\n\
@@ -555,13 +555,13 @@ RELATION [type=ARR.ACCESS, subject=e002, object=e004, modality=REQUIRE, exceptio
 RELATION [type=PERFORM, subject=e002, object=e005, modality=MUST]\n\
 ---END---\n";
         let mut enc = FseEncoder::new();
-        let encoded = enc.encode(cstl.as_bytes()).unwrap();
+        let encoded = enc.encode(amthe.as_bytes()).unwrap();
         let decoded = enc.decode(&encoded).unwrap();
-        assert_eq!(decoded, cstl.as_bytes());
+        assert_eq!(decoded, amthe.as_bytes());
         // Mesure honnete, imprimee pour verification manuelle (cargo test -- --nocapture).
         println!(
-            "CSTL payload: {} octets -> {} octets rANS ({:.1}% de l'original)",
-            cstl.len(), encoded.len(), 100.0 * encoded.len() as f64 / cstl.len() as f64
+            "AMTHE payload: {} octets -> {} octets rANS ({:.1}% de l'original)",
+            amthe.len(), encoded.len(), 100.0 * encoded.len() as f64 / amthe.len() as f64
         );
     }
 

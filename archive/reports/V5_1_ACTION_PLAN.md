@@ -1,4 +1,4 @@
-# CSTL v5.1 — Plan d'Action Détaillé
+# Amthe v5.1 — Plan d'Action Détaillé
 
 ## Status: PLANIFICATION PRÉ-IMPLÉMENTATION
 
@@ -10,9 +10,9 @@
 
 ## 1. FIXE IMMÉDIATE (Avant v5.1) — 1-2 heures
 
-### 1.1 Update Model Names en `sdk/python/cstl_llm_agent.py`
+### 1.1 Update Model Names en `sdk/python/amthe_llm_agent.py`
 
-**Fichier:** `sdk/python/cstl_llm_agent.py`
+**Fichier:** `sdk/python/amthe_llm_agent.py`
 
 **Changements requis:**
 
@@ -28,11 +28,11 @@
 
 **Verification post-fix:**
 ```bash
-cd /home/claude/Cstl
-python3 sdk/python/cstl_llm_agent.py --name alice --provider anthropic --turns 1
+cd /home/claude/Amthe
+python3 sdk/python/amthe_llm_agent.py --name alice --provider anthropic --turns 1
 # Expected: ✅ Anthropic response generated (no 404)
 
-python3 sdk/python/cstl_llm_agent.py --name charlie --provider gemini --turns 1
+python3 sdk/python/amthe_llm_agent.py --name charlie --provider gemini --turns 1
 # Expected: ✅ Gemini response generated (no 404)
 ```
 
@@ -51,22 +51,22 @@ python3 sdk/python/cstl_llm_agent.py --name charlie --provider gemini --turns 1
 - Add `tokio-rustls` dependency to `Cargo.toml`
 - Modify `src/server/listener.rs`:
   - Replace raw TCP listener with TLS listener
-  - Load server certificate + private key from `~/.cstl/server_*.pem`
+  - Load server certificate + private key from `~/.amthe/server_*.pem`
   - Configure client certificate validation (require all agents present valid cert)
 
-- Modify agent communication in `sdk/python/cstl_llm_agent.py`:
+- Modify agent communication in `sdk/python/amthe_llm_agent.py`:
   - Use `ssl.SSLContext` to load agent certificate + key
   - Connect to `tls://127.0.0.1:5051` instead of TCP `127.0.0.1:5050`
 
 **Certificate Generation (local dev):**
 ```bash
 # Generate self-signed certs for testing
-openssl genrsa -out ~/.cstl/server_key.pem 2048
-openssl req -new -x509 -key ~/.cstl/server_key.pem -out ~/.cstl/server_cert.pem -days 365
+openssl genrsa -out ~/.amthe/server_key.pem 2048
+openssl req -new -x509 -key ~/.amthe/server_key.pem -out ~/.amthe/server_cert.pem -days 365
 
 # Agent certificates  
-openssl genrsa -out ~/.cstl/agent_alice_key.pem 2048
-openssl req -new -x509 -key ~/.cstl/agent_alice_key.pem -out ~/.cstl/agent_alice_cert.pem -days 365
+openssl genrsa -out ~/.amthe/agent_alice_key.pem 2048
+openssl req -new -x509 -key ~/.amthe/agent_alice_key.pem -out ~/.amthe/agent_alice_cert.pem -days 365
 # Repeat for bob, charlie
 ```
 
@@ -95,7 +95,7 @@ openssl req -new -x509 -key ~/.cstl/agent_alice_key.pem -out ~/.cstl/agent_alice
 
 **Format v5.1:**
 ```
-#!CSTL v5.0.0 MODE=A
+#!AMTHE v5.0.0 MODE=A
 META [sender=alice, receiver=bob, public_key=abc123...]
 INTENT_PAYLOAD [
   purpose=communication,
@@ -160,7 +160,7 @@ fn check_rate_limit(state: &RateLimitState, ip: IpAddr, agent: &str, purpose: &s
 
 **Implementation:**
 ```rust
-fn verify_pow(payload: &CstlPayload, difficulty: u32) -> bool {
+fn verify_pow(payload: &AmthePayload, difficulty: u32) -> bool {
     let msg = signing_bytes(payload); // Without pow_nonce
     let nonce = payload.intent.get("pow_nonce").unwrap_or("0").parse::<u32>()?;
     let hash = sha256(&format!("{}{}", String::from_utf8(msg), nonce));
@@ -186,13 +186,13 @@ fn verify_pow(payload: &CstlPayload, difficulty: u32) -> bool {
 
 **Current state (v5.0.0):**
 ```
-~/.cstl/agent_alice.key → 32-byte Ed25519 private key in plaintext
+~/.amthe/agent_alice.key → 32-byte Ed25519 private key in plaintext
 Risk: File theft = key compromise (100% loss)
 ```
 
 **New state (v5.1):**
 ```
-~/.cstl/agent_alice.key → AES-256-GCM encrypted
+~/.amthe/agent_alice.key → AES-256-GCM encrypted
 Requirement: User password (or hardware security module)
 Risk: File theft + password needed to compromise (mitigation)
 ```
@@ -248,7 +248,7 @@ CREATE TABLE checkpoints (
     message_count INTEGER,
     timestamp TIMESTAMP,
     merkle_root BLOB,  -- Root hash of messages in checkpoint
-    archive_path TEXT  -- Path to /var/lib/cstl/archive/checkpoint_*.tar.gz
+    archive_path TEXT  -- Path to /var/lib/amthe/archive/checkpoint_*.tar.gz
 );
 
 -- Modified: audit_entries (add index for pruning)
@@ -321,7 +321,7 @@ cargo test --release -- --test-threads=1
 ```python
 # Test: alice sends message to bob over TLS+encryption+signatures
 python3 integration_test_v5_1.py
-  1. Start CSTL server with TLS + encryption
+  1. Start Amthe server with TLS + encryption
   2. alice: generate PoW, sign, encrypt message
   3. Transmit over TLS
   4. bob: receive, decrypt, verify signature

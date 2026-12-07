@@ -16,18 +16,18 @@ Trois jeux de donnees, les memes que les bancs d'essai :
 
 RESULTAT (2026-11-22, tokenizer de gemini-3.5-flash, totaux) :
                   politiques   donnees   domaines
-  cstl_symboles      5 540      20 743     20 284
-  cstl_court         6 269        -          -
-  cstl_compact         -        26 052     21 479
-  cstl_tableau       7 575      20 813     22 210
+  amthe_symboles      5 540      20 743     20 284
+  amthe_court         6 269        -          -
+  amthe_compact         -        26 052     21 479
+  amthe_tableau       7 575      20 813     22 210
   toon               9 788      24 817     27 399
   json_court         9 236        -          -
   json (compact)    15 064      32 358     30 968
-  cstl complet      16 828      38 169     37 127
-- Le CSTL sans mot-cle est le plus court partout : 43 % de moins que TOON
+  amthe complet      16 828      38 169     37 127
+- Le AMTHE sans mot-cle est le plus court partout : 43 % de moins que TOON
   sur les politiques, 16 % sur les donnees, 26 % sur les domaines.
 - Avec le tokenizer de Claude (format_short_benchmark.py,
-  data_types_benchmark.py), TOON battait le CSTL compact EN LIGNES sur les
+  data_types_benchmark.py), TOON battait le AMTHE compact EN LIGNES sur les
   donnees regulieres ; avec celui de Gemini, c'est aussi le cas (24 817
   contre 26 052), mais le mode tableau et le mode sans mot-cle le battent.
   Les modes tableau et sans mot-cle restent a compter avec Claude.
@@ -88,7 +88,7 @@ def main():
     key = os.environ["GEMINI_API_KEY"]
     out = {"model": args.model}
 
-    pol_formats = ("cstl", "json_compact", "cstl_court", "json_court", "toon", "cstl_tableau", "cstl_symboles")
+    pol_formats = ("amthe", "json_compact", "amthe_court", "json_court", "toon", "amthe_tableau", "amthe_symboles")
     rows = []
     for size in fc.SIZES:
         for seed in fc.SEEDS:
@@ -96,7 +96,7 @@ def main():
             rows.append({f: count(args.model, key, fs.render(f, rels)) for f in pol_formats})
     out["politiques"] = table("Politiques (12)", rows, pol_formats)
 
-    data_formats = ("json", "toon", "cstl", "cstl_compact", "cstl_tableau", "cstl_symboles")
+    data_formats = ("json", "toon", "amthe", "amthe_compact", "amthe_tableau", "amthe_symboles")
     rows = []
     for kind in dt.TYPES:
         for n in dt.SIZES:

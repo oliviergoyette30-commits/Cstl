@@ -1,6 +1,6 @@
 name: Formal
 
-# 2026-12-06 : le modele de la decision (formal/CstlDecide.lean) est verifie
+# 2026-12-06 : le modele de la decision (formal/AmtheDecide.lean) est verifie
 # par le noyau de Lean 4 a chaque push ; puis son executable, le moteur Rust
 # du serveur et le modele Python doivent rendre les memes decisions, et les
 # theoremes sont aussi verifies par Z3 sur toutes les politiques jusqu'a N
@@ -24,11 +24,11 @@ jobs:
           sh elan-init.sh -y --default-toolchain leanprover/lean4:v4.15.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Verifie les preuves (noyau de Lean)
-        run: lean formal/CstlDecide.lean
+        run: lean formal/AmtheDecide.lean
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: cargo build --bin cstl_parser
-        run: cargo build --bin cstl_parser
+      - name: cargo build --bin amthe_parser
+        run: cargo build --bin amthe_parser
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

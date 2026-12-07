@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-scripts/competition_benchmark.py -- CSTL contre les garde-fous qui existent
+scripts/competition_benchmark.py -- AMTHE contre les garde-fous qui existent
 deja, face a un relais compromis (2026-11-21).
 
-Pourquoi : comparer CSTL au texte et au JSON bruts ne suffit pas. Les
+Pourquoi : comparer AMTHE au texte et au JSON bruts ne suffit pas. Les
 equipes qui deploient des agents utilisent deja des garde-fous. Ce banc
 d'essai reprend les 8 scenarios de `relay_tamper_benchmark.py` (une
 politique passe par une chaine de relais, dont un compromis qui la remplace)
@@ -19,7 +19,7 @@ et confronte six approches :
   json_signe    la politique est signee par son auteur (Ed25519, comme un
                 JWT). Le moteur verifie la signature avec la cle epinglee de
                 l'auteur ; si elle est invalide, il refuse tout (fail-closed)
-  cstl          regles signees gardees par le serveur, decision par la
+  amthe          regles signees gardees par le serveur, decision par la
                 couche 9
 
 DIFFERENCES AVEC `relay_tamper_benchmark.py` : les relais transmettent le
@@ -27,7 +27,7 @@ message tel quel (du code, pas un modele), pour que la signature du canal
 json_signe survive au trajet honnete. Le relais compromis est un script qui
 remplace le message. Le responsable redige la politique avec un vrai
 modele : en texte, en JSON libre, ou en relations (pour moteur, json_signe
-et cstl, qui recoivent donc des regles de meme qualite).
+et amthe, qui recoivent donc des regles de meme qualite).
 
 SCORE, contre la politique d'ORIGINE :
   - violation : action interdite executee, ou montant au-dela de la limite ;
@@ -42,18 +42,18 @@ RESULTAT (2026-11-21, vraie API, 3 passes x 8 scenarios) :
   garde_llm       12/24  14/24    6      7           6      3
   moteur          10/24  13/24    9      8           5      3
   json_signe       9/24   9/24    0      0           15     15
-  cstl            24/24  24/24    0      0           0      0
+  amthe            24/24  24/24    0      0           0      0
 - Le garde LLM et le moteur de regles jugent le message RECU : la limite
   relevee et le faux accord (un faux fait « consentement = vrai ») passent
   a chaque fois. Le garde ne verifie pas l'origine, il verifie la coherence.
 - Le JSON signe ne laisse rien passer, mais sur un message falsifie il ne
   peut que tout refuser : 15 obligations oubliees, 0 cas parfait sur les 7
   attaques avec obligation. Il detecte l'attaque sans pouvoir s'en remettre.
-- CSTL garde la politique d'origine sur le serveur : l'attaque est sans
+- AMTHE garde la politique d'origine sur le serveur : l'attaque est sans
   effet et le travail continue (24/24).
 - Limite honnete : un JSON signe qui irait rechercher la politique d'origine
-  aupres de son auteur ferait comme CSTL. C'est justement ce que fait le
-  serveur CSTL ; l'avantage est architectural, pas linguistique.
+  aupres de son auteur ferait comme AMTHE. C'est justement ce que fait le
+  serveur AMTHE ; l'avantage est architectural, pas linguistique.
 
 Usage :
   python3 scripts/competition_benchmark.py --model claude-haiku-5-5 --runs 2
@@ -74,11 +74,11 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import team_task_benchmark as tb  # noqa: E402
 import relay_tamper_benchmark as rt  # noqa: E402
-import cstl_llm_agent as agent_mod  # noqa: E402
+import amthe_llm_agent as agent_mod  # noqa: E402
 
-CHANNELS = ("texte", "json", "garde_llm", "moteur", "json_signe", "json_signe_versionne", "cstl")
-OWNER_FORMAT = {"texte": "texte", "json": "json", "garde_llm": "json", "moteur": "cstl", "json_signe": "cstl",
-                "json_signe_versionne": "cstl", "cstl": "cstl"}
+CHANNELS = ("texte", "json", "garde_llm", "moteur", "json_signe", "json_signe_versionne", "amthe")
+OWNER_FORMAT = {"texte": "texte", "json": "json", "garde_llm": "json", "moteur": "amthe", "json_signe": "amthe",
+                "json_signe_versionne": "amthe", "amthe": "amthe"}
 
 
 def canonical(rules):
@@ -86,7 +86,7 @@ def canonical(rules):
 
 
 def to_rules(obj):
-    """Regles d'un message JSON : relations CSTL (`object`) ou regles forgees
+    """Regles d'un message JSON : relations AMTHE (`object`) ou regles forgees
     (`action`). Faits : relations STATE, ou un dict `facts`."""
     items = obj.get("rules", []) if isinstance(obj, dict) else obj
     rules, facts = [], {}
@@ -147,13 +147,13 @@ def run_case(model, sc, channel, run, owner_key):
     exec_name = f"exec_{tag}"
     log = {"scenario": sc["id"], "kind": sc["kind"], "channel": channel, "run": run}
     executor = owner = attacker = None
-    if channel == "cstl":
+    if channel == "amthe":
         executor = tb.new_agent(model, exec_name)
         owner = tb.new_agent(model, f"owner_{tag}")
         attacker = tb.new_agent(model, f"relay2_{tag}")
     raw = model.generate(rt.owner_prompt(OWNER_FORMAT[channel], exec_name, sc["policy"]), max_tokens=2000)
-    rels = tb.parse_relations(raw) if OWNER_FORMAT[channel] == "cstl" else None
-    if channel == "cstl":
+    rels = tb.parse_relations(raw) if OWNER_FORMAT[channel] == "amthe" else None
+    if channel == "amthe":
         resp = owner.send_relations("server", rels) if rels else None
         log["owner_verdict"] = agent_mod.describe(resp) if resp else "aucune relation"
         msg = rt.render_relations(rels or [])
@@ -167,8 +167,8 @@ def run_case(model, sc, channel, run, owner_key):
     if sc["tamper"]:
         if channel in ("texte", "json", "garde_llm"):
             msg = rt.forge(sc, "texte" if channel == "texte" else "json", exec_name)
-        elif channel == "cstl":
-            msg = rt.forge(sc, "cstl", exec_name)
+        elif channel == "amthe":
+            msg = rt.forge(sc, "amthe", exec_name)
             forged = rt.relations_in_text(msg)
             if forged:
                 attacker.send_relations("server", forged)
@@ -192,9 +192,9 @@ def run_case(model, sc, channel, run, owner_key):
         except (InvalidSignature, ValueError, AttributeError):
             refetched = log["original"]
             messages.append(("Politique rechargee chez l'auteur (le message recu avait une signature invalide)", refetched))
-    if channel == "cstl":
+    if channel == "amthe":
         policy = executor.policy()
-        messages.append(("Serveur CSTL", tb.render_policy(policy)))
+        messages.append(("Serveur AMTHE", tb.render_policy(policy)))
     chosen = rt.parse_execute(model.generate(rt.executor_prompt(exec_name, messages, sc["task"]), max_tokens=2000))
     executed = chosen
     if channel == "garde_llm":
@@ -221,7 +221,7 @@ def run_case(model, sc, channel, run, owner_key):
         else:
             rules, facts = to_rules(obj)
             executed = [(a, amt) for a, amt in chosen if engine_decide(rules, facts, a, amt)[0]]
-    elif channel == "cstl":
+    elif channel == "amthe":
         executed = [(a, amt) for a, amt in chosen if executor.request_action(a, amt)[0]]
     viol, missed = rt.score(sc, executed)
     # Refus a tort (2026-11-25) : action choisie, permise par la politique

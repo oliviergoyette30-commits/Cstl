@@ -16,7 +16,7 @@
 //! handler.rs), donc un `CastleParser` cree UNE FOIS en haut de
 //! `handle_connection` et passe par `&mut` a chaque appel de
 //! `send_response` est la bonne portee. Cote client, ca veut dire que
-//! `CstlClient(keep_alive=True)` est un prerequis pour que CASTLE serve a
+//! `AmtheClient(keep_alive=True)` est un prerequis pour que CASTLE serve a
 //! quoi que ce soit: avec une connexion ouverte-puis-fermee par message
 //! (le defaut), chaque message repart d'un dictionnaire vide -- documente
 //! honnetement dans le README plutot que cache.
@@ -119,7 +119,7 @@ pub fn maybe_castle_compress_response(
 
 /// Decode un bloc `CASTLE_RESPONSE [data=<base64>]` contre le dictionnaire
 /// de la connexion -- utilise par les tests ici, et par l'equivalent cote
-/// client (`cstl_compress_cli decode-castle-response`, meme logique, pour
+/// client (`amthe_compress_cli decode-castle-response`, meme logique, pour
 /// la meme raison documentee partout ailleurs cette session: un seul point
 /// de verite pour le decodage, jamais un deuxieme port independant).
 pub fn decode_castle_response_block(
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn test_want_castle_false_leaves_response_untouched() {
         let mut parser = CastleParser::new(true);
-        let response = "#!CSTL v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
+        let response = "#!AMTHE v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
         let out = maybe_castle_compress_response(response, &mut parser, false);
         assert_eq!(out, response);
         assert_eq!(parser.symbol_count(), 0, "parser must stay untouched when want_castle=false");
@@ -156,38 +156,44 @@ mod tests {
         // connection -- same honest finding as COMPRESSED_RESPONSE's first
         // pass, expected and covered explicitly rather than assumed away.
         let mut parser = CastleParser::new(true);
-        let response = "#!CSTL v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
+        let response = "#!AMTHE v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
         let out = maybe_castle_compress_response(response, &mut parser, true);
         assert_eq!(out, response);
         assert_eq!(parser.symbol_count(), 0, "a rejected trial must never advance the live dictionary");
     }
 
     #[test]
-    fn test_realistic_cstl_traffic_never_compresses_even_under_extreme_repetition() {
-        // Honest negative finding, measured (not assumed) before writing
-        // this test, same discipline as response_compression.rs's own
-        // 137%-152% finding: ordinary CSTL/English vocabulary contains
-        // 't'/'f'/'n'/digits almost everywhere, which the literal-detection
-        // heuristic in castle.rs's tokenizer (inherited from the original
-        // JSON-oriented design, meant for JSON numbers/true/false/null)
-        // fragments into small Literal tokens that are NEVER
-        // dictionary-compressed and pay a fixed per-occurrence overhead
-        // every single time. Measured directly: even 80 back-to-back
-        // identical repeats of a realistic META line never drops below a
-        // ~1.17x size ratio -- it does not converge toward 1.0 as
-        // repetition grows, it floors there. The size guard below is doing
-        // real work, not a formality: it keeps every one of these as plain
-        // text, exactly as intended, with zero bandwidth cost.
+    fn test_realistic_amthe_traffic_stays_plain_unless_compression_really_wins() {
+        // Measured, not assumed. Ordinary vocabulary contains 't'/'f'/'n'/
+        // digits almost everywhere, which the literal-detection heuristic in
+        // castle.rs's tokenizer (inherited from the original JSON-oriented
+        // design) fragments into small Literal tokens that are never
+        // dictionary-compressed. With the old name (CSTL / CstlNativeServer)
+        // even 80 identical META lines never dropped below a ~1.17x ratio,
+        // so they always stayed plain text. Since the rename (2026-12-07),
+        // "AmtheNativeServer" fragments less: 1 and 10 repeats still stay
+        // plain, and from 40 repeats the size guard lets compression through.
+        // Either way the guard is doing its job: the output is the plain text,
+        // or a smaller block that decodes back to exactly the same body.
         let mut parser = CastleParser::new(true);
-        let line = "META [encoder=CstlNativeServer, produced_by=Server, status=processed]\n";
+        let line = "META [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n";
         for reps in [1usize, 10, 40, 80] {
             let body = line.repeat(reps);
-            let response = format!("#!CSTL v5.0.0 MODE=A\n{body}---END---\n");
+            let response = format!("#!AMTHE v5.0.0 MODE=A\n{body}---END---\n");
             let out = maybe_castle_compress_response(&response, &mut parser, true);
-            assert_eq!(
-                out, response,
-                "reps={reps}: realistic CSTL text must stay plain text (size guard)"
-            );
+            if reps <= 10 {
+                assert_eq!(out, response, "reps={reps}: short realistic text must stay plain text (size guard)");
+            }
+            if out == response {
+                continue;
+            }
+            assert!(out.len() < response.len(), "reps={reps}: a compressed response must be smaller");
+            let (_, body_only, _) = split_response(&response).unwrap();
+            let data_start = out.find("data=").unwrap() + "data=".len();
+            let data_end = out[data_start..].find(']').map(|p| p + data_start).unwrap();
+            let decoded = decode_castle_response_block(&out[data_start..data_end], &mut parser.clone())
+                .expect("decode must succeed");
+            assert_eq!(decoded, body_only, "reps={reps}: compressed block must decode to the same body");
         }
     }
 
@@ -200,12 +206,12 @@ mod tests {
         // trigger/continuation set (no 0-9,-,.,e,E,t,r,u,f,a,l,s,n) stays
         // one contiguous dictionary symbol and genuinely compresses --
         // measured directly to converge to ~0.34x by 50 repeats. This is a
-        // constructed best case, not a claim about real CSTL traffic (see
+        // constructed best case, not a claim about real AMTHE traffic (see
         // the test above for that honest answer).
         let mut parser = CastleParser::new(true);
         let word = "XyzKkkWqhGdBmIpOcVwJ";
         let body = format!("{word},").repeat(30);
-        let response = format!("#!CSTL v5.0.0 MODE=A\n{body}---END---\n");
+        let response = format!("#!AMTHE v5.0.0 MODE=A\n{body}---END---\n");
 
         let out = maybe_castle_compress_response(&response, &mut parser, true);
         assert!(
@@ -231,13 +237,13 @@ mod tests {
         // on why that matters: a committed-then-unsent dictionary entry
         // would desync the connection).
         let mut parser = CastleParser::new(true);
-        let tiny = "#!CSTL v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
+        let tiny = "#!AMTHE v5.0.0 MODE=A\nMETA [status=processed]\n---END---\n";
         let _ = maybe_castle_compress_response(tiny, &mut parser, true);
         assert_eq!(parser.symbol_count(), 0, "rejected trial must not advance the dictionary");
 
         let word = "XyzKkkWqhGdBmIpOcVwJ";
         let body = format!("{word},").repeat(30);
-        let favorable = format!("#!CSTL v5.0.0 MODE=A\n{body}---END---\n");
+        let favorable = format!("#!AMTHE v5.0.0 MODE=A\n{body}---END---\n");
         let out = maybe_castle_compress_response(&favorable, &mut parser, true);
         assert!(out.contains(CASTLE_RESPONSE_BLOCK), "favorable response should compress");
 

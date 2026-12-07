@@ -1,7 +1,7 @@
 //! Verification EN DIRECT du mecanisme de budget mur-a-mur ajoute dans
 //! `src/server/handler.rs` le 2026-09-05 (`KB_VERIFICATION_WALL_CLOCK_BUDGET`,
 //! 8s) suite a un bug reel decouvert par l'utilisateur sur sa propre machine:
-//! un `TimeoutError` cote client Python (`cstl_client.py`, timeout socket
+//! un `TimeoutError` cote client Python (`amthe_client.py`, timeout socket
 //! fixe a 15s) alors que le serveur avait fini par repondre avec succes,
 //! juste trop tard, a cause d'une verification KB (Wikidata) anormalement
 //! lente (jusqu'a 40 appels SPARQL sequentiels possibles pour une seule
@@ -35,7 +35,7 @@
 
 use std::time::{Duration, Instant};
 
-use cstl_parser::kb_verify::KbVerifier;
+use amthe_parser::kb_verify::KbVerifier;
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

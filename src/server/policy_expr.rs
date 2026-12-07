@@ -19,7 +19,7 @@
 //! La demande nomme sa ressource : `INTENT_PAYLOAD [purpose=action_request,
 //! ..., resource=order:42]`.
 //!
-//! Grammaire (pas de `"`, `,` ni `]` : le fil CSTL ne les porte pas) :
+//! Grammaire (pas de `"`, `,` ni `]` : le fil AMTHE ne les porte pas) :
 //!
 //! ```text
 //! expr    := or

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test_official_sdks_live.py -- `@guarded` et `A2AGuard` dans les SDK
-OFFICIELS (2026-12-05), contre le vrai serveur CSTL :
+OFFICIELS (2026-12-05), contre le vrai serveur AMTHE :
 
   - MCP : le paquet `mcp` (2.x, `MCPServer`), un vrai client stdio du SDK ;
     un outil interdit revient en erreur d'outil et ne s'execute pas ; un
@@ -9,7 +9,7 @@ OFFICIELS (2026-12-05), contre le vrai serveur CSTL :
   - A2A : le paquet `a2a-sdk` ; l'application ASGI du SDK derriere
     `A2AGuard`, servie par uvicorn ; sans jeton, rien n'arrive a l'agent.
 
-Saute si `mcp`, `a2a-sdk`, `uvicorn` ou target/debug/cstl_parser manquent :
+Saute si `mcp`, `a2a-sdk`, `uvicorn` ou target/debug/amthe_parser manquent :
   pip install mcp a2a-sdk uvicorn httpx
 """
 import asyncio
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -43,12 +43,12 @@ def free_port():
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_sdks_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_sdks_"))
     port = free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(free_port()), "CSTL_KB_VERIFY": "off",
-                "CSTL_POLICY_AUTHORS": "owner_*", "CSTL_ACTION_DEFAULT": "deny"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(free_port()), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_ACTION_DEFAULT": "deny"})
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(240):
         try:
@@ -59,7 +59,7 @@ def server():
     home = work / "home"
     home.mkdir()
     yield {"work": work, "port": port, "home": home,
-           "key": (work / "cstl_adn.db.server_key.pub").read_text().strip()}
+           "key": (work / "amthe_adn.db.server_key.pub").read_text().strip()}
     proc.terminate()
     proc.wait(timeout=15)
 
@@ -68,9 +68,9 @@ def allow(srv, monkeypatch, *rels):
     import io
     from contextlib import redirect_stdout
     monkeypatch.setenv("HOME", str(srv["home"]))
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     with redirect_stdout(io.StringIO()):
-        owner = m.CstlAgent("owner_ops", "none", port=srv["port"])
+        owner = m.AmtheAgent("owner_ops", "none", port=srv["port"])
         assert owner.register()
         r = owner.send_relations("server", list(rels))
     assert not r.is_error, r.raw
@@ -78,9 +78,9 @@ def allow(srv, monkeypatch, *rels):
 
 MCP_SERVER = textwrap.dedent('''
     import json, os, sys
-    sys.path.insert(0, os.environ["CSTL_SDK"])
+    sys.path.insert(0, os.environ["AMTHE_SDK"])
     from mcp.server.mcpserver import MCPServer
-    from cstl_connect import guarded
+    from amthe_connect import guarded
     server = MCPServer("billing")
     LOG = os.environ["RAN_LOG"]
 
@@ -117,8 +117,8 @@ def test_guarded_tools_in_the_official_mcp_sdk(server, monkeypatch, tmp_path):
     script.write_text(MCP_SERVER)
     log = tmp_path / "ran.jsonl"
     log.touch()
-    env = {**os.environ, "CSTL_SDK": str(SDK), "RAN_LOG": str(log), "CSTL_AGENT": agent,
-           "CSTL_PORT": str(server["port"]), "CSTL_SERVER_PUBLIC_KEY": server["key"], "HOME": str(server["home"])}
+    env = {**os.environ, "AMTHE_SDK": str(SDK), "RAN_LOG": str(log), "AMTHE_AGENT": agent,
+           "AMTHE_PORT": str(server["port"]), "AMTHE_SERVER_PUBLIC_KEY": server["key"], "HOME": str(server["home"])}
 
     async def scenario():
         params = StdioServerParameters(command=sys.executable, args=[str(script)], env=env)
@@ -174,9 +174,9 @@ def test_a2a_guard_in_front_of_the_official_a2a_sdk(server, monkeypatch):
         app = a2a_app()
     except (ImportError, TypeError, AttributeError) as e:
         pytest.skip(f"API a2a-sdk inattendue : {e}")
-    import cstl_a2a
-    import cstl_llm_agent as m
-    from cstl_connect import A2AGuard
+    import amthe_a2a
+    import amthe_llm_agent as m
+    from amthe_connect import A2AGuard
     guarded = A2AGuard(app, name="billing", server_key=server["key"], replay_db="none")
     port = free_port()
     srv = uvicorn.Server(uvicorn.Config(guarded, host="127.0.0.1", port=port, log_level="warning"))
@@ -193,13 +193,13 @@ def test_a2a_guard_in_front_of_the_official_a2a_sdk(server, monkeypatch):
         import io
         from contextlib import redirect_stdout
         with redirect_stdout(io.StringIO()):
-            bot = m.CstlAgent(caller, "none", port=server["port"])
+            bot = m.AmtheAgent(caller, "none", port=server["port"])
             assert bot.register()
         url = f"http://127.0.0.1:{port}/a2a"
         params = {"message": {"messageId": uuid.uuid4().hex, "role": "ROLE_USER",
                               "parts": [{"text": "paie la facture 1182"}]}}
         EchoExecutor.received.clear()
-        status, _, body = cstl_a2a.call(bot, url, "billing", "SendMessage", params)
+        status, _, body = amthe_a2a.call(bot, url, "billing", "SendMessage", params)
         assert status == 200, body
         assert "recu" in body.decode(), body
         assert EchoExecutor.received == ["paie la facture 1182"]
@@ -215,7 +215,7 @@ def test_a2a_guard_in_front_of_the_official_a2a_sdk(server, monkeypatch):
             assert e.code == 401
         # Une methode non permise : refusee avant d'arriver a l'agent.
         with pytest.raises(m.ActionDenied):
-            cstl_a2a.call(bot, url, "billing", "CancelTask", {"id": "t1"})
+            amthe_a2a.call(bot, url, "billing", "CancelTask", {"id": "t1"})
         assert EchoExecutor.received == ["paie la facture 1182"]
     finally:
         srv.should_exit = True

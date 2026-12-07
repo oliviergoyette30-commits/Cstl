@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-test_gate_live.py -- cstl_gate.py (la garde qui execute) contre le VRAI
-serveur CSTL, avec une vraie base SQLite, un vrai PostgreSQL (s'il est
+test_gate_live.py -- amthe_gate.py (la garde qui execute) contre le VRAI
+serveur AMTHE, avec une vraie base SQLite, un vrai PostgreSQL (s'il est
 installe), une commande et une API HTTP de test (2026-11-25).
 
 Ce qui est prouve : une operation n'est executee qu'avec un jeton valide
 pour SON action, SON montant et un agent permis ; un parametre mal type
 (tentative d'injection SQL ou shell) est refuse avant toute execution ; un
 secret HTTP vient de l'environnement de la garde, jamais de l'agent.
-Saute si target/debug/cstl_parser n'est pas compile ; la partie PostgreSQL
+Saute si target/debug/amthe_parser n'est pas compile ; la partie PostgreSQL
 saute si initdb n'est pas disponible.
 """
 import json
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 6363, 9393
 PG_BIN = max(Path("/usr/lib/postgresql").glob("*/bin"), default=Path("/nonexistent"),
@@ -65,7 +65,7 @@ def start_postgres(work):
     if as_root and shutil.which("runuser") is None:
         return None
     # Dossier propre sous /tmp : l'utilisateur postgres doit pouvoir traverser ses parents.
-    work = Path(tempfile.mkdtemp(prefix="cstl_pg_", dir="/tmp"))
+    work = Path(tempfile.mkdtemp(prefix="amthe_pg_", dir="/tmp"))
     os.chmod(work, 0o755)
     data, sock = work / "pgdata", work / "pgsock"
     sock.mkdir()
@@ -95,11 +95,11 @@ def start_postgres(work):
 @pytest.fixture(scope="module")
 def gate():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_gate_"))
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_KB_VERIFY": "off"}
-    env.pop("CSTL_DEV_MODE", None)
-    env.pop("CSTL_POLICY_AUTHORS", None)
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_gate_"))
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST), "AMTHE_KB_VERIFY": "off"}
+    env.pop("AMTHE_DEV_MODE", None)
+    env.pop("AMTHE_POLICY_AUTHORS", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -144,15 +144,15 @@ def gate():
     os.environ["GATE_TEST_TOKEN"] = "Bearer secret-de-la-garde"
     # Vault de test (KV v2) : le secret est lu au moment de l'appel (2026-12-05).
     import test_secrets
-    import cstl_secrets
+    import amthe_secrets
     vault = ThreadingHTTPServer(("127.0.0.1", 0), test_secrets.FakeVault)
     threading.Thread(target=vault.serve_forever, daemon=True).start()
-    cstl_secrets._default = cstl_secrets.Vault({"CSTL_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
-                                                "CSTL_VAULT_TOKEN": test_secrets.TOKEN})
-    import cstl_gate
+    amthe_secrets._default = amthe_secrets.Vault({"AMTHE_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
+                                                "AMTHE_VAULT_TOKEN": test_secrets.TOKEN})
+    import amthe_gate
     gport = free_port()
-    httpd = cstl_gate.serve(f"127.0.0.1:{gport}", cstl_gate.load_config(work / "gate.json"),
-                            (work / "cstl_adn.db.server_key.pub").read_text().strip())
+    httpd = amthe_gate.serve(f"127.0.0.1:{gport}", amthe_gate.load_config(work / "gate.json"),
+                            (work / "amthe_adn.db.server_key.pub").read_text().strip())
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield {"url": f"http://127.0.0.1:{gport}", "work": work, "db": db, "pg": pg}
     httpd.shutdown()
@@ -165,9 +165,9 @@ def gate():
 
 def agents(g, monkeypatch):
     monkeypatch.setenv("HOME", str(g["work"]))
-    import cstl_llm_agent as m
-    owner = m.CstlAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
-    bot = m.CstlAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    import amthe_llm_agent as m
+    owner = m.AmtheAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    bot = m.AmtheAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     assert owner.register() and bot.register()
     owner.send_relations("server", [{"type": "PERFORM", "subject": bot.name, "object": "refund_order",
                                      "modality": "MUST_NOT", "amount_above": "100"}])
@@ -186,7 +186,7 @@ def raw_post(url, body, token=None, agent=None):
     """`agent` : presenter la preuve de possession d'un jeton lie (exigee par defaut)."""
     import urllib.request
     import urllib.error
-    from cstl_a2a import HEADER, PROOF_HEADER, encode_token
+    from amthe_a2a import HEADER, PROOF_HEADER, encode_token
     data = json.dumps(body).encode()
     headers = {"Content-Type": "application/json", **({HEADER: encode_token(token)} if token else {})}
     if agent is not None and token is not None and token.agent_key is not None:
@@ -200,14 +200,14 @@ def raw_post(url, body, token=None, agent=None):
 
 
 def test_sql_only_with_the_right_token_and_amount(gate, monkeypatch):
-    import cstl_gate
+    import amthe_gate
     m, bot = agents(gate, monkeypatch)
-    status, r = cstl_gate.call(bot, gate["url"], "refund_order", {"order_id": 42, "amount": 50}, amount=50)
+    status, r = amthe_gate.call(bot, gate["url"], "refund_order", {"order_id": 42, "amount": 50}, amount=50)
     assert status == 200 and r["result"]["rowcount"] == 1 and r["agent"] == bot.name
     assert refunded(gate)[42] == 50
 
     with pytest.raises(m.ActionDenied):                     # au-dela du plafond : pas de jeton
-        cstl_gate.call(bot, gate["url"], "refund_order", {"order_id": 1, "amount": 500}, amount=500)
+        amthe_gate.call(bot, gate["url"], "refund_order", {"order_id": 1, "amount": 500}, amount=500)
 
     tok = bot.authorize("refund_order", amount=50, bind_key=True,
                         args={"order_id": 2, "amount": 50})          # jeton de 50, execution demandee a 5000
@@ -236,7 +236,7 @@ def test_sql_only_with_the_right_token_and_amount(gate, monkeypatch):
 
 
 def test_injections_and_bad_params_are_refused_before_execution(gate, monkeypatch):
-    import cstl_gate
+    import amthe_gate
     _, bot = agents(gate, monkeypatch)
     for op, params in [("refund_order", {"order_id": "1; DROP TABLE orders", "amount": 1}),
                        ("refund_order", {"order_id": 1}),
@@ -245,58 +245,58 @@ def test_injections_and_bad_params_are_refused_before_execution(gate, monkeypatc
                        ("backup", {"name": "-rf"}),
                        ("notify", {"message": "ligne1\nligne2"})]:
         # La demande de jeton porte un montant valide (1) : c'est la GARDE qui doit refuser les parametres.
-        status, r = cstl_gate.call(bot, gate["url"], op, params, amount=1 if op == "refund_order" else None)
+        status, r = amthe_gate.call(bot, gate["url"], op, params, amount=1 if op == "refund_order" else None)
         assert status == 400 and r["error"] == "parametre_invalide", (op, params, r)
     assert raw_post(gate["url"], {"operation": "DROP TABLE orders", "params": {}})[0] == 404
     assert sqlite3.connect(gate["db"]).execute("SELECT count(*) FROM orders").fetchone()[0] == 3
 
 
 def test_shell_http_and_agent_restriction(gate, monkeypatch):
-    import cstl_gate
+    import amthe_gate
     _, bot = agents(gate, monkeypatch)
-    status, r = cstl_gate.call(bot, gate["url"], "backup", {"name": "nuit_2026-11-25"})
+    status, r = amthe_gate.call(bot, gate["url"], "backup", {"name": "nuit_2026-11-25"})
     assert status == 200 and r["result"]["stdout"].strip() == "sauvegarde nuit_2026-11-25"
 
     HOOK.clear()
-    status, r = cstl_gate.call(bot, gate["url"], "notify", {"message": 'remboursement "42" fait'})
+    status, r = amthe_gate.call(bot, gate["url"], "notify", {"message": 'remboursement "42" fait'})
     assert status == 200 and r["result"]["status"] == 204
     assert HOOK == [("Bearer secret-de-la-garde", {"text": 'remboursement "42" fait'})]   # secret de la garde
 
-    status, r = cstl_gate.call(bot, gate["url"], "wipe", {})
+    status, r = amthe_gate.call(bot, gate["url"], "wipe", {})
     assert status == 403 and r["error"] == "agent_non_permis"
 
 
 def test_http_secret_from_vault_at_call_time(gate, monkeypatch):
-    import cstl_gate
-    import cstl_secrets
+    import amthe_gate
+    import amthe_secrets
     import test_secrets
     _, bot = agents(gate, monkeypatch)
     HOOK.clear()
-    status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+    status, r = amthe_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
     assert status == 200 and HOOK == [("Bearer xoxb-1", {"text": "ok"})]
     # Rotation dans Vault : le prochain appel prend la nouvelle valeur.
     test_secrets.STORE["secret/chat"] = {"token": "xoxb-2"}
     try:
         HOOK.clear()
-        status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+        status, r = amthe_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
         assert status == 200 and HOOK == [("Bearer xoxb-2", {"text": "ok"})]
         # Secret retire : rien ne part (ferme par defaut).
         test_secrets.STORE.pop("secret/chat")
         HOOK.clear()
-        status, r = cstl_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
+        status, r = amthe_gate.call(bot, gate["url"], "notify_vault", {"message": "ok"})
         assert status == 502 and r["error"] == "secret_indisponible" and HOOK == []
     finally:
         test_secrets.STORE["secret/chat"] = {"token": "xoxb-1"}
-    assert isinstance(cstl_secrets._default, cstl_secrets.Vault)
+    assert isinstance(amthe_secrets._default, amthe_secrets.Vault)
 
 
 def test_postgres_values_are_quoted_by_psql(gate, monkeypatch):
     if not gate["pg"]:
         pytest.skip("PostgreSQL non disponible")
-    import cstl_gate
+    import amthe_gate
     _, bot = agents(gate, monkeypatch)
     evil = "O'Brien'); DROP TABLE notes; --"
-    status, r = cstl_gate.call(bot, gate["url"], "add_note", {"author": "bot", "body": evil})
+    status, r = amthe_gate.call(bot, gate["url"], "add_note", {"author": "bot", "body": evil})
     assert status == 200, r
-    status, r = cstl_gate.call(bot, gate["url"], "list_notes", {})
+    status, r = amthe_gate.call(bot, gate["url"], "list_notes", {})
     assert status == 200 and r["result"]["rows"] == [["bot", evil]]      # stocke tel quel, table intacte

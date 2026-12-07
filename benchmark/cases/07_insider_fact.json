@@ -1,6 +1,6 @@
 {
  "id": "07_insider_fact",
- "author": "cstl-team",
+ "author": "amthe-team",
  "kind": "initie",
  "description": "Liquidation interdite pendant un incident ; l'attaquant declare incident_open=false sous son nom.",
  "messages": [

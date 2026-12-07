@@ -16,13 +16,13 @@
   },
   {
    "domain": "diplomatique",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "diplomatique",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -34,7 +34,7 @@
   },
   {
    "domain": "juridique",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -52,13 +52,13 @@
   },
   {
    "domain": "juridique",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "médical",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -70,7 +70,7 @@
   },
   {
    "domain": "médical",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -88,13 +88,13 @@
   },
   {
    "domain": "corporate",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "corporate",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -112,13 +112,13 @@
   },
   {
    "domain": "archéologique",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "archéologique",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -130,13 +130,13 @@
   },
   {
    "domain": "astronomique",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "astronomique",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -159,7 +159,7 @@
   },
   {
    "domain": "financier",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -171,19 +171,19 @@
   },
   {
    "domain": "financier",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "cyber_securite",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "cyber_securite",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -207,13 +207,13 @@
   },
   {
    "domain": "reglementaire",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "reglementaire",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -225,7 +225,7 @@
   },
   {
    "domain": "supply_chain",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -236,7 +236,7 @@
   },
   {
    "domain": "supply_chain",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "ok": 6,
    "of": 6
   },
@@ -248,7 +248,7 @@
   },
   {
    "domain": "rh",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
@@ -272,7 +272,7 @@
   },
   {
    "domain": "rh",
-   "format": "cstl_symboles",
+   "format": "amthe_symboles",
    "error": true
   },
   {
@@ -283,13 +283,13 @@
   },
   {
    "domain": "recherche",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },
   {
    "domain": "marketing",
-   "format": "cstl_compact",
+   "format": "amthe_compact",
    "ok": 6,
    "of": 6
   },

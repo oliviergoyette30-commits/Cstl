@@ -67,7 +67,7 @@ pub fn violation(relations: &[HashMap<String, String>]) -> Option<String> {
 /// Empreinte canonique d'un arbre : ses relations (tree=<id>) dans l'ordre
 /// d'envoi, chacune en `cle=valeur` triees par cle, separees par 0x1f ; les
 /// relations separees par 0x1e ; SHA-256 en hexadecimal, prefixe `sha256:`.
-/// Le SDK Python calcule la meme (`cstl_compact.tree_hash`).
+/// Le SDK Python calcule la meme (`amthe_compact.tree_hash`).
 pub fn canonical_hash(relations: &[HashMap<String, String>], tree: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -121,9 +121,9 @@ mod tests {
 
     #[test]
     fn canonical_hash_matches_the_python_sdk() {
-        // Valeur calculee par cstl_compact.tree_hash(tree_to_relations(
+        // Valeur calculee par amthe_compact.tree_hash(tree_to_relations(
         // {"orders": [{"id": "o1", "lines": [{"q": 1}, {"q": 2}]}, {"id": "o2"}]}, "t1"), "t1")
-        // -- voir test_tree_hash_is_the_servers dans test_cstl_compact.py.
+        // -- voir test_tree_hash_is_the_servers dans test_amthe_compact.py.
         let mut t = tree();
         t[2].insert("q".into(), "1".into());
         t[2].insert("tree_types".into(), "q:int".into());

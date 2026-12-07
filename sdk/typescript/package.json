@@ -1,7 +1,7 @@
 {
-  "name": "cstl",
+  "name": "amthego",
   "version": "0.1.0",
-  "description": "Controle des agents IA (client du serveur CSTL) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
+  "description": "Amthego — controle des agents IA (client du serveur Amthe) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/src/index.js",

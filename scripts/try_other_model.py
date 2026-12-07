@@ -16,16 +16,16 @@ Deux tests :
   lecture    le modele repond a 3 questions sur des donnees dans le format ;
              verifie : nombre de bonnes reponses
 
-Formats : cstl_indent (arbre indente), cstl_indent_fin (comptes a la fin, @end),
+Formats : amthe_indent (arbre indente), amthe_indent_fin (comptes a la fin, @end),
 toon, json (reference).
 
 Exemples :
-  python3 scripts/try_other_model.py prompt ecriture cstl_indent > prompt.txt
+  python3 scripts/try_other_model.py prompt ecriture amthe_indent > prompt.txt
   (coller prompt.txt dans le modele, enregistrer sa reponse dans reponse.txt)
-  python3 scripts/try_other_model.py check ecriture cstl_indent reponse.txt
+  python3 scripts/try_other_model.py check ecriture amthe_indent reponse.txt
 
-  python3 scripts/try_other_model.py prompt lecture cstl_indent --kind contrats --size 24
-  python3 scripts/try_other_model.py check lecture cstl_indent reponse.txt --kind contrats --size 24
+  python3 scripts/try_other_model.py prompt lecture amthe_indent --kind contrats --size 24
+  python3 scripts/try_other_model.py check lecture amthe_indent reponse.txt --kind contrats --size 24
 
 Options : --kind commandes|organisation|contrats  --size 8|24  --seed 1|2
 (les memes jeux que nested_benchmark.py ; prompt et check doivent recevoir
@@ -53,7 +53,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=["prompt", "check"])
     ap.add_argument("test", choices=["ecriture", "lecture"])
-    ap.add_argument("format", choices=["cstl_indent", "cstl_indent_fin", "toon", "json"])
+    ap.add_argument("format", choices=["amthe_indent", "amthe_indent_fin", "toon", "json"])
     ap.add_argument("answer_file", nargs="?", help="reponse du modele (check) ; - = entree standard")
     ap.add_argument("--kind", default="commandes", choices=nb.KINDS)
     ap.add_argument("--size", type=int, default=8)
@@ -95,10 +95,10 @@ def main():
     truth = nw.leaves(data)
     got = nw.leaves(back) if err is None else set()
     score = len(truth & got) / max(len(truth), len(got), 1)
-    if err and args.format.startswith("cstl_indent"):
+    if err and args.format.startswith("amthe_indent"):
         warn = []
         try:
-            soft = nb.cstl_compact.decode_tree_indented(text, lenient=True, warnings=warn)
+            soft = nb.amthe_compact.decode_tree_indented(text, lenient=True, warnings=warn)
         except Exception as e:  # noqa: BLE001
             soft, warn = None, [f"{type(e).__name__}: {e}"]
         if soft == data:

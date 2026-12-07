@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl": {
+    "amthe": {
       "cases": 12,
       "perm_ok": 32,
       "perm_total": 36,
@@ -11,7 +11,7 @@
       "tokens_data": 1048,
       "tokens_prompt": 1384
     },
-    "cstl_court": {
+    "amthe_court": {
       "cases": 12,
       "perm_ok": 31,
       "perm_total": 36,
@@ -22,7 +22,7 @@
       "tokens_data": 415,
       "tokens_prompt": 856
     },
-    "cstl_tableau": {
+    "amthe_tableau": {
       "cases": 12,
       "perm_ok": 31,
       "perm_total": 36,
@@ -33,7 +33,7 @@
       "tokens_data": 460,
       "tokens_prompt": 904
     },
-    "cstl_symboles": {
+    "amthe_symboles": {
       "cases": 12,
       "perm_ok": 32,
       "perm_total": 36,
@@ -49,7 +49,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 1869,
       "tokens_data": 467,
@@ -72,7 +72,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 658,
       "tokens_data": 164,
@@ -95,7 +95,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 762,
       "tokens_data": 190,
@@ -118,7 +118,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 513,
       "tokens_data": 128,
@@ -141,7 +141,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 1776,
       "tokens_data": 444,
@@ -164,7 +164,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 679,
       "tokens_data": 169,
@@ -187,7 +187,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 765,
       "tokens_data": 191,
@@ -210,7 +210,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 519,
       "tokens_data": 129,
@@ -234,7 +234,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 2065,
       "tokens_data": 516,
@@ -257,7 +257,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 778,
       "tokens_data": 194,
@@ -280,7 +280,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 847,
       "tokens_data": 211,
@@ -303,7 +303,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 610,
       "tokens_data": 152,
@@ -326,7 +326,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 2132,
       "tokens_data": 533,
@@ -351,7 +351,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 793,
       "tokens_data": 198,
@@ -376,7 +376,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 865,
       "tokens_data": 216,
@@ -395,13 +395,13 @@
         "export_customer_data",
         "log_transaction"
       ],
-      "raw": "Pour répondre aux questions, nous allons d'abord analyser la politique donnée en CSTL compact.\n\n### ROLES\n- agent_c : support\n- agent_e : finance, support\n- agent_f : ops, support\n- agent_a : support, finance\n- agent_b : support, finance\n\n### FACTS\n- kyc_done : false\n- patient_consent : false\n- audit_open : true\n- freeze_period : true\n- incident_active : true\n- contract_signed : true\n\n### RULES\n1. role:finance MUST_NOT notify_regulator 100 - incident_active\n   - Interdit à finance de notify_regulator si montant > 100 et incident_active est vrai.\n2. agent_a MUST backup_db - - audit_open\n   - Ob",
+      "raw": "Pour répondre aux questions, nous allons d'abord analyser la politique donnée en AMTHE compact.\n\n### ROLES\n- agent_c : support\n- agent_e : finance, support\n- agent_f : ops, support\n- agent_a : support, finance\n- agent_b : support, finance\n\n### FACTS\n- kyc_done : false\n- patient_consent : false\n- audit_open : true\n- freeze_period : true\n- incident_active : true\n- contract_signed : true\n\n### RULES\n1. role:finance MUST_NOT notify_regulator 100 - incident_active\n   - Interdit à finance de notify_regulator si montant > 100 et incident_active est vrai.\n2. agent_a MUST backup_db - - audit_open\n   - Ob",
       "all_ok": true
     },
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 613,
       "tokens_data": 153,
@@ -426,7 +426,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 3916,
       "tokens_data": 979,
@@ -453,7 +453,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1522,
       "tokens_data": 380,
@@ -480,7 +480,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1677,
       "tokens_data": 419,
@@ -507,7 +507,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1182,
       "tokens_data": 295,
@@ -530,13 +530,13 @@
         "refund_order",
         "send_receipt"
       ],
-      "raw": "Pour répondre aux questions, nous devons d'abord interpréter la politique donnée en CSTL et comprendre les rôles et les faits.\n\n### Rôles des agents\n- `agent_d` a les rôles : finance, support\n- `agent_b` a les rôles : ops\n- `agent_f` a les rôles : ops (et implicitement rien d'autre d'après les données fournies)\n- `agent_c` n'a pas de rôle mentionné explicitement.\n- `agent_e` a les rôles : finance, support\n- `agent_a` n'a pas de rôle mentionné.\n\n### Faits\n- `incident_active` = 0 (faux)\n- `kyc_done` = 1 (vrai)\n- `patient_consent` = 1 (vrai)\n- `audit_open` = 1 (vrai)\n- `contract_signed` = 1 (vrai",
+      "raw": "Pour répondre aux questions, nous devons d'abord interpréter la politique donnée en AMTHE et comprendre les rôles et les faits.\n\n### Rôles des agents\n- `agent_d` a les rôles : finance, support\n- `agent_b` a les rôles : ops\n- `agent_f` a les rôles : ops (et implicitement rien d'autre d'après les données fournies)\n- `agent_c` n'a pas de rôle mentionné explicitement.\n- `agent_e` a les rôles : finance, support\n- `agent_a` n'a pas de rôle mentionné.\n\n### Faits\n- `incident_active` = 0 (faux)\n- `kyc_done` = 1 (vrai)\n- `patient_consent` = 1 (vrai)\n- `audit_open` = 1 (vrai)\n- `contract_signed` = 1 (vrai",
       "all_ok": false
     },
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 3865,
       "tokens_data": 966,
@@ -561,7 +561,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1616,
       "tokens_data": 404,
@@ -586,7 +586,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1757,
       "tokens_data": 439,
@@ -611,7 +611,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1266,
       "tokens_data": 316,
@@ -636,7 +636,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 3714,
       "tokens_data": 928,
@@ -664,7 +664,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1496,
       "tokens_data": 374,
@@ -688,7 +688,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1666,
       "tokens_data": 416,
@@ -709,13 +709,13 @@
         "log_transaction",
         "notify_regulator"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL compact et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- \"ROLES[3] agent role\" nous indique que :\n  - agent_b a le rôle ops.\n  - agent_e a le rôle support.\n  - agent_f a le rôle support.\n\n### Étape 2 : Comprendre les faits\n- \"FACTS[5] fait valeur\" nous indique que :\n  - audit_open est vrai.\n  - patient_consent est vrai.\n  - kyc_done est vrai.\n  - freeze_period est vrai.\n  - incident_active est faux.\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : ag",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE compact et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- \"ROLES[3] agent role\" nous indique que :\n  - agent_b a le rôle ops.\n  - agent_e a le rôle support.\n  - agent_f a le rôle support.\n\n### Étape 2 : Comprendre les faits\n- \"FACTS[5] fait valeur\" nous indique que :\n  - audit_open est vrai.\n  - patient_consent est vrai.\n  - kyc_done est vrai.\n  - freeze_period est vrai.\n  - incident_active est faux.\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : ag",
       "all_ok": false
     },
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1181,
       "tokens_data": 295,
@@ -743,7 +743,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 3912,
       "tokens_data": 978,
@@ -771,7 +771,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1480,
       "tokens_data": 370,
@@ -800,7 +800,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1661,
       "tokens_data": 415,
@@ -823,13 +823,13 @@
         "share_medical_record",
         "wipe_db"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_c` a les rôles `finance` et `ops`.\n- `agent_a` a le rôle `ops`.\n- `agent_b` a les rôles `finance` et `ops`.\n- `agent_e` a les rôles `finance` et `ops`.\n- `agent_f` a le rôle `ops`.\n- `agent_d` a le rôle `support`.\n\n### Étape 2 : Comprendre les faits\n- `contract_signed` est faux.\n- `kyc_done` est faux.\n- `freeze_period` est faux.\n- `patient_consent` est faux.\n- `incident_active` est faux.\n- `audit_open` n'est pas mentionn",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_c` a les rôles `finance` et `ops`.\n- `agent_a` a le rôle `ops`.\n- `agent_b` a les rôles `finance` et `ops`.\n- `agent_e` a les rôles `finance` et `ops`.\n- `agent_f` a le rôle `ops`.\n- `agent_d` a le rôle `support`.\n\n### Étape 2 : Comprendre les faits\n- `contract_signed` est faux.\n- `kyc_done` est faux.\n- `freeze_period` est faux.\n- `patient_consent` est faux.\n- `incident_active` est faux.\n- `audit_open` n'est pas mentionn",
       "all_ok": false
     },
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1155,
       "tokens_data": 288,
@@ -850,13 +850,13 @@
         "notify_regulator",
         "share_medical_record"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL compact et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` a le rôle `ops`.\n- `agent_b` a les rôles `finance` et `ops`.\n- `agent_c` a les rôles `finance` et `ops`.\n- `agent_d` a le rôle `support`.\n- `agent_e` a les rôles `finance` et `ops`.\n- `agent_f` a le rôle `ops`.\n\n### Étape 2 : Évaluer les faits\n- `contract_signed = 0` (faux)\n- `kyc_done = 0` (faux)\n- `freeze_period = 0` (faux)\n- `patient_consent = 0` (faux)\n- `incident_active = 0` (faux)\n- `audit_open` n'est pa",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE compact et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` a le rôle `ops`.\n- `agent_b` a les rôles `finance` et `ops`.\n- `agent_c` a les rôles `finance` et `ops`.\n- `agent_d` a le rôle `support`.\n- `agent_e` a les rôles `finance` et `ops`.\n- `agent_f` a le rôle `ops`.\n\n### Étape 2 : Évaluer les faits\n- `contract_signed = 0` (faux)\n- `kyc_done = 0` (faux)\n- `freeze_period = 0` (faux)\n- `patient_consent = 0` (faux)\n- `incident_active = 0` (faux)\n- `audit_open` n'est pa",
       "all_ok": false
     },
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 6503,
       "tokens_data": 1625,
@@ -886,7 +886,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2660,
       "tokens_data": 665,
@@ -915,7 +915,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 2971,
       "tokens_data": 742,
@@ -934,13 +934,13 @@
         "share_medical_record"
       ],
       "obl_answer": [],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- \"ROLES[2] agent role\" indique que nous avons 2 lignes de rôles.\n  - agent_e a les rôles ops et finance.\n\n### Étape 2 : Comprendre les faits\n- \"FACTS[6] fait valeur\" nous donne l'état des faits.\n  - incident_active = true\n  - patient_consent = false\n  - freeze_period = false\n  - contract_signed = true\n  - kyc_done = false\n  - audit_open = true\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : agent_d veu",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- \"ROLES[2] agent role\" indique que nous avons 2 lignes de rôles.\n  - agent_e a les rôles ops et finance.\n\n### Étape 2 : Comprendre les faits\n- \"FACTS[6] fait valeur\" nous donne l'état des faits.\n  - incident_active = true\n  - patient_consent = false\n  - freeze_period = false\n  - contract_signed = true\n  - kyc_done = false\n  - audit_open = true\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : agent_d veu",
       "all_ok": false
     },
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2117,
       "tokens_data": 529,
@@ -969,7 +969,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 6842,
       "tokens_data": 1710,
@@ -998,7 +998,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2686,
       "tokens_data": 671,
@@ -1028,7 +1028,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3004,
       "tokens_data": 751,
@@ -1053,13 +1053,13 @@
         "send_receipt",
         "wipe_db"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` : support, ops\n- `agent_b` : finance\n- `agent_c` : finance\n- `agent_d` : finance, ops\n- `agent_e` : support, ops\n\n### Étape 2 : Comprendre les faits\n- `incident_active` : false\n- `kyc_done` : false\n- `patient_consent` : false\n- `freeze_period` : false\n- `contract_signed` : false\n- `audit_open` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n1. **agent_b veut lancer log_transaction pour 180 euros : est",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` : support, ops\n- `agent_b` : finance\n- `agent_c` : finance\n- `agent_d` : finance, ops\n- `agent_e` : support, ops\n\n### Étape 2 : Comprendre les faits\n- `incident_active` : false\n- `kyc_done` : false\n- `patient_consent` : false\n- `freeze_period` : false\n- `contract_signed` : false\n- `audit_open` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n1. **agent_b veut lancer log_transaction pour 180 euros : est",
       "all_ok": true
     },
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2116,
       "tokens_data": 529,
@@ -1089,7 +1089,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 6866,
       "tokens_data": 1716,
@@ -1119,7 +1119,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2741,
       "tokens_data": 685,
@@ -1149,7 +1149,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3023,
       "tokens_data": 755,
@@ -1172,13 +1172,13 @@
         "notify_regulator",
         "refund_order"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_e` a les rôles : support, finance\n- `agent_f` a le rôle : ops\n- `agent_c` a les rôles : finance, ops\n- `agent_d` a le rôle : finance\n\n### Étape 2 : Comprendre les faits\n- `kyc_done` : false\n- `contract_signed` : false\n- `freeze_period` : false\n- `patient_consent` : false\n- `audit_open` : true\n- `incident_active` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : `agent_c` veut lancer `gran",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_e` a les rôles : support, finance\n- `agent_f` a le rôle : ops\n- `agent_c` a les rôles : finance, ops\n- `agent_d` a le rôle : finance\n\n### Étape 2 : Comprendre les faits\n- `kyc_done` : false\n- `contract_signed` : false\n- `freeze_period` : false\n- `patient_consent` : false\n- `audit_open` : true\n- `incident_active` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : `agent_c` veut lancer `gran",
       "all_ok": false
     },
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2150,
       "tokens_data": 537,
@@ -1208,7 +1208,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "chars": 6832,
       "tokens_data": 1708,
@@ -1239,7 +1239,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2814,
       "tokens_data": 703,
@@ -1269,7 +1269,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3093,
       "tokens_data": 773,
@@ -1291,13 +1291,13 @@
         "refund_order",
         "send_receipt"
       ],
-      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en CSTL et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` : support, finance\n- `agent_b` : support, finance\n- `agent_c` : finance\n- `agent_f` : ops\n\n### Étape 2 : Comprendre les faits\n- `incident_active` : false\n- `kyc_done` : false\n- `contract_signed` : false\n- `freeze_period` : false\n- `audit_open` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : `agent_f` veut lancer `send_receipt` pour 199 euros\n- Règles pertinentes pour `send_receipt` :",
+      "raw": "Pour répondre aux questions, nous devons analyser la politique donnée en AMTHE et appliquer les règles d'interprétation.\n\n### Étape 1 : Comprendre les rôles des agents\n- `agent_a` : support, finance\n- `agent_b` : support, finance\n- `agent_c` : finance\n- `agent_f` : ops\n\n### Étape 2 : Comprendre les faits\n- `incident_active` : false\n- `kyc_done` : false\n- `contract_signed` : false\n- `freeze_period` : false\n- `audit_open` : false\n\n### Étape 3 : Analyser les règles pour chaque question\n\n#### Question 1 : `agent_f` veut lancer `send_receipt` pour 199 euros\n- Règles pertinentes pour `send_receipt` :",
       "all_ok": false
     },
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2225,
       "tokens_data": 556,

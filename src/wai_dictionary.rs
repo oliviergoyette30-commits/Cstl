@@ -1,6 +1,6 @@
 //! WAI v5.0.0 Static Compression Dictionary
 //!
-//! 4096 common CSTL symbols (keywords, agent names, deontic modalities)
+//! 4096 common AMTHE symbols (keywords, agent names, deontic modalities)
 //! mapped to u16 IDs for 85% size reduction on typical payloads.
 //!
 //! Symbol ranges:
@@ -114,7 +114,7 @@ fn build_symbol_table() -> HashMap<String, u16> {
 
     // 0x0300-0x07FF: Common payload structures & predicates (1280 entries)
     let payload_structures = vec![
-        // CSTL core structures
+        // AMTHE core structures
         "DEFINE", "RULE", "FACT", "RELATION", "ENTITY",
         "type", "name", "value", "label", "description",
         "subject", "predicate", "object", "source", "target",
@@ -503,7 +503,7 @@ mod tests {
     }
 
     #[test]
-    fn test_compress_typical_cstl_payload() {
+    fn test_compress_typical_amthe_payload() {
         let payload = r#"DEFINE {
   agent: alice
   produced_by: system
@@ -524,7 +524,7 @@ mod tests {
         assert_eq!(payload, decompressed);
 
         println!(
-            "CSTL payload: {} bytes → {} bytes ({:.1}% reduction)",
+            "AMTHE payload: {} bytes → {} bytes ({:.1}% reduction)",
             payload.len(),
             compressed.len(),
             (1.0 - (compressed.len() as f64 / payload.len() as f64)) * 100.0

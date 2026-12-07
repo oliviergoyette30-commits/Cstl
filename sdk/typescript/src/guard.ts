@@ -1,10 +1,10 @@
 // Verification d'un jeton d'autorisation par le systeme qui execute
-// (specification controle v1, section 7.3). Equivalent de cstl_guard.CstlGuard.
+// (specification controle v1, section 7.3). Equivalent de amthe_guard.AmtheGuard.
 import { verifyHex, publicKeyFromHex } from "./signing.js";
 import { openConnection } from "./agent.js";
 import { randomBytes, createHash } from "node:crypto";
 
-export const AUTHZ_VERSION = "cstl-authz-v1";
+export const AUTHZ_VERSION = "amthe-authz-v1";
 
 export interface AuthorizationToken {
   agent: string;
@@ -80,7 +80,7 @@ function canon(v: unknown): string {
 
 /** JSON canonique des arguments d'une action (2026-12-05, spec 7.8) : cles triees
  *  (unites UTF-16), aucun espace, nombres ECMAScript, UTF-8. Identique a
- *  cstl_guard.canonical_args en Python (RFC 8785). */
+ *  amthe_guard.canonical_args en Python (RFC 8785). */
 export function canonicalArgs(args: unknown): Buffer {
   return Buffer.from(canon(args), "utf8");
 }
@@ -94,7 +94,7 @@ export function argsSha256(args: unknown): string {
  * Version 2 (2026-12-05) : couvre aussi issued_at et expires_at, donc CE jeton-la. */
 export function proofMessage(t: AuthorizationToken, body: Buffer | string): Buffer {
   const digest = createHash("sha256").update(typeof body === "string" ? Buffer.from(body, "utf8") : body).digest("hex");
-  return Buffer.from(`cstl-proof-v2\nagent=${t.agent}\nrequest_id=${t.request_id}\naudit_hash=${t.audit_hash}\n`
+  return Buffer.from(`amthe-proof-v2\nagent=${t.agent}\nrequest_id=${t.request_id}\naudit_hash=${t.audit_hash}\n`
     + `issued_at=${t.issued_at}\nexpires_at=${t.expires_at}\nbody_sha256=${digest}`, "utf8");
 }
 
@@ -136,7 +136,7 @@ export function decimal(x: string | number | null | undefined): string | null {
 export interface GuardOptions {
   skew?: number;
   clock?: () => number; // secondes unix
-  /** Serveur CSTL a interroger avant d'executer (purpose=token_status). */
+  /** Serveur AMTHE a interroger avant d'executer (purpose=token_status). */
   online?: { host: string; port: number; timeoutMs?: number };
   /** Refuser les jetons qui ne sont pas lies a la cle de l'agent (2026-12-02). */
   requireProof?: boolean;
@@ -144,7 +144,7 @@ export interface GuardOptions {
   requireArgs?: boolean;
 }
 
-export class CstlGuard {
+export class AmtheGuard {
   private readonly key: string;
   private readonly skew: number;
   private readonly clock: () => number;
@@ -161,8 +161,8 @@ export class CstlGuard {
     this.skew = opts.skew ?? 5;
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.online = opts.online;
-    this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_PROOF ?? "").toLowerCase());
-    this.requireArgs = opts.requireArgs ?? ["1", "true"].includes((process.env.CSTL_REQUIRE_ARGS ?? "").toLowerCase());
+    this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.AMTHE_REQUIRE_PROOF ?? "").toLowerCase());
+    this.requireArgs = opts.requireArgs ?? ["1", "true"].includes((process.env.AMTHE_REQUIRE_ARGS ?? "").toLowerCase());
   }
 
   /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee.
@@ -172,8 +172,8 @@ export class CstlGuard {
   async liveStatus(t: AuthorizationToken, consume = false): Promise<Verdict | "valid"> {
     if (!this.online) return "valid";
     const nonce = randomBytes(16).toString("hex");
-    const text = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_guard, produced_by=cstl_guard]\n" +
-      `INTENT_PAYLOAD [purpose=token_status, sender=cstl_guard, receiver=server, audit_hash=${t.audit_hash}, nonce=${nonce}${consume ? ", consume=true" : ""}]\n---END---\n`;
+    const text = "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_guard, produced_by=amthe_guard]\n" +
+      `INTENT_PAYLOAD [purpose=token_status, sender=amthe_guard, receiver=server, audit_hash=${t.audit_hash}, nonce=${nonce}${consume ? ", consume=true" : ""}]\n---END---\n`;
     const { host, port, timeoutMs = 5000 } = this.online;
     const raw = await new Promise<string | null>((resolve) => {
       let buf = "";
@@ -193,7 +193,7 @@ export class CstlGuard {
     }
     if (f.purpose !== "token_status" || f.nonce !== nonce || f.audit_hash !== t.audit_hash) return "status_unavailable";
     if (consume && f.consume !== "true") return "status_unavailable";
-    const msg = Buffer.from(`cstl-token-status-v1\naudit_hash=${t.audit_hash}\nstatus=${f.status}\nnonce=${nonce}\nchecked_at=${f.checked_at}`
+    const msg = Buffer.from(`amthe-token-status-v1\naudit_hash=${t.audit_hash}\nstatus=${f.status}\nnonce=${nonce}\nchecked_at=${f.checked_at}`
       + (consume ? "\nconsume=true" : ""), "utf8");
     if (!verifyHex(msg, f.signature ?? "", this.key)) return "status_unavailable";
     if (f.status === "used") return "already_used";

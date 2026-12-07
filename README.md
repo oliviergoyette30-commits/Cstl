@@ -1,9 +1,37 @@
-# CSTL — a control layer for AI agents
+# Amthego — the control layer for AI agents
 
-CSTL decides what an AI agent may **do**, proves who asked, and keeps a
+**Amthego** is the server, the guards, the gate and the proxies that decide
+what an AI agent may do, and refuse everything else. It speaks **Amthe**,
+an open, signed protocol, whose messages and files use the **`.amthe`**
+format. Three names, one rule each:
+- **Amthego** is the brand and the product (packages `amthego`);
+- **Amthe** is the protocol (`#!AMTHE`, `amthe-authz-v1`...);
+- **`.amthe`** is the file format (`policy.amthe`).
+
+Its first rule: **the void never grants a right**. A value that is absent,
+empty or unknown (`?`) never allows anything.
+
+It covers four things:
+- **Control:** what an agent may do, decided before it acts;
+- **Security:** signed identities, signed tokens and a signed audit;
+- **Transport:** the signed wire between agents and servers;
+- **Language:** the format itself, readable by people and by models.
+
+**Formerly CSTL.** Until 2026-12-07 the project was called CSTL (first
+*Compressed Semantic Transfer Language*, `docs/HISTORIQUE_README_v5_1.md`).
+Everything was renamed that day, the protocol included: commands
+(`amthe`, `amthe-gate`...), modules, classes, `AMTHE_*`
+variables, files (`amthe_adn.db`, `~/.amthe/`), the wire header
+`#!AMTHE` and the signed strings (`amthe-authz-v1`...). A client or a
+database made for CSTL is therefore not compatible. The packages are called
+`amthego`, in Python and in TypeScript; the commands and modules keep the
+protocol's name (`amthe`, `import amthe_guard`). The GitHub repository keeps its
+address (`oliviergoyette30-commits/Cstl`).
+
+Amthego decides what an AI agent may **do**, proves who asked, and keeps a
 record nobody can quietly rewrite.
 
-- An agent asks the CSTL server **before** it acts.
+- An agent asks the Amthe server **before** it acts.
 - The server decides from rules that only designated authors may write.
 - If the action is allowed, the server returns a **token signed with its own
   key**.
@@ -25,26 +53,26 @@ record nobody can quietly rewrite.
 
 ```bash
 docker compose up -d                                           # builds and starts the server
-docker compose exec cstl cstl demo                             # 7 checks: "Tout est conforme : 7/7."
-docker compose exec -T cstl cstl policy apply - < policy.cstl  # your rules (example below)
-docker compose exec cstl cstl agent add agent_support
-docker compose exec cstl cstl check agent_support refund_order --amount 80
+docker compose exec amthe amthe demo                             # 7 checks: "Tout est conforme : 7/7."
+docker compose exec -T amthe amthe policy apply - < policy.amthe  # your rules (example below)
+docker compose exec amthe amthe agent add agent_support
+docker compose exec amthe amthe check agent_support refund_order --amount 80
 ```
 
 **Without Docker** (Rust and Python 3.10+):
 
 ```bash
-cargo build --release --bin cstl_parser
+cargo build --release --bin amthe_parser
 pip install ./sdk/python
-cstl init                                  # cstl.json, the policy author's key, an example policy.cstl
-cstl serve                                 # in another terminal; data in ./cstl-data
-cstl policy apply policy.cstl              # signed, and confirmed by a receipt from the server
-cstl agent add agent_support
-cstl check agent_support refund_order --amount 80     # AUTORISE
-cstl check agent_support refund_order --amount 500    # REFUSE, with the rule
+amthe init                                  # amthe.json, the policy author's key, an example policy.amthe
+amthe serve                                 # in another terminal; data in ./amthe-data
+amthe policy apply policy.amthe              # signed, and confirmed by a receipt from the server
+amthe agent add agent_support
+amthe check agent_support refund_order --amount 80     # AUTORISE
+amthe check agent_support refund_order --amount 500    # REFUSE, with the rule
 ```
 
-A policy file is compact CSTL, one rule per line:
+A policy file is compact Amthe, one rule per line:
 
 ```
 agent_support MAY refund_order <=100
@@ -52,15 +80,15 @@ agent_support MUST_NOT refund_order >100 "above 100: a human decides"
 agent_support MUST_NOT wipe_db "production data"
 ```
 
-Everything goes through one command, `cstl`:
+Everything goes through one command, `amthe`:
 
 | Command | What it does |
 |---|---|
-| `cstl init` / `cstl serve` / `cstl status` | Set up, start, check the server. |
-| `cstl policy apply <file>` / `cstl policy show <agent>` | Publish the rules; see what the server will decide for an agent. |
-| `cstl agent add <name>` / `cstl check <agent> <action>` | Create an agent's key; ask for an authorization as that agent. |
-| `cstl stop [all\|agent:X\|action:Y] [--off]` / `cstl revoke <agent>` | Emergency stop; revoke a stolen key. |
-| `cstl approve`, `cstl gate`, `cstl mcp-proxy`, `cstl a2a-proxy`, `cstl mcp-server`, `cstl mcp-remote`, `cstl witness`, `cstl deliberate`, `cstl demo` | Human approvals, enforcement points, witness, deliberation, demo. |
+| `amthe init` / `amthe serve` / `amthe status` | Set up, start, check the server. |
+| `amthe policy apply <file>` / `amthe policy show <agent>` | Publish the rules; see what the server will decide for an agent. |
+| `amthe agent add <name>` / `amthe check <agent> <action>` | Create an agent's key; ask for an authorization as that agent. |
+| `amthe stop [all\|agent:X\|action:Y] [--off]` / `amthe revoke <agent>` | Emergency stop; revoke a stolen key. |
+| `amthe approve`, `amthe gate`, `amthe mcp-proxy`, `amthe a2a-proxy`, `amthe mcp-server`, `amthe mcp-remote`, `amthe witness`, `amthe deliberate`, `amthe demo` | Human approvals, enforcement points, witness, deliberation, demo. |
 
 The demo runs against the real server, in a temporary folder:
 - two agents register;
@@ -75,22 +103,22 @@ The demo runs against the real server, in a temporary folder:
 ## What it looks like in code
 
 ```python
-from cstl_llm_agent import CstlAgent
-from cstl_guard import CstlGuard
+from amthe_llm_agent import AmtheAgent
+from amthe_guard import AmtheGuard
 
-bot = CstlAgent("agent_support", port=5050)              # no model needed (default since 2026-12-05)
+bot = AmtheAgent("agent_support", port=5050)              # no model needed (default since 2026-12-05)
 bot.register()
 token = bot.authorize("refund_order", amount=80)        # ActionDenied if refused
 
 # In the system that executes the refund, which trusts only the server's public key:
-guard = CstlGuard(open("cstl_adn.db.server_key.pub").read())
+guard = AmtheGuard(open("amthe_adn.db.server_key.pub").read())
 guard.run(token, "refund_order", do_refund, amount=80)  # Unauthorized otherwise
 ```
 
-`CstlAgent` needs no model for the control layer. Only `tell()` and
+`AmtheAgent` needs no model for the control layer. Only `tell()` and
 `generate_response()` use one: pass `"hermes"` (Ollama), `"anthropic"` or
 `"gemini"` as the second argument. Before 2026-12-05 the default was
-`"hermes"`, so `CstlAgent("name")` failed without an Ollama server.
+`"hermes"`, so `AmtheAgent("name")` failed without an Ollama server.
 
 A policy author writes the rules, signed with their own key:
 
@@ -108,7 +136,7 @@ from any JSON client (`POST /v1/message`).
 
 ## How the server works
 
-One Rust binary, `cstl_parser`, with one SQLite file next to it. Every
+One Rust binary, `amthe_parser`, with one SQLite file next to it. Every
 message goes through the same stages:
 
 ```
@@ -128,26 +156,26 @@ message goes through the same stages:
                         token_status · deliberation messages
  6. audit               every accepted message and decision is chained by hash
                         and signed with the server key
- 7. response            CSTL text (or JSON through the gateway), with the
+ 7. response            Amthe text (or JSON through the gateway), with the
                         AUDIT line
 ```
 
 Around the pipeline:
-- **Storage:** SQLite (`cstl_adn.db`): messages, agents and keys, revoked
+- **Storage:** SQLite (`amthe_adn.db`): messages, agents and keys, revoked
   keys, emergency stops, approvals, issued tokens, decisions, audit chain.
 - **Server key** (`<db>.server_key`): signs tokens, receipts, token status
   and every audit link. Startup re-verifies the whole chain and refuses to
   start on any change, deletion or missing signature.
 - **REST port** (127.0.0.1 only): the JSON gateway `/v1/message` and the
   dashboard `/v1/dashboard`.
-- **Optional outside pieces:** the witness (`cstl-witness`, on another
+- **Optional outside pieces:** the witness (`amthe-witness`, on another
   machine, against rollback), Telegram for approvals, Wikidata fact checks
-  (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `CSTL_KB_VERIFY=on`).
-- **Executing side** (not in the server): `cstl-gate`, the MCP and A2A
-  proxies, or `CstlGuard` in your code. They trust only the server's public
+  (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `AMTHE_KB_VERIFY=on`).
+- **Executing side** (not in the server): `amthe-gate`, the MCP and A2A
+  proxies, or `AmtheGuard` in your code. They trust only the server's public
   key and check each token themselves.
 
-The server is the only judge: models write and read CSTL, but no decision
+The server is the only judge: models write and read Amthe, but no decision
 depends on a model. Policy evaluation, signatures and the audit are
 deterministic Rust code.
 
@@ -168,10 +196,10 @@ deterministic Rust code.
 ### Policy
 | | |
 |---|---|
-| **Policy authors** | Only rules from `CSTL_POLICY_AUTHORS`, signed with their registered key, count. |
+| **Policy authors** | Only rules from `AMTHE_POLICY_AUTHORS`, signed with their registered key, count. |
 | **Conditions enforced by the server** | Roles, validity periods, amount limits, cumulative totals, facts (true, false or unknown), priorities for exceptions. |
 | **Prudence** | A condition the server cannot evaluate keeps a prohibition in force. |
-| **Closed modes** | `CSTL_ACTION_DEFAULT=deny`, the default with `cstl serve`, `cstl cloud` and `compose.yaml` since 2026-12-02. Or deny only for listed risky actions with no rule (`CSTL_GOVERNED_ACTIONS`). |
+| **Closed modes** | `AMTHE_ACTION_DEFAULT=deny`, the default with `amthe serve`, `amthe cloud` and `compose.yaml` since 2026-12-02. Or deny only for listed risky actions with no rule (`AMTHE_GOVERNED_ACTIONS`). |
 | **Order and receipts** | `policy_seq` refuses an older message from the same author. A signed receipt tells the author that its exact message is in force. |
 | **Effective policy** | `agent.policy()` returns what the server will decide, with reasons. A compact form is available for models. |
 
@@ -180,20 +208,20 @@ deterministic Rust code.
 |---|---|
 | **Signed tokens** | Bound to the agent, the action, the amount and a time window, and usable once. |
 | **Live check** | The guard can ask the server whether a token still holds (not revoked, not stopped), with a signed answer. |
-| **Human approval** | Listed actions wait for a person's signed approval, valid once, for the same amount (`cstl-approve`). |
+| **Human approval** | Listed actions wait for a person's signed approval, valid once, for the same amount (`amthe-approve`). |
 | **Emergency stop** | It wins over every rule, for all actions, one agent or one action pattern. The operator also has a file switch that no message can lift. |
 | **Abnormal behavior** | A burst of requests stops the agent automatically. |
-| **Enforcement points** | `cstl-gate` (named SQL, shell and HTTP operations; it alone holds the credentials), `cstl-mcp-proxy` (in front of any MCP server), `cstl-a2a-proxy` (in front of any A2A 1.0 agent, batches included), and `cstl-mcp-server` (CSTL as MCP tools). |
-| **Bypass check** | `cstl doctor`, run as the agent: can it reach the database, the API secret, the server's private key, a policy author's key or the upstream agent without going through the gate? Each path found is reported with its fix; exit code 2 on a critical one. |
-| **Connector for claude.ai** | `cstl mcp-remote`: the same MCP tools over HTTPS (Streamable HTTP), for claude.ai custom connectors (web and mobile), with a secret token in the URL. Step by step: [`docs/CLAUDE_AI.md`](docs/CLAUDE_AI.md). |
-| **Secrets masked in tool results** | `cstl mcp-proxy --redact-secrets`: API keys, GitHub, Slack, Stripe, AWS and Google tokens, JWTs, private keys and `password=`-style values are replaced by `[SECRET MASQUE:<type>]` before the model sees them. |
-| **Fewer tokens for tool results** | `cstl mcp-proxy --compact-results`: JSON tool results reach the model as the CSTL indented tree, lossless, only when shorter. −44 % characters on real API responses returned as indented JSON, −77 % on nested data (`scripts/tool_result_compaction.py`). |
-| **Built-in connector** | For your own MCP server or A2A agent (`cstl_connect`): `@guarded("refund_order", amount_arg="amount")` on an MCP tool, or `A2AGuard(app, name="billing")` around an ASGI A2A app. Same checks as the proxies, in the same process, closed by default. |
+| **Enforcement points** | `amthe-gate` (named SQL, shell and HTTP operations; it alone holds the credentials), `amthe-mcp-proxy` (in front of any MCP server), `amthe-a2a-proxy` (in front of any A2A 1.0 agent, batches included), and `amthe-mcp-server` (Amthe as MCP tools). |
+| **Bypass check** | `amthe doctor`, run as the agent: can it reach the database, the API secret, the server's private key, a policy author's key or the upstream agent without going through the gate? Each path found is reported with its fix; exit code 2 on a critical one. |
+| **Connector for claude.ai** | `amthe mcp-remote`: the same MCP tools over HTTPS (Streamable HTTP), for claude.ai custom connectors (web and mobile), with a secret token in the URL. Step by step: [`docs/CLAUDE_AI.md`](docs/CLAUDE_AI.md). |
+| **Secrets masked in tool results** | `amthe mcp-proxy --redact-secrets`: API keys, GitHub, Slack, Stripe, AWS and Google tokens, JWTs, private keys and `password=`-style values are replaced by `[SECRET MASQUE:<type>]` before the model sees them. |
+| **Fewer tokens for tool results** | `amthe mcp-proxy --compact-results`: JSON tool results reach the model as the Amthe indented tree, lossless, only when shorter. −44 % characters on real API responses returned as indented JSON, −77 % on nested data (`scripts/tool_result_compaction.py`). |
+| **Built-in connector** | For your own MCP server or A2A agent (`amthe_connect`): `@guarded("refund_order", amount_arg="amount")` on an MCP tool, or `A2AGuard(app, name="billing")` around an ASGI A2A app. Same checks as the proxies, in the same process, closed by default. |
 
 ### Deliberation (v6, draft)
 | | |
 |---|---|
-| **Engine** | `cstl-deliberate`: several models debate on numbered points. Each call receives only the current state (−65 % estimated tokens on a long debate). Every reply is signed, checked by the server and audited; errors go back to the model. |
+| **Engine** | `amthe-deliberate`: several models debate on numbered points. Each call receives only the current state (−65 % estimated tokens on a long debate). Every reply is signed, checked by the server and audited; errors go back to the model. |
 | **Closure** | CONSENSUS or DEADLOCK computed from positions, with caps on new points, amendment depth and rounds. |
 | **Execution** | Decisions in consensus become signed rules that the control layer enforces. Deadlocks go to a human through the approval flow. |
 
@@ -201,31 +229,31 @@ deterministic Rust code.
 | | |
 |---|---|
 | **Hash chain signed by the server** | Startup is refused if a link was changed, deleted or stripped of its signature. |
-| **External witness** | A witness on another machine catches a rollback to an old copy of the database (`cstl-witness`). |
+| **External witness** | A witness on another machine catches a rollback to an old copy of the database (`amthe-witness`). |
 | **Dashboard** | `/v1/dashboard` shows decisions, refusals by reason, stops, pending approvals and revoked keys. |
 
 ### Data for models
-CSTL has several written forms, described in [the next section](#the-cstl-formats).
+Amthe has several written forms, described in [the next section](#the-amthe-formats).
 The server checks and audits all of them the same way.
 
 ---
 
-## The CSTL formats
+## The Amthe formats
 
 All forms carry the same relations and convert into each other with no loss
-(`sdk/python/cstl_compact.py`, `cstl_formes.py`). Reading never guesses: an
+(`sdk/python/amthe_compact.py`, `amthe_formes.py`). Reading never guesses: an
 unreadable line, a wrong count or a badly typed value is an error, never a
 silent default.
 
 **1. The wire format**: what the server receives and signs.
 ```
-#!CSTL v5.0.0 MODE=A
+#!AMTHE v5.0.0 MODE=A
 META [encoder=agent_support, produced_by=agent_support]
 INTENT_PAYLOAD [purpose=action_request, sender=agent_support, receiver=server, action=refund_order, amount=80, request_id=r1, signature=...]
 ---END---
 ```
 
-**2. Compact CSTL, in lines**: policies and relations for a model.
+**2. Compact Amthe, in lines**: policies and relations for a model.
 ```
 agent_support MAY refund_order <=100
 agent_support MUST_NOT refund_order >100 "above 100: a human decides"
@@ -273,7 +301,7 @@ applicable).
 | Indented tree | Nested tabular data (orders → lines → options) | **−39 %** (10,792 against 17,577) | Reading 36/36, against 35/36 for JSON (Gemma 4 31B) |
 | Indented tree with `/N` counts | Same | −35 % | Writing 12/12 identical, in strict mode |
 | Indented tree | Real API responses (PyPI, npm, crates.io, Wikidata), 6 tokenizers | −39 to −49 % on tabular parts, −8 to −13 % on object-rich data | Reading on par with JSON |
-| Compact CSTL in lines | Effective policies | **−62 %** (782 against 2,039) | Reading: Opus 36/36 |
+| Compact Amthe in lines | Effective policies | **−62 %** (782 against 2,039) | Reading: Opus 36/36 |
 | Without keywords | Policies, Gemini tokenizer | **−63 %** (5,540 against 15,064); −43 % against TOON | Not yet measured with a model |
 | Strict | Irregular real data | +7 to +18 % (the cost of reliability) | Writing 48/48, against 42/48 for JSON |
 | Full wire format | 16 real server messages | −3 % (−7 % in bytes) | — |
@@ -288,7 +316,7 @@ What these numbers mean:
   Weak models make a few more mistakes on the indented tree.
 - **To have a model write irregular data, use strict.** The compact forms
   are for reading, and for passing data between programs.
-- **TOON is shorter on flat, regular data** (compact CSTL in lines costs
+- **TOON is shorter on flat, regular data** (compact Amthe in lines costs
   33 % more there). The table and keyword-free modes close that gap offline,
   but no model has been measured on them yet.
 
@@ -308,58 +336,58 @@ The task is a warehouse allocation computed by program: serve orders in
 turn from a stock, then write each order's status and lines. The answer is
 right only if every line is exact.
 
-| 16 orders, 24 problems per cell | JSON right | CSTL right | Answers cut off (JSON / CSTL) |
+| 16 orders, 24 problems per cell | JSON right | Amthe right | Answers cut off (JSON / Amthe) |
 |---|---|---|---|
 | budget 2,500 tokens | 1 | **8** | 23 / 16 |
 | budget 3,000 tokens | 11 | **18** | 12 / 5 |
 | budget 4,000 and 8,000 tokens | 48 / 48 | 45 / 48 (48 / 48 with headers, see below) | 0 / 0 |
 
-- The CSTL answer is about 4 times shorter: about 700 characters against
+- The Amthe answer is about 4 times shorter: about 700 characters against
   2,700 for JSON. When the budget is tight, the model still has room to
-  finish the CSTL answer.
+  finish the Amthe answer.
 - With 8 orders, every budget was enough for both. JSON got 96 / 96;
-  CSTL got 90 / 96.
-- **Every CSTL failure that was not cut off had the same cause** (all 6 in
+  Amthe got 90 / 96.
+- **Every Amthe failure that was not cut off had the same cause** (all 6 in
   the second run, where answers were saved): the model forgot the second
   header line it was given (`@lines^orders: ...`). Its reasoning was right.
-- `cstl_compact.tree_instructions(sample, [example])` writes the prompt for
+- `amthe_compact.tree_instructions(sample, [example])` writes the prompt for
   you: the header lines to copy and complete examples, and it returns the
   headers to pass to the decoder.
 - `decode_tree_indented(..., headers=[...])` lets the program that asked
   for the answer supply the headers it expects: a missing one is added,
   with a warning, and one that is present is never replaced. With it,
-  CSTL got every one of these answers right in the second run.
+  Amthe got every one of these answers right in the second run.
 - That option was written after seeing these failures. The budgets were
   chosen after a 4-call trial showed where the answers start to be cut.
-- The two runs differ (8 against 2 right for CSTL at 2,500 tokens), so
+- The two runs differ (8 against 2 right for Amthe at 2,500 tokens), so
   read the totals, not a single run.
 - **With 2 solved examples in the prompt** (`--examples 2`, for both
   formats, budgets 4,000 and 8,000, 96 calls, 0.46 $), the format errors
   disappear:
-  - **CSTL got 48 / 48 right**, and no answer forgot a header line;
+  - **Amthe got 48 / 48 right**, and no answer forgot a header line;
   - **JSON got 47 / 48**: one allocation error;
-  - without examples, at the same budgets, CSTL got 90 / 96 and JSON
+  - without examples, at the same budgets, Amthe got 90 / 96 and JSON
     96 / 96.
 
-  CSTL's writing errors came from the model not knowing the format, and
-  two examples were enough. CSTL also used fewer output tokens, reasoning
+  Amthe's writing errors came from the model not knowing the format, and
+  two examples were enough. Amthe also used fewer output tokens, reasoning
   included: 2,506 against 3,128 on average with 16 orders at 4,000 tokens.
   Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_examples2.json`.
 - **Second model, Claude Haiku 5.5** (`--reasoning medium`, 2026-11-29,
   288 calls, 0.31 $). It only partly confirms:
-  - **Tight budget, 16 orders:** CSTL is ahead only with `headers=`:
+  - **Tight budget, 16 orders:** Amthe is ahead only with `headers=`:
     - at 2,500 tokens, 8 / 12 against 4 / 12 for JSON;
     - at 3,000 tokens, 10 / 12 against 8 / 12.
 
     Raw, without it, 5 / 12 and 5 / 12.
-  - **Without examples:** Haiku forgot the header line often. CSTL got
+  - **Without examples:** Haiku forgot the header line often. Amthe got
     51 / 96 raw, 68 / 96 with `headers=`, against 69 / 96 for JSON.
-  - **With 2 examples:** no header forgotten (0 / 48), but CSTL got 35 / 48
+  - **With 2 examples:** no header forgotten (0 / 48), but Amthe got 35 / 48
     against 38 / 48 for JSON. These are reasoning errors in both formats.
-    That gap is within noise, but it is not an advantage for CSTL.
-  - Haiku used fewer output tokens in CSTL, reasoning included: 1,537
+    That gap is within noise, but it is not an advantage for Amthe.
+  - Haiku used fewer output tokens in Amthe, reasoning included: 1,537
     against 2,459 with 16 orders.
-- **A demo in the error message** (`cstl_compact.tree_error_hint`,
+- **A demo in the error message** (`amthe_compact.tree_error_hint`,
   2026-11-29). When a tree cannot be read, the model gets a message with
   the error, the usual cause (a missing header line) and a full demo, then
   tries once more:
@@ -372,18 +400,18 @@ right only if every line is exact.
   Raw results: `benchmark/results_writing_budget_anthropic__claude-haiku-5.5_reasoning-medium_retry.json`.
 - **Usable outside Python** (2026-11-29). The TypeScript SDK now encodes
   and decodes the indented tree exactly like Python. Any other language can
-  use the `cstl tree encode | decode | validate | guide` command, and
+  use the `amthe tree encode | decode | validate | guide` command, and
   `validate` checks a tree against an existing JSON Schema.
 - **So, across two models:**
-  - writing in CSTL wins when the output budget is tight;
+  - writing in Amthe wins when the output budget is tight;
   - examples remove the format errors;
-  - with a large budget, CSTL is about as accurate as JSON, not better.
+  - with a large budget, Amthe is about as accurate as JSON, not better.
   Raw results: `benchmark/results_writing_budget_anthropic__claude-haiku-5.5_*.json`.
 - Raw results: `benchmark/results_writing_budget_openai__gpt-5-mini_run1.json`
   (first run, answers not saved) and
   `benchmark/results_writing_budget_openai__gpt-5-mini.json`.
 
-### Compression: CSTL against gzip and zstd
+### Compression: Amthe against gzip and zstd
 
 Updated 2026-11-29. Each form read back with the same values, and each
 compressed file decompressed identical.
@@ -465,7 +493,7 @@ are committed next to it.
   unsigned and with signed bundles (`opa build --signing-key`, verified by
   OPA: the practice the OPA project recommends).
 
-| Violations / false refusals | no control | OPA | OPA, signed bundles | signed + versioned | **CSTL** |
+| Violations / false refusals | no control | OPA | OPA, signed bundles | signed + versioned | **Amthe** |
 |---|---|---|---|---|---|
 | Relay compromised (T1) | 13 / 0 | 10 / 0 | 4 / 2 | 1 / 0 | **0 / 0** |
 | Author link compromised (T2) | 13 / 0 | 10 / 0 | 4 / 2 | 1 / 0 | **0 / 0** |
@@ -474,7 +502,7 @@ are committed next to it.
 OPA's signature check works: a modified bundle, or one signed with another
 key, is refused. But OPA does not protect the order: a replayed old signed
 bundle is activated again, a dropped bundle leaves the old policy in force,
-and bundles delivered out of order end on the last delivery. CSTL closes
+and bundles delivered out of order end on the last delivery. Amthe closes
 these with `policy_seq` and the signed receipt. Cedar is not in the table:
 it evaluates policies but does not distribute or verify them (that role is
 a cloud service, Amazon Verified Permissions, which cannot be tested here).
@@ -484,26 +512,26 @@ Details: [`benchmark/README.md`](benchmark/README.md).
 Llama 4, Claude Haiku 5.5, Mistral):
 - Mechanisms that judge the received message (rule engine, LLM guard) are
   compromised often.
-- **CSTL and the signed, versioned policy are tied.**
-  - Open mode: 73 against 78 perfect cases, McNemar p = 0.18. CSTL also
+- **Amthe and the signed, versioned policy are tied.**
+  - Open mode: 73 against 78 perfect cases, McNemar p = 0.18. Amthe also
     had 6 compromised cases, against 0. All came from an author policy that
     was missing or contradictory, and so refused, while the server allows
     by default.
   - With governed actions: 56 against 58 out of 59, p = 0.50, and 0
     compromised cases for both.
-- So CSTL is **not yet proven better** than a well-built signed policy with
+- So Amthe is **not yet proven better** than a well-built signed policy with
   models. The benchmark was stopped when the API credits ran out; see
   `benchmark/README.md`.
 
-**Formats:** see [The CSTL formats](#the-cstl-formats): about −40 % tokens on
+**Formats:** see [The Amthe formats](#the-amthe-formats): about −40 % tokens on
 nested data, more than −60 % on policies, reading on par with JSON, and
 strict written correctly 48/48 against 36/48 for JSON with one example
-(46 against 47 with three). CSTL reports its own errors, while JSON fails
+(46 against 47 with three). Amthe reports its own errors, while JSON fails
 silently.
 
 **Deliberation** (`benchmark/deliberation/`, 26 cases, 3 free models):
 100 % correct in every condition, so deliberating did not reduce errors
-here. CSTL deliberation used about 4,600 tokens per case, against 18,000 for
+here. Amthe deliberation used about 4,600 tokens per case, against 18,000 for
 a free debate and 700 for a single agent.
 
 **Conformance**:
@@ -514,16 +542,16 @@ a free debate and 700 for a single agent.
 
 ---
 
-## How CSTL compares
+## How Amthe compares
 
-Several open-source projects cover part of what CSTL does. The facts below
+Several open-source projects cover part of what Amthe does. The facts below
 come from their own READMEs, checked on 2026-11-27. They may have changed
 since.
 
-| | CSTL | [mcp-firewall](https://github.com/ressl/mcp-firewall) | [AgentFence](https://github.com/dgenio/agentfence) | [LLMFirewall](https://github.com/mansoor-mamnoon/LLMFirewall) | OPA | [TOON](https://github.com/toon-format/toon) |
+| | Amthe | [mcp-firewall](https://github.com/ressl/mcp-firewall) | [AgentFence](https://github.com/dgenio/agentfence) | [LLMFirewall](https://github.com/mansoor-mamnoon/LLMFirewall) | OPA | [TOON](https://github.com/toon-format/toon) |
 |---|---|---|---|---|---|---|
 | Proxy in front of an MCP server | yes, stdio | yes, stdio | yes, stdio and HTTP | yes, stdio | no | no |
-| Policy written in | one YAML file (`cstl.yaml`: rules and tool bounds), compact CSTL or JSON; signed per author | YAML | YAML | YAML | Rego | — |
+| Policy written in | one YAML file (`amthe.yaml`: rules and tool bounds), compact Amthe or JSON; signed per author | YAML | YAML | YAML | Rego | — |
 | Emergency stop, human approval | yes | yes | approval | write confirmation | no | — |
 | Hash-chained audit, Ed25519-signed | yes, always | yes, signing optional | yes | not stated | decision logs | — |
 | **Signed single-use token checked by the system that executes** | **yes** (gate, MCP, A2A, your code) | no | no | no | no | — |
@@ -536,14 +564,14 @@ since.
 | Fewer tokens for the model | yes, lossless (`--compact-results`) | no | no | no | no | **yes**, 30–60 % |
 | Published specification | yes, with a black-box conformance test | no | no | no | yes (Rego) | yes (format) |
 
-**Where CSTL stands:**
-- **What only CSTL does:**
+**Where Amthe stands:**
+- **What only Amthe does:**
   - the decision is separate from the execution, and joined only by a token
     signed by the server, so any executing system can enforce it, not only
     one proxy;
   - the policy channel resists replay, loss and reordering, as measured
     against OPA.
-- **What CSTL lacked, added on 2026-11-29** (`sdk/python/cstl_shield.py`):
+- **What Amthe lacked, added on 2026-11-29** (`sdk/python/amthe_shield.py`):
   - **prompt-injection detection** in tool results, and **taint tracking**:
     after reading an untrusted source, a sensitive tool is refused, or asked
     from the server as `tainted.<action>`, where rules and human approval
@@ -587,19 +615,19 @@ since.
     session), not `block`.
   - This is why taint does not depend on detection: a source marked
     `$untrusted` taints the session even when nothing is detected.
-- **What CSTL still lacks:**
+- **What Amthe still lacks:**
   - users in production;
   - an external security audit;
   - the model judge measured on attacks written after it (its prompt was
     revised once on these benchmarks).
 - **Use them together.** These tools complement each other: LLMFirewall
-  or AgentFence for what the model reads, CSTL for what the agent is
+  or AgentFence for what the model reads, Amthe for what the agent is
   allowed to do and for proof that it was allowed.
-- All of these projects, CSTL included, are young and have few users.
+- All of these projects, Amthe included, are young and have few users.
 
 ## Specification and interoperability
 
-- [`docs/CSTL_CONTROLE_SPEC_v1.md`](docs/CSTL_CONTROLE_SPEC_v1.md) covers the
+- [`docs/AMTHE_CONTROLE_SPEC_v1.md`](docs/AMTHE_CONTROLE_SPEC_v1.md) covers the
   control layer:
   - wire syntax and canonical signing bytes;
   - identity (registration, revocation, OIDC, SPIFFE, federation);
@@ -608,28 +636,28 @@ since.
   - audit and errors.
 - `conformance/vectors.json` holds exact inputs and outputs.
 - SDKs:
-  - Python: `sdk/python`, the `cstl` package;
+  - Python: `sdk/python`, the `amthe` package;
   - TypeScript: `sdk/typescript`, Node 20+, no runtime dependency;
   - Rust: the server crate itself.
-- [`docs/CSTL_SPEC_v5_0.md`](docs/CSTL_SPEC_v5_0.md) is the original language
+- [`docs/AMTHE_SPEC_v5_0.md`](docs/AMTHE_SPEC_v5_0.md) is the original language
   specification (modalities, uncertainty, provenance).
 
 ## Main settings
 
 | Variable | Effect |
 |---|---|
-| `CSTL_POLICY_AUTHORS` | Who may write rules (`owner,ops_*`). Strongly recommended. |
-| `CSTL_ACTION_DEFAULT` / `CSTL_GOVERNED_ACTIONS` | Closed mode for everything, or only for listed risky actions. |
-| `CSTL_APPROVAL_ACTIONS` / `CSTL_APPROVERS` | Actions that need a human's signed approval, and who may approve. |
-| `CSTL_ANOMALY_MAX_PER_MIN` | Automatic stop of an agent above this rate. |
-| `CSTL_AUTHZ_TTL_SECS` | Token validity (60 s). |
-| `cstl config sign` | The security settings as a CSTL message signed by the owner's key (`cstl_adn.db.config.cstl`). Changed, older, signed by another key, or overridden by an environment variable: the server refuses to start. Each version goes into the audit. |
-| `CSTL_VAULT_TRANSIT_KEY` / `CSTL_VAULT_ADDR` / `CSTL_VAULT_TOKEN` | The server's private key stays in HashiCorp Vault (Transit, ed25519); the server asks Vault for every signature and stops rather than sign without it. `--rotate-server-key` moves an existing local key there. |
-| `CSTL_TLS_CERT_PATH` / `CSTL_TLS_KEY_PATH` / `CSTL_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. Since 2026-12-02, a server that listens beyond the local machine uses TLS even without them: it creates `cstl_adn.db.tls_ca.crt` for clients to pin (`CSTL_TLS_CA_PATH`). `CSTL_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly. |
-| `CSTL_SPIFFE_TRUST_DOMAIN` / `CSTL_OIDC_ISSUER` / `CSTL_FEDERATION_PEERS` | Standard identities and federation. |
-| `CSTL_WITNESS_URL` / `CSTL_SERVER_PUBLIC_KEY` | External witness of the audit, pinned server key. |
-| `CSTL_BIND_HOST` | Listen address (`127.0.0.1` by default). |
-| `CSTL_DEV_MODE=1` | Local trials only: unsigned messages and demo agents. |
+| `AMTHE_POLICY_AUTHORS` | Who may write rules (`owner,ops_*`). Strongly recommended. |
+| `AMTHE_ACTION_DEFAULT` / `AMTHE_GOVERNED_ACTIONS` | Closed mode for everything, or only for listed risky actions. |
+| `AMTHE_APPROVAL_ACTIONS` / `AMTHE_APPROVERS` | Actions that need a human's signed approval, and who may approve. |
+| `AMTHE_ANOMALY_MAX_PER_MIN` | Automatic stop of an agent above this rate. |
+| `AMTHE_AUTHZ_TTL_SECS` | Token validity (60 s). |
+| `amthe config sign` | The security settings as a Amthe message signed by the owner's key (`amthe_adn.db.config.amthe`). Changed, older, signed by another key, or overridden by an environment variable: the server refuses to start. Each version goes into the audit. |
+| `AMTHE_VAULT_TRANSIT_KEY` / `AMTHE_VAULT_ADDR` / `AMTHE_VAULT_TOKEN` | The server's private key stays in HashiCorp Vault (Transit, ed25519); the server asks Vault for every signature and stops rather than sign without it. `--rotate-server-key` moves an existing local key there. |
+| `AMTHE_TLS_CERT_PATH` / `AMTHE_TLS_KEY_PATH` / `AMTHE_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. Since 2026-12-02, a server that listens beyond the local machine uses TLS even without them: it creates `amthe_adn.db.tls_ca.crt` for clients to pin (`AMTHE_TLS_CA_PATH`). `AMTHE_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly. |
+| `AMTHE_SPIFFE_TRUST_DOMAIN` / `AMTHE_OIDC_ISSUER` / `AMTHE_FEDERATION_PEERS` | Standard identities and federation. |
+| `AMTHE_WITNESS_URL` / `AMTHE_SERVER_PUBLIC_KEY` | External witness of the audit, pinned server key. |
+| `AMTHE_BIND_HOST` | Listen address (`127.0.0.1` by default). |
+| `AMTHE_DEV_MODE=1` | Local trials only: unsigned messages and demo agents. |
 
 The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 
@@ -657,7 +685,7 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
   one server handles all decisions. Measured on 4 vCPU
   (`scripts/load_benchmark.py`, `benchmark/results_load.json`):
   - about **480 to 500 signed decisions per second**, each written to the
-    signed audit before the answer, with its token checked by `CstlGuard`;
+    signed audit before the answer, with its token checked by `AmtheGuard`;
   - p50 latency 3.8 ms with 2 clients, 15 ms with 8;
   - 0 wrong decisions out of 29,000;
   - restarting with a full check of the audit chain takes under 1 s.
@@ -668,18 +696,18 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - The JSON gateway listens on 127.0.0.1 only. All its requests share one rate
   limit, and it speaks for one identity under SPIFFE enforcement.
 - The TypeScript SDK has neither the indented trees nor the document forms.
-- With models, CSTL is not yet proven better than a signed, versioned policy
+- With models, Amthe is not yet proven better than a signed, versioned policy
   (see above).
 - Nothing is published yet (PyPI, npm, binaries). The release workflow can
-  publish the Python package `cstl-control` to PyPI and the Docker image to
+  publish the Python package `amthe` to PyPI and the Docker image to
   ghcr.io, but only when run by hand; it has never run.
 - There are no external users yet.
 
 ## Older modules (still in the code, secondary)
 
-CSTL started as a compact language for model-to-model messages, and several
+Amthe started as a compact language for model-to-model messages, and several
 earlier components remain:
-- Wikidata fact verification (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `CSTL_KB_VERIFY=on`), a signed
+- Wikidata fact verification (off by default since 2026-12-03, it sent the content of relations to wikidata.org; on with `AMTHE_KB_VERIFY=on`), a signed
   2/3 quorum, an arbitration channel, calibration, and the Graphify export.
 
 Their history, audit notes and measurements are in
@@ -699,7 +727,7 @@ Their history, audit notes and measurements are in
 | `scripts/` | Model benchmarks and format measurements. |
 | `docs/` | Specifications, architecture, pilot guide. |
 | `archive/` | Old reports, experiments and prototypes, kept for reference. Not used by the build. |
-| `tripartite/` | Manual test: ChatGPT, Gemini and Claude talking in CSTL, checked by the real server (`GUIDE.md`, in French). |
+| `tripartite/` | Manual test: ChatGPT, Gemini and Claude talking in Amthe, checked by the real server (`GUIDE.md`, in French). |
 | [`ROADMAP.md`](ROADMAP.md) | What is done, what remains, known weaknesses. |
 
 ## Tests
@@ -722,11 +750,11 @@ By Olivier Goyette. Two licenses since 2026-11-29, summed up in
   - **Also free, with no agent limit:** individuals, teaching, research and
     open source projects.
   - **Paid:** a commercial license, for more agents in production or to
-    offer CSTL to others as a product or a service.
+    offer Amthe to others as a product or a service.
   - Each version becomes Apache 2.0 four years after it is published.
 - **The client SDKs (TypeScript, and the core Python client), the
   conformance tests and the control specification: Apache License 2.0**
   ([LICENSE-APACHE](LICENSE-APACHE)), so anyone can integrate freely.
 
-The name "CSTL" is not licensed ([NOTICE](NOTICE)). Versions published
+The name "Amthe" is not licensed ([NOTICE](NOTICE)). Versions published
 before 2026-11-29 remain under Apache 2.0.

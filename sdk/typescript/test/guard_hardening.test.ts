@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sign } from "node:crypto";
 import { generatePrivateKey, publicHex } from "../src/signing.js";
-import { CstlGuard, Unauthorized, tokenMessage, proofMessage, decimal, type AuthorizationToken } from "../src/index.js";
+import { AmtheGuard, Unauthorized, tokenMessage, proofMessage, decimal, type AuthorizationToken } from "../src/index.js";
 
 const server = generatePrivateKey();
 const serverHex = publicHex(server);
@@ -19,7 +19,7 @@ function token(fields: Partial<AuthorizationToken>): AuthorizationToken {
 const reason = (f: () => void) => { try { f(); return "ok"; } catch (e) { return (e as Unauthorized).reason; } };
 
 test("un jeton lie exige une preuve de la cle de l'agent, sur ce corps", () => {
-  const g = new CstlGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
   const t = token({ agent_key: publicHex(agentKey) });
   const body = '{"operation":"pay"}';
   const proof = sign(null, proofMessage(t, body), agentKey).toString("hex");
@@ -28,16 +28,16 @@ test("un jeton lie exige une preuve de la cle de l'agent, sur ce corps", () => {
   assert.equal(reason(() => g.check(t, "pay", null, null, proof, "autre corps")), "bad_proof");
   const thief = sign(null, proofMessage(t, body), generatePrivateKey()).toString("hex");
   assert.equal(reason(() => g.check(t, "pay", null, null, thief, body)), "bad_proof");
-  const strict = new CstlGuard(serverHex, { clock: () => 1010, requireProof: true });
+  const strict = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: true });
   assert.equal(reason(() => strict.check(token({}), "pay")), "unbound_token");
 });
 
 test("preuve v2 : un jeton redelivre (autres dates) refuse l'ancienne preuve (2026-12-05)", () => {
-  const g = new CstlGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
   const t = token({ agent_key: publicHex(agentKey) });
   const body = '{"operation":"pay"}';
   const proof = sign(null, proofMessage(t, body), agentKey).toString("hex");
-  assert.ok(proofMessage(t, body).toString().startsWith("cstl-proof-v2\n"));
+  assert.ok(proofMessage(t, body).toString().startsWith("amthe-proof-v2\n"));
   const reissued = token({ agent_key: publicHex(agentKey), issued_at: 1005, expires_at: 1065 });
   assert.equal(reason(() => g.check(reissued, "pay", null, null, proof, body)), "bad_proof");
 });
@@ -47,13 +47,13 @@ test("montants en decimal exact", () => {
   assert.equal(decimal("8e1"), decimal("80"));
   assert.notEqual(decimal("9007199254740993"), decimal("9007199254740992"));
   assert.equal(decimal("abc"), null);
-  const g = new CstlGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
   assert.equal(reason(() => g.check(token({ amount: "80" }), "pay", null, "80.0")), "ok");
   assert.equal(reason(() => g.check(token({ amount: "9007199254740992" }), "pay", null, "9007199254740993")), "wrong_amount");
 });
 
 test("usage unique par agent : un agent ne grille pas la demande d'un autre", async () => {
-  const g = new CstlGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
   await g.run(token({ agent: "eve" }), "pay", () => null);
   await g.run(token({ agent: "bot" }), "pay", () => null);
   await assert.rejects(g.run(token({ agent: "bot" }), "pay", () => null), (e: Unauthorized) => e.reason === "already_used");

@@ -9,7 +9,7 @@ test_redteam_live.py -- les failles de la revue d'attaque du 2026-12-02
    valeur) est refuse : le don d'un role ne peut plus devenir un retrait.
 3. Le gate refuse un corps sans longueur valide ou trop grand (413), sans le
    lire.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import contextlib
 import io
@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -50,12 +50,12 @@ def wait_port(port, proc, timeout=60):
 @pytest.fixture()
 def server(tmp_path, monkeypatch):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
+        pytest.skip("cargo build --bin amthe_parser requis")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "data").mkdir()
     port = free_port()
-    env = {**os.environ, "HOME": str(tmp_path / "home"), "CSTL_PORT": str(port), "CSTL_REST_PORT": str(free_port()),
-           "CSTL_KB_VERIFY": "off", "CSTL_POLICY_AUTHORS": "owner_ops"}
+    env = {**os.environ, "HOME": str(tmp_path / "home"), "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(free_port()),
+           "AMTHE_KB_VERIFY": "off", "AMTHE_POLICY_AUTHORS": "owner_ops"}
     state = {"env": env, "port": port, "data": tmp_path / "data"}
 
     def start():
@@ -71,16 +71,16 @@ def server(tmp_path, monkeypatch):
 
 
 def agents(port, *names):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
-        out = [m.CstlAgent(n, "none", port=port) for n in names]
+        out = [m.AmtheAgent(n, "none", port=port) for n in names]
         for a in out:
             assert a.register()
     return out
 
 
 def decide(bot, action):
-    from cstl_llm_agent import ActionDenied
+    from amthe_llm_agent import ActionDenied
     with contextlib.redirect_stdout(io.StringIO()):
         try:
             bot.authorize(action)
@@ -137,7 +137,7 @@ def test_gate_refuses_bodies_without_a_valid_length(tmp_path):
     (tmp_path / "k.pub").write_text(pub)
     (tmp_path / "gate.json").write_text(json.dumps({"operations": {"noop": {"type": "shell", "argv": ["/bin/true"]}}}))
     port = free_port()
-    p = subprocess.Popen([sys.executable, str(SDK / "cstl_gate.py"), "--config", str(tmp_path / "gate.json"),
+    p = subprocess.Popen([sys.executable, str(SDK / "amthe_gate.py"), "--config", str(tmp_path / "gate.json"),
                           "--server-key", str(tmp_path / "k.pub"), "--listen", f"127.0.0.1:{port}"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -153,14 +153,14 @@ def test_gate_refuses_bodies_without_a_valid_length(tmp_path):
         p.wait()
 
 
-def test_cstl_serve_denies_actions_without_a_rule_by_default(tmp_path, monkeypatch):
-    import cstl_cli
+def test_amthe_serve_denies_actions_without_a_rule_by_default(tmp_path, monkeypatch):
+    import amthe_cli
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("CSTL_ACTION_DEFAULT", raising=False)
-    cfg = cstl_cli.load_config()
+    monkeypatch.delenv("AMTHE_ACTION_DEFAULT", raising=False)
+    cfg = amthe_cli.load_config()
     assert cfg["action_default"] == "deny"
-    (tmp_path / "cstl.json").write_text(json.dumps({"action_default": "allow"}))
-    assert cstl_cli.load_config()["action_default"] == "allow"
+    (tmp_path / "amthe.json").write_text(json.dumps({"action_default": "allow"}))
+    assert amthe_cli.load_config()["action_default"] == "allow"
 
 
 # -- Deuxieme revue d'attaque (2026-12-02, soir) -------------------------------
@@ -170,7 +170,7 @@ def _gate(tmp_path, server_key_hex, require_proof):
     (tmp_path / "gate.json").write_text(json.dumps({"require_proof": require_proof,
                                                     "operations": {"noop": {"type": "shell", "argv": ["/bin/true"]}}}))
     port = free_port()
-    p = subprocess.Popen([sys.executable, str(SDK / "cstl_gate.py"), "--config", str(tmp_path / "gate.json"),
+    p = subprocess.Popen([sys.executable, str(SDK / "amthe_gate.py"), "--config", str(tmp_path / "gate.json"),
                           "--server-key", str(tmp_path / "k.pub"), "--listen", f"127.0.0.1:{port}"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait_port(port, p, 20)
@@ -180,7 +180,7 @@ def _gate(tmp_path, server_key_hex, require_proof):
 def _post(url, token, proof=None, body=None):
     import urllib.error
     import urllib.request
-    from cstl_a2a import HEADER, PROOF_HEADER, encode_token
+    from amthe_a2a import HEADER, PROOF_HEADER, encode_token
     body = body or json.dumps({"operation": "noop", "params": {}}).encode()
     headers = {"Content-Type": "application/json", HEADER: encode_token(token)}
     if proof:
@@ -196,11 +196,11 @@ def _post(url, token, proof=None, body=None):
 def test_a_stolen_bound_token_is_useless(server, tmp_path):
     """Jeton lie a la cle de l'agent : sans preuve, ou avec une preuve signee par
     une autre cle (le voleur), le gate refuse ; l'agent, lui, passe."""
-    import cstl_guard
+    import amthe_guard
     with contextlib.redirect_stdout(io.StringIO()):
         owner, bot = agents(server["port"], "owner_ops", "bot")
         owner.send_relations("server", [{"type": "PERFORM", "subject": "bot", "object": "noop", "modality": "MAY"}])
-    key = (server["data"] / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (server["data"] / "amthe_adn.db.server_key.pub").read_text().strip()
     p, url = _gate(tmp_path, key, require_proof=True)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -209,7 +209,7 @@ def test_a_stolen_bound_token_is_useless(server, tmp_path):
         assert _post(url, stolen)[1]["error"] == "proof_required"
         thief = os.urandom(32)
         body = json.dumps({"operation": "noop", "params": {}}).encode()
-        assert _post(url, stolen, cstl_guard.make_proof(thief, stolen, body), body)[1]["error"] == "bad_proof"
+        assert _post(url, stolen, amthe_guard.make_proof(thief, stolen, body), body)[1]["error"] == "bad_proof"
         # La preuve de l'agent ne vaut que pour CE corps.
         assert _post(url, stolen, bot.prove(stolen, b"autre corps"), body)[1]["error"] == "bad_proof"
         status, out = _post(url, stolen, bot.prove(stolen, body), body)
@@ -219,9 +219,9 @@ def test_a_stolen_bound_token_is_useless(server, tmp_path):
             unbound = bot.authorize("noop", bind_key=False)
         assert _post(url, unbound)[1]["error"] == "unbound_token"
         # Le client du gate s'en charge seul.
-        import cstl_gate
+        import amthe_gate
         with contextlib.redirect_stdout(io.StringIO()):
-            status, out = cstl_gate.call(bot, url, "noop", {}, bind_key=True)
+            status, out = amthe_gate.call(bot, url, "noop", {}, bind_key=True)
         assert status == 200, out
     finally:
         p.kill()
@@ -231,21 +231,21 @@ def test_a_stolen_bound_token_is_useless(server, tmp_path):
 def test_guard_replay_is_per_agent_and_amounts_are_exact():
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives import serialization
-    import cstl_guard
+    import amthe_guard
     sk = Ed25519PrivateKey.generate()
     pub = sk.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
 
     def tok(agent, rid, amount=None):
-        t = cstl_guard.AuthorizationToken(agent=agent, action="pay", request_id=rid, issued_at=1000, expires_at=1060,
+        t = amthe_guard.AuthorizationToken(agent=agent, action="pay", request_id=rid, issued_at=1000, expires_at=1060,
                                           audit_hash="sha256:" + "0" * 64, signature="", amount=amount)
-        return cstl_guard.AuthorizationToken(**{**t.__dict__, "signature": sk.sign(t.message()).hex()})
-    g = cstl_guard.CstlGuard(pub, clock=lambda: 1010)
+        return amthe_guard.AuthorizationToken(**{**t.__dict__, "signature": sk.sign(t.message()).hex()})
+    g = amthe_guard.AmtheGuard(pub, clock=lambda: 1010)
     g.run(tok("eve", "r1"), "pay", lambda: None)
     g.run(tok("bob", "r1"), "pay", lambda: None)          # meme request_id, autre agent : accepte
-    with pytest.raises(cstl_guard.Unauthorized, match="already_used"):
+    with pytest.raises(amthe_guard.Unauthorized, match="already_used"):
         g.run(tok("bob", "r1"), "pay", lambda: None)
     g.check(tok("bob", "r2", "80"), "pay", amount="80.0")
-    with pytest.raises(cstl_guard.Unauthorized, match="wrong_amount"):
+    with pytest.raises(amthe_guard.Unauthorized, match="wrong_amount"):
         g.check(tok("bob", "r3", "9007199254740992"), "pay", amount="9007199254740993")
 
 
@@ -259,7 +259,7 @@ def test_rewriting_a_stored_message_into_its_old_collision_is_detected(server):
                                          "reason": "ok,role=false"}])
     server["proc"].kill()
     server["proc"].wait()
-    db = sqlite3.connect(server["data"] / "cstl_adn.db")
+    db = sqlite3.connect(server["data"] / "amthe_adn.db")
     n = 0
     for h, p, c in db.execute("SELECT hash, payload, payload_compressed FROM adn_store").fetchall():
         text = p.decode() if isinstance(p, bytes) else p
@@ -279,27 +279,27 @@ def test_rewriting_a_stored_message_into_its_old_collision_is_detected(server):
 def test_an_exposed_server_speaks_tls_by_default(tmp_path, monkeypatch):
     """TLS par defaut (2026-12-02) : en ecoute hors de la machine locale, sans
     certificat fourni, le serveur cree son autorite et active TLS. Un client en
-    clair n'obtient rien ; un client qui epingle cstl_adn.db.tls_ca.crt passe."""
+    clair n'obtient rien ; un client qui epingle amthe_adn.db.tls_ca.crt passe."""
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
+        pytest.skip("cargo build --bin amthe_parser requis")
     (tmp_path / "home").mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     port = free_port()
-    env = {**os.environ, "HOME": str(tmp_path / "home"), "CSTL_PORT": str(port), "CSTL_REST_PORT": str(free_port()),
-           "CSTL_KB_VERIFY": "off", "CSTL_BIND_HOST": "0.0.0.0"}
-    for k in ("CSTL_TLS_CERT_PATH", "CSTL_TLS_KEY_PATH", "CSTL_ALLOW_PLAINTEXT", "CSTL_DEV_MODE"):
+    env = {**os.environ, "HOME": str(tmp_path / "home"), "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(free_port()),
+           "AMTHE_KB_VERIFY": "off", "AMTHE_BIND_HOST": "0.0.0.0"}
+    for k in ("AMTHE_TLS_CERT_PATH", "AMTHE_TLS_KEY_PATH", "AMTHE_ALLOW_PLAINTEXT", "AMTHE_DEV_MODE"):
         env.pop(k, None)
     p = subprocess.Popen([str(BINARY)], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         assert wait_port(port, p)
-        ca = tmp_path / "cstl_adn.db.tls_ca.crt"
+        ca = tmp_path / "amthe_adn.db.tls_ca.crt"
         for _ in range(20):
             if ca.exists():
                 break
             time.sleep(0.1)
-        assert oct((tmp_path / "cstl_adn.db.tls.key").stat().st_mode & 0o777) == "0o600"
+        assert oct((tmp_path / "amthe_adn.db.tls.key").stat().st_mode & 0o777) == "0o600"
         with socket.create_connection(("127.0.0.1", port), 5) as s:
-            s.sendall(b"#!CSTL v5.0.0 MODE=A\nMETA [encoder=a, produced_by=a]\n"
+            s.sendall(b"#!AMTHE v5.0.0 MODE=A\nMETA [encoder=a, produced_by=a]\n"
                       b"INTENT_PAYLOAD [purpose=inform, sender=a, receiver=server]\n---END---\n")
             s.settimeout(5)
             try:
@@ -307,7 +307,7 @@ def test_an_exposed_server_speaks_tls_by_default(tmp_path, monkeypatch):
             except OSError:
                 data = b""
         assert b"INTENT_PAYLOAD" not in data, "un client en clair ne doit rien obtenir"
-        monkeypatch.setenv("CSTL_TLS_CA_PATH", str(ca))
+        monkeypatch.setenv("AMTHE_TLS_CA_PATH", str(ca))
         (bot,) = agents(port, "tls_bot")
         assert bot.registered
     finally:
@@ -318,7 +318,7 @@ def test_an_exposed_server_speaks_tls_by_default(tmp_path, monkeypatch):
 def test_the_gate_refuses_to_start_on_a_dangerous_setup(tmp_path):
     """Contrôle de démarrage du gate (2026-12-02) : base modifiable par
     d'autres, mot de passe dans le DSN, secret HTTP en clair -> refus."""
-    import cstl_gate
+    import amthe_gate
     db = tmp_path / "billing.db"
     db.write_bytes(b"")
     os.chmod(db, 0o666)
@@ -328,12 +328,12 @@ def test_the_gate_refuses_to_start_on_a_dangerous_setup(tmp_path):
                                      "headers": {"Authorization": "Bearer abcdefghijklmnop123456"}}}}
     path = tmp_path / "gate.json"
     path.write_text(json.dumps(cfg))
-    problems = cstl_gate.preflight(cfg, str(path))
+    problems = amthe_gate.preflight(cfg, str(path))
     assert any("billing" in p and "modifiable" in p for p in problems)
     assert any("DSN" in p for p in problems)
     assert any("Authorization" in p for p in problems)
     (tmp_path / "k.pub").write_text("ab" * 32)
-    r = subprocess.run([sys.executable, str(SDK / "cstl_gate.py"), "--config", str(path),
+    r = subprocess.run([sys.executable, str(SDK / "amthe_gate.py"), "--config", str(path),
                         "--server-key", str(tmp_path / "k.pub"), "--listen", f"127.0.0.1:{free_port()}"],
                        capture_output=True, text=True, timeout=20)
     assert r.returncode != 0 and "demarrage refuse" in r.stderr
@@ -341,4 +341,4 @@ def test_the_gate_refuses_to_start_on_a_dangerous_setup(tmp_path):
     clean = {"databases": {"billing": {"driver": "sqlite", "path": str(db)}},
              "operations": {"notify": {"type": "http", "url": "https://x.example/h",
                                        "headers": {"Authorization": "env:CHAT_TOKEN"}}}}
-    assert cstl_gate.preflight(clean, str(path)) == []
+    assert amthe_gate.preflight(clean, str(path)) == []

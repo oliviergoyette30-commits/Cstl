@@ -1,8 +1,8 @@
 /// examples/full_architecture_ai_to_ai_test.rs -- demande d'Olivier
-/// (2026-10-29): "un test avec toute l'architecture CSTL pour la
+/// (2026-10-29): "un test avec toute l'architecture AMTHE pour la
 /// communication AI to AI, et dis-moi si c'est mieux maintenant."
 ///
-/// Pas une simulation: un vrai `CstlNativeServer` (TCP reel, meme fichier
+/// Pas une simulation: un vrai `AmtheNativeServer` (TCP reel, meme fichier
 /// SQLite), DEUX agents (alice/bob) avec de vraies paires Ed25519, qui
 /// s'enregistrent et communiquent comme le feraient deux LLM distincts.
 /// Le test enchaine les couches dans l'ordre ou un vrai echange AI-to-AI
@@ -26,10 +26,10 @@
 ///    comme "alice" avec SA PROPRE cle, immediatement apres le restart --
 ///    doit etre rejete (rotation_proof_required), chose impossible a
 ///    garantir avant le fix #5 puisque le registre redemarrait vide.
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::AmtheNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -77,18 +77,18 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 /// jamais a l'interieur, la signature ne porte que sur INTENT_PAYLOAD.
 fn sign_payload(sk: &SigningKey, pubkey_hex: &str, intent_no_bracket: &str, extra_blocks_closed: &str) -> String {
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=ArchTest, produced_by=ArchTest, public_key={pubkey_hex}]\n{intent_no_bracket}]\n{extra_blocks_closed}---END---\n"
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=ArchTest, produced_by=ArchTest, public_key={pubkey_hex}]\n{intent_no_bracket}]\n{extra_blocks_closed}---END---\n"
     );
     let parsed = parse_payload(&unsigned).expect("parse (unsigned draft)");
     let sig = SigningKey::sign(sk, &signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=ArchTest, produced_by=ArchTest, public_key={pubkey_hex}]\n{intent_no_bracket}, signature={sig_hex}]\n{extra_blocks_closed}---END---\n"
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=ArchTest, produced_by=ArchTest, public_key={pubkey_hex}]\n{intent_no_bracket}, signature={sig_hex}]\n{extra_blocks_closed}---END---\n"
     )
 }
 
 async fn register(port: u16, name: &str) -> SigningKey {
-    let sk = cstl_parser::signing::generate_signing_key();
+    let sk = amthe_parser::signing::generate_signing_key();
     let pk_hex = hex::encode(sk.verifying_key().to_bytes());
     let resp = send(port, &sign_payload(
         &sk, &pk_hex,
@@ -101,7 +101,7 @@ async fn register(port: u16, name: &str) -> SigningKey {
 
 fn make_db_path(tag: &str) -> String {
     std::env::temp_dir()
-        .join(format!("cstl_arch_test_{tag}_{}.db", std::process::id()))
+        .join(format!("amthe_arch_test_{tag}_{}.db", std::process::id()))
         .to_str().unwrap().to_string()
 }
 
@@ -109,11 +109,11 @@ fn make_db_path(tag: &str) -> String {
 async fn main() {
     let db_path = make_db_path("main");
     let _ = std::fs::remove_file(&db_path);
-    cstl_parser::server::server_key::remove_key_files(&db_path);
+    amthe_parser::server::server_key::remove_key_files(&db_path);
     let port: u16 = 15099;
 
     println!("========== 1. DEMARRAGE + ENREGISTREMENT (identite Ed25519) ==========");
-    let mut server = CstlNativeServer::try_with_data_path(port, &db_path).expect("demarrage #1");
+    let mut server = AmtheNativeServer::try_with_data_path(port, &db_path).expect("demarrage #1");
     server.restricted_council = Arc::new(RestrictedCouncil::new(vec!["alice".to_string(), "bob".to_string()]));
     tokio::spawn(async move { server.start().await.expect("server start"); });
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
@@ -144,7 +144,7 @@ async fn main() {
     println!("vote de bob (membre legitime du council): {}", resp.lines().find(|l| l.starts_with("INTENT_PAYLOAD")).unwrap_or(""));
 
     println!("\n  -- tentative Sybil: un attaquant s'auto-enregistre et tente de voter --");
-    let sybil_sk = cstl_parser::signing::generate_signing_key();
+    let sybil_sk = amthe_parser::signing::generate_signing_key();
     let sybil_pk = hex::encode(sybil_sk.verifying_key().to_bytes());
     let sybil_reg = send(port, &sign_payload(&sybil_sk, &sybil_pk,
         "INTENT_PAYLOAD [purpose=agent_register, sender=mallory, receiver=server, name=mallory, capabilities=voting", "")).await;
@@ -167,7 +167,7 @@ async fn main() {
     println!("\n========== 5. CONTINUITE D'IDENTITE A TRAVERS UN RESTART ==========");
     println!("(le serveur ci-dessus tourne encore dans sa tache tokio -- on ouvre une SECONDE");
     println!(" instance sur le MEME fichier pour lire l'etat persiste, sans toucher au port TCP)");
-    let server_reopened = CstlNativeServer::try_with_data_path(0, &db_path).expect("reouverture");
+    let server_reopened = AmtheNativeServer::try_with_data_path(0, &db_path).expect("reouverture");
     let alice_pubkey_after = {
         let reg = server_reopened.agent_registry.read().await;
         reg.agents.iter().find(|a| a.name == "alice").map(|a| a.public_key.clone())
@@ -176,7 +176,7 @@ async fn main() {
     assert_eq!(alice_pubkey_after, Some(Some(alice_pk.clone())), "AVANT le fix de ce soir: toujours None ici -- le registre redemarrait vide");
 
     println!("\n========== 6. IMPERSONATION POST-RESTART (doit maintenant echouer) ==========");
-    let attacker_sk = cstl_parser::signing::generate_signing_key();
+    let attacker_sk = amthe_parser::signing::generate_signing_key();
     let attacker_pk = hex::encode(attacker_sk.verifying_key().to_bytes());
     let steal_attempt = sign_payload(&attacker_sk, &attacker_pk,
         "INTENT_PAYLOAD [purpose=agent_register, sender=alice, receiver=server, name=alice, capabilities=communication", "");
@@ -194,5 +194,5 @@ async fn main() {
     println!("3 aurait laisse mallory voter, 5/6 auraient laisse un attaquant redevenir 'alice'.");
 
     let _ = std::fs::remove_file(&db_path);
-    cstl_parser::server::server_key::remove_key_files(&db_path);
+    amthe_parser::server::server_key::remove_key_files(&db_path);
 }

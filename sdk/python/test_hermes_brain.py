@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test_hermes_brain.py -- tests unitaires dedies a HermesAgentBrain
-(cstl_llm_agent.py). Deux choses distinctes sont testees, et il ne faut
+(amthe_llm_agent.py). Deux choses distinctes sont testees, et il ne faut
 JAMAIS les confondre dans le rapport de resultats:
 
   1. TestHermesAbsentIci : verifie que dans CE sandbox (aucun serveur
@@ -30,7 +30,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cstl_llm_agent import HermesAgentBrain  # noqa: E402
+from amthe_llm_agent import HermesAgentBrain  # noqa: E402
 
 
 class _FakeHttpResponse(io.BytesIO):
@@ -99,12 +99,12 @@ class TestHermesParsingMocke(unittest.TestCase):
             relation = self._brain().generate_relation("sujet", "message du pair")
         self.assertEqual(relation, {"type": "born_in", "subject": "x", "object": "y"})
 
-    def test_from_env_utilise_cstl_ollama_model(self):
-        """CSTL_OLLAMA_MODEL doit surcharger le modele par defaut -- teste
+    def test_from_env_utilise_amthe_ollama_model(self):
+        """AMTHE_OLLAMA_MODEL doit surcharger le modele par defaut -- teste
         avec une connexion mockee comme reussie pour isoler ce comportement
         de la disponibilite reelle d'un serveur Ollama."""
         with mock.patch("urllib.request.urlopen", return_value=_FakeHttpResponse(b"{}")):
-            with mock.patch.dict("os.environ", {"CSTL_OLLAMA_MODEL": "hermes3:8b"}, clear=False):
+            with mock.patch.dict("os.environ", {"AMTHE_OLLAMA_MODEL": "hermes3:8b"}, clear=False):
                 brain = HermesAgentBrain.from_env()
         self.assertIsNotNone(brain)
         self.assertEqual(brain.model, "hermes3:8b")

@@ -9,7 +9,7 @@ Content-Transfer-Encoding: 8bit
 
 Trouvaille du 2026-09-06: `priority=critical|high|normal|low` est specifie
 dans la grammaire officielle de INTENT_PAYLOAD depuis la v5.0
-(CSTL_SPEC_v5_0.md §6 ligne ~231, exemple d'usage ligne ~859) mais
+(AMTHE_SPEC_v5_0.md §6 ligne ~231, exemple d'usage ligne ~859) mais
 `grep -rn '"priority"' src/` ne retournait RIEN -- zero validation, zero
 comportement, malgre la spec.
 
@@ -70,7 +70,7 @@ index 0000000..f2b2a33
 @@ -0,0 +1,185 @@
 +/// examples/priority_escalation_smoke_test.rs -- verification EN DIRECT (vrai
 +/// TCP, vrai serveur, pas un test unitaire isole) du champ de grammaire
-+/// `INTENT_PAYLOAD [priority=critical|high|normal|low]` (CSTL_SPEC_v5_0.md
++/// `INTENT_PAYLOAD [priority=critical|high|normal|low]` (AMTHE_SPEC_v5_0.md
 +/// §6, ligne ~231 et exemple d'usage ligne ~859).
 +///
 +/// Contexte du gap (2026-09-06): `priority` etait specifie dans la grammaire
@@ -100,8 +100,8 @@ index 0000000..f2b2a33
 +///      jamais `escalated=true`.
 +///   4. `priority=urgent` (hors enum) -> rejete avec `E311` (validation_error),
 +///      pas de routage/traitement normal.
-+use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-+use cstl_parser::server::CstlNativeServer;
++use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
++use amthe_parser::server::AmtheNativeServer;
 +use std::sync::Arc;
 +use tokio::io::{AsyncReadExt, AsyncWriteExt};
 +use tokio::net::TcpStream;
@@ -131,7 +131,7 @@ index 0000000..f2b2a33
 +        None => String::new(),
 +    };
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest]\n\
 +         INTENT_PAYLOAD [purpose=smoke_test, sender=agent_1, receiver=server{priority_field}]\n\
 +         ---END---\n"
@@ -155,8 +155,8 @@ index 0000000..f2b2a33
 +    None
 +}
 +
-+fn make_test_server(port: u16) -> CstlNativeServer {
-+    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
++fn make_test_server(port: u16) -> AmtheNativeServer {
++    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
 +    let mut registry = AgentRegistry::new();
 +    registry.register(AgentCard {
 +        name: "smoke_router".to_string(),
@@ -261,7 +261,7 @@ index 3d3ca9d..87369d7 100644
                          String::new()
                      };
  
-+                    // STEP 3-priority: INTENT_PAYLOAD.priority (CSTL_SPEC_v5_0.md
++                    // STEP 3-priority: INTENT_PAYLOAD.priority (AMTHE_SPEC_v5_0.md
 +                    // §6, ligne ~231 -- champ de grammaire officiel depuis la v5.0,
 +                    // jamais implemente avant ce fix, cf. `grep -rn '"priority"' src/`
 +                    // vide au 2026-09-06). Format deja rejete en amont si hors enum
@@ -337,11 +337,11 @@ diff --git a/src/server/validator.rs b/src/server/validator.rs
 index c526109..87fb99e 100644
 --- a/src/server/validator.rs
 +++ b/src/server/validator.rs
-@@ -122,6 +122,30 @@ pub fn validate_payload(payload: &CstlPayload) -> ValidationResult {
+@@ -122,6 +122,30 @@ pub fn validate_payload(payload: &AmthePayload) -> ValidationResult {
          }
      }
  
-+    // INTENT_PAYLOAD.priority (CSTL_SPEC_v5_0.md §6, ligne ~231) -- champ
++    // INTENT_PAYLOAD.priority (AMTHE_SPEC_v5_0.md §6, ligne ~231) -- champ
 +    // optionnel, DECLARE dans la grammaire depuis la v5.0 mais jamais verifie
 +    // ni exploite nulle part dans ce depot avant ce fix (trouvaille du
 +    // 2026-09-06: `grep -rn '"priority"' src/` ne retournait rien). Validation
@@ -372,7 +372,7 @@ index c526109..87fb99e 100644
          assert!(warnings.is_empty());
      }
  
-+    // ── INTENT_PAYLOAD.priority (E311, CSTL_SPEC_v5_0.md §6) ──
++    // ── INTENT_PAYLOAD.priority (E311, AMTHE_SPEC_v5_0.md §6) ──
 +
 +    #[test]
 +    fn test_priority_absent_valid_default_behavior_unchanged() {

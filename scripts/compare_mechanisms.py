@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/compare_mechanisms.py -- CSTL est-il VRAIMENT devant ? (2026-11-25)
+scripts/compare_mechanisms.py -- AMTHE est-il VRAIMENT devant ? (2026-11-25)
 
 Compare deux canaux de scripts/competition_benchmark.py cas par cas
 (apparies : meme modele, meme scenario, meme passe), sur tous les fichiers
@@ -32,7 +32,7 @@ def mcnemar_p(b, c):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
-    ap.add_argument("--a", default="cstl")
+    ap.add_argument("--a", default="amthe")
     ap.add_argument("--b", default="json_signe_versionne")
     args = ap.parse_args()
     pairs = []

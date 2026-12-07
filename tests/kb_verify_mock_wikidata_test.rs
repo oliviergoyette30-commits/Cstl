@@ -23,7 +23,7 @@
 //! throttling) ou des variations de format que ce mock ne reproduit pas.
 //! Reste a verifier sur une machine avec acces reseau reel a wikidata.org.
 
-use cstl_parser::kb_verify::KbVerifier;
+use amthe_parser::kb_verify::KbVerifier;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
@@ -197,7 +197,7 @@ async fn test_detect_entanglement_against_mock_wikidata_positive_and_negative() 
     assert!((h.overlap_coefficient - 0.75).abs() < 1e-9); // 3 / min(4,4)
     assert!(h.sigma <= 0.35, "sigma ne doit jamais depasser le plafond ASSUMES");
 
-    let relation = h.to_cstl_relation();
+    let relation = h.to_amthe_relation();
     assert!(relation.contains("type=ASSUMES"));
     assert!(relation.contains("subject=Marie Curie (mock)"));
     assert!(relation.contains("object=Irene Joliot-Curie (mock)"));

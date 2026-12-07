@@ -14,7 +14,7 @@ tokenizer, une seule passe. Ce banc repond aux trois :
   - --tokens-providers : tokens d'entree comptes par CHAQUE fournisseur
     (usage.prompt_tokens d'OpenRouter, moins le cout fixe d'une requete vide).
 
-Formats : json, toon, cstl_indent, cstl_indent_ligne. TOON est exclu d'un
+Formats : json, toon, amthe_indent, amthe_indent_ligne. TOON est exclu d'un
 document quand toon_lite ne le relit pas a l'identique (2 documents).
 
 Usage :
@@ -33,22 +33,22 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import cstl_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 import nested_benchmark as nb  # noqa: E402
 import nested_writing_benchmark as nw  # noqa: E402
 import toon_lite  # noqa: E402
 
 DATA = REPO / "scripts" / "real_data"
 OUT = REPO / "scripts" / "real_data_results.json"
-FORMATS = ("json", "toon", "cstl_indent", "cstl_indent_ligne")
+FORMATS = ("json", "toon", "amthe_indent", "amthe_indent_ligne")
 NOTES = {
     "json": "Format : JSON.",
     "toon": nb.NOTES["toon"],
-    "cstl_indent": nb.NOTES["cstl_indent"] + (" Un objet ou une liste dans une valeur s'ecrit en ligne : "
+    "amthe_indent": nb.NOTES["amthe_indent"] + (" Un objet ou une liste dans une valeur s'ecrit en ligne : "
                                               "{cle:valeur,...} ou [a,b]. « @@ » porte les champs simples de la "
                                               "racine. Si plusieurs listes sont au meme niveau, la ligne commence "
                                               "par « nom> »."),
-    "cstl_indent_ligne": nb.NOTES["cstl_indent_ligne"] + (" Un objet ou une liste dans une valeur s'ecrit en ligne "
+    "amthe_indent_ligne": nb.NOTES["amthe_indent_ligne"] + (" Un objet ou une liste dans une valeur s'ecrit en ligne "
                                                           ": {cle:valeur,...} ou [a,b]. « @@ » porte les champs "
                                                           "simples de la racine. Si plusieurs listes sont au meme "
                                                           "niveau, la ligne commence par « nom> »."),
@@ -64,17 +64,17 @@ def render(fmt, d):
         return json.dumps(d, ensure_ascii=False, separators=(",", ":"))
     if fmt == "toon":
         return toon_lite.encode_nested(d)
-    if fmt.startswith("cstl_relationnel"):
-        import cstl_formes
-        return cstl_formes.encode_relationnel(d)
-    if fmt == "cstl_mixte":
-        import cstl_formes
-        return cstl_formes.encode_mixte(d)
-    if fmt == "cstl_objets_json":
-        return cstl_compact.encode_objects_json(d)
-    if fmt.startswith("cstl_objets"):
-        return cstl_compact.encode_objects(d)
-    return cstl_compact.encode_tree_indented(d, counts="line" if fmt.startswith("cstl_indent_ligne") else "head")
+    if fmt.startswith("amthe_relationnel"):
+        import amthe_formes
+        return amthe_formes.encode_relationnel(d)
+    if fmt == "amthe_mixte":
+        import amthe_formes
+        return amthe_formes.encode_mixte(d)
+    if fmt == "amthe_objets_json":
+        return amthe_compact.encode_objects_json(d)
+    if fmt.startswith("amthe_objets"):
+        return amthe_compact.encode_objects(d)
+    return amthe_compact.encode_tree_indented(d, counts="line" if fmt.startswith("amthe_indent_ligne") else "head")
 
 
 def decode(fmt, text, lenient=False):
@@ -82,50 +82,50 @@ def decode(fmt, text, lenient=False):
         return json.loads(text)
     if fmt == "toon":
         return toon_lite.decode_nested(text)
-    if fmt.startswith("cstl_relationnel"):
-        import cstl_formes
-        return cstl_formes.decode_relationnel(text)
-    if fmt == "cstl_mixte":
-        import cstl_formes
-        return cstl_formes.decode_mixte(text)
-    if fmt == "cstl_objets_json":
-        return cstl_compact.decode_objects_json(text)
-    if fmt.startswith("cstl_objets"):
-        return cstl_compact.decode_objects(text)
-    return cstl_compact.decode_tree_indented(text, lenient=lenient)
+    if fmt.startswith("amthe_relationnel"):
+        import amthe_formes
+        return amthe_formes.decode_relationnel(text)
+    if fmt == "amthe_mixte":
+        import amthe_formes
+        return amthe_formes.decode_mixte(text)
+    if fmt == "amthe_objets_json":
+        return amthe_compact.decode_objects_json(text)
+    if fmt.startswith("amthe_objets"):
+        return amthe_compact.decode_objects(text)
+    return amthe_compact.decode_tree_indented(text, lenient=lenient)
 
 
-# 2026-11-24 : meme forme que cstl_indent_ligne, consigne qui dit qu'une valeur
+# 2026-11-24 : meme forme que amthe_indent_ligne, consigne qui dit qu'une valeur
 # complexe peut s'ecrire en JSON pur (les valeurs en ligne sont un sur-ensemble
 # de JSON). Les echecs d'ecriture sur donnees reelles venaient des guillemets et
 # des cles speciales dans les objets en ligne.
-NOTES["cstl_indent_ligne_json"] = NOTES["cstl_indent_ligne"] + (
+NOTES["amthe_indent_ligne_json"] = NOTES["amthe_indent_ligne"] + (
     " Une valeur complexe (objet, liste) peut toujours s'ecrire en JSON pur, sur une seule ligne, par exemple "
     "{\"docs:dev\": \"vitepress dev\", \"n\": 3} ; un texte qui contient un espace s'ecrit entre guillemets.")
 
 
-NOTES["cstl_objets"] = (
-    "Format : CSTL forme objets. Une ligne « cle: valeur » par champ. Un objet : « cle: » puis ses champs "
+NOTES["amthe_objets"] = (
+    "Format : AMTHE forme objets. Une ligne « cle: valeur » par champ. Un objet : « cle: » puis ses champs "
     "dessous, indentes de 2 espaces. Une liste de valeurs simples s'ecrit en ligne : cle: [a,b,c]. Une liste "
     "d'objets : « cle: » puis un element par « - », ses champs apres le tiret et alignes dessous. Un objet ou "
     "une liste vides : {} ou []. Un texte qui ressemble a un nombre ou a true/false/null s'ecrit entre "
     "guillemets. La cle se termine au premier « : » suivi d'un espace : « lint:fix: eslint --fix » a pour cle "
     "lint:fix et pour valeur eslint --fix.")
-# Les resultats d'ecriture de cstl_objets mesures avec la premiere consigne (cle
+# Les resultats d'ecriture de amthe_objets mesures avec la premiere consigne (cle
 # terminee au premier « : ») sont dans la section « writing_<modele> » ; la
-# version corrigee est mesuree sous le nom cstl_objets2.
-NOTES["cstl_objets2"] = NOTES["cstl_objets"]
+# version corrigee est mesuree sous le nom amthe_objets2.
+NOTES["amthe_objets2"] = NOTES["amthe_objets"]
 # 2026-11-24 : la structure de la forme objets, chaque valeur ecrite comme en JSON.
-NOTES["cstl_objets_json"] = (
-    "Format : CSTL forme objets, valeurs JSON. Une ligne « cle: valeur » par champ, ou la VALEUR s'ecrit "
+NOTES["amthe_objets_json"] = (
+    "Format : AMTHE forme objets, valeurs JSON. Une ligne « cle: valeur » par champ, ou la VALEUR s'ecrit "
     "exactement comme en JSON : \"texte\", 27, false, null, [\"a\",\"b\"]. La cle s'ecrit sans guillemets et se "
     "termine au premier « : » suivi d'un espace. Un objet : « cle: » puis ses champs dessous, indentes de 2 "
     "espaces. Une liste d'objets : « cle: » puis un element par « - », ses champs apres le tiret et alignes "
     "dessous. Un objet ou une liste vides : {} ou [].")
 
 
-NOTES["cstl_mixte"] = (
-    "Format : CSTL forme mixte. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
+NOTES["amthe_mixte"] = (
+    "Format : AMTHE forme mixte. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
     "[\"a\",\"b\"], {\"k\":1}. Un champ : « cle: valeur » ; la cle sans guillemets se termine au premier "
     "« : » suivi d'un espace. Un objet : « cle: » puis ses champs dessous, indentes de 2 espaces. Une liste "
     "d'objets : « cle[N]: col1 col2 » (les colonnes = les champs presents dans TOUS les objets), puis une ligne "
@@ -134,8 +134,8 @@ NOTES["cstl_mixte"] = (
     "« - valeur ».")
 
 
-NOTES["cstl_relationnel"] = (
-    "Format : CSTL relationnel. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
+NOTES["amthe_relationnel"] = (
+    "Format : AMTHE relationnel. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
     "[\"a\",\"b\"], {\"k\":1}. Un champ : « cle: valeur ». Un objet : « cle: » puis ses champs dessous, indentes "
     "de 2 espaces. Un objet qui n'a qu'UN champ s'ecrit en chemin sur une seule ligne : « a.b.c: valeur » "
     "(une cle qui contient un point ou un espace s'ecrit entre guillemets : \"lodash.get\": ...). Une liste "
@@ -147,9 +147,9 @@ NOTES["cstl_relationnel"] = (
 
 # 2026-11-24, v2 : separateur de chemin « > » (les vraies cles contiennent des
 # points : versions 2.34.0), chemins vers un meme objet fusionnes. Les
-# resultats de la v1 (separateur « . ») restent sous cstl_relationnel.
-NOTES["cstl_relationnel2"] = (
-    "Format : CSTL relationnel. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
+# resultats de la v1 (separateur « . ») restent sous amthe_relationnel.
+NOTES["amthe_relationnel2"] = (
+    "Format : AMTHE relationnel. Chaque VALEUR s'ecrit exactement comme en JSON : \"texte\", 27, false, null, "
     "[\"a\",\"b\"], {\"k\":1}. Un champ : « cle: valeur » ; la cle s'ecrit telle quelle, sans guillemets "
     "(2.34.0, docs:dev, lodash.get). Un objet : « cle: » puis ses champs dessous, indentes de 2 espaces. Un "
     "objet qui n'a qu'UN champ peut s'ecrire en chemin sur une seule ligne, avec « > » : « a>b>c: valeur ». Une "
@@ -311,14 +311,14 @@ def writing(model, workers, formats=None):
         except Exception:  # noqa: BLE001
             exact = False
         try:
-            soft = decode(fmt, text, lenient=True) == d if fmt.startswith("cstl") else exact
+            soft = decode(fmt, text, lenient=True) == d if fmt.startswith("amthe") else exact
         except Exception:  # noqa: BLE001
             soft = False
         print(f"    {name:14} {fmt:18} : {'identique' if exact else 'tolerant: identique' if soft else 'ECHEC'}",
               flush=True)
         return {**base, "ok": True, "exact": exact, "exact_lenient": soft, "raw": text}
 
-    jobs = [(n, f, 0) for n, d in docs.items() for f in (formats or formats_for(d)) if f != "cstl_indent"
+    jobs = [(n, f, 0) for n, d in docs.items() for f in (formats or formats_for(d)) if f != "amthe_indent"
             and (f != "toon" or toon_ok(d))]
     return run_jobs(f"writing_{model}", jobs, one, workers,
                     key=lambda r: (r["doc"], r["format"], r["run"]), jkey=lambda j: j)
@@ -379,7 +379,7 @@ def provider_tokens(models):
             # comparaison juste : seulement les documents que TOON relit (meme base pour tous)
             common = [d for d in ds.values() if toon_ok(d)]
             with ThreadPoolExecutor(max_workers=6) as pool:
-                for f in ("json", "cstl_indent"):
+                for f in ("json", "amthe_indent"):
                     counts = list(pool.map(lambda d: count(model, render(f, d)), common))
                     totals[f"{group}_{f}_commun"] = sum(c - base + 1 for c in counts if c is not None)
         result[model] = totals
@@ -398,7 +398,7 @@ def writing_fix(model, workers, formats, n_examples, repair):
     son numero de ligne) : rien n'est devine, et une erreur silencieuse (champ
     invente, valeur fausse) n'est pas signalee -- elle reste un echec. Le JSON
     a droit au meme tour, avec le message de json.loads.
-    Cout : tokens estimes (cstl_compact.estimate_tokens) de toutes les
+    Cout : tokens estimes (amthe_compact.estimate_tokens) de toutes les
     consignes et reponses, tour de correction compris.
     """
     import team_task_benchmark as tb
@@ -406,7 +406,7 @@ def writing_fix(model, workers, formats, n_examples, repair):
     docs = documents()
     names = list(docs)
     fam = lambda n: n.split("_")[0]  # noqa: E731
-    T = cstl_compact.estimate_tokens
+    T = amthe_compact.estimate_tokens
 
     def examples(name):
         out, seen = [], {fam(name)}
@@ -472,7 +472,7 @@ def main():
     ap.add_argument("--writing", metavar="MODELE")
     ap.add_argument("--tokens-providers", metavar="M1,M2")
     ap.add_argument("--runs", type=int, default=1)
-    ap.add_argument("--formats", default="", help="ecriture : formats a tester (defaut : json,toon,cstl_indent_ligne)")
+    ap.add_argument("--formats", default="", help="ecriture : formats a tester (defaut : json,toon,amthe_indent_ligne)")
     ap.add_argument("--show-questions", action="store_true")
     ap.add_argument("--examples", type=int, default=0, help="ecriture a N exemples (writing_fix)")
     ap.add_argument("--repair", action="store_true", help="avec un tour de correction")
@@ -503,7 +503,7 @@ def main():
         return
     if args.writing:
         rows = writing(args.writing, workers, [f for f in args.formats.split(",") if f] or None)
-        for f in FORMATS + ("cstl_indent_ligne_json",):
+        for f in FORMATS + ("amthe_indent_ligne_json",):
             r = [x for x in rows if x and x["format"] == f and x.get("ok") is not None]
             if r:
                 print(f"  {f:18} strict {sum(x['exact'] for x in r)}/{len(r)}  tolerant "

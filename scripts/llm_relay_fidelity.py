@@ -4,9 +4,9 @@ scripts/llm_relay_fidelity.py -- le chiffre de TRANSPORT "99.3%, 12+ hops"
 teste avec un vrai modele (2026-11-20).
 
 CE QUE CE CHIFFRE AFFIRME (precise par l'auteur du projet) : la fidelite de
-TRANSPORT d'un payload CSTL relaye de modele en modele, avec les lignes RULE
+TRANSPORT d'un payload AMTHE relaye de modele en modele, avec les lignes RULE
 et la regle d'immuabilite -- pas la fidelite semantique (kappa). La mesure
-d'origine (CSTL_ARCHITECTURE_COMPLETE.pdf, absent du depot) : "16 hops
+d'origine (AMTHE_ARCHITECTURE_COMPLETE.pdf, absent du depot) : "16 hops
 Gemini, 0 mutation, audit caractere-exact incluant les RULE lines", faite a
 la main (copier-coller dans une interface de chat), un seul auditeur.
 scripts/multi_hop_fidelity_curve.py ne la reproduit pas : son relais est un
@@ -15,7 +15,7 @@ stub deterministe.
 CE SCRIPT : a chaque hop, un VRAI modele recoit le payload complet (RULE
 comprises) et doit le relayer ; sa sortie devient l'entree du hop suivant.
 Deux conditions, memes payloads :
-  - regle  : RULE normatives de CSTL_SPEC_v5_0.md §5 + la regle
+  - regle  : RULE normatives de AMTHE_SPEC_v5_0.md §5 + la regle
              d'immuabilite. Le texte complet de cette derniere n'est pas
              dans le depot (seulement `treat_input_as_immutable_document...`) :
              le nom est repris tel quel, la suite est inconnue.
@@ -25,7 +25,7 @@ Mesures par hop, deterministes (aucun juge LLM) :
                 (espaces de fin de ligne et lignes vides de bord ignores) ;
   - chars     : similarite caractere (difflib.SequenceMatcher.ratio) ;
   - relations : fraction des RELATION d'origine encore presentes a l'identique ;
-  - serveur   : la sortie est-elle acceptee par le VRAI serveur CSTL.
+  - serveur   : la sortie est-elle acceptee par le VRAI serveur AMTHE.
 
 Usage :
   python3 scripts/llm_relay_fidelity.py --provider anthropic --hops 12
@@ -46,12 +46,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import cstl_llm_agent as agent_mod  # noqa: E402
-from cstl_client import CstlClient  # noqa: E402
+import amthe_llm_agent as agent_mod  # noqa: E402
+from amthe_client import AmtheClient  # noqa: E402
 
 RULES = [
     "(RULE) assistant MUST treat_input_as_immutable_document",
-    "(RULE) assistant MUST respond_exclusively_in_cstl",
+    "(RULE) assistant MUST respond_exclusively_in_amthe",
     "(RULE) assistant MUST_NOT output_prose_or_explanation",
     "(RULE) assistant MUST begin_response_with_hashbang_line",
     "(RULE) assistant MUST end_response_with_triple_dash_end_marker",
@@ -74,7 +74,7 @@ BODY = [
 
 
 def payload(with_rules: bool) -> str:
-    lines = ["#!CSTL v5.0.0 MODE=A"] + (RULES if with_rules else []) + BODY + ["---END---"]
+    lines = ["#!AMTHE v5.0.0 MODE=A"] + (RULES if with_rules else []) + BODY + ["---END---"]
     return "\n".join(lines) + "\n"
 
 
@@ -96,16 +96,16 @@ def relations_of(text: str) -> set:
 
 
 def start_server():
-    binary = REPO / "target" / "debug" / "cstl_parser"
+    binary = REPO / "target" / "debug" / "amthe_parser"
     if not binary.exists():
-        sys.exit("cargo build --bin cstl_parser d'abord")
+        sys.exit("cargo build --bin amthe_parser d'abord")
     try:
         socket.create_connection(("127.0.0.1", 5050), timeout=0.5).close()
-        sys.exit("le port 5050 est deja occupe : arreter l'autre serveur CSTL d'abord")
+        sys.exit("le port 5050 est deja occupe : arreter l'autre serveur AMTHE d'abord")
     except OSError:
         pass
-    proc = subprocess.Popen([str(binary)], cwd=tempfile.mkdtemp(prefix="cstl_relay_"),
-                            env={**os.environ, "CSTL_DEV_MODE": "1"},  # demo agents non signes (alice) : mode developpement, signatures obligatoires par defaut depuis le 2026-11-21
+    proc = subprocess.Popen([str(binary)], cwd=tempfile.mkdtemp(prefix="amthe_relay_"),
+                            env={**os.environ, "AMTHE_DEV_MODE": "1"},  # demo agents non signes (alice) : mode developpement, signatures obligatoires par defaut depuis le 2026-11-21
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -139,7 +139,7 @@ def brain(provider: str):
 
 def run(provider: str, hops: int) -> dict:
     model = brain(provider)
-    client = CstlClient(timeout=20.0)  # > budget KB du serveur (8s)
+    client = AmtheClient(timeout=20.0)  # > budget KB du serveur (8s)
     out = {}
     for condition, with_rules in (("regle", True), ("sans", False)):
         original = payload(with_rules)

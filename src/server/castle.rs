@@ -20,7 +20,7 @@
 //! 2. **Whitespace and quote marks silently dropped** by `tokenize_json`
 //!    (whitespace was consumed and never re-emitted; quote characters were
 //!    stripped from quoted spans). Harmless for JSON formatted exactly the
-//!    way the tokenizer expects, but CSTL block text is not JSON -- it has
+//!    way the tokenizer expects, but AMTHE block text is not JSON -- it has
 //!    meaningful whitespace and quoted values (`errors="...,..."`) -- so
 //!    this would have corrupted real traffic. Fixed by folding whitespace
 //!    into the current token and keeping the quote characters themselves as
@@ -182,7 +182,7 @@ fn tokenize_json(input: &str) -> Vec<Token> {
             '"' => {
                 // 2026-10-01 fix: the original code consumed the opening and
                 // closing quote chars without ever re-emitting them, so a
-                // decode could never reproduce a quoted field exactly (CSTL
+                // decode could never reproduce a quoted field exactly (AMTHE
                 // values are routinely quoted, e.g. `errors="E304: ..., ..."`
                 // to protect an embedded comma -- see
                 // parser::split_top_level_commas). Both quote characters are
@@ -239,7 +239,7 @@ fn tokenize_json(input: &str) -> Vec<Token> {
             ' ' | '\n' | '\r' | '\t' => {
                 // 2026-10-01 fix: previously consumed and discarded -- fine
                 // for insignificant JSON whitespace between tokens, wrong
-                // for CSTL block text where whitespace inside a field value
+                // for AMTHE block text where whitespace inside a field value
                 // is meaningful content (e.g. "produced_by=Server, status=
                 // ..." -- the space after the comma is part of the real
                 // bytes a decode must reproduce). Folded into the current
@@ -291,7 +291,7 @@ fn encode_tokens(tokens: &[Token], dict: &mut Dictionary) -> (Vec<u8>, Vec<(u16,
                 output.extend_from_slice(&id.to_be_bytes());
             }
             Token::Structural(ch) => {
-                // CSTL/JSON structural chars ({}[]:,) are all single-byte
+                // AMTHE/JSON structural chars ({}[]:,) are all single-byte
                 // ASCII, so the `as u8` cast is exact -- never used for
                 // anything outside that fixed set (see tokenize_json).
                 output.push(TAG_STRUCTURAL);
@@ -311,7 +311,7 @@ fn encode_tokens(tokens: &[Token], dict: &mut Dictionary) -> (Vec<u8>, Vec<(u16,
 
 /// Main encoding function: text → EncodedPayload. The name (and the
 /// `json_input` parameter name below) predates this rewrite -- despite the
-/// "JSON" framing the tokenizer is tolerant of arbitrary text (CSTL block
+/// "JSON" framing the tokenizer is tolerant of arbitrary text (AMTHE block
 /// text included), see the module doc comment.
 pub fn encode_json_with_dict(
     json_input: &str,
@@ -609,17 +609,17 @@ mod tests {
     }
 
     #[test]
-    fn test_roundtrip_exact_on_cstl_block_text_with_whitespace_and_quotes() {
+    fn test_roundtrip_exact_on_amthe_block_text_with_whitespace_and_quotes() {
         // The old tokenizer dropped whitespace and quote marks -- both are
-        // meaningful bytes in real CSTL block text (not JSON). This is the
+        // meaningful bytes in real AMTHE block text (not JSON). This is the
         // shape of text castle_wire.rs actually compresses.
-        let cstl_body = "META [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=acknowledgement, errors=\"E304: Missing sender, E305: Missing receiver\"]\n";
+        let amthe_body = "META [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=acknowledgement, errors=\"E304: Missing sender, E305: Missing receiver\"]\n";
         let mut parser = CastleParser::new(true);
 
-        let encoded = parser.parse_and_encode(cstl_body).expect("encode failed");
+        let encoded = parser.parse_and_encode(amthe_body).expect("encode failed");
         let decoded = parser.receive_and_decode(&encoded).expect("decode failed");
 
-        assert_eq!(decoded, cstl_body);
+        assert_eq!(decoded, amthe_body);
     }
 
     #[test]

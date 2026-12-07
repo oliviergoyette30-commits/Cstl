@@ -17,7 +17,7 @@ Faille trouvee en revue de securite le 2026-12-05 et confirmee en direct :
 Corrige : le serveur refuse un renvoi (`reason=replay`, sans jeton) ; la
 preuve v2 couvre `issued_at`/`expires_at` ; `token_status` avec
 `consume=true` tient un usage unique partage par tous les gardes.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import os
 import socket
@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -46,12 +46,12 @@ def free_port():
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    workdir = Path(tempfile.mkdtemp(prefix="cstl_replay_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    workdir = Path(tempfile.mkdtemp(prefix="amthe_replay_"))
     port, rest = free_port(), free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-                "CSTL_AUTHZ_TTL_SECS": "2"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_AUTHZ_TTL_SECS": "2"})
     proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(240):
@@ -71,9 +71,9 @@ def server():
 def agent_with_spy(monkeypatch, tmp_path, port):
     """Agent dont on capture le dernier message envoye (ce que verrait un
     attaquant sur le lien)."""
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     monkeypatch.setenv("HOME", str(tmp_path))
-    bot = m.CstlAgent(f"bot_{uuid.uuid4().hex[:10]}", "none", port=port)
+    bot = m.AmtheAgent(f"bot_{uuid.uuid4().hex[:10]}", "none", port=port)
     assert bot.register()
     captured = {}
     send = bot.client.send_raw
@@ -86,10 +86,10 @@ def agent_with_spy(monkeypatch, tmp_path, port):
 
 
 def test_a_replayed_action_request_gets_no_new_token(server, monkeypatch, tmp_path):
-    from cstl_client import CstlClient
-    from cstl_guard import AuthorizationToken, CstlGuard, Unauthorized
+    from amthe_client import AmtheClient
+    from amthe_guard import AuthorizationToken, AmtheGuard, Unauthorized
     workdir, port = server
-    key = (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
     bot, captured = agent_with_spy(monkeypatch, tmp_path, port)
     executions = []
     body = b'{"order_id": 42, "amount": 80}'
@@ -97,13 +97,13 @@ def test_a_replayed_action_request_gets_no_new_token(server, monkeypatch, tmp_pa
     token = bot.authorize("refund_order", amount=80, bind_key=True)
     proof = bot.prove(token, body)
     replay_db = str(tmp_path / "replay.db")
-    CstlGuard(key, replay_db=replay_db).run(token, "refund_order", lambda: executions.append("legit"),
+    AmtheGuard(key, replay_db=replay_db).run(token, "refund_order", lambda: executions.append("legit"),
                                              amount=80, proof=proof, proof_body=body)
     assert executions == ["legit"]
 
     # Le jeton expire (TTL 2 s + tolerance 5 s) et le registre l'oublie.
     time.sleep(8)
-    resp = CstlClient(port=port).send_raw(captured["payload"])
+    resp = AmtheClient(port=port).send_raw(captured["payload"])
     assert resp.fields.get("decision") == "denied"
     assert resp.fields.get("reason") == "replay"
     assert resp.fields.get("replay") == "true"
@@ -115,7 +115,7 @@ def test_a_replayed_action_request_gets_no_new_token(server, monkeypatch, tmp_pa
     import dataclasses
     reissued = dataclasses.replace(token, issued_at=token.issued_at + 9, expires_at=token.expires_at + 9)
     with pytest.raises(Unauthorized) as e:
-        CstlGuard(key).check(reissued, "refund_order", amount=80, proof=proof, body=body)
+        AmtheGuard(key).check(reissued, "refund_order", amount=80, proof=proof, body=body)
     assert e.value.reason in ("bad_signature", "bad_proof")
     assert executions == ["legit"]
 
@@ -132,14 +132,14 @@ def test_a_fresh_request_is_still_allowed_after_a_replay(server, monkeypatch, tm
 def test_single_use_is_shared_by_guards_through_the_server(server, monkeypatch, tmp_path):
     """Deux gardes independants (deux copies d'une gate) : le meme jeton ne
     passe qu'une fois en tout, grace a token_status consume=true."""
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     workdir, port = server
-    key = (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
     bot, _ = agent_with_spy(monkeypatch, tmp_path, port)
     executions = []
     token = bot.authorize("export_report")
-    gate_a = CstlGuard(key, online=("127.0.0.1", port))
-    gate_b = CstlGuard(key, online=("127.0.0.1", port))
+    gate_a = AmtheGuard(key, online=("127.0.0.1", port))
+    gate_b = AmtheGuard(key, online=("127.0.0.1", port))
     gate_a.run(token, "export_report", lambda: executions.append("a"))
     with pytest.raises(Unauthorized) as e:
         gate_b.run(token, "export_report", lambda: executions.append("b"))
@@ -152,12 +152,12 @@ def test_single_use_is_shared_by_guards_through_the_server(server, monkeypatch, 
 def test_a_consume_answer_without_the_signed_consume_line_is_refused(server, monkeypatch, tmp_path):
     """Un intermediaire qui retire `consume=true` de la demande obtient une
     reponse signee sans cette ligne : le garde la refuse."""
-    from cstl_guard import CstlGuard
+    from amthe_guard import AmtheGuard
     workdir, port = server
-    key = (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
     bot, _ = agent_with_spy(monkeypatch, tmp_path, port)
     token = bot.authorize("export_report")
-    guard = CstlGuard(key, online=("127.0.0.1", port))
+    guard = AmtheGuard(key, online=("127.0.0.1", port))
     real = socket.create_connection
 
     class Stripping:

@@ -2,9 +2,9 @@
 /// persistance de la chaine d'audit (Couche 5/8, 2026-09-04).
 ///
 /// Trouvaille corrigee par ce travail: `HashChain` (seq + parent_hash) etait
-/// PUREMENT en memoire -- `CstlNativeServer::new()` la reconstruisait vide a
+/// PUREMENT en memoire -- `AmtheNativeServer::new()` la reconstruisait vide a
 /// CHAQUE demarrage, alors que `adn_store.rs` persistait deja les payloads
-/// (avec leur propre `parent_hash`) sur disque via `cstl_adn.db`.
+/// (avec leur propre `parent_hash`) sur disque via `amthe_adn.db`.
 /// `AuditStore` (src/server/audit_store.rs) implementait deja la
 /// persistance necessaire mais n'etait appele NULLE PART en dehors de son
 /// propre test unitaire -- code mort depuis sa creation. Un redemarrage
@@ -13,7 +13,7 @@
 /// "provenance immuable en chaine de hachage" (Couche 8).
 ///
 /// Ce smoke-test simule un redemarrage complet SANS avoir besoin de tuer un
-/// vrai processus: `CstlNativeServer::with_data_path(port, chemin)` fait
+/// vrai processus: `AmtheNativeServer::with_data_path(port, chemin)` fait
 /// EXACTEMENT ce qu'un vrai demarrage ferait (ouvre audit_store au meme
 /// chemin, charge la chaine persistee via `load_chain()`) -- construire une
 /// DEUXIEME instance pointee sur le MEME fichier reel (pas ":memory:", qui
@@ -31,8 +31,8 @@
 ///    nouvelle entree en memoire (HashChain ne deduplique pas), mais
 ///    audit_store.save() doit rester silencieux (pas d'erreur remontee au
 ///    client).
-use cstl_parser::agent_discovery::AgentCard;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::AgentCard;
+use amthe_parser::server::AmtheNativeServer;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -40,7 +40,7 @@ use tokio::net::TcpStream;
 /// l'instance donnee -- necessaire pour que STEP 4 (routage) trouve une
 /// destination, independamment de l'objet de ce smoke-test (persistance de
 /// la chaine, pas signature/registre).
-async fn register_router(server: &CstlNativeServer, name: &str) {
+async fn register_router(server: &AmtheNativeServer, name: &str) {
     let mut reg = server.agent_registry.write().await;
     reg.register(AgentCard {
         name: name.to_string(),
@@ -88,7 +88,7 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 
 fn relation_payload(sender: &str, subject: &str, city: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=audit_persistence_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -101,20 +101,20 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let tmp_path = std::env::temp_dir().join(format!(
-        "cstl_audit_persistence_smoke_{}.db",
+        "amthe_audit_persistence_smoke_{}.db",
         std::process::id()
     ));
     let tmp_path_str = tmp_path.to_str().unwrap().to_string();
     let _ = std::fs::remove_file(&tmp_path_str); // run precedent eventuel
-    cstl_parser::server::server_key::remove_key_files(&tmp_path_str);
+    amthe_parser::server::server_key::remove_key_files(&tmp_path_str);
 
     let mut failures = Vec::new();
 
     // ---- "Session 1" (server_a) ----
     let port_a: u16 = 15170;
-    let server_a = CstlNativeServer::with_data_path(port_a, &tmp_path_str);
+    let server_a = AmtheNativeServer::with_data_path(port_a, &tmp_path_str);
     register_router(&server_a, "smoke_router_a").await;
     tokio::spawn(async move {
         server_a.start().await.expect("server_a start");
@@ -143,7 +143,7 @@ async fn main() {
     // ---- "Redemarrage" : server_b, NOUVELLE instance, MEME fichier ----
     println!("[2/3] \"Redemarrage\" (nouvelle instance, meme fichier)...");
     let port_b: u16 = 15171;
-    let server_b = CstlNativeServer::with_data_path(port_b, &tmp_path_str);
+    let server_b = AmtheNativeServer::with_data_path(port_b, &tmp_path_str);
     register_router(&server_b, "smoke_router_b").await;
     tokio::spawn(async move {
         server_b.start().await.expect("server_b start");
@@ -183,7 +183,7 @@ async fn main() {
     }
 
     let _ = std::fs::remove_file(&tmp_path_str);
-    cstl_parser::server::server_key::remove_key_files(&tmp_path_str);
+    amthe_parser::server::server_key::remove_key_files(&tmp_path_str);
 
     println!();
     if failures.is_empty() {

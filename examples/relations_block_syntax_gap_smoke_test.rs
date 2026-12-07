@@ -1,7 +1,7 @@
 /// examples/relations_block_syntax_gap_smoke_test.rs -- HISTORIQUE + FIX.
 ///
 /// Ce fichier documentait a l'origine (2026-09-23) une divergence
-/// spec/implementation : la spec (CSTL_SPEC_v5_0.md §7/§8/§10) enseigne la
+/// spec/implementation : la spec (AMTHE_SPEC_v5_0.md §7/§8/§10) enseigne la
 /// forme BLOC pour RELATIONS/CONSTRAINTS/UNCERTAINTY, mais le parser reel ne
 /// reconnaissait QUE la forme plate singuliere `RELATION [type=,subject=,
 /// object=]`. Un payload ecrit dans la forme bloc produisait
@@ -11,7 +11,7 @@
 /// documenter la lacune plutot que de la combler dans l'immediat.
 ///
 /// 2026-09-27 -- COMBLE. Sur demande explicite ("il faut etre sur si on est
-/// rendu la... que cstl soit operationnel pour pas revenir en arriere
+/// rendu la... que amthe soit operationnel pour pas revenir en arriere
 /// apres"), les 3 blocs sont maintenant implementes dans `server/parser.rs` :
 /// - `RELATIONS [(sujet) OPERATEUR objet [attrs]]` desucre vers la MEME
 ///   RELATION plate que la forme singuliere -- E101/E107/etc. la traitent
@@ -32,13 +32,13 @@
 /// Ce fichier sert maintenant de garde-fou vivant DANS L'AUTRE SENS : si les
 /// 3 blocs cessent un jour de parser correctement (regression), ce test
 /// echoue.
-use cstl_parser::server::parser::parse_payload;
+use amthe_parser::server::parser::parse_payload;
 
 fn main() {
     let mut failures: Vec<String> = Vec::new();
 
     // --- RELATIONS [...] : desucre vers `relations`, identique a la forme plate ---
-    let relations_payload = r#"#!CSTL v5.0.0 MODE=A
+    let relations_payload = r#"#!AMTHE v5.0.0 MODE=A
 META [encoder=SmokeTest, produced_by=SmokeTest]
 INTENT_PAYLOAD [purpose=relations_block_fix, sender=a, receiver=b]
 DEFINE Tenant AS Party [id=e001]
@@ -72,7 +72,7 @@ RELATIONS [
     }
 
     // --- CONSTRAINTS [...] : desucre vers `relations` + modality= ---
-    let constraints_payload = r#"#!CSTL v5.0.0 MODE=A
+    let constraints_payload = r#"#!AMTHE v5.0.0 MODE=A
 META [encoder=SmokeTest, produced_by=SmokeTest]
 INTENT_PAYLOAD [purpose=constraints_block_fix, sender=a, receiver=b]
 DEFINE Tenant AS Party [id=e001]
@@ -100,7 +100,7 @@ CONSTRAINTS [
     }
 
     // --- CONSTRAINTS avec modalite inconnue : la LIGNE est rejetee (warning), pas tout le payload ---
-    let bad_modality_payload = r#"#!CSTL v5.0.0 MODE=A
+    let bad_modality_payload = r#"#!AMTHE v5.0.0 MODE=A
 META [encoder=SmokeTest, produced_by=SmokeTest]
 INTENT_PAYLOAD [purpose=constraints_bad_modality, sender=a, receiver=b]
 DEFINE Tenant AS Party [id=e001]
@@ -120,7 +120,7 @@ CONSTRAINTS [
     }
 
     // --- UNCERTAINTY [...] : nouveau champ dedie ---
-    let uncertainty_payload = r#"#!CSTL v5.0.0 MODE=A
+    let uncertainty_payload = r#"#!AMTHE v5.0.0 MODE=A
 META [encoder=SmokeTest, produced_by=SmokeTest]
 INTENT_PAYLOAD [purpose=uncertainty_block_fix, sender=a, receiver=b]
 DEFINE Weather AS Concept [id=e001]

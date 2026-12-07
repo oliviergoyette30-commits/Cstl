@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod arbitrage_comprehensive_tests {
     use chrono::Utc;
-    use cstl_parser::server::arbitrage::*;
-    use cstl_parser::restricted_council::RestrictedCouncil;
+    use amthe_parser::server::arbitrage::*;
+    use amthe_parser::restricted_council::RestrictedCouncil;
 
     // Unit tests for core structs
     #[test]
@@ -168,9 +168,9 @@ mod arbitrage_comprehensive_tests {
         use tokio::sync::Mutex;
 
         let adn_store = Arc::new(Mutex::new(
-            cstl_parser::adn_store::AdnStore::open(":memory:").unwrap(),
+            amthe_parser::adn_store::AdnStore::open(":memory:").unwrap(),
         ));
-        let signing_key = cstl_parser::signing::generate_signing_key();
+        let signing_key = amthe_parser::signing::generate_signing_key();
         let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
         register_arbiter_async(&adn_store, "arbiter_1", &public_key_hex, AuthorityLevel::Senior, 100_000)
             .await
@@ -189,7 +189,7 @@ mod arbitrage_comprehensive_tests {
         use tokio::sync::Mutex;
 
         let adn_store = Arc::new(Mutex::new(
-            cstl_parser::adn_store::AdnStore::open(":memory:").unwrap(),
+            amthe_parser::adn_store::AdnStore::open(":memory:").unwrap(),
         ));
         let result = verify_ruling_signatures(&adn_store, "", "payload", "signature").await;
         assert!(result.is_err());

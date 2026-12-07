@@ -1,4 +1,4 @@
-//! src/execution_lab.rs — Couche 3b de l'architecture CSTL.
+//! src/execution_lab.rs — Couche 3b de l'architecture AMTHE.
 //! `ExecutionLab`: vérification de cohérence interne, computationnellement checkable,
 //! SANS jugement de vérité empirique (ça, c'est le rôle de kb_verify / Wikidata).
 //!
@@ -13,7 +13,7 @@
 //!   2. Cycle: une chaîne de prédicats transitifs (located_in / part_of) qui revient
 //!      sur son point de départ (A part_of B, B part_of A).
 //!
-//! Un troisième check (2026-09-05, code E702, voir §16.4 de CSTL_SPEC_v5_0.md) a été
+//! Un troisième check (2026-09-05, code E702, voir §16.4 de AMTHE_SPEC_v5_0.md) a été
 //! ajouté depuis: cycle temporel — une CHAÎNE de relations `BEFORE`/`AFTER` sur
 //! PLUSIEURS paires de sujets qui revient sur son point de départ (A BEFORE B,
 //! B BEFORE C, C BEFORE A). À ne pas confondre avec `semantic.rs::
@@ -427,7 +427,7 @@ pub fn check_consistency_with_history(
     }
 }
 
-/// Trouvaille du 2026-09-23 (`cstl_comprehension_test.py`, item `edge_001`) —
+/// Trouvaille du 2026-09-23 (`amthe_comprehension_test.py`, item `edge_001`) —
 /// même patron que le bloc `FUNCTIONAL_PREDICATES` au début de
 /// `check_consistency_with_history` ci-dessus (position établie depuis
 /// l'historique, mise à jour par le nouveau payload, contradiction rapportée

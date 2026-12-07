@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Simple test for CSTL ADN Server FastAPI endpoints
+Simple test for AMTHE ADN Server FastAPI endpoints
 Tests basic connectivity and endpoint structure
 """
 
@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 def _create_test_db(db_path):
-    """Base minimale (meme schema que les tables lues par cstl_adn_server)."""
+    """Base minimale (meme schema que les tables lues par amthe_adn_server)."""
     if True:
         conn = sqlite3.connect(db_path)
 
@@ -120,8 +120,8 @@ def test_server_startup():
         import sys
         sys.path.insert(0, os.path.dirname(__file__))
 
-        import cstl_adn_server
-        app = cstl_adn_server.app
+        import amthe_adn_server
+        app = amthe_adn_server.app
 
         print("✓ FastAPI app initialized successfully")
         print(f"  App title: {app.title}")
@@ -135,7 +135,7 @@ def test_server_startup():
                 print(f"    - {route.path}")
 
     except ImportError as e:
-        print(f"✗ Cannot import cstl_adn_server: {e}")
+        print(f"✗ Cannot import amthe_adn_server: {e}")
         raise
 
 
@@ -144,13 +144,13 @@ def _client_on_test_db(tmpdir):
     """TestClient sur une base de test ; le `with` declenche le lifespan."""
     import sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import cstl_adn_server
+    import amthe_adn_server
     from fastapi.testclient import TestClient
     db_path = os.path.join(tmpdir, "test_adn.db")
     _create_test_db(db_path)
-    cstl_adn_server.conn = None
-    cstl_adn_server.DB_PATH = db_path
-    return cstl_adn_server, TestClient(cstl_adn_server.app)
+    amthe_adn_server.conn = None
+    amthe_adn_server.DB_PATH = db_path
+    return amthe_adn_server, TestClient(amthe_adn_server.app)
 
 
 def test_endpoints_against_real_db():
@@ -182,15 +182,15 @@ def test_static_routes_declared_before_parametric_ones():
     """Regression : une route fixe /audit/xxx doit preceder /audit/{case_id}."""
     import sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import cstl_adn_server
-    paths = [r.path for r in cstl_adn_server.app.routes if hasattr(r, "path")]
+    import amthe_adn_server
+    paths = [r.path for r in amthe_adn_server.app.routes if hasattr(r, "path")]
     param = paths.index("/audit/{case_id}")
     for p in paths:
         if p.startswith("/audit/") and "{" not in p and p != "/audit/query":
             assert paths.index(p) < param, f"{p} est masquee par /audit/{{case_id}}"
 
 def main():
-    print("🔍 CSTL ADN Server Testing Suite")
+    print("🔍 AMTHE ADN Server Testing Suite")
     print("=" * 50)
 
     print("\n1. Testing FastAPI imports...")
@@ -207,7 +207,7 @@ def main():
     print("\nTo run the full server:")
     print("  export PYTHONPATH=sdk/python:$PYTHONPATH")
     print("  pip install -r requirements.txt")
-    print("  python -m uvicorn cstl_adn_server:app --host 127.0.0.1 --port 8000")
+    print("  python -m uvicorn amthe_adn_server:app --host 127.0.0.1 --port 8000")
 
 
 if __name__ == "__main__":

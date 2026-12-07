@@ -1,4 +1,4 @@
-package cstl
+package amthe
 
 import (
 	"crypto/ed25519"

@@ -1,5 +1,5 @@
-use cstl_parser::compression::{WaiEncoder, WaiDecoder, WaiCoreError};
-use cstl_parser::compression::{encode_varint, decode_varint, zigzag_encode, zigzag_decode, delta_encode, delta_decode};
+use amthe_parser::compression::{WaiEncoder, WaiDecoder, WaiCoreError};
+use amthe_parser::compression::{encode_varint, decode_varint, zigzag_encode, zigzag_decode, delta_encode, delta_decode};
 
 #[test]
 fn test_wai_complete_roundtrip() {

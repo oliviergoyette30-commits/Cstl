@@ -1,7 +1,7 @@
 //! src/signing.rs — signature Ed25519 des messages (Couche 2/sécurité, v1,
 //! 2026-09-04).
 //!
-//! Avant ce module, `sender`/`receiver` dans le wire format CSTL étaient de
+//! Avant ce module, `sender`/`receiver` dans le wire format AMTHE étaient de
 //! simples chaînes de texte sans AUCUNE vérification cryptographique —
 //! n'importe qui pouvait se prétendre n'importe quel agent sur le TCP en
 //! clair. Ça ferme exactement ce que le marché nomme en premier (OWASP Top
@@ -29,7 +29,7 @@
 //! signature à la clé revendiquée).
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-use crate::server::parser::CstlPayload;
+use crate::server::parser::AmthePayload;
 use crate::server::audit::signing_bytes;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +53,7 @@ fn decode_hex_fixed<const N: usize>(hex_str: &str) -> Result<[u8; N], &'static s
 /// les deux appelants partagent EXACTEMENT la meme logique de decodage/
 /// verification plutot que de la dupliquer avec un risque de divergence.
 /// `pub(crate)` depuis 2026-09-22: `arbitrage::verify_ruling_signatures`
-/// signe un message qui n'est PAS un `CstlPayload` (juste
+/// signe un message qui n'est PAS un `AmthePayload` (juste
 /// `ruling_id||decision||justification`), donc `check_signature` ne
 /// s'applique pas directement -- mais le decodage hex + la verification
 /// Ed25519 elle-meme sont identiques, pas de raison d'en ecrire une
@@ -87,7 +87,7 @@ pub(crate) fn verify_raw(message: &[u8], public_key_hex: &str, signature_hex: &s
 /// d'agents — la correction cryptographique ne dépend que du message
 /// lui-même ; c'est à l'appelant (handler.rs) de décider, séparément, si
 /// une signature était OBLIGATOIRE pour cet expéditeur.
-pub fn check_signature(payload: &CstlPayload) -> SignatureCheck {
+pub fn check_signature(payload: &AmthePayload) -> SignatureCheck {
     let public_key_hex = payload.meta.get("public_key");
     let signature_hex = payload.intent.get("signature");
 
@@ -124,7 +124,7 @@ pub fn check_signature(payload: &CstlPayload) -> SignatureCheck {
 /// la possession simultanée de l'ancienne ET de la nouvelle clé -- une
 /// vraie rotation, pas juste une revendication. `old_public_key_hex` vient
 /// TOUJOURS du registre (jamais du message lui-même, qui pourrait mentir).
-pub fn check_rotation_signature(payload: &CstlPayload, old_public_key_hex: &str) -> SignatureCheck {
+pub fn check_rotation_signature(payload: &AmthePayload, old_public_key_hex: &str) -> SignatureCheck {
     let rotation_signature_hex = match payload.intent.get("rotation_signature") {
         Some(sig) => sig,
         None => return SignatureCheck::NotPresent,
@@ -151,7 +151,7 @@ mod tests {
     use ed25519_dalek::{Signer, SigningKey};
     use std::collections::HashMap;
 
-    fn mk_payload(extra_meta: &[(&str, &str)], extra_intent: &[(&str, &str)]) -> CstlPayload {
+    fn mk_payload(extra_meta: &[(&str, &str)], extra_intent: &[(&str, &str)]) -> AmthePayload {
         let mut meta = HashMap::new();
         meta.insert("encoder".to_string(), "Agent".to_string());
         meta.insert("produced_by".to_string(), "Test".to_string());
@@ -165,7 +165,7 @@ mod tests {
         for (k, v) in extra_intent {
             intent.insert(k.to_string(), v.to_string());
         }
-        CstlPayload {
+        AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta,
@@ -181,7 +181,7 @@ mod tests {
         }
     }
 
-    fn signed_payload(signing_key: &SigningKey, pubkey_hex: &str) -> CstlPayload {
+    fn signed_payload(signing_key: &SigningKey, pubkey_hex: &str) -> AmthePayload {
         // On construit d'abord le payload SANS signature pour calculer
         // signing_bytes, puis on l'ajoute -- signing_bytes exclut le champ
         // signature de toute facon, mais ca refletela sequence reelle

@@ -10,7 +10,7 @@
 /// quand meme couter plus cher si le contexte autour change. On teste
 /// donc chaque mot individuellement avec encode_text (le vrai code),
 /// pas une recherche dans WORDS.
-use cstl_parser::compression::text_dictionary::encode_text;
+use amthe_parser::compression::text_dictionary::encode_text;
 
 fn test_word(w: &str) -> (usize, usize, bool) {
     let bytes = w.as_bytes();
@@ -21,11 +21,11 @@ fn test_word(w: &str) -> (usize, usize, bool) {
 
 fn main() {
     // Mots EXACTS tires du payload reel de benchmark_wire_formats.rs
-    // (celui qui a servi a publier la comparaison CSTL/JSON/Protobuf/
+    // (celui qui a servi a publier la comparaison AMTHE/JSON/Protobuf/
     // texte naturel dans le README) -- identifiants techniques du
     // benchmark + vocabulaire francais de la prose "texte naturel".
     let benchmark_words: Vec<&str> = vec![
-        // identifiants/valeurs techniques du payload CSTL/JSON/Protobuf
+        // identifiants/valeurs techniques du payload AMTHE/JSON/Protobuf
         "concept_0", "concept_5", "concept_19", "entity", "implies",
         "wirefmt_bench_agent", "server", "inform", "wire_format_comparison",
         // vocabulaire francais de la version "texte naturel" du meme contenu

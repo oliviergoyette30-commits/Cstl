@@ -6,20 +6,20 @@
 //! voisins Wikidata a la main (les vrais voisins de Marie Curie/Pierre Curie
 //! seraient recuperes via `KbVerifier::query_generic_neighbors` sur une vraie
 //! machine avec acces reseau a wikidata.org, bloque dans ce sandbox) pour
-//! montrer le calcul de bout en bout: recouvrement -> sigma -> formatage CSTL.
+//! montrer le calcul de bout en bout: recouvrement -> sigma -> formatage AMTHE.
 //!
 //! Pour la vraie verification en direct contre Wikidata (impossible ici,
 //! wikidata.org retourne 403 sur le proxy sortant de ce sandbox), lance sur ta
 //! machine quelque chose comme:
 //!
-//!   let verifier = cstl_parser::kb_verify::KbVerifier::new();
+//!   let verifier = amthe_parser::kb_verify::KbVerifier::new();
 //!   let candidates = vec!["Q37463".to_string()]; // Irène Joliot-Curie
 //!   let hyps = verifier.detect_entanglement("Q7186", &candidates, 200, 3, "en").await;
-//!   for h in hyps { println!("{}", h.to_cstl_relation()); }
+//!   for h in hyps { println!("{}", h.to_amthe_relation()); }
 //!
 //! (Q7186 = Marie Curie sur Wikidata.)
 
-use cstl_parser::hypothesis_engine::EntanglementHypothesis;
+use amthe_parser::hypothesis_engine::EntanglementHypothesis;
 use std::collections::HashSet;
 
 fn set(items: &[&str]) -> HashSet<String> {
@@ -39,7 +39,7 @@ fn main() {
     ]);
 
     let common = marie_curie_neighbors.intersection(&candidate_neighbors).count();
-    let overlap = cstl_parser::hypothesis_engine::overlap_coefficient(
+    let overlap = amthe_parser::hypothesis_engine::overlap_coefficient(
         &marie_curie_neighbors, &candidate_neighbors,
     );
 
@@ -53,13 +53,13 @@ fn main() {
     println!("Coefficient de recouvrement: {:.2}", hypothesis.overlap_coefficient);
     println!("Sigma genere (delibrement bas, jamais BELIEVES/KNOWS): {:.2}", hypothesis.sigma);
     println!();
-    println!("Relation CSTL proposee:");
-    println!("{}", hypothesis.to_cstl_relation());
+    println!("Relation AMTHE proposee:");
+    println!("{}", hypothesis.to_amthe_relation());
 
     assert!(hypothesis.sigma < 0.8, "sigma ne doit jamais atteindre le seuil KNOWS");
     assert!(hypothesis.common_neighbors >= 3, "le seuil min_common_neighbors typique doit etre atteint dans cette demo");
     println!();
-    println!("✅ Pipeline recouvrement -> sigma -> formatage CSTL verifie hors-reseau.");
+    println!("✅ Pipeline recouvrement -> sigma -> formatage AMTHE verifie hors-reseau.");
     println!("   L'orchestration reseau reelle (detect_entanglement contre Wikidata) reste");
     println!("   a verifier sur une machine avec acces a wikidata.org (bloque ici).");
 }

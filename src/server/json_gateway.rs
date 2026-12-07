@@ -1,7 +1,7 @@
 //! src/server/json_gateway.rs -- entree JSON du serveur (2026-11-25).
 //!
 //! Pourquoi : les mesures (scripts/format_vs_server_benchmark.py) montrent
-//! que l'avantage de CSTL face au JSON vient du SERVEUR (signatures, copie
+//! que l'avantage de AMTHE face au JSON vient du SERVEUR (signatures, copie
 //! qui fait foi, politique, autorisation signee, audit), pas du format. Un
 //! agent qui parle JSON doit donc pouvoir en profiter sans apprendre le
 //! format texte.
@@ -16,16 +16,16 @@
 //!  "relations": [{"type": "STATE", "subject": "x", "object": "y"}]}
 //! ```
 //!
-//! le traduit en texte CSTL EXACT, l'envoie au listener TCP local, et rend la
+//! le traduit en texte AMTHE EXACT, l'envoie au listener TCP local, et rend la
 //! reponse en JSON. Le traitement est celui de n'importe quel message : rien
 //! n'est contourne, rien n'est duplique.
 //!
 //! Signature : elle porte sur la forme canonique du message lu
 //! (`audit::signing_bytes`), pas sur sa syntaxe. Un client signe donc
-//! directement ce dictionnaire JSON avec `cstl_signing.signing_bytes` (Python)
+//! directement ce dictionnaire JSON avec `amthe_signing.signing_bytes` (Python)
 //! ou un port equivalent : meme octets, meme signature.
 //!
-//! Rien n'est devine : une valeur que le texte CSTL ne peut pas porter a
+//! Rien n'est devine : une valeur que le texte AMTHE ne peut pas porter a
 //! l'identique (guillemet, retour a la ligne, espaces en bord, `---END---`)
 //! est REFUSEE avec la raison, au lieu d'etre abimee -- sinon la signature
 //! echouerait sans que personne comprenne pourquoi. Les valeurs doivent etre
@@ -53,10 +53,10 @@ fn wire_value(where_: &str, k: &str, v: &Value) -> Result<String, String> {
         _ => return Err(format!("{where_}.{k} : la valeur doit etre une chaine JSON (recu {v})")),
     };
     if s.contains('"') {
-        return Err(format!("{where_}.{k} : guillemet \" non transportable sur le fil CSTL"));
+        return Err(format!("{where_}.{k} : guillemet \" non transportable sur le fil AMTHE"));
     }
     if s.contains('\n') || s.contains('\r') {
-        return Err(format!("{where_}.{k} : retour a la ligne non transportable sur le fil CSTL"));
+        return Err(format!("{where_}.{k} : retour a la ligne non transportable sur le fil AMTHE"));
     }
     if s.trim() != s {
         return Err(format!("{where_}.{k} : espaces en debut ou fin de valeur non transportables"));
@@ -77,7 +77,7 @@ fn wire_block(name: &str, where_: &str, obj: &Value) -> Result<String, String> {
     Ok(format!("{name} [{}]\n", parts.join(", ")))
 }
 
-/// Message JSON -> texte CSTL. Les champs inconnus sont refuses (une faute
+/// Message JSON -> texte AMTHE. Les champs inconnus sont refuses (une faute
 /// de frappe ne doit pas disparaitre en silence).
 pub fn json_to_wire(msg: &Value) -> Result<String, String> {
     let obj = msg.as_object().ok_or("le message doit etre un objet JSON")?;
@@ -103,7 +103,7 @@ pub fn json_to_wire(msg: &Value) -> Result<String, String> {
     }
     let meta = obj.get("meta").ok_or("champ meta manquant")?;
     let intent = obj.get("intent").ok_or("champ intent manquant")?;
-    let mut out = format!("#!CSTL {version} MODE={mode}\n");
+    let mut out = format!("#!AMTHE {version} MODE={mode}\n");
     out += &wire_block("META", "meta", meta)?;
     out += &wire_block("INTENT_PAYLOAD", "intent", intent)?;
     if let Some(rels) = obj.get("relations") {
@@ -136,7 +136,7 @@ fn parse_line(line: &str) -> Option<(String, Map<String, Value>)> {
     Some((name.to_string(), fields))
 }
 
-/// Reponse CSTL -> JSON. `blocks` garde tous les blocs dans l'ordre ;
+/// Reponse AMTHE -> JSON. `blocks` garde tous les blocs dans l'ordre ;
 /// `meta` et `intent` sont les premiers blocs META et INTENT_PAYLOAD, pour
 /// un acces direct ; `raw` est le texte exact recu (ce qui fait foi).
 pub fn wire_to_json(text: &str) -> Value {
@@ -166,13 +166,13 @@ pub fn wire_to_json(text: &str) -> Value {
     json!({"header": header, "meta": meta, "intent": intent, "blocks": blocks, "lines": other, "raw": text})
 }
 
-/// Envoie un texte CSTL au listener TCP local et lit la reponse jusqu'a
+/// Envoie un texte AMTHE au listener TCP local et lit la reponse jusqu'a
 /// `---END---`.
 pub async fn relay(wire: &str, port: u16) -> Result<String, String> {
     let fut = async {
         let sock = tokio::net::TcpStream::connect(("127.0.0.1", port))
             .await
-            .map_err(|e| format!("serveur CSTL injoignable sur 127.0.0.1:{port} : {e}"))?;
+            .map_err(|e| format!("serveur AMTHE injoignable sur 127.0.0.1:{port} : {e}"))?;
         match GatewayTls::from_env()? {
             None => exchange(sock, wire).await,
             Some(tls) => {
@@ -181,21 +181,21 @@ pub async fn relay(wire: &str, port: u16) -> Result<String, String> {
                 let stream = tokio_rustls::TlsConnector::from(tls.config)
                     .connect(name, sock)
                     .await
-                    .map_err(|e| format!("poignee de main TLS avec le serveur CSTL refusee : {e}"))?;
+                    .map_err(|e| format!("poignee de main TLS avec le serveur AMTHE refusee : {e}"))?;
                 exchange(stream, wire).await
             }
         }
     };
     tokio::time::timeout(std::time::Duration::from_secs(60), fut)
         .await
-        .map_err(|_| "le serveur CSTL n'a pas repondu en 60 s".to_string())?
+        .map_err(|_| "le serveur AMTHE n'a pas repondu en 60 s".to_string())?
 }
 
 /// Relais vers un listener en TLS (2026-11-25). Actif des que
-/// `CSTL_TLS_CERT_PATH` est defini (le listener est alors en TLS).
-///   CSTL_GATEWAY_TLS_CA_PATH      certificat(s) de confiance (defaut : CSTL_TLS_CERT_PATH) ;
-///   CSTL_GATEWAY_TLS_SERVER_NAME  nom attendu dans le certificat (defaut : localhost) ;
-///   CSTL_GATEWAY_CLIENT_CERT_PATH / CSTL_GATEWAY_CLIENT_KEY_PATH  si l'authentification
+/// `AMTHE_TLS_CERT_PATH` est defini (le listener est alors en TLS).
+///   AMTHE_GATEWAY_TLS_CA_PATH      certificat(s) de confiance (defaut : AMTHE_TLS_CERT_PATH) ;
+///   AMTHE_GATEWAY_TLS_SERVER_NAME  nom attendu dans le certificat (defaut : localhost) ;
+///   AMTHE_GATEWAY_CLIENT_CERT_PATH / AMTHE_GATEWAY_CLIENT_KEY_PATH  si l'authentification
 ///                                 mutuelle est exigee.
 pub struct GatewayTls {
     pub config: std::sync::Arc<rustls::ClientConfig>,
@@ -204,12 +204,12 @@ pub struct GatewayTls {
 
 impl GatewayTls {
     pub fn from_env() -> Result<Option<Self>, String> {
-        let Ok(cert) = std::env::var("CSTL_TLS_CERT_PATH") else { return Ok(None) };
+        let Ok(cert) = std::env::var("AMTHE_TLS_CERT_PATH") else { return Ok(None) };
         let read = |var: &str, path: &str| std::fs::read(path).map_err(|e| format!("lecture de {var}='{path}' impossible : {e}"));
-        let ca_var = if std::env::var("CSTL_GATEWAY_TLS_CA_PATH").is_ok() { "CSTL_GATEWAY_TLS_CA_PATH" } else { "CSTL_TLS_CERT_PATH" };
+        let ca_var = if std::env::var("AMTHE_GATEWAY_TLS_CA_PATH").is_ok() { "AMTHE_GATEWAY_TLS_CA_PATH" } else { "AMTHE_TLS_CERT_PATH" };
         let trust = read(ca_var, &std::env::var(ca_var).unwrap_or(cert))?;
-        let client = match (std::env::var("CSTL_GATEWAY_CLIENT_CERT_PATH"), std::env::var("CSTL_GATEWAY_CLIENT_KEY_PATH")) {
-            (Ok(c), Ok(k)) => Some((read("CSTL_GATEWAY_CLIENT_CERT_PATH", &c)?, read("CSTL_GATEWAY_CLIENT_KEY_PATH", &k)?)),
+        let client = match (std::env::var("AMTHE_GATEWAY_CLIENT_CERT_PATH"), std::env::var("AMTHE_GATEWAY_CLIENT_KEY_PATH")) {
+            (Ok(c), Ok(k)) => Some((read("AMTHE_GATEWAY_CLIENT_CERT_PATH", &c)?, read("AMTHE_GATEWAY_CLIENT_KEY_PATH", &k)?)),
             _ => None,
         };
         let config = super::tls::client_config(
@@ -217,7 +217,7 @@ impl GatewayTls {
             client.as_ref().map(|c| c.0.as_slice()),
             client.as_ref().map(|c| c.1.as_slice()),
         )?;
-        let server_name = std::env::var("CSTL_GATEWAY_TLS_SERVER_NAME").unwrap_or_else(|_| "localhost".to_string());
+        let server_name = std::env::var("AMTHE_GATEWAY_TLS_SERVER_NAME").unwrap_or_else(|_| "localhost".to_string());
         Ok(Some(GatewayTls { config, server_name }))
     }
 }
@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn signing_bytes_match_the_json_dictionary() {
-        // Ce que signe un client JSON (cstl_signing.signing_bytes sur le
+        // Ce que signe un client JSON (amthe_signing.signing_bytes sur le
         // dictionnaire) = ce que le serveur verifie apres traduction.
         let p = parse_payload(&json_to_wire(&sample()).unwrap()).unwrap();
         let canon = String::from_utf8(signing_bytes(&p)).unwrap();
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn response_becomes_json_blocks() {
-        let r = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, status=processed]\nINTENT_PAYLOAD [purpose=action_authorization, decision=denied, reason=\"a, b\"]\nAUDIT [hash=sha256:ab, seq=3]\n---END---\n";
+        let r = "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, status=processed]\nINTENT_PAYLOAD [purpose=action_authorization, decision=denied, reason=\"a, b\"]\nAUDIT [hash=sha256:ab, seq=3]\n---END---\n";
         let j = wire_to_json(r);
         assert_eq!(j["intent"]["decision"], "denied");
         assert_eq!(j["intent"]["reason"], "a, b");

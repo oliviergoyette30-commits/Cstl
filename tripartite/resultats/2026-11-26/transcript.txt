@@ -1,5 +1,5 @@
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -39,8 +39,8 @@ CONCERN static_protocols_may_lag_behind_complex_comorbid_patient_needs [sigma=0.
 ---
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -79,8 +79,8 @@ CONCERN static_protocols_may_lag_behind_complex_comorbid_patient_needs [sigma=0.
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -121,8 +121,8 @@ CONCERN liability_cannot_rest_on_a_signature_under_alert_fatigue [sigma=0.6]
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -165,8 +165,8 @@ CAUTION legal_responsibility_depends_on_jurisdiction_and_institutional_policy [s
 ---
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -208,8 +208,8 @@ CONCERN vendor_software_updates_may_silently_alter_order_trigger_thresholds [sig
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -250,8 +250,8 @@ CONCERN no_one_has_yet_named_who_owns_the_catalogues [sigma=0.65]
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -291,8 +291,8 @@ CAUTION exact_legal_accountability_requires_jurisdiction_specific_review [sigma=
 ---
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -336,8 +336,8 @@ CONCERN passive_change_notifications_risk_being_ignored_during_high_acuity_shift
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -376,8 +376,8 @@ CAUTION stating_confidence_should_reflect_uncertainty_with_sigma_0_99_is_itself_
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -415,8 +415,8 @@ CAUTION legal_responsibility_depends_on_local_law_and_institutional_policy [sigm
 DECISION: Autoriser une autonomie limitée aux tests non invasifs et à faible risque figurant dans un catalogue départemental approuvé, avec responsable clinique nommé, validation multidisciplinaire, traçabilité complète, contrôle des versions et escalade clinique immédiate des résultats critiques ou des situations incertaines. Exclure toute commande autonome de tests invasifs, coûteux ou à haut risque. Déployer d'abord un projet pilote évalué régulièrement selon les erreurs, la fatigue liée aux alertes et les résultats pour les patients. [sigma=0.98]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -451,8 +451,8 @@ CAUTION alert_fatigue_must_be_monitored_to_prevent_superficial_signoffs [sigma=0
 ]
 ---END---
 =====
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!AMTHE v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_amthe
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line

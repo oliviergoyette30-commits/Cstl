@@ -12,9 +12,9 @@
 //! cle PUBLIQUE du serveur (fichier `<cle>.pub`, distribue hors bande) et
 //! refuse toute action sans jeton valide : c'est lui qui rend le controle
 //! obligatoire, pas l'agent. Verificateurs : `verify_authorization` (Rust)
-//! et `sdk/python/cstl_guard.py` (Python), sur le MEME message canonique.
+//! et `sdk/python/amthe_guard.py` (Python), sur le MEME message canonique.
 //!
-//! Emplacement de la cle : `CSTL_SERVER_KEY_PATH`, sinon `<base>.server_key`
+//! Emplacement de la cle : `AMTHE_SERVER_KEY_PATH`, sinon `<base>.server_key`
 //! a cote de la base SQLite ; base `:memory:` -> cle ephemere en memoire.
 //! Fichier : la graine (32 octets) en hexadecimal, droits 0600.
 
@@ -22,16 +22,16 @@ use std::path::{Path, PathBuf};
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 
-pub const AUTHZ_VERSION: &str = "cstl-authz-v1";
+pub const AUTHZ_VERSION: &str = "amthe-authz-v1";
 /// Preuve de possession d'un jeton lie (version 2 depuis le 2026-12-05).
-pub const PROOF_VERSION: &str = "cstl-proof-v2";
+pub const PROOF_VERSION: &str = "amthe-proof-v2";
 /// Maillons ecrits avant le 2026-12-02 : hash d'audit version 1.
-pub const AUDIT_VERSION: &str = "cstl-audit-v1";
+pub const AUDIT_VERSION: &str = "amthe-audit-v1";
 /// Maillons ecrits depuis le 2026-12-02 : hash d'audit version 2
 /// (`audit::canonical_hash`). La version est donc fixee par la signature.
-pub const AUDIT_VERSION_V2: &str = "cstl-audit-v2";
-const SINCE_VERSION: &str = "cstl-audit-since-v1";
-const MARKER_VERSION: &str = "cstl-audit-marker-v2";
+pub const AUDIT_VERSION_V2: &str = "amthe-audit-v2";
+const SINCE_VERSION: &str = "amthe-audit-since-v1";
+const MARKER_VERSION: &str = "amthe-audit-marker-v2";
 
 /// Ou vit la cle privee du serveur (2026-12-02) : dans un fichier local, ou
 /// dans un coffre (Vault Transit, `vault_signer.rs`) qu'elle ne quitte jamais.
@@ -61,7 +61,7 @@ pub struct PastKey {
     pub until_seq: u64,
 }
 
-const ROTATION_VERSION: &str = "cstl-key-rotation-v1";
+const ROTATION_VERSION: &str = "amthe-key-rotation-v1";
 
 fn rotation_message(old: &str, new: &str, at_seq: u64) -> String {
     format!("{ROTATION_VERSION}\nold={old}\nnew={new}\nat_seq={at_seq}")
@@ -127,9 +127,9 @@ impl ServerKey {
         ServerKey { signing: KeyHolder::Local(Box::new(crate::signing::generate_signing_key())), path: None, past: Vec::new() }
     }
 
-    /// Cle a cote de la base (`data_path`), ou `CSTL_SERVER_KEY_PATH`.
+    /// Cle a cote de la base (`data_path`), ou `AMTHE_SERVER_KEY_PATH`.
     pub fn for_data_path(data_path: &str) -> Result<Self, String> {
-        let path = match std::env::var("CSTL_SERVER_KEY_PATH") {
+        let path = match std::env::var("AMTHE_SERVER_KEY_PATH") {
             Ok(p) if !p.is_empty() => PathBuf::from(p),
             _ if data_path == ":memory:" => return Ok(Self::ephemeral()),
             _ => PathBuf::from(format!("{data_path}.server_key")),
@@ -141,12 +141,12 @@ impl ServerKey {
                 if path.exists() {
                     // Passage d'une cle locale au coffre : `--rotate-server-key`
                     // charge l'ancienne cle locale pour signer le relais.
-                    if std::env::var("CSTL_ROTATING_SERVER_KEY").as_deref() == Ok("1") {
+                    if std::env::var("AMTHE_ROTATING_SERVER_KEY").as_deref() == Ok("1") {
                         return Self::load_or_create(&path);
                     }
                     return Err(format!(
-                        "CSTL_VAULT_TRANSIT_KEY est defini, mais une cle privee locale existe encore ({}). \
-                         Pour passer au coffre en gardant l'historique verifiable : cstl_parser --rotate-server-key",
+                        "AMTHE_VAULT_TRANSIT_KEY est defini, mais une cle privee locale existe encore ({}). \
+                         Pour passer au coffre en gardant l'historique verifiable : amthe_parser --rotate-server-key",
                         path.display()
                     ));
                 }
@@ -169,7 +169,7 @@ impl ServerKey {
     }
 
     /// Cle PUBLIQUE seule, pour verifier une copie de la base (replique de
-    /// secours, `cstl_parser --verify-replica`) sans detenir la cle privee.
+    /// secours, `amthe_parser --verify-replica`) sans detenir la cle privee.
     /// `key_path` : chemin de la cle sur le primaire, pour lire a cote le
     /// marqueur et les passages de relais. Ne signe jamais.
     pub fn public_only(key_path: &Path, public_hex: &str) -> Result<Self, String> {
@@ -240,7 +240,7 @@ impl ServerKey {
             let cfg = cfg?;
             if self.in_vault() {
                 return Err("la cle est deja dans le coffre : la rotation se fait dans Vault (nouvelle version), \
-                            puis CSTL_VAULT_KEY_VERSION".into());
+                            puis AMTHE_VAULT_KEY_VERSION".into());
             }
             let vault = super::vault_signer::VaultSigner::connect(cfg.clone())?;
             let (old_hex, new_hex) = (self.public_hex(), hex::encode(vault.public.to_bytes()));
@@ -391,7 +391,7 @@ impl ServerKey {
             // maillon a partir de seq=0 doit etre signe).
             Some(marker) if chain_len == 0 && marker.head.is_some() => {
                 eprintln!(
-                    "[CSTL-Native Server] ⚠️  historique d'audit VIDE alors que seq={} avait ete ecrit : base supprimee ou reinitialisee. Nouveau depart signe depuis seq=0.",
+                    "[AMTHE-Native Server] ⚠️  historique d'audit VIDE alors que seq={} avait ete ecrit : base supprimee ou reinitialisee. Nouveau depart signe depuis seq=0.",
                     marker.head.as_ref().map(|h| h.0).unwrap_or(0)
                 );
                 let fresh = AuditMarker { since: 0, head: None };
@@ -607,7 +607,7 @@ pub fn decimal(s: &str) -> Option<(bool, String, String)> {
 
 impl Authorization {
     /// Message canonique signe. Une ligne par champ, ordre fixe : aucun
-    /// champ ne peut contenir de saut de ligne (valeurs du wire CSTL).
+    /// champ ne peut contenir de saut de ligne (valeurs du wire AMTHE).
     pub fn message(&self) -> String {
         format!(
             "{AUTHZ_VERSION}\nagent={}\naction={}\nrequest_id={}\nissued_at={}\nexpires_at={}\naudit_hash={}",
@@ -665,7 +665,7 @@ pub fn verify_args(auth: &Authorization, executed_args_sha256: Option<&str>, req
 }
 
 /// Registre d'usage unique pour un systeme vise ecrit en Rust (2026-12-05),
-/// comme celui de `cstl_guard.CstlGuard` : cle (agent, request_id), les
+/// comme celui de `amthe_guard.AmtheGuard` : cle (agent, request_id), les
 /// jetons expires sont oublies. A appeler APRES `verify_authorization` et
 /// AVANT d'executer. Il ne vit qu'en memoire, dans ce processus : pour un
 /// usage unique partage entre plusieurs systemes, ou qui survit a un
@@ -696,10 +696,10 @@ impl UsedTokens {
 
 /// Verification cote systeme vise. `now` : secondes unix ; `skew` : tolerance
 /// d'horloge. Ne verifie PAS le rejeu : au systeme vise de refuser un
-/// `request_id` deja utilise (voir `cstl_guard.py`).
+/// `request_id` deja utilise (voir `amthe_guard.py`).
 ///
 /// `executed_amount` (2026-11-25) : le montant que le systeme vise va
-/// REELLEMENT executer. Meme regle que `CstlGuard.check` : si le jeton ou
+/// REELLEMENT executer. Meme regle que `AmtheGuard.check` : si le jeton ou
 /// l'execution porte un montant, les deux doivent exister et etre egaux
 /// (comparaison numerique). Avant, cette fonction ne regardait pas le
 /// montant : un systeme en Rust aurait execute 8000 avec un jeton de 80
@@ -749,9 +749,9 @@ pub fn verify_authorization(
     Ok(())
 }
 
-/// Duree de validite d'un jeton (`CSTL_AUTHZ_TTL_SECS`, defaut 60 s).
+/// Duree de validite d'un jeton (`AMTHE_AUTHZ_TTL_SECS`, defaut 60 s).
 pub fn ttl_from_env() -> u64 {
-    std::env::var("CSTL_AUTHZ_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|&t| t > 0).unwrap_or(60)
+    std::env::var("AMTHE_AUTHZ_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|&t| t > 0).unwrap_or(60)
 }
 
 #[cfg(test)]
@@ -897,7 +897,7 @@ mod tests {
 
     #[test]
     fn rotation_keeps_old_links_valid_only_before_the_switch() {
-        let dir = std::env::temp_dir().join(format!("cstl_rot_{}_{}", std::process::id(),
+        let dir = std::env::temp_dir().join(format!("amthe_rot_{}_{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("k");
@@ -931,7 +931,7 @@ mod tests {
 
     #[test]
     fn key_file_is_reused_and_public_key_published() {
-        let dir = std::env::temp_dir().join(format!("cstl_srvkey_{}_{}", std::process::id(),
+        let dir = std::env::temp_dir().join(format!("amthe_srvkey_{}_{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("k");

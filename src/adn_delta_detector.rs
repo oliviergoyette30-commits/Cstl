@@ -79,9 +79,9 @@ impl ADNDeltaDetector {
         compute_delta_report(&self.store, old_hash, new_hash)
     }
 
-    /// Formatte le rapport en CSTL pour audit (optionnel)
-    pub fn format_cstl(&self, report: &DeltaReport) -> String {
-        format_cstl(report)
+    /// Formatte le rapport en AMTHE pour audit (optionnel)
+    pub fn format_amthe(&self, report: &DeltaReport) -> String {
+        format_amthe(report)
     }
 }
 
@@ -271,14 +271,14 @@ fn calculate_severity(
     NoChange
 }
 
-/// Formatte le rapport en CSTL pour audit (optionnel).
+/// Formatte le rapport en AMTHE pour audit (optionnel).
 ///
 /// Reecrit le 2026-10-01 (câblage live, voir `handler.rs` STEP 3e-delta)
 /// en un bloc SUR UNE SEULE LIGNE, `champ=valeur` separes par virgule --
 /// la forme AVANT ce fix (`ADN_DELTA [\n old_hash=...\n ...]`) etait
 /// multi-lignes et ne respectait PAS la convention du reste du wire
 /// format (`parser.rs` attend un bloc `NOM [inner]` sur une seule ligne,
-/// voir `parse_block_inner`/les autres blocs CSTL) -- jamais remarque
+/// voir `parse_block_inner`/les autres blocs AMTHE) -- jamais remarque
 /// avant parce que cette fonction n'etait jamais appelee en dehors de son
 /// propre test unitaire. Champs renommes `delta_old_ref`/`delta_new_ref`
 /// (au lieu de `old_hash`/`new_hash`): une recherche naive de sous-chaine
@@ -291,7 +291,7 @@ fn calculate_severity(
 /// plus embarque dans le wire -- seul le compte est expose
 /// (`line_diff_count`), le detail complet reste cote serveur via
 /// `info!()` (handler.rs).
-pub fn format_cstl(report: &DeltaReport) -> String {
+pub fn format_amthe(report: &DeltaReport) -> String {
     let mut s = format!(
         "ADN_DELTA [delta_old_ref={}, delta_new_ref={}, payload_changed={}, sigma_delta={:.3}, severity={:?}",
         &report.old_hash[..16.min(report.old_hash.len())],
@@ -526,7 +526,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_cstl() {
+    fn test_format_amthe() {
         let report = DeltaReport {
             payload_changed: true,
             sigma_delta: 0.123,
@@ -539,21 +539,21 @@ mod tests {
         };
 
         let detector = ADNDeltaDetector::new(Arc::new(create_test_store()));
-        let cstl = detector.format_cstl(&report);
+        let amthe = detector.format_amthe(&report);
 
-        assert!(cstl.contains("ADN_DELTA"));
-        assert!(cstl.contains("abc123def456"));
-        assert!(cstl.contains("xyz789uvw123"));
-        assert!(cstl.contains("payload_changed=true"));
-        assert!(cstl.contains("MUST->PERMISSION"));
-        assert!(cstl.contains("byte_diffs=42"));
-        assert!(cstl.contains("line_diff_count=2"));
-        // Format sur une seule ligne (voir le commentaire de format_cstl):
+        assert!(amthe.contains("ADN_DELTA"));
+        assert!(amthe.contains("abc123def456"));
+        assert!(amthe.contains("xyz789uvw123"));
+        assert!(amthe.contains("payload_changed=true"));
+        assert!(amthe.contains("MUST->PERMISSION"));
+        assert!(amthe.contains("byte_diffs=42"));
+        assert!(amthe.contains("line_diff_count=2"));
+        // Format sur une seule ligne (voir le commentaire de format_amthe):
         // un seul bloc "ADN_DELTA [...]", pas de saut de ligne interne.
-        assert_eq!(cstl.matches('\n').count(), 1, "le bloc ADN_DELTA doit etre sur une seule ligne: {cstl}");
+        assert_eq!(amthe.matches('\n').count(), 1, "le bloc ADN_DELTA doit etre sur une seule ligne: {amthe}");
         // delta_old_ref/delta_new_ref, PAS old_hash=/new_hash= (collision
         // de sous-chaine "hash=" avec AUDIT [hash=...] ailleurs dans le wire).
-        assert!(cstl.contains("delta_old_ref=abc123def456"));
-        assert!(cstl.contains("delta_new_ref=xyz789uvw123"));
+        assert!(amthe.contains("delta_old_ref=abc123def456"));
+        assert!(amthe.contains("delta_new_ref=xyz789uvw123"));
     }
 }

@@ -2,13 +2,13 @@ From c0419ed5d7e4cd1e2072e964e8ae20bd69419f63 Mon Sep 17 00:00:00 2001
 From: cloud-sandbox <cloud-sandbox@local>
 Date: Sat, 5 Sep 2026 02:05:20 +0000
 Subject: [PATCH 1/5] test(governance): verifie en direct un conseil a 3
- membres via CSTL_COUNCIL_MEMBERS + agent_register reel
+ membres via AMTHE_COUNCIL_MEMBERS + agent_register reel
 
 Nouveau examples/multi_member_council_smoke_test.rs, verifie via
 cargo run --example: contrairement a governance_smoke_test.rs (qui override
 manuellement server.restricted_council et registry.register() en dur cote
 test), ce test configure le conseil par la VRAIE variable d'environnement
-CSTL_COUNCIL_MEMBERS=A,B,C (chemin reellement utilise par
+AMTHE_COUNCIL_MEMBERS=A,B,C (chemin reellement utilise par
 RestrictedCouncil::from_env() en production) et enregistre A, B, C via de
 vrais payloads purpose=agent_register auto-signes envoyes sur le TCP, avec 3
 paires de cles Ed25519 distinctes generees en direct.
@@ -55,7 +55,7 @@ index 0000000..3e2e130
 @@ -0,0 +1,252 @@
 +/// examples/multi_member_council_smoke_test.rs -- verification live, bout-en-bout,
 +/// d'un conseil a 3 membres CONFIGURE PAR LA VRAIE VARIABLE D'ENVIRONNEMENT
-+/// `CSTL_COUNCIL_MEMBERS` (pas par override manuel de `server.restricted_council`
++/// `AMTHE_COUNCIL_MEMBERS` (pas par override manuel de `server.restricted_council`
 +/// comme le font governance_smoke_test.rs / signing_registration_smoke_test.rs),
 +/// avec les 3 membres enregistres via de VRAIS payloads `purpose=agent_register`
 +/// envoyes sur le vrai TCP (pas via `registry.register()` en dur cote test).
@@ -64,14 +64,14 @@ index 0000000..3e2e130
 +/// par governance_smoke_test.rs (scenarios 3/5/6). Sa valeur ajoutee: prouver
 +/// que le chemin de configuration REEL utilise en production
 +/// (`RestrictedCouncil::from_env()`, appele depuis
-+/// `CstlNativeServer::try_with_data_path`) et le chemin d'enregistrement REEL
++/// `AmtheNativeServer::try_with_data_path`) et le chemin d'enregistrement REEL
 +/// d'un agent (`purpose=agent_register` sur le TCP, pas une insertion directe
 +/// dans l'`AgentRegistry` en memoire cote test) produisent bien, mis bout a
 +/// bout, le meme comportement de quorum 2/3 deja verifie ailleurs de facon
 +/// plus synthetique.
 +///
 +/// Scenarios verifies:
-+/// 1. CSTL_COUNCIL_MEMBERS=A,B,C (quorum 2/3 de 3 = 2) ; A, B, C s'enregistrent
++/// 1. AMTHE_COUNCIL_MEMBERS=A,B,C (quorum 2/3 de 3 = 2) ; A, B, C s'enregistrent
 +///    chacun via un vrai agent_register auto-signe avec sa propre cle Ed25519.
 +/// 2. Vote de A (commit) sur une entree fraichement soumise -> quorum=1/2,
 +///    committed=false (quorum NON atteint apres le 1er vote).
@@ -85,9 +85,9 @@ index 0000000..3e2e130
 +///    usurpant sender=A -> rejete par STEP 2a (purpose=signature_rejected,
 +///    reason=public_key_mismatch) AVANT meme d'atteindre le bloc
 +///    council_decision -- aucun faux quorum possible via ce vecteur.
-+use cstl_parser::server::audit::signing_bytes;
-+use cstl_parser::server::parser::parse_payload;
-+use cstl_parser::server::CstlNativeServer;
++use amthe_parser::server::audit::signing_bytes;
++use amthe_parser::server::parser::parse_payload;
++use amthe_parser::server::AmtheNativeServer;
 +use ed25519_dalek::{Signer, SigningKey};
 +use rand::rngs::OsRng;
 +
@@ -129,7 +129,7 @@ index 0000000..3e2e130
 +
 +fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest]\n\
 +         INTENT_PAYLOAD [purpose=multi_council_smoke, sender={sender}, receiver=server]\n\
 +         RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -141,7 +141,7 @@ index 0000000..3e2e130
 +/// le ferait un client reel (parse son propre brouillon, signe, injecte).
 +fn agent_register_signed(name: &str, capabilities: &str, sk: &SigningKey, pubkey_hex: &str) -> String {
 +    let draft = format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
 +         INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities={capabilities}]\n\
 +         ---END---\n"
@@ -150,7 +150,7 @@ index 0000000..3e2e130
 +    let sig = sk.sign(&signing_bytes(&parsed));
 +    let sig_hex = hex::encode(sig.to_bytes());
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
 +         INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities={capabilities}, signature={sig_hex}]\n\
 +         ---END---\n"
@@ -159,7 +159,7 @@ index 0000000..3e2e130
 +
 +fn council_decision_draft(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str) -> String {
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
 +         INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}]\n\
 +         ---END---\n"
@@ -168,7 +168,7 @@ index 0000000..3e2e130
 +
 +fn council_decision_signed(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str, sig_hex: &str) -> String {
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
 +         INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}, signature={sig_hex}]\n\
 +         ---END---\n"
@@ -188,17 +188,17 @@ index 0000000..3e2e130
 +    // --- Configuration REELLE via la variable d'environnement, exactement
 +    // comme en production (main.rs). Doit etre posee AVANT la construction
 +    // du serveur: RestrictedCouncil::from_env() est appele une seule fois,
-+    // dans CstlNativeServer::try_with_data_path().
-+    std::env::set_var("CSTL_COUNCIL_MEMBERS", "A,B,C");
++    // dans AmtheNativeServer::try_with_data_path().
++    std::env::set_var("AMTHE_COUNCIL_MEMBERS", "A,B,C");
 +    // Pas de TELEGRAM_BOT_TOKEN/OBSIDIAN_VAULT_PATH -- aucun appel reseau reel.
 +    std::env::remove_var("TELEGRAM_BOT_TOKEN");
 +    std::env::remove_var("OBSIDIAN_VAULT_PATH");
 +
 +    let port: u16 = 15170;
 +    // with_data_path(":memory:") -- meme raison que les autres smoke-tests:
-+    // ne jamais toucher un vrai cstl_adn.db sur disque.
-+    let server = CstlNativeServer::with_data_path(port, ":memory:");
-+    assert_eq!(server.restricted_council.member_count(), 3, "from_env() doit avoir lu CSTL_COUNCIL_MEMBERS=A,B,C");
++    // ne jamais toucher un vrai amthe_adn.db sur disque.
++    let server = AmtheNativeServer::with_data_path(port, ":memory:");
++    assert_eq!(server.restricted_council.member_count(), 3, "from_env() doit avoir lu AMTHE_COUNCIL_MEMBERS=A,B,C");
 +    assert_eq!(server.restricted_council.quorum_size(), 2, "ceil(2/3 * 3) = 2");
 +    tokio::spawn(async move {
 +        server.start().await.expect("server start");

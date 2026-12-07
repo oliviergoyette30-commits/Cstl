@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test_deliberation_live.py -- moteur de deliberation v6, avec des modeles
-deterministes (ScriptedModel), contre le VRAI serveur CSTL (2026-11-26) :
+deterministes (ScriptedModel), contre le VRAI serveur AMTHE (2026-11-26) :
   - consensus -> regle signee -> l'agent vise obtient ou non son jeton ;
   - impasse -> accord humain -> regle ;
   - erreur du serveur (operateur invente) -> renvoyee au modele, corrigee ;
@@ -9,7 +9,7 @@ deterministes (ScriptedModel), contre le VRAI serveur CSTL (2026-11-26) :
   - amendements limites en profondeur ; « politesse structuree » bornee ;
   - deux modalites adoptees pour la meme action -> rien n'est compile ;
   - l'etat envoye reste petit, contrairement a la relecture de l'historique.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import contextlib
 import io
@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 6868, 9868
 
@@ -33,12 +33,12 @@ PORT, REST = 6868, 9868
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_delib_"))
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_KB_VERIFY": "off",
-           "CSTL_POLICY_AUTHORS": "moderateur*", "CSTL_APPROVERS": "human_*",
-           "CSTL_APPROVAL_ACTIONS": "deliberate.*", "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
-    for k in ("CSTL_DEV_MODE", "CSTL_GOVERNED_ACTIONS", "CSTL_ANOMALY_MAX_PER_MIN"):
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_delib_"))
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST), "AMTHE_KB_VERIFY": "off",
+           "AMTHE_POLICY_AUTHORS": "moderateur*", "AMTHE_APPROVERS": "human_*",
+           "AMTHE_APPROVAL_ACTIONS": "deliberate.*", "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
+    for k in ("AMTHE_DEV_MODE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_ANOMALY_MAX_PER_MIN"):
         env.pop(k, None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
@@ -55,12 +55,12 @@ def server():
 @pytest.fixture
 def d(server, monkeypatch):
     monkeypatch.setenv("HOME", str(server))
-    import cstl_deliberation
-    return cstl_deliberation
+    import amthe_deliberation
+    return amthe_deliberation
 
 
 def R(*lines):
-    return "#!CSTL v5.0.0 MODE=A\n" + "\n".join(f"RELATION [{ln}]" for ln in lines) + "\n---END---"
+    return "#!AMTHE v5.0.0 MODE=A\n" + "\n".join(f"RELATION [{ln}]" for ln in lines) + "\n---END---"
 
 
 def names():
@@ -69,7 +69,7 @@ def names():
 
 
 def make(d, server, participants, scripts, moderator, **kw):
-    key = (server / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (server / "amthe_adn.db.server_key.pub").read_text().strip()
     models = {p: d.ScriptedModel(s) for p, s in zip(participants, scripts)}
     with contextlib.redirect_stdout(io.StringIO()):
         return d.Deliberation(f"t_{uuid.uuid4().hex[:6]}", "should_ai_order_lab_tests", participants, models,
@@ -77,9 +77,9 @@ def make(d, server, participants, scripts, moderator, **kw):
 
 
 def agent(d, name):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
-        a = m.CstlAgent(name, "none", port=PORT)
+        a = m.AmtheAgent(name, "none", port=PORT)
         assert a.register()
     return a
 
@@ -204,9 +204,9 @@ def test_two_adopted_modalities_for_the_same_action_are_not_compiled(d, server):
 
 def test_refuses_to_run_without_policy_authors(d, tmp_path, monkeypatch):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    env = {**os.environ, "CSTL_PORT": "6869", "CSTL_REST_PORT": "9869", "CSTL_KB_VERIFY": "off"}
-    for k in ("CSTL_POLICY_AUTHORS", "CSTL_DEV_MODE"):
+        pytest.skip("cargo build --bin amthe_parser requis")
+    env = {**os.environ, "AMTHE_PORT": "6869", "AMTHE_REST_PORT": "9869", "AMTHE_KB_VERIFY": "off"}
+    for k in ("AMTHE_POLICY_AUTHORS", "AMTHE_DEV_MODE"):
         env.pop(k, None)
     proc = subprocess.Popen([str(BINARY)], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -217,7 +217,7 @@ def test_refuses_to_run_without_policy_authors(d, tmp_path, monkeypatch):
             except OSError:
                 time.sleep(0.25)
         monkeypatch.setenv("HOME", str(tmp_path))
-        with pytest.raises(RuntimeError, match="CSTL_POLICY_AUTHORS"):
+        with pytest.raises(RuntimeError, match="AMTHE_POLICY_AUTHORS"):
             with contextlib.redirect_stdout(io.StringIO()):
                 d.Deliberation("t", "q", ["a1", "a2"], {"a1": d.ScriptedModel(["x"]), "a2": d.ScriptedModel(["x"])}, port=6869)
     finally:
@@ -254,14 +254,14 @@ def test_manual_mode_prints_the_state_to_paste_and_reads_the_reply(d, server):
     reply = R(f"type=PERFORM, subject={bot}, object=order_routine_tests, modality=MAY, sigma=0.8").splitlines()
     feed = iter(reply)
     manual = d.ManualModel(a, read=lambda: next(feed), write=shown.append)
-    key = (server / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (server / "amthe_adn.db.server_key.pub").read_text().strip()
     with contextlib.redirect_stdout(io.StringIO()):
         delib = d.Deliberation(f"t_{uuid.uuid4().hex[:6]}", "q", [a, b, c],
                                {a: manual, b: d.ScriptedModel([R(f"type=supports, subject={b}, object=p1, sigma=0.8")]),
                                 c: d.ScriptedModel([R(f"type=supports, subject={c}, object=p1, sigma=0.8")])},
                                port=PORT, moderator=mod, server_key=key, max_rounds=1)
     assert delib.run()["status"] == {"consensus": ["p1"]}
-    assert "A COLLER DANS" in shown[0] and "deliberation CSTL" in shown[0] and "type=ASK" in shown[0]
+    assert "A COLLER DANS" in shown[0] and "deliberation AMTHE" in shown[0] and "type=ASK" in shown[0]
 
 
 def test_decision_mode_ignores_claims_and_accepts_an_empty_reply(d, server):
@@ -274,7 +274,7 @@ def test_decision_mode_ignores_claims_and_accepts_an_empty_reply(d, server):
              f"type=PERFORM, subject={bot}, object=act_three, modality=MUST, sigma=0.8")]
     s_b = [R(*[f"type=supports, subject={b}, object=p{i}, sigma=0.8" for i in (1, 2, 3)],
              f"type=STATE, subject={b}, object=all_positions_given, sigma=0.9")]
-    s_c = ["#!CSTL v5.0.0 MODE=A\n---END---"]
+    s_c = ["#!AMTHE v5.0.0 MODE=A\n---END---"]
     delib, _ = make(d, server, [a, b, c], [s_a, s_b, s_c], mod, claims=False, max_new_points=3)
     summary = delib.run()
     assert summary["retries"] == 0 and summary["failed_turns"] == 0

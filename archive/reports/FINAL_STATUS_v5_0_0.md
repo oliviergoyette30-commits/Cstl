@@ -1,4 +1,4 @@
-# CSTL v5.0.0 Finalization Status
+# Amthe v5.0.0 Finalization Status
 
 **Date**: 2026-09-10  
 **Session**: Phase 1-3 Orchestration Complete  
@@ -202,7 +202,7 @@ test result: ok. 7 passed; 0 failed
 
 ## Summary
 
-**CSTL v5.0.0 Layers 1-3b are architecture-complete and code-complete.**
+**Amthe v5.0.0 Layers 1-3b are architecture-complete and code-complete.**
 
 - **CASTLE (Layer 9)**: ✅ Tested, 7 passing tests, compression verified
 - **Quorum Sig (Layer 2)**: ✅ Ed25519 verification method ready

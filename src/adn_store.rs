@@ -1,6 +1,6 @@
-//! src/adn_store.rs — Couche 5 de l'architecture CSTL (mémoire persistante / provenance)
-//! Port Rust natif de ce que `cstl_adn_store.py` était censé être selon le README.
-//! Constat honnête au moment d'écrire ce module: `cstl_adn_store.py` n'existe nulle
+//! src/adn_store.rs — Couche 5 de l'architecture AMTHE (mémoire persistante / provenance)
+//! Port Rust natif de ce que `amthe_adn_store.py` était censé être selon le README.
+//! Constat honnête au moment d'écrire ce module: `amthe_adn_store.py` n'existe nulle
 //! part dans ce repo (vérifié par recherche exhaustive le 2026-09-03) — ce n'est
 //! donc PAS un port d'un fichier réel, c'est une reconstruction en Rust à partir de
 //! la description du README (schéma des 3 tables, sémantique commit/revoke).
@@ -299,12 +299,12 @@ impl AdnStore {
         // DELETE par defaut, chaque ecriture creait puis effacait un journal
         // et synchronisait le disque plusieurs fois. `synchronous=FULL` est
         // garde : une decision est sur le disque avant la reponse, comme
-        // avant. CSTL_SQLITE_WAL=0 revient a l'ancien journal.
-        if path != ":memory:" && std::env::var("CSTL_SQLITE_WAL").map(|v| v != "0").unwrap_or(true) {
-            // CSTL_SQLITE_SYNC=normal (2026-12-05, explicite) : plus d'attente du
+        // avant. AMTHE_SQLITE_WAL=0 revient a l'ancien journal.
+        if path != ":memory:" && std::env::var("AMTHE_SQLITE_WAL").map(|v| v != "0").unwrap_or(true) {
+            // AMTHE_SQLITE_SYNC=normal (2026-12-05, explicite) : plus d'attente du
             // disque a chaque decision ; une coupure de COURANT (pas un arret du
             // processus) peut perdre les dernieres decisions. Voir AGENTS.md.
-            let normal = std::env::var("CSTL_SQLITE_SYNC").map(|v| v.eq_ignore_ascii_case("normal")).unwrap_or(false);
+            let normal = std::env::var("AMTHE_SQLITE_SYNC").map(|v| v.eq_ignore_ascii_case("normal")).unwrap_or(false);
             conn.execute_batch(if normal {
                 "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;"
             } else {
@@ -771,9 +771,9 @@ impl AdnStore {
             }
         }
         // Migration idempotente (2026-09-22): les 9 attributs autorises sur une
-        // RELATION (spec CSTL_SPEC_v5_0.md §13, theoreme k=9 -- sigma/tau/layer/
+        // RELATION (spec AMTHE_SPEC_v5_0.md §13, theoreme k=9 -- sigma/tau/layer/
         // weight/id/coref_with + cles custom) existent bel et bien dans
-        // `parser.rs::CstlPayload.relations` (Vec<HashMap<String,String>>, tout est
+        // `parser.rs::AmthePayload.relations` (Vec<HashMap<String,String>>, tout est
         // present) et sont couverts par la signature Ed25519 + le hash-chain
         // (canonical_hash/signing_bytes operent sur le payload JSON complet). Mais
         // `put_relations()` ne persistait historiquement QUE subject/predicate/
@@ -1118,15 +1118,15 @@ impl AdnStore {
 
     /// Compresse et persiste `defines`/`relations`/`uncertainty` via le
     /// Master Compresseur 4-flux (`compression::master::master_compress`,
-    /// Couche 1). Branche ici, pas sur le fil TCP: le wire format CSTL
+    /// Couche 1). Branche ici, pas sur le fil TCP: le wire format AMTHE
     /// reste du texte brut inchange pour tous les agents existants
-    /// (Python SDK, tests, tout ce qui parle deja CSTL) -- seul le
+    /// (Python SDK, tests, tout ce qui parle deja AMTHE) -- seul le
     /// stockage Couche 5 gagne cette compression additionnelle, sans
     /// aucune rupture de compatibilite. FK sur adn_store(hash), meme
     /// contrainte que `put_evaluation`.
     ///
     /// `reference_payload_text_len` est fourni par l'appelant (longueur du
-    /// texte CSTL brut de ce payload, avant toute compression) plutot que
+    /// texte AMTHE brut de ce payload, avant toute compression) plutot que
     /// recalcule ici, pour que le ratio rapporte par `get_master_compressed`
     /// compare contre ce que l'agent a reellement envoye sur le fil, pas
     /// contre une reserialisation JSON synthetique.
@@ -1521,7 +1521,7 @@ impl AdnStore {
     /// comment retrouver un message ordinaire par son hash AUDIT. La route
     /// `/audit/{case_id}` existante ne pouvait pas repondre a ce besoin:
     /// elle interroge `arbitrage_cases`, une table totalement separee des
-    /// messages CSTL ordinaires (voir commentaire sur `get_audit_trail`
+    /// messages AMTHE ordinaires (voir commentaire sur `get_audit_trail`
     /// dans rest_api.rs).
     ///
     /// `hash` donne une recherche exacte (court-circuite les autres
@@ -1805,7 +1805,7 @@ impl AdnStore {
     /// relation complete telle qu'attestee dans le payload signe d'origine --
     /// `all_relations()` reste volontairement inchangee (compat descendante,
     /// callers existants qui ne veulent que le triplet).
-    /// Relations d'un ARBRE (2026-11-22, mode arbre du CSTL compact) : celles
+    /// Relations d'un ARBRE (2026-11-22, mode arbre du AMTHE compact) : celles
     /// qui portent l'attribut `tree=<tree>`, du DERNIER message qui l'a envoye
     /// (un arbre renvoye remplace le precedent), dans l'ordre d'envoi.
     pub fn tree_relations(&self, tree: &str) -> Result<Vec<HashMap<String, String>>, rusqlite::Error> {
@@ -2770,7 +2770,7 @@ impl AdnStore {
             }
         }
         // Version du hash de chaque maillon, fixee par SA signature (2026-12-02) :
-        // `cstl-audit-v2` -> hash version 2 ; `cstl-audit-v1` -> version 1.
+        // `amthe-audit-v2` -> hash version 2 ; `amthe-audit-v1` -> version 1.
         let mut hash_v1: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let mut hash_v2: std::collections::HashSet<u64> = std::collections::HashSet::new();
         for entry in &chain.entries {
@@ -3879,7 +3879,7 @@ mod tests {
 
     #[test]
     fn test_revocation_enrollment_and_emergency_stop_persist() {
-        let tmp_path = std::env::temp_dir().join(format!("cstl_test_revoke_{}.db", std::process::id()));
+        let tmp_path = std::env::temp_dir().join(format!("amthe_test_revoke_{}.db", std::process::id()));
         let p = tmp_path.to_str().unwrap();
         let _ = std::fs::remove_file(&tmp_path);
         {
@@ -3905,7 +3905,7 @@ mod tests {
 
     #[test]
     fn test_policy_seq_is_strictly_increasing_per_author_and_persists() {
-        let tmp_path = std::env::temp_dir().join(format!("cstl_test_policy_seq_{}.db", std::process::id()));
+        let tmp_path = std::env::temp_dir().join(format!("amthe_test_policy_seq_{}.db", std::process::id()));
         let p = tmp_path.to_str().unwrap();
         let _ = std::fs::remove_file(&tmp_path);
         {
@@ -3926,7 +3926,7 @@ mod tests {
 
     #[test]
     fn test_agent_persists_across_reopen_same_file() {
-        let tmp_path = std::env::temp_dir().join(format!("cstl_test_agent_persist_{}.db", std::process::id()));
+        let tmp_path = std::env::temp_dir().join(format!("amthe_test_agent_persist_{}.db", std::process::id()));
         let tmp_path_str = tmp_path.to_str().unwrap();
         let _ = std::fs::remove_file(&tmp_path);
 
@@ -4002,9 +4002,9 @@ mod tests {
 
         assert_eq!(store.count_response_corpus_entries().unwrap(), 0);
 
-        store.record_response_corpus_entry("#!CSTL v5.0.0 MODE=A\nAUDIT [hash=sha256:a]\n---END---\n").unwrap();
-        store.record_response_corpus_entry("#!CSTL v5.0.0 MODE=A\nAUDIT [hash=sha256:a]\n---END---\n").unwrap();
-        store.record_response_corpus_entry("#!CSTL v5.0.0 MODE=A\nAUDIT [hash=sha256:b]\n---END---\n").unwrap();
+        store.record_response_corpus_entry("#!AMTHE v5.0.0 MODE=A\nAUDIT [hash=sha256:a]\n---END---\n").unwrap();
+        store.record_response_corpus_entry("#!AMTHE v5.0.0 MODE=A\nAUDIT [hash=sha256:a]\n---END---\n").unwrap();
+        store.record_response_corpus_entry("#!AMTHE v5.0.0 MODE=A\nAUDIT [hash=sha256:b]\n---END---\n").unwrap();
 
         assert_eq!(store.count_response_corpus_entries().unwrap(), 3, "aucune deduplication attendue");
 
@@ -4093,12 +4093,12 @@ mod tests {
         // le texte du schema) -- une evaluation ne peut pas exister pour un
         // hash qui n'a jamais ete stocke via `put()`.
         use crate::server::evaluated_payload::{EvaluatedPayload, GovernanceSnapshot};
-        use crate::server::parser::CstlPayload;
+        use crate::server::parser::AmthePayload;
 
         let store = AdnStore::open(":memory:").unwrap();
 
         let ep = EvaluatedPayload::new(
-            CstlPayload::default(),
+            AmthePayload::default(),
             "sha256:orphan".to_string(),
             0.72,
             0.9,
@@ -4109,7 +4109,7 @@ mod tests {
         store.put("sha256:real", "payload text", None, None, 0.5, None, None, None).unwrap();
 
         let ep = EvaluatedPayload::new(
-            CstlPayload::default(),
+            AmthePayload::default(),
             "sha256:real".to_string(),
             0.72,
             0.9,
@@ -4581,7 +4581,7 @@ mod tests {
         // que la migration idempotente dans open() gere ce cas reel sans
         // paniquer ni perdre les donnees deja presentes.
         let tmp_path = std::env::temp_dir().join(format!(
-            "cstl_adn_store_migration_test_{}_{}.db",
+            "amthe_adn_store_migration_test_{}_{}.db",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
         ));
@@ -4678,7 +4678,7 @@ mod tests {
         // la MEME Connection -- put() et save_audit_entry() sur la meme
         // instance doivent cohabiter sans se marcher dessus.
         let tmp_path = std::env::temp_dir().join(format!(
-            "cstl_adn_store_audit_merge_test_{}_{}.db",
+            "amthe_adn_store_audit_merge_test_{}_{}.db",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
         ));
@@ -5203,7 +5203,7 @@ mod tests {
     fn test_indices_created_on_fresh_db() {
         // Verify that all required indices are created when opening a fresh DB
         let tmp_path = std::env::temp_dir().join(format!(
-            "cstl_adn_index_test_{}_{}.db",
+            "amthe_adn_index_test_{}_{}.db",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
         ));

@@ -9,16 +9,16 @@
 /// l'ancienne cle (le check de rotation dans handler.rs compare contre le
 /// registre en memoire, qui etait vide).
 ///
-/// Ce test demarre un vrai `CstlNativeServer` (meme fichier SQLite),
+/// Ce test demarre un vrai `AmtheNativeServer` (meme fichier SQLite),
 /// enregistre alice avec sa cle, DROP le serveur (simule un arret propre),
 /// puis en construit un second sur le MEME fichier (simule le redemarrage)
 /// et verifie qu'alice -- et surtout sa cle publique -- est toujours la
 /// AVANT que quiconque n'envoie le moindre message.
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::server::AmtheNativeServer;
 
 fn make_db_path() -> String {
     std::env::temp_dir()
-        .join(format!("cstl_agent_persistence_test_{}.db", std::process::id()))
+        .join(format!("amthe_agent_persistence_test_{}.db", std::process::id()))
         .to_str()
         .unwrap()
         .to_string()
@@ -28,11 +28,11 @@ fn make_db_path() -> String {
 async fn main() {
     let db_path = make_db_path();
     let _ = std::fs::remove_file(&db_path);
-    cstl_parser::server::server_key::remove_key_files(&db_path);
+    amthe_parser::server::server_key::remove_key_files(&db_path);
 
     println!("=== Demarrage #1: enregistrement d'alice avec sa cle publique ===");
     {
-        let server = CstlNativeServer::try_with_data_path(0, &db_path).expect("demarrage #1");
+        let server = AmtheNativeServer::try_with_data_path(0, &db_path).expect("demarrage #1");
         server
             .adn_store
             .lock()
@@ -58,7 +58,7 @@ async fn main() {
     }
 
     println!("\n=== Demarrage #2 (meme fichier '{}'): simule un redemarrage ===", db_path);
-    let server2 = CstlNativeServer::try_with_data_path(0, &db_path).expect("demarrage #2");
+    let server2 = AmtheNativeServer::try_with_data_path(0, &db_path).expect("demarrage #2");
     let restored_pubkey = {
         let reg = server2.agent_registry.read().await;
         reg.agents.iter().find(|a| a.name == "alice").map(|a| a.public_key.clone())
@@ -80,5 +80,5 @@ async fn main() {
     );
 
     let _ = std::fs::remove_file(&db_path);
-    cstl_parser::server::server_key::remove_key_files(&db_path);
+    amthe_parser::server::server_key::remove_key_files(&db_path);
 }

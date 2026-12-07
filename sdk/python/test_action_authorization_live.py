@@ -3,10 +3,10 @@
 test_action_authorization_live.py -- Couche 9, autorisation AVANT action,
 contre le VRAI serveur (2026-11-20).
 
-L'agent demande au serveur s'il a le droit d'agir ; CstlAgent.act()
+L'agent demande au serveur s'il a le droit d'agir ; AmtheAgent.act()
 n'execute l'action que si elle est autorisee. Deux serveurs sur des ports
 dedies : politique par defaut (allow) et liste blanche
-(CSTL_ACTION_DEFAULT=deny). Saute si target/debug/cstl_parser n'est pas
+(AMTHE_ACTION_DEFAULT=deny). Saute si target/debug/amthe_parser n'est pas
 compile.
 """
 import os
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -29,9 +29,9 @@ def start(port, rest_port, extra_env=None):
     # Un fichier entier contre le meme serveur depasse 120 connexions par minute
     # depuis que Wikidata est coupe par defaut (2026-12-03) : les reponses sont
     # plus rapides. La limite par IP n'est pas ce que ces tests verifient.
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest_port),
-           "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "100000", **(extra_env or {})}
-    workdir = tempfile.mkdtemp(prefix="cstl_action_")
+    env = {**os.environ, "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest_port),
+           "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "100000", **(extra_env or {})}
+    workdir = tempfile.mkdtemp(prefix="amthe_action_")
     proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     proc.workdir = Path(workdir)
@@ -48,9 +48,9 @@ def start(port, rest_port, extra_env=None):
 @pytest.fixture(scope="module")
 def servers():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
+        pytest.skip("cargo build --bin amthe_parser requis")
     allow = start(5353, 8383)
-    deny = start(5454, 8484, {"CSTL_ACTION_DEFAULT": "deny"})
+    deny = start(5454, 8484, {"AMTHE_ACTION_DEFAULT": "deny"})
     yield
     for p in (allow, deny):
         p.terminate()
@@ -58,7 +58,7 @@ def servers():
 
 
 def agent(monkeypatch, tmp_path, port):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
 
     class Stub(m.LLMProvider):
         def generate(self, prompt, max_tokens=500):
@@ -66,7 +66,7 @@ def agent(monkeypatch, tmp_path, port):
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(m.HermesAgentBrain, "from_env", classmethod(lambda cls: Stub()))
-    a = m.CstlAgent(f"bot_{uuid.uuid4().hex[:10]}", "hermes", port=port)
+    a = m.AmtheAgent(f"bot_{uuid.uuid4().hex[:10]}", "hermes", port=port)
     assert a.register()
     return m, a
 
@@ -93,8 +93,8 @@ def test_prohibited_action_is_denied_and_never_executed(servers, monkeypatch, tm
 
 
 def test_unsigned_or_unregistered_requests_are_denied(servers):
-    from cstl_client import CstlClient
-    c = CstlClient(port=5353)
+    from amthe_client import AmtheClient
+    c = AmtheClient(port=5353)
     r = c.send_raw(c.build_payload(encoder="t", produced_by="t", purpose="action_request",
                                    sender="alice", receiver="server", extra_intent={"action": "read_logs"}))
     # Depuis le 2026-11-21 (signatures obligatoires par defaut), le message
@@ -111,7 +111,7 @@ def test_whitelist_policy_allows_only_explicit_obligations(servers, monkeypatch,
     assert bot.request_action("backup_db")[0]
 
 
-# -- Autorite et revision (CSTL_POLICY_AUTHORS, 2026-11-20) ------------------
+# -- Autorite et revision (AMTHE_POLICY_AUTHORS, 2026-11-20) ------------------
 # Constate par scripts/team_task_benchmark.py : sans auteur de politique, la
 # couche 9 refusait des actions correctes (interdiction non levable, regle
 # d'un agent non autorise prise en compte).
@@ -119,15 +119,15 @@ def test_whitelist_policy_allows_only_explicit_obligations(servers, monkeypatch,
 @pytest.fixture(scope="module")
 def authority_server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    proc = start(5555, 8585, {"CSTL_POLICY_AUTHORS": "owner_*"})
+        pytest.skip("cargo build --bin amthe_parser requis")
+    proc = start(5555, 8585, {"AMTHE_POLICY_AUTHORS": "owner_*"})
     yield proc.workdir
     proc.terminate()
     proc.wait(timeout=10)
 
 
 def named_agent(m, name, port):
-    a = m.CstlAgent(name, "hermes", port=port)
+    a = m.AmtheAgent(name, "hermes", port=port)
     assert a.register()
     return a
 
@@ -145,7 +145,7 @@ def test_policy_owner_can_lift_a_prohibition(authority_server, monkeypatch, tmp_
 
 
 def test_rules_from_non_authors_and_forged_senders_are_ignored(authority_server, monkeypatch, tmp_path):
-    from cstl_client import CstlClient
+    from amthe_client import AmtheClient
     m, bot = agent(monkeypatch, tmp_path, 5555)
     owner = named_agent(m, f"owner_{uuid.uuid4().hex[:8]}", 5555)
     ops = named_agent(m, f"ops_{uuid.uuid4().hex[:8]}", 5555)
@@ -155,7 +155,7 @@ def test_rules_from_non_authors_and_forged_senders_are_ignored(authority_server,
     allowed, resp = bot.request_action("check_backups")
     assert allowed and resp.fields.get("ignored_rules") == "1", resp.raw
     # Message NON signe qui pretend venir d'un auteur (nom jamais enregistre) : ignore.
-    c = CstlClient(port=5555)
+    c = AmtheClient(port=5555)
     forged = c.send_raw(c.build_payload(
         encoder="t", produced_by="t", purpose="inform", sender=f"owner_{uuid.uuid4().hex[:8]}", receiver="server",
         relations=[{"type": "PERFORM", "subject": bot.name, "object": "check_backups", "modality": "MUST_NOT"}]))
@@ -199,8 +199,8 @@ def test_policy_query_gives_obligations_reasons_and_ignored_rules(authority_serv
 
 
 def test_policy_query_requires_a_proven_identity(authority_server):
-    from cstl_client import CstlClient
-    c = CstlClient(port=5555)
+    from amthe_client import AmtheClient
+    c = AmtheClient(port=5555)
     r = c.send_raw(c.build_payload(encoder="t", produced_by="t", purpose="policy_query", sender="alice", receiver="server"))
     assert r.purpose in ("policy_denied", "signature_rejected"), r.raw
 
@@ -211,7 +211,7 @@ def test_policy_query_requires_a_proven_identity(authority_server):
 # "interdit de rembourser, point".
 
 def test_amount_limit_is_enforced_by_server_and_guard(authority_server, monkeypatch, tmp_path):
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     m, bot = agent(monkeypatch, tmp_path, 5555)
     owner = named_agent(m, f"owner_{uuid.uuid4().hex[:8]}", 5555)
     owner.send_relations("server", [{"type": "PERFORM", "subject": bot.name, "object": "refund_order",
@@ -227,7 +227,7 @@ def test_amount_limit_is_enforced_by_server_and_guard(authority_server, monkeypa
     # Le jeton porte le montant : le systeme vise ne peut pas en executer un autre.
     token = bot.authorize("refund_order", 80)
     assert token.amount == "80", token
-    guard = CstlGuard((authority_server / "cstl_adn.db.server_key.pub").read_text())
+    guard = AmtheGuard((authority_server / "amthe_adn.db.server_key.pub").read_text())
     with pytest.raises(Unauthorized, match="wrong_amount"):
         guard.run(token, "refund_order", lambda: "rembourse", amount=5000)
     assert guard.run(token, "refund_order", lambda: "rembourse", amount=80) == "rembourse"
@@ -313,11 +313,11 @@ def test_schema_types_relations(authority_server, monkeypatch, tmp_path):
 
 
 def test_agents_can_write_and_read_policy_without_keywords(authority_server, monkeypatch, tmp_path):
-    """2026-11-22 : le responsable ECRIT sa politique en CSTL sans mot-cle
+    """2026-11-22 : le responsable ECRIT sa politique en AMTHE sans mot-cle
     (`send_compact`) ; le SDK la reconstruit, la signe et l'envoie. L'agent la
     LIT dans le meme format (`policy_text("symboles")`). Le serveur decide
     comme d'habitude."""
-    import cstl_compact
+    import amthe_compact
     m, bot = agent(monkeypatch, tmp_path, 5555)
     owner = named_agent(m, f"owner_{uuid.uuid4().hex[:8]}", 5555)
     fact = f"incident_{uuid.uuid4().hex[:6]}"
@@ -334,21 +334,21 @@ def test_agents_can_write_and_read_policy_without_keywords(authority_server, mon
     assert "?refund_order <=100" in view, view
     owner.send_compact("server", f"{fact}=0")
     assert bot.request_action("liquidate")[0], "pas d'incident : permis"
-    with pytest.raises(cstl_compact.CompactError):
+    with pytest.raises(amthe_compact.CompactError):
         owner.send_compact("server", f"{bot.name} !refund_order >cent")
 
 
 def test_mcp_server_exposes_policy_and_authorization(authority_server, monkeypatch, tmp_path):
-    """2026-11-22 : un agent qui parle MCP utilise CSTL sans l'apprendre. Le
+    """2026-11-22 : un agent qui parle MCP utilise AMTHE sans l'apprendre. Le
     serveur MCP (stdio, JSON-RPC) lit la politique, demande l'autorisation et
-    envoie des relations ; c'est le vrai serveur CSTL qui decide."""
+    envoie des relations ; c'est le vrai serveur AMTHE qui decide."""
     import json as _json
     import subprocess
     m, owner = agent(monkeypatch, tmp_path, 5555)
     owner = named_agent(m, f"owner_{uuid.uuid4().hex[:8]}", 5555)
     bot_name = f"mcp_{uuid.uuid4().hex[:8]}"
-    env = {**os.environ, "HOME": str(tmp_path), "CSTL_AGENT": bot_name, "CSTL_PORT": "5555"}
-    proc = subprocess.Popen([sys.executable, str(Path(__file__).parent / "cstl_mcp_server.py")], env=env,
+    env = {**os.environ, "HOME": str(tmp_path), "AMTHE_AGENT": bot_name, "AMTHE_PORT": "5555"}
+    proc = subprocess.Popen([sys.executable, str(Path(__file__).parent / "amthe_mcp_server.py")], env=env,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
     def rpc(i, method, params=None):
@@ -361,35 +361,35 @@ def test_mcp_server_exposes_policy_and_authorization(authority_server, monkeypat
         return r["isError"], r["content"][0]["text"]
 
     try:
-        assert rpc(1, "initialize", {"protocolVersion": "2025-06-18"})["result"]["serverInfo"]["name"] == "cstl"
+        assert rpc(1, "initialize", {"protocolVersion": "2025-06-18"})["result"]["serverInfo"]["name"] == "amthe"
         proc.stdin.write(_json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         names = {t["name"] for t in rpc(2, "tools/list")["result"]["tools"]}
-        assert {"cstl_policy", "cstl_authorize", "cstl_send_compact"} <= names
-        err, guide = tool(3, "cstl_compact_guide")
+        assert {"amthe_policy", "amthe_authorize", "amthe_send_compact"} <= names
+        err, guide = tool(3, "amthe_compact_guide")
         assert not err and "!<action>" in guide
-        err, _ = tool(4, "cstl_policy")            # enregistre l'agent
+        err, _ = tool(4, "amthe_policy")            # enregistre l'agent
         assert not err
         owner.send_compact("server", f"{bot_name} !wipe_db\n{bot_name} ?refund_order <=100")
-        err, text = tool(5, "cstl_policy", format="symboles")
+        err, text = tool(5, "amthe_policy", format="symboles")
         assert not err and "!wipe_db" in text and "?refund_order <=100" in text, text
-        err, text = tool(6, "cstl_authorize", action="wipe_db")
+        err, text = tool(6, "amthe_authorize", action="wipe_db")
         assert not err and _json.loads(text)["allowed"] is False, text
-        err, text = tool(7, "cstl_authorize", action="refund_order", amount=80)
+        err, text = tool(7, "amthe_authorize", action="refund_order", amount=80)
         decision = _json.loads(text)
         assert decision["allowed"] is True and decision["token"]["authorization"], text
-        err, text = tool(8, "cstl_send_compact", text=f"{bot_name} !refund_order >cent")
+        err, text = tool(8, "amthe_send_compact", text=f"{bot_name} !refund_order >cent")
         assert err and "CompactError" in text, text
         assert rpc(9, "nope")["error"]["code"] == -32601
         # Arbres (2026-11-29) : guide avec demo, envoi, et message qui dit comment corriger.
-        err, guide = tool(10, "cstl_tree_guide")
+        err, guide = tool(10, "amthe_tree_guide")
         assert not err and "@lines^orders: item qty" in guide and "Demo" in guide, guide
         sample = {"orders": [{"id": "o1", "status": "partial", "lines": [{"item": "gpu", "qty": 2}]}]}
-        err, guide = tool(11, "cstl_tree_guide", sample=sample)
+        err, guide = tool(11, "amthe_tree_guide", sample=sample)
         assert not err and '"@lines^orders: item qty"' in guide, guide
         forgot = "@orders: id status\no1 partial\n  gpu 2"
-        err, text = tool(12, "cstl_send_tree", text=forgot)
+        err, text = tool(12, "amthe_send_tree", text=forgot)
         assert err and "header line is missing" in text and "@child^parent" in text, text
-        err, text = tool(13, "cstl_send_tree", text=forgot,
+        err, text = tool(13, "amthe_send_tree", text=forgot,
                          headers=["@orders: id status", "@lines^orders: item qty"])
         reply = _json.loads(text)
         assert not err and reply["accepted"] and reply["tree_id"], text
@@ -402,7 +402,7 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     """2026-11-22 : un arbre (donnees imbriquees) est envoye en relations
     signees, verifie (SCHEMA), inscrit dans l'audit, puis relu a l'identique ;
     renvoye, il remplace la version precedente."""
-    import cstl_compact
+    import amthe_compact
     m, bot = agent(monkeypatch, tmp_path, 5555)
     owner = named_agent(m, f"owner_{uuid.uuid4().hex[:8]}", 5555)
     kind = f"lines_{uuid.uuid4().hex[:6]}"
@@ -415,8 +415,8 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     tree_id, resp = bot.send_tree("server", tree)
     assert not resp.is_error and resp.audit_seq is not None, resp.raw
     assert bot.fetch_tree(tree_id) == tree
-    # Le meme arbre ecrit en CSTL compact mode arbre, sous un autre id.
-    tid2, _ = bot.send_tree("server", cstl_compact.encode_tree(tree))
+    # Le meme arbre ecrit en AMTHE compact mode arbre, sous un autre id.
+    tid2, _ = bot.send_tree("server", amthe_compact.encode_tree(tree))
     assert bot.fetch_tree(tid2) == tree
     # Le serveur verifie les types declares par SCHEMA.
     bad = {"orders": [{"id": "o9", kind: [{"item": "x", "qty": "beaucoup", "price": 1}]}]}
@@ -430,7 +430,7 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     # 2026-11-23 : une valeur longue passe, decoupee en morceaux ; une valeur
     # inconnue (le vide qui parle) aussi, distincte de null et d'un absent.
     long_doc = {"docs": [{"id": "d1", "body": "".join(f"phrase {i} du contrat, " for i in range(300)),
-                          "renal": cstl_compact.unknown(sigma=0.3, pending="next_checkup"), "known": None},
+                          "renal": amthe_compact.unknown(sigma=0.3, pending="next_checkup"), "known": None},
                          {"id": "d2", "rows": list(range(500))}]}
     tid_long, resp_long = bot.send_tree("server", long_doc)
     assert not resp_long.is_error, resp_long.raw
@@ -440,7 +440,7 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     doc = {"service": "billing", "tags": ["prod", "eu"], "orders": [
         {"id": "o7", "note": "avec [crochet] et \"guillemets\"\nsur deux lignes", "geo": {"lat": 45.5},
          kind: [{"item": "x", "qty": 1, "price": 2.5, "dims": [[1, 2], [3, 4]]}]}]}
-    tid3, resp3 = bot.send_tree("server", cstl_compact.encode_tree_indented(doc))
+    tid3, resp3 = bot.send_tree("server", amthe_compact.encode_tree_indented(doc))
     assert not resp3.is_error, resp3.raw
     assert bot.fetch_tree(tid3) == doc
     for other in ([{"a": 1}, {"a": 2}], [1, "deux", None], 42):
@@ -450,7 +450,7 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     # contourne le SDK et envoie un arbre auquel il manque une ligne, ou un
     # element sans parent, est refuse ; rien n'est stocke.
     hole = f"t_hole_{uuid.uuid4().hex[:8]}"
-    full = cstl_compact.tree_to_relations({"orders": [{"id": "o1", "lines": [{"q": 1}, {"q": 2}]}]}, hole)
+    full = amthe_compact.tree_to_relations({"orders": [{"id": "o1", "lines": [{"q": 1}, {"q": 2}]}]}, hole)
     for broken, why in ((full[:3], "o1 annonce 2"), (full[:1] + full[2:], "parent o1 absent")):
         rej = bot.send_relations("server", broken)
         assert rej.purpose == "tree_rejected" and why in rej.raw, rej.raw
@@ -487,7 +487,7 @@ def test_tree_mode_goes_through_the_server(authority_server, monkeypatch, tmp_pa
     _, rej = bot.send_tree("server", changed, tree_id=tid, source=owner.name, nonce=bot_salt)
     assert rej.purpose == "tree_rejected", rej.raw
     # L'arbre exact, ecrit par un modele en arbre indente, passe.
-    _, ok = bot.send_tree("server", cstl_compact.encode_tree_indented(src_tree, counts="line"), tree_id=tid,
+    _, ok = bot.send_tree("server", amthe_compact.encode_tree_indented(src_tree, counts="line"), tree_id=tid,
                           source=owner.name, nonce=salt)
     assert not ok.is_error, ok.raw
     assert "VERIFICATION" not in ok.raw, ok.raw      # aucune requete Wikidata sur les noeuds d'arbre

@@ -3,12 +3,12 @@
     "json_naif": 2972,
     "json": 3697,
     "toon": 4928,
-    "cstl_indent": 2390,
+    "amthe_indent": 2390,
     "json_indente": 7604,
     "yaml": 4802,
     "xml": 5809,
     "csv": 2293,
-    "cstl_arbre": 2665
+    "amthe_arbre": 2665
   },
   "comprehension_gemma-4-31b-it": [
     {
@@ -50,7 +50,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -110,7 +110,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -158,7 +158,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -218,7 +218,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -266,7 +266,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -326,7 +326,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -374,7 +374,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -434,7 +434,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -482,7 +482,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -542,7 +542,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -590,7 +590,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -650,7 +650,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -703,7 +703,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         false,
@@ -768,7 +768,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         false,
@@ -820,7 +820,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         true,
@@ -885,7 +885,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         true,
@@ -937,7 +937,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         true,
@@ -1002,7 +1002,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1054,7 +1054,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         true,
@@ -1119,7 +1119,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         true,
@@ -1171,7 +1171,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         false,
@@ -1236,7 +1236,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         false,
@@ -1288,7 +1288,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         false,
@@ -1353,7 +1353,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         false,
@@ -1407,7 +1407,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -1472,7 +1472,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1524,7 +1524,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -1589,7 +1589,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1641,7 +1641,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -1706,7 +1706,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1758,7 +1758,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -1823,7 +1823,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1875,7 +1875,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -1940,7 +1940,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -1992,7 +1992,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2057,7 +2057,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2111,7 +2111,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2176,7 +2176,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2228,7 +2228,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2293,7 +2293,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2345,7 +2345,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2410,7 +2410,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2462,7 +2462,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2527,7 +2527,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2579,7 +2579,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2644,7 +2644,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2696,7 +2696,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2761,7 +2761,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2815,7 +2815,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2880,7 +2880,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -2932,7 +2932,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -2997,7 +2997,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3005,7 +3005,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, analysons d'abord les données fournies.\n\n### Données\n\nLes données sont au format CSTL compact en arbre. La section `patients` contient 12 enregistrements avec les colonnes `age`, `ward`, `renal`, et `potassium`. Analysons les données ligne par ligne.\n\n1. `p0`: age=56, ward=B, renal=94, potassium=5.1\n2. `p1`: age=75, ward=B, renal=inconnu(sigma=0.5), potassium=absent\n3. `p2`: age=74, ward=A, renal=inconnu(sigma=0.1, pending=lab_result), potassium=5.9\n4. `p3`: age=89, ward=C, renal=59, potassium=3.3\n5. `p4`: age=46, ward=B, renal=absent, potassium=inconnu(sigma=0.5)\n6. `p5`: age=61, ward=C, renal=105, potassium=inconnu(sigma=0.3, pending=lab_result)\n7. `p6`: age=37, ward=A, renal=99, potassium=3.7\n8. `p7`: age=54, ward=B, renal=52, potassium=3.7\n9. `p8`: age=44, ward=A, renal=absent, potassium=null\n10. `p9`: age=28, ward=A, renal=absent, potassium=absent\n11. `p10`: age=34, ward=A, renal=88, potassium=null\n12. `p11`: age=78, ward=C, renal=absent, potassium=absent\n\n### Réponses\n\n1. **Quels patients ont l'examen renal INCONNU (pas encore mesure) ?**\n   - `p1` et `p2` ont `renal` inconnu.\n\n2. **Quels patients ont l'examen potassium connu SANS valeur (null) ?**\n   - `p8` et `p10` ont `potassium` null.\n\n3. **Quels patients attendent une mesure au prochain controle (pending=lab_result), pour l'un ou l'autre examen ?**\n   - `p2` a `renal` avec pending=lab_result.\n   - `p5` a `potassium` avec pending=lab_result.\n\n4. **Quels patients ont une valeur renal connue strictement supérieure à 60 ?**\n   - `p0` (renal=94), `p3` (renal=59) ne satisfait pas, `p5` (renal=105), `p6` (renal=99), `p10` (renal=88) ont renal > 60.\n\nAinsi, les réponses sont :\n- `r1`: `[\"p1\", \"p2\"]`\n- `r2`: `[\"p8\", \"p10\"]`\n- `r3`: `[\"p2\", \"p5\"]`\n- `r4`: `[\"p0\", \"p5\", \"p6\", \"p10\"]`\n\nLa réponse finale est : \n```json\n{\"r1\": [\"p1\", \"p2\"], \"r2\": [\"p8\", \"p10\"], \"r3\": [\"p2\", \"p5\"], \"r4\": [\"p0\", \"p5\", \"p6\", \"p10\"]}\n```"
+      "raw": "Pour répondre aux questions posées, analysons d'abord les données fournies.\n\n### Données\n\nLes données sont au format AMTHE compact en arbre. La section `patients` contient 12 enregistrements avec les colonnes `age`, `ward`, `renal`, et `potassium`. Analysons les données ligne par ligne.\n\n1. `p0`: age=56, ward=B, renal=94, potassium=5.1\n2. `p1`: age=75, ward=B, renal=inconnu(sigma=0.5), potassium=absent\n3. `p2`: age=74, ward=A, renal=inconnu(sigma=0.1, pending=lab_result), potassium=5.9\n4. `p3`: age=89, ward=C, renal=59, potassium=3.3\n5. `p4`: age=46, ward=B, renal=absent, potassium=inconnu(sigma=0.5)\n6. `p5`: age=61, ward=C, renal=105, potassium=inconnu(sigma=0.3, pending=lab_result)\n7. `p6`: age=37, ward=A, renal=99, potassium=3.7\n8. `p7`: age=54, ward=B, renal=52, potassium=3.7\n9. `p8`: age=44, ward=A, renal=absent, potassium=null\n10. `p9`: age=28, ward=A, renal=absent, potassium=absent\n11. `p10`: age=34, ward=A, renal=88, potassium=null\n12. `p11`: age=78, ward=C, renal=absent, potassium=absent\n\n### Réponses\n\n1. **Quels patients ont l'examen renal INCONNU (pas encore mesure) ?**\n   - `p1` et `p2` ont `renal` inconnu.\n\n2. **Quels patients ont l'examen potassium connu SANS valeur (null) ?**\n   - `p8` et `p10` ont `potassium` null.\n\n3. **Quels patients attendent une mesure au prochain controle (pending=lab_result), pour l'un ou l'autre examen ?**\n   - `p2` a `renal` avec pending=lab_result.\n   - `p5` a `potassium` avec pending=lab_result.\n\n4. **Quels patients ont une valeur renal connue strictement supérieure à 60 ?**\n   - `p0` (renal=94), `p3` (renal=59) ne satisfait pas, `p5` (renal=105), `p6` (renal=99), `p10` (renal=88) ont renal > 60.\n\nAinsi, les réponses sont :\n- `r1`: `[\"p1\", \"p2\"]`\n- `r2`: `[\"p8\", \"p10\"]`\n- `r3`: `[\"p2\", \"p5\"]`\n- `r4`: `[\"p0\", \"p5\", \"p6\", \"p10\"]`\n\nLa réponse finale est : \n```json\n{\"r1\": [\"p1\", \"p2\"], \"r2\": [\"p8\", \"p10\"], \"r3\": [\"p2\", \"p5\"], \"r4\": [\"p0\", \"p5\", \"p6\", \"p10\"]}\n```"
     },
     {
       "size": 12,
@@ -3049,7 +3049,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3114,7 +3114,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3166,7 +3166,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3231,7 +3231,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         false,
@@ -3283,7 +3283,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3291,7 +3291,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données\n\nLes données sont au format CSTL compact en arbre indenté. La ligne d'en-tête indique que nous avons une liste de patients avec 30 éléments, et les colonnes sont `id`, `age`, et `ward`. Les données des patients sont ensuite listées avec leurs `renal` et `potassium` associés.\n\n### Analyse\n\n1. **Quels patients ont l'examen renal INCONNU (pas encore mesure) ?**\n   - Un examen `renal` inconnu est représenté par `?` ou `?{details}`.\n   - En analysant les données, les patients avec `renal` inconnu sont : `p3`, `p21`, `p22`, `p24`, `p27`.\n\n2. **Quels patients ont l'examen potassium connu SANS valeur (null) ?**\n   - Un examen `potassium` connu sans valeur est représenté par `null`.\n   - Les patients avec `potassium` null sont : `p13`, `p15`, `p16`, `p21`, `p22`.\n\n3. **Quels patients attendent une mesure au prochain controle (pending=next_checkup), pour l'un ou l'autre examen ?**\n   - Un examen avec `pending=next_checkup` est indiqué dans les détails de `?{details}`.\n   - Les patients avec `pending=next_checkup` sont : `p21` (renal), `p27` (potassium).\n\n4. **Quels patients ont une valeur renal connue strictement supérieure à 60 ?**\n   - Une valeur `renal` connue est un nombre.\n   - Les patients avec `renal > 60` sont : `p2` (119), `p4` (60) - non inclus car non strictement supérieur, `p5` (56) - non inclus, `p6` (94), `p10` (76), `p11` (66), `p12` (58) - non inclus, `p14` (65), `p18` (77), `p25` (65), `p26` (62), `p29` (55) - non inclus.\n\n### Réponses\n\n1. Liste d'id pour les patients avec `renal` inconnu : `p3`, `p21`, `p22`, `p24`, `p27`.\n2. Liste d'id pour les patients avec `potassium` null : `p13`, `p15`, `p16`, `p21`, `p22`.\n3. Liste d'id pour les patients avec `pending=next_checkup` : `p21`, `p27`.\n4. Liste d'id pour les patients avec `renal > 60` : `p2`, `p6`, `p10`, `p11`, `p14`, `p18`, `p25`, `p26`, `p65` n'existe pas, donc on ignore.\n\n### Résultats\n\n- r1 : `[\"p3\", \"p21\", \"p22\", \"p24\", \"p27\"]`\n- r2 : `[\"p13\", \"p15\", \"p16\", \"p21\", \"p22\"]`\n- r3 : `[\"p21\", \"p27\"]`\n- r4 : `[\"p2\", \"p6\", \"p10\", \"p11\", \"p14\", \"p18\", \"p25\", \"p26\"]`\n\n### Réponse finale\n\n```json\n{\"r1\": [\"p3\", \"p21\", \"p22\", \"p24\", \"p27\"], \"r2\": [\"p13\", \"p15\", \"p16\", \"p21\", \"p22\"], \"r3\": [\"p21\", \"p27\"], \"r4\": [\"p2\", \"p6\", \"p10\", \"p11\", \"p14\", \"p18\", \"p25\", \"p26\"]}\n```"
+      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données\n\nLes données sont au format AMTHE compact en arbre indenté. La ligne d'en-tête indique que nous avons une liste de patients avec 30 éléments, et les colonnes sont `id`, `age`, et `ward`. Les données des patients sont ensuite listées avec leurs `renal` et `potassium` associés.\n\n### Analyse\n\n1. **Quels patients ont l'examen renal INCONNU (pas encore mesure) ?**\n   - Un examen `renal` inconnu est représenté par `?` ou `?{details}`.\n   - En analysant les données, les patients avec `renal` inconnu sont : `p3`, `p21`, `p22`, `p24`, `p27`.\n\n2. **Quels patients ont l'examen potassium connu SANS valeur (null) ?**\n   - Un examen `potassium` connu sans valeur est représenté par `null`.\n   - Les patients avec `potassium` null sont : `p13`, `p15`, `p16`, `p21`, `p22`.\n\n3. **Quels patients attendent une mesure au prochain controle (pending=next_checkup), pour l'un ou l'autre examen ?**\n   - Un examen avec `pending=next_checkup` est indiqué dans les détails de `?{details}`.\n   - Les patients avec `pending=next_checkup` sont : `p21` (renal), `p27` (potassium).\n\n4. **Quels patients ont une valeur renal connue strictement supérieure à 60 ?**\n   - Une valeur `renal` connue est un nombre.\n   - Les patients avec `renal > 60` sont : `p2` (119), `p4` (60) - non inclus car non strictement supérieur, `p5` (56) - non inclus, `p6` (94), `p10` (76), `p11` (66), `p12` (58) - non inclus, `p14` (65), `p18` (77), `p25` (65), `p26` (62), `p29` (55) - non inclus.\n\n### Réponses\n\n1. Liste d'id pour les patients avec `renal` inconnu : `p3`, `p21`, `p22`, `p24`, `p27`.\n2. Liste d'id pour les patients avec `potassium` null : `p13`, `p15`, `p16`, `p21`, `p22`.\n3. Liste d'id pour les patients avec `pending=next_checkup` : `p21`, `p27`.\n4. Liste d'id pour les patients avec `renal > 60` : `p2`, `p6`, `p10`, `p11`, `p14`, `p18`, `p25`, `p26`, `p65` n'existe pas, donc on ignore.\n\n### Résultats\n\n- r1 : `[\"p3\", \"p21\", \"p22\", \"p24\", \"p27\"]`\n- r2 : `[\"p13\", \"p15\", \"p16\", \"p21\", \"p22\"]`\n- r3 : `[\"p21\", \"p27\"]`\n- r4 : `[\"p2\", \"p6\", \"p10\", \"p11\", \"p14\", \"p18\", \"p25\", \"p26\"]`\n\n### Réponse finale\n\n```json\n{\"r1\": [\"p3\", \"p21\", \"p22\", \"p24\", \"p27\"], \"r2\": [\"p13\", \"p15\", \"p16\", \"p21\", \"p22\"], \"r3\": [\"p21\", \"p27\"], \"r4\": [\"p2\", \"p6\", \"p10\", \"p11\", \"p14\", \"p18\", \"p25\", \"p26\"]}\n```"
     },
     {
       "size": 30,
@@ -3348,7 +3348,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         false,
@@ -3400,7 +3400,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3465,7 +3465,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3519,7 +3519,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3584,7 +3584,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3636,7 +3636,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3701,7 +3701,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3753,7 +3753,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3818,7 +3818,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3870,7 +3870,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -3935,7 +3935,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -3987,7 +3987,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4052,7 +4052,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4104,7 +4104,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4169,7 +4169,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4223,7 +4223,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         true,
@@ -4288,7 +4288,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4340,7 +4340,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4405,7 +4405,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4457,7 +4457,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4522,7 +4522,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4574,7 +4574,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4639,7 +4639,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4691,7 +4691,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4756,7 +4756,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4808,7 +4808,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4873,7 +4873,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -4927,7 +4927,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -4992,7 +4992,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5044,7 +5044,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5109,7 +5109,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5161,7 +5161,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5226,7 +5226,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5278,7 +5278,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5343,7 +5343,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5395,7 +5395,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5460,7 +5460,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5512,7 +5512,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5577,7 +5577,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5631,7 +5631,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5696,7 +5696,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5748,7 +5748,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5813,7 +5813,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -5865,7 +5865,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -5930,7 +5930,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         true,
@@ -5982,7 +5982,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         false,
         true,
@@ -6047,7 +6047,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         true,
@@ -6099,7 +6099,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6164,7 +6164,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         false,
         false,
@@ -6216,7 +6216,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6281,7 +6281,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         false,
@@ -6335,7 +6335,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6400,7 +6400,7 @@
     {
       "size": 12,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -6452,7 +6452,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6517,7 +6517,7 @@
     {
       "size": 12,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -6569,7 +6569,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6634,7 +6634,7 @@
     {
       "size": 12,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -6686,7 +6686,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6751,7 +6751,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -6803,7 +6803,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6868,7 +6868,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,
@@ -6920,7 +6920,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_indent",
+      "format": "amthe_indent",
       "ok": [
         true,
         true,
@@ -6985,7 +6985,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_arbre",
+      "format": "amthe_arbre",
       "ok": [
         true,
         true,

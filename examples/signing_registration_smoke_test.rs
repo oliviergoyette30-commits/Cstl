@@ -15,11 +15,11 @@
 /// 5. Meme payload, correctement signe -> flux normal (status=processed).
 /// 6. Signature corrompue (un caractere hex change) -> signature_rejected,
 ///    reason=signature_invalid.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::AmtheNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -61,12 +61,12 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
+fn make_test_server(port: u16) -> AmtheNativeServer {
     // Voir le commentaire equivalent dans governance_smoke_test.rs:
-    // with_data_path evite un open+load reel sur "cstl_adn.db" avant que
+    // with_data_path evite un open+load reel sur "amthe_adn.db" avant que
     // .adn_store soit ecrase (Couche 5, audit_store/chain seedes des le
     // demarrage depuis le 2026-09-04).
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     // Agent bootstrap "communication" legacy (public_key: None) -- necessaire
     // pour que STEP 4 (routage) trouve une destination, independamment de
@@ -86,7 +86,7 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 fn born_in_payload(sender: &str, subject: &str, city: &str, extra_meta: &str, extra_intent: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest{extra_meta}]\n\
          INTENT_PAYLOAD [purpose=signing_smoke, sender={sender}, receiver=server{extra_intent}]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -109,7 +109,7 @@ fn sign_payload(sk: &SigningKey, sender: &str, subject: &str, city: &str, pubkey
 
 fn agent_register_payload(name: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=communication, signature={sig_hex}]\n\
          ---END---\n"
@@ -121,7 +121,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15160;
     let server = make_test_server(port);
     tokio::spawn(async move {
@@ -141,14 +141,14 @@ async fn main() {
     }
 
     // Prepare une vraie paire de cles Ed25519.
-    let signing_key = cstl_parser::signing::generate_signing_key();
+    let signing_key = amthe_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "signed_agent";
 
     // ---- Scenario 3: agent_register SANS signature -> rejete ----
     println!("[3/6] agent_register sans signature (avant le scenario 2 volontairement: prouve qu'AUCUN enregistrement n'a lieu sans signature)...");
     let unsigned_register = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication]\n\
          ---END---\n"
@@ -169,7 +169,7 @@ async fn main() {
     // ---- Scenario 2: agent_register avec auto-signature valide -> ack ----
     println!("[2/6] agent_register avec auto-signature Ed25519 valide...");
     let register_unsigned_parsed = parse_payload(&format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication]\n\
          ---END---\n"

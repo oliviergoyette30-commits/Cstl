@@ -1,4 +1,4 @@
-package cstl
+package amthe
 
 import (
 	"bufio"
@@ -19,7 +19,7 @@ import (
 )
 
 // AuthzVersion prefixes the signed bytes of a token.
-const AuthzVersion = "cstl-authz-v1"
+const AuthzVersion = "amthe-authz-v1"
 
 // Token is an authorization signed by the server (spec section 7.3).
 // An empty optional field is absent.
@@ -81,10 +81,10 @@ func TokenFromFields(f Fields) *Token {
 		ArgsSHA256: f["args_sha256"], PolicyHash: f["policy_hash"], Mandate: f["mandate"], OnBehalfOf: f["on_behalf_of"]}
 }
 
-// ProofMessage is what the agent signs to present a bound token (cstl-proof-v2).
+// ProofMessage is what the agent signs to present a bound token (amthe-proof-v2).
 func ProofMessage(t *Token, body []byte) []byte {
 	d := sha256.Sum256(body)
-	return []byte(fmt.Sprintf("cstl-proof-v2\nagent=%s\nrequest_id=%s\naudit_hash=%s\nissued_at=%d\nexpires_at=%d\nbody_sha256=%s",
+	return []byte(fmt.Sprintf("amthe-proof-v2\nagent=%s\nrequest_id=%s\naudit_hash=%s\nissued_at=%d\nexpires_at=%d\nbody_sha256=%s",
 		t.Agent, t.RequestID, t.AuditHash, t.IssuedAt, t.ExpiresAt, hex.EncodeToString(d[:])))
 }
 
@@ -332,7 +332,7 @@ func canonInt(b *strings.Builder, x int64) error {
 
 // CanonicalArgs returns the canonical JSON of the arguments of an action:
 // keys sorted by UTF-16 units, no spaces, ECMAScript numbers, UTF-8. Identical
-// to cstl_guard.canonical_args (Python) and canonicalArgs (TypeScript).
+// to amthe_guard.canonical_args (Python) and canonicalArgs (TypeScript).
 func CanonicalArgs(args any) ([]byte, error) {
 	var b strings.Builder
 	if err := canonJSON(&b, args); err != nil {
@@ -364,7 +364,7 @@ type CheckOptions struct {
 	HasArgs bool
 }
 
-// Online: the CSTL server the guard asks before running (purpose=token_status).
+// Online: the AMTHE server the guard asks before running (purpose=token_status).
 type Online struct {
 	Host    string
 	Port    int
@@ -395,7 +395,7 @@ func NewGuard(serverPublicKeyHex string) (*Guard, error) {
 	}
 	return &Guard{key: strings.TrimSpace(serverPublicKeyHex), Skew: 5,
 		Clock:        func() float64 { return float64(time.Now().UnixNano()) / 1e9 },
-		RequireProof: envTrue("CSTL_REQUIRE_PROOF"), RequireArgs: envTrue("CSTL_REQUIRE_ARGS"),
+		RequireProof: envTrue("AMTHE_REQUIRE_PROOF"), RequireArgs: envTrue("AMTHE_REQUIRE_ARGS"),
 		used: map[string]int64{}}, nil
 }
 
@@ -499,8 +499,8 @@ func (g *Guard) LiveStatus(t *Token, consume bool) string {
 	if consume {
 		extra = ", consume=true"
 	}
-	text := "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_guard, produced_by=cstl_guard]\n" +
-		fmt.Sprintf("INTENT_PAYLOAD [purpose=token_status, sender=cstl_guard, receiver=server, audit_hash=%s, nonce=%s%s]\n---END---\n",
+	text := "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_guard, produced_by=amthe_guard]\n" +
+		fmt.Sprintf("INTENT_PAYLOAD [purpose=token_status, sender=amthe_guard, receiver=server, audit_hash=%s, nonce=%s%s]\n---END---\n",
 			t.AuditHash, nonce, extra)
 	timeout := g.Online.Timeout
 	if timeout == 0 {
@@ -529,7 +529,7 @@ func (g *Guard) LiveStatus(t *Token, consume bool) string {
 	if consume && f["consume"] != "true" {
 		return "status_unavailable"
 	}
-	msg := fmt.Sprintf("cstl-token-status-v1\naudit_hash=%s\nstatus=%s\nnonce=%s\nchecked_at=%s", t.AuditHash, f["status"], nonce, f["checked_at"])
+	msg := fmt.Sprintf("amthe-token-status-v1\naudit_hash=%s\nstatus=%s\nnonce=%s\nchecked_at=%s", t.AuditHash, f["status"], nonce, f["checked_at"])
 	if consume {
 		msg += "\nconsume=true"
 	}

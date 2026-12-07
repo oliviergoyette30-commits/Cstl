@@ -19,7 +19,7 @@
 //!   besoin d'identites cryptographiques verifiables, pas juste d'un nom.
 //! - **Pas de deuxieme signature.** `VoteMessage.signature` /
 //!   `VoteMessage::verify_signature` existent dans `quorum.rs` mais NE
-//!   SONT PAS exerces ici: le message CSTL entier qui porte ce vote est
+//!   SONT PAS exerces ici: le message AMTHE entier qui porte ce vote est
 //!   DEJA signe et verifie par STEP 2a de `handler.rs` (meme discipline
 //!   que `council_decision`/`agent_register` -- voir
 //!   `embedded_pubkey != registered_pubkey` plus bas, qui reprend
@@ -45,7 +45,7 @@
 
 use std::sync::Arc;
 
-use super::parser::CstlPayload;
+use super::parser::AmthePayload;
 use super::quorum::{compute_threshold, QuorumState, VoteMessage};
 use super::ServerContext;
 use crate::signing::SignatureCheck;
@@ -74,7 +74,7 @@ use crate::signing::SignatureCheck;
 /// elle-meme, au lieu de la laisser ouverte a n'importe quel
 /// auto-enregistrement.
 async fn verify_registered_voter(
-    payload: &CstlPayload,
+    payload: &AmthePayload,
     ctx: &Arc<ServerContext>,
     sender: &str,
     sig_check: &SignatureCheck,
@@ -117,7 +117,7 @@ async fn eligible_member_count(ctx: &Arc<ServerContext>) -> u64 {
 /// attendus: `INTENT_PAYLOAD.proposal_id` (unique), `INTENT_PAYLOAD.description`
 /// (optionnel, texte libre pour l'audit).
 pub async fn handle_quorum_propose(
-    payload: &CstlPayload,
+    payload: &AmthePayload,
     ctx: &Arc<ServerContext>,
     sig_check: &SignatureCheck,
 ) -> String {
@@ -126,13 +126,13 @@ pub async fn handle_quorum_propose(
     let description = payload.intent.get("description").cloned().unwrap_or_default();
 
     if proposal_id.is_empty() {
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id]\n---END---\n".to_string();
     }
 
     if let Some(reason) = verify_registered_voter(payload, ctx, &sender, sig_check).await {
         log::error!("[Quorum] propose rejected: '{}' -- {}", sender, reason);
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason={}, sender={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason={}, sender={}]\n---END---\n",
             reason, sender
         );
     }
@@ -141,12 +141,12 @@ pub async fn handle_quorum_propose(
         Ok(existing) => existing.is_some(),
         Err(e) => {
             log::error!("[Quorum] propose: lookup failed: {}", e);
-            return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+            return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
         }
     };
     if already_exists {
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=duplicate_proposal_id, proposal_id={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=duplicate_proposal_id, proposal_id={}]\n---END---\n",
             proposal_id
         );
     }
@@ -157,7 +157,7 @@ pub async fn handle_quorum_propose(
 
     if let Err(e) = ctx.adn_store.lock().await.insert_quorum_proposal(&state, &sender, &description) {
         log::error!("[Quorum] propose: persist failed: {}", e);
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
     }
 
     log::info!(
@@ -165,7 +165,7 @@ pub async fn handle_quorum_propose(
         proposal_id, sender, member_count, threshold
     );
     format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_proposal_created, proposal_id={}, threshold={}, member_count={}]\n---END---\n",
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_proposal_created, proposal_id={}, threshold={}, member_count={}]\n---END---\n",
         proposal_id, threshold, member_count
     )
 }
@@ -174,7 +174,7 @@ pub async fn handle_quorum_propose(
 /// existante. Champs attendus: `INTENT_PAYLOAD.proposal_id`,
 /// `INTENT_PAYLOAD.decision` (`yea`/`nay`/`abstain`).
 pub async fn handle_quorum_vote(
-    payload: &CstlPayload,
+    payload: &AmthePayload,
     ctx: &Arc<ServerContext>,
     sig_check: &SignatureCheck,
 ) -> String {
@@ -183,11 +183,11 @@ pub async fn handle_quorum_vote(
     let decision = payload.intent.get("decision").cloned().unwrap_or_default();
 
     if proposal_id.is_empty() || decision.is_empty() {
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id_or_decision]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id_or_decision]\n---END---\n".to_string();
     }
     if !matches!(decision.to_lowercase().as_str(), "yea" | "nay" | "abstain") {
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=invalid_decision, decision={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=invalid_decision, decision={}]\n---END---\n",
             decision
         );
     }
@@ -195,7 +195,7 @@ pub async fn handle_quorum_vote(
     if let Some(reason) = verify_registered_voter(payload, ctx, &sender, sig_check).await {
         log::error!("[Quorum] vote rejected: '{}' on '{}' -- {}", sender, proposal_id, reason);
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason={}, sender={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason={}, sender={}]\n---END---\n",
             reason, sender
         );
     }
@@ -206,26 +206,26 @@ pub async fn handle_quorum_vote(
             Ok(Some(s)) => s,
             Ok(None) => {
                 return format!(
-                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=unknown_proposal, proposal_id={}]\n---END---\n",
+                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=unknown_proposal, proposal_id={}]\n---END---\n",
                     proposal_id
                 );
             }
             Err(e) => {
                 log::error!("[Quorum] vote: lookup failed: {}", e);
-                return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+                return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
             }
         }
     };
 
     if state.final_decision != "unknown" {
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=proposal_already_decided, proposal_id={}, final_decision={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=proposal_already_decided, proposal_id={}, final_decision={}]\n---END---\n",
             proposal_id, state.final_decision
         );
     }
     if state.circuit_breaker_active {
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=circuit_breaker_active, proposal_id={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=circuit_breaker_active, proposal_id={}]\n---END---\n",
             proposal_id
         );
     }
@@ -234,12 +234,12 @@ pub async fn handle_quorum_vote(
         Ok(v) => v,
         Err(e) => {
             log::error!("[Quorum] vote: has_voted check failed: {}", e);
-            return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+            return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
         }
     };
     if already_voted {
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=duplicate_vote, proposal_id={}, sender={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=duplicate_vote, proposal_id={}, sender={}]\n---END---\n",
             proposal_id, sender
         );
     }
@@ -253,7 +253,7 @@ pub async fn handle_quorum_vote(
         Ok(n) => (n as u64) + 1,
         Err(e) => {
             log::error!("[Quorum] vote: sequence lookup failed: {}", e);
-            return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+            return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
         }
     };
     let vote = VoteMessage::new(proposal_id.clone(), sender.clone(), decision.clone(), sequence_number);
@@ -267,11 +267,11 @@ pub async fn handle_quorum_vote(
         let store = ctx.adn_store.lock().await;
         if let Err(e) = store.record_quorum_vote(&vote) {
             log::error!("[Quorum] vote: persist vote failed: {}", e);
-            return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+            return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
         }
         if let Err(e) = store.update_quorum_proposal(&state) {
             log::error!("[Quorum] vote: persist state failed: {}", e);
-            return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+            return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
         }
     }
 
@@ -280,7 +280,7 @@ pub async fn handle_quorum_vote(
         sender, decision, proposal_id, state.yea_count, state.nay_count, state.abstain_count, state.threshold, consensus_reached
     );
     format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_vote_recorded, proposal_id={}, decision={}, yea={}, nay={}, abstain={}, threshold={}, consensus_reached={}, final_decision={}]\n---END---\n",
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_vote_recorded, proposal_id={}, decision={}, yea={}, nay={}, abstain={}, threshold={}, consensus_reached={}, final_decision={}]\n---END---\n",
         proposal_id, decision, state.yea_count, state.nay_count, state.abstain_count, state.threshold,
         consensus_reached, state.final_decision
     )
@@ -293,7 +293,7 @@ pub async fn handle_quorum_vote(
 /// module). Champs attendus: `INTENT_PAYLOAD.proposal_id`,
 /// `INTENT_PAYLOAD.reason` (texte libre).
 pub async fn handle_quorum_circuit_breaker(
-    payload: &CstlPayload,
+    payload: &AmthePayload,
     ctx: &Arc<ServerContext>,
     sig_check: &SignatureCheck,
 ) -> String {
@@ -302,18 +302,18 @@ pub async fn handle_quorum_circuit_breaker(
     let reason = payload.intent.get("reason").cloned().unwrap_or_else(|| "unspecified".to_string());
 
     if proposal_id.is_empty() {
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=missing_proposal_id]\n---END---\n".to_string();
     }
 
     if !ctx.restricted_council.is_authorized(&sender) {
         log::error!("[Quorum] circuit_breaker rejected: '{}' not authorized", sender);
         return format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=not_authorized, sender={}]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=not_authorized, sender={}]\n---END---\n",
             sender
         );
     }
     if *sig_check != SignatureCheck::Valid {
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=signature_required]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=signature_required]\n---END---\n".to_string();
     }
 
     let mut state = {
@@ -322,13 +322,13 @@ pub async fn handle_quorum_circuit_breaker(
             Ok(Some(s)) => s,
             Ok(None) => {
                 return format!(
-                    "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=unknown_proposal, proposal_id={}]\n---END---\n",
+                    "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=unknown_proposal, proposal_id={}]\n---END---\n",
                     proposal_id
                 );
             }
             Err(e) => {
                 log::error!("[Quorum] circuit_breaker: lookup failed: {}", e);
-                return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+                return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
             }
         }
     };
@@ -336,12 +336,12 @@ pub async fn handle_quorum_circuit_breaker(
     state.activate_circuit_breaker(reason.clone());
     if let Err(e) = ctx.adn_store.lock().await.update_quorum_proposal(&state) {
         log::error!("[Quorum] circuit_breaker: persist failed: {}", e);
-        return "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
+        return "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\nINTENT_PAYLOAD [purpose=quorum_rejected, reason=internal_error]\n---END---\n".to_string();
     }
 
     log::info!("[Quorum] circuit breaker activated on '{}' by '{}': {}", proposal_id, sender, reason);
     format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=CstlNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_circuit_breaker_activated, proposal_id={}, reason={}]\n---END---\n",
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\nINTENT_PAYLOAD [purpose=quorum_circuit_breaker_activated, proposal_id={}, reason={}]\n---END---\n",
         proposal_id, reason
     )
 }
@@ -361,7 +361,7 @@ mod tests {
     use tokio::sync::{Mutex, RwLock};
 
     /// Construit un ServerContext minimal pour les tests de ce module --
-    /// mirroir reduit de ce que `CstlNativeServer::start()` construit
+    /// mirroir reduit de ce que `AmtheNativeServer::start()` construit
     /// reellement, juste assez pour exercer quorum_wire.rs en isolation.
     fn test_ctx() -> Arc<ServerContext> {
         test_ctx_with_council(&["olivier"])
@@ -401,7 +401,7 @@ mod tests {
     }
 
     /// Enregistre un agent de test avec une vraie paire de cles Ed25519 et
-    /// retourne la cle de signature -- pour signer de vrais payloads CSTL
+    /// retourne la cle de signature -- pour signer de vrais payloads AMTHE
     /// qui passeront STEP 2a (`signing::check_signature`) exactement comme
     /// un vrai client le ferait.
     async fn register_test_agent(ctx: &Arc<ServerContext>, name: &str) -> SigningKey {
@@ -417,7 +417,7 @@ mod tests {
         signing_key
     }
 
-    /// Construit et signe un payload CSTL minimal pour `purpose` avec les
+    /// Construit et signe un payload AMTHE minimal pour `purpose` avec les
     /// champs INTENT_PAYLOAD donnes -- signe via `signing::signing_bytes`,
     /// meme fonction que le serveur utilise pour verifier (voir
     /// `src/signing.rs` / `src/server/audit.rs::signing_bytes`).
@@ -427,7 +427,7 @@ mod tests {
         signing_key: &SigningKey,
         purpose: &str,
         extra_intent: &[(&str, &str)],
-    ) -> CstlPayload {
+    ) -> AmthePayload {
         let mut intent = HashMap::new();
         intent.insert("purpose".to_string(), purpose.to_string());
         intent.insert("sender".to_string(), sender.to_string());
@@ -441,7 +441,7 @@ mod tests {
         meta.insert("produced_by".to_string(), sender.to_string());
         meta.insert("public_key".to_string(), public_key_hex.to_string());
 
-        let mut payload = CstlPayload {
+        let mut payload = AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta,
@@ -469,7 +469,7 @@ mod tests {
         intent.insert("purpose".to_string(), "quorum_propose".to_string());
         intent.insert("sender".to_string(), "ghost".to_string());
         intent.insert("proposal_id".to_string(), "prop_1".to_string());
-        let payload = CstlPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".to_string(), mode: "A".to_string(),
             meta: HashMap::new(), intent, relations: vec![], defines: vec![],
             parse_warnings: vec![], guardrail_reports: vec![], scope_lock: None,

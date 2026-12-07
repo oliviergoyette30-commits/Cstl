@@ -6,9 +6,9 @@
 //! demarrage affaiblissait le serveur en silence.
 //!
 //! Maintenant, quand la cle publique du proprietaire est epinglee
-//! (`CSTL_CONFIG_OWNER_KEY`, ou le fichier `<base>.config_owner.pub`), la
-//! configuration est un message CSTL signe par cette cle (`<base>.config.cstl`,
-//! ou `CSTL_CONFIG_PATH`) :
+//! (`AMTHE_CONFIG_OWNER_KEY`, ou le fichier `<base>.config_owner.pub`), la
+//! configuration est un message AMTHE signe par cette cle (`<base>.config.amthe`,
+//! ou `AMTHE_CONFIG_PATH`) :
 //!
 //!   INTENT_PAYLOAD [purpose=server_config, sender=<proprietaire>, config_seq=N, signature=...]
 //!   RELATION [type=CONFIG, subject=action_default, object=deny]
@@ -33,7 +33,7 @@
 //! peut la remplacer. Ce mecanisme protege contre les changements discrets
 //! et les erreurs, pas contre un attaquant deja maitre du serveur.
 
-use super::parser::CstlPayload;
+use super::parser::AmthePayload;
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -53,47 +53,47 @@ struct Setting {
 }
 
 const SETTINGS: &[Setting] = &[
-    Setting { key: "action_default", env: "CSTL_ACTION_DEFAULT", kind: Kind::Choice(&["deny", "allow"]) },
-    Setting { key: "policy_authors", env: "CSTL_POLICY_AUTHORS", kind: Kind::Names },
-    Setting { key: "approvers", env: "CSTL_APPROVERS", kind: Kind::Names },
-    Setting { key: "approval_actions", env: "CSTL_APPROVAL_ACTIONS", kind: Kind::Names },
-    Setting { key: "approval_ttl_secs", env: "CSTL_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },
-    Setting { key: "governed_actions", env: "CSTL_GOVERNED_ACTIONS", kind: Kind::Names },
-    Setting { key: "anomaly_max_per_min", env: "CSTL_ANOMALY_MAX_PER_MIN", kind: Kind::Int(1, 1_000_000) },
-    Setting { key: "authz_ttl_secs", env: "CSTL_AUTHZ_TTL_SECS", kind: Kind::Int(1, 3_600) },
-    Setting { key: "require_signatures", env: "CSTL_REQUIRE_SIGNATURES", kind: Kind::Bool },
-    Setting { key: "bind_host", env: "CSTL_BIND_HOST", kind: Kind::Text },
-    Setting { key: "allow_plaintext", env: "CSTL_ALLOW_PLAINTEXT", kind: Kind::Bool },
-    Setting { key: "tls_auto", env: "CSTL_TLS_AUTO", kind: Kind::Bool },
-    Setting { key: "tls_require_mutual_auth", env: "CSTL_TLS_REQUIRE_MUTUAL_AUTH", kind: Kind::Bool },
-    Setting { key: "oidc_issuer", env: "CSTL_OIDC_ISSUER", kind: Kind::Text },
-    Setting { key: "oidc_audience", env: "CSTL_OIDC_AUDIENCE", kind: Kind::Text },
-    Setting { key: "oidc_jwks_url", env: "CSTL_OIDC_JWKS_URL", kind: Kind::Text },
-    Setting { key: "oidc_bind_key", env: "CSTL_OIDC_BIND_KEY", kind: Kind::Bool },
-    Setting { key: "spiffe_trust_domain", env: "CSTL_SPIFFE_TRUST_DOMAIN", kind: Kind::Text },
-    Setting { key: "spiffe_required", env: "CSTL_SPIFFE_REQUIRED", kind: Kind::Bool },
-    Setting { key: "spiffe_path_prefix", env: "CSTL_SPIFFE_PATH_PREFIX", kind: Kind::Text },
-    Setting { key: "federation_peers", env: "CSTL_FEDERATION_PEERS", kind: Kind::Text },
-    Setting { key: "server_name", env: "CSTL_SERVER_NAME", kind: Kind::Text },
-    Setting { key: "witness_url", env: "CSTL_WITNESS_URL", kind: Kind::Text },
-    Setting { key: "vault_addr", env: "CSTL_VAULT_ADDR", kind: Kind::Text },
-    Setting { key: "vault_transit_key", env: "CSTL_VAULT_TRANSIT_KEY", kind: Kind::Text },
-    Setting { key: "vault_transit_mount", env: "CSTL_VAULT_TRANSIT_MOUNT", kind: Kind::Text },
-    Setting { key: "executors", env: "CSTL_EXECUTORS", kind: Kind::Names },
-    Setting { key: "decider", env: "CSTL_DECIDER", kind: Kind::Text },
-    Setting { key: "decider_actions", env: "CSTL_DECIDER_ACTIONS", kind: Kind::Names },
-    Setting { key: "vault_key_version", env: "CSTL_VAULT_KEY_VERSION", kind: Kind::Int(1, 1_000_000) },
+    Setting { key: "action_default", env: "AMTHE_ACTION_DEFAULT", kind: Kind::Choice(&["deny", "allow"]) },
+    Setting { key: "policy_authors", env: "AMTHE_POLICY_AUTHORS", kind: Kind::Names },
+    Setting { key: "approvers", env: "AMTHE_APPROVERS", kind: Kind::Names },
+    Setting { key: "approval_actions", env: "AMTHE_APPROVAL_ACTIONS", kind: Kind::Names },
+    Setting { key: "approval_ttl_secs", env: "AMTHE_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },
+    Setting { key: "governed_actions", env: "AMTHE_GOVERNED_ACTIONS", kind: Kind::Names },
+    Setting { key: "anomaly_max_per_min", env: "AMTHE_ANOMALY_MAX_PER_MIN", kind: Kind::Int(1, 1_000_000) },
+    Setting { key: "authz_ttl_secs", env: "AMTHE_AUTHZ_TTL_SECS", kind: Kind::Int(1, 3_600) },
+    Setting { key: "require_signatures", env: "AMTHE_REQUIRE_SIGNATURES", kind: Kind::Bool },
+    Setting { key: "bind_host", env: "AMTHE_BIND_HOST", kind: Kind::Text },
+    Setting { key: "allow_plaintext", env: "AMTHE_ALLOW_PLAINTEXT", kind: Kind::Bool },
+    Setting { key: "tls_auto", env: "AMTHE_TLS_AUTO", kind: Kind::Bool },
+    Setting { key: "tls_require_mutual_auth", env: "AMTHE_TLS_REQUIRE_MUTUAL_AUTH", kind: Kind::Bool },
+    Setting { key: "oidc_issuer", env: "AMTHE_OIDC_ISSUER", kind: Kind::Text },
+    Setting { key: "oidc_audience", env: "AMTHE_OIDC_AUDIENCE", kind: Kind::Text },
+    Setting { key: "oidc_jwks_url", env: "AMTHE_OIDC_JWKS_URL", kind: Kind::Text },
+    Setting { key: "oidc_bind_key", env: "AMTHE_OIDC_BIND_KEY", kind: Kind::Bool },
+    Setting { key: "spiffe_trust_domain", env: "AMTHE_SPIFFE_TRUST_DOMAIN", kind: Kind::Text },
+    Setting { key: "spiffe_required", env: "AMTHE_SPIFFE_REQUIRED", kind: Kind::Bool },
+    Setting { key: "spiffe_path_prefix", env: "AMTHE_SPIFFE_PATH_PREFIX", kind: Kind::Text },
+    Setting { key: "federation_peers", env: "AMTHE_FEDERATION_PEERS", kind: Kind::Text },
+    Setting { key: "server_name", env: "AMTHE_SERVER_NAME", kind: Kind::Text },
+    Setting { key: "witness_url", env: "AMTHE_WITNESS_URL", kind: Kind::Text },
+    Setting { key: "vault_addr", env: "AMTHE_VAULT_ADDR", kind: Kind::Text },
+    Setting { key: "vault_transit_key", env: "AMTHE_VAULT_TRANSIT_KEY", kind: Kind::Text },
+    Setting { key: "vault_transit_mount", env: "AMTHE_VAULT_TRANSIT_MOUNT", kind: Kind::Text },
+    Setting { key: "executors", env: "AMTHE_EXECUTORS", kind: Kind::Names },
+    Setting { key: "decider", env: "AMTHE_DECIDER", kind: Kind::Text },
+    Setting { key: "decider_actions", env: "AMTHE_DECIDER_ACTIONS", kind: Kind::Names },
+    Setting { key: "vault_key_version", env: "AMTHE_VAULT_KEY_VERSION", kind: Kind::Int(1, 1_000_000) },
 ];
 
 /// Variables qui ne peuvent JAMAIS venir de l'environnement en mode signe :
 /// elles ouvriraient le serveur sans passer par la cle du proprietaire.
-const FORBIDDEN_ENV: &[&str] = &["CSTL_DEV_MODE", "CSTL_ACCEPT_BROKEN_CHAIN"];
+const FORBIDDEN_ENV: &[&str] = &["AMTHE_DEV_MODE", "AMTHE_ACCEPT_BROKEN_CHAIN"];
 
 /// Valeurs sures appliquees quand la configuration signee ne dit rien.
 const SECURE_DEFAULTS: &[(&str, &str)] = &[
-    ("CSTL_ACTION_DEFAULT", "deny"),
-    ("CSTL_REQUIRE_SIGNATURES", "true"),
-    ("CSTL_ANOMALY_MAX_PER_MIN", "60"),
+    ("AMTHE_ACTION_DEFAULT", "deny"),
+    ("AMTHE_REQUIRE_SIGNATURES", "true"),
+    ("AMTHE_ANOMALY_MAX_PER_MIN", "60"),
 ];
 
 pub struct Applied {
@@ -101,11 +101,11 @@ pub struct Applied {
     pub hash: String,
     pub owner: String,
     pub settings: Vec<(String, String)>,
-    pub payload: CstlPayload,
+    pub payload: AmthePayload,
 }
 
 fn owner_key(base: &str) -> Result<Option<String>, String> {
-    let raw = match std::env::var("CSTL_CONFIG_OWNER_KEY").ok().filter(|v| !v.trim().is_empty()) {
+    let raw = match std::env::var("AMTHE_CONFIG_OWNER_KEY").ok().filter(|v| !v.trim().is_empty()) {
         Some(k) => k,
         None => match std::fs::read_to_string(format!("{base}.config_owner.pub")) {
             Ok(k) => k,
@@ -120,7 +120,7 @@ fn owner_key(base: &str) -> Result<Option<String>, String> {
 }
 
 pub fn config_path(base: &str) -> String {
-    std::env::var("CSTL_CONFIG_PATH").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| format!("{base}.config.cstl"))
+    std::env::var("AMTHE_CONFIG_PATH").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| format!("{base}.config.amthe"))
 }
 
 fn check_value(key: &str, kind: Kind, v: &str) -> Result<String, String> {
@@ -162,9 +162,9 @@ pub fn load_and_apply(base: &str) -> Result<Option<Applied>, String> {
     let owner = match (owner_key(base)?, exists) {
         (None, false) => return Ok(None),
         (None, true) => return Err(format!("{path} existe, mais aucune cle du proprietaire n'est epinglee \
-                                            (CSTL_CONFIG_OWNER_KEY ou {base}.config_owner.pub)")),
+                                            (AMTHE_CONFIG_OWNER_KEY ou {base}.config_owner.pub)")),
         (Some(_), false) => return Err(format!("cle du proprietaire epinglee, mais pas de configuration signee ({path}) \
-                                                : cstl config sign")),
+                                                : amthe config sign")),
         (Some(k), true) => k,
     };
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{path} : {e}"))?;
@@ -218,7 +218,7 @@ pub fn load_and_apply(base: &str) -> Result<Option<Applied>, String> {
 }
 
 fn applied_message(seq: u64, hash: &str) -> String {
-    format!("cstl-config-applied-v1\nseq={seq}\nhash={hash}")
+    format!("amthe-config-applied-v1\nseq={seq}\nhash={hash}")
 }
 
 /// Anti-retour en arriere : `<base>.config_applied`, signe par la cle du
@@ -267,6 +267,6 @@ mod tests {
         assert!(check_value("a", Kind::Names, "owner_ops,ops_lead_*").is_ok());
         assert!(check_value("a", Kind::Names, "owner ops").is_err());
         assert!(check_value("a", Kind::Text, "https://x y").is_err());
-        assert!(SETTINGS.iter().all(|s| s.env.starts_with("CSTL_")));
+        assert!(SETTINGS.iter().all(|s| s.env.starts_with("AMTHE_")));
     }
 }

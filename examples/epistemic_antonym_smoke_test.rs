@@ -1,7 +1,7 @@
 /// examples/epistemic_antonym_smoke_test.rs -- verification live du fix
 /// E703 (2026-09-23), meme patron que examples/deontic_audit_smoke_test.rs.
 ///
-/// Trouvaille (cstl_comprehension_test.py, item edge_001, "Alice does not
+/// Trouvaille (amthe_comprehension_test.py, item edge_001, "Alice does not
 /// believe Bob left early"): avant ce fix, OFFICIAL_OPERATORS n'avait aucun
 /// antonyme pour BELIEVES/KNOWS/ASSUMES, un encodeur LLM a improvise
 /// "DISBELIEVES" (passe la whitelist E101, avertissement seul), mais rien
@@ -20,8 +20,8 @@
 ///    qu'un simple check intra-payload ne peut PAS voir.
 /// 4. BELIEVES et DISBELIEVES sur des OBJETS differents -- aucun warning
 ///    E703 (pas de faux positif).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -50,7 +50,7 @@ fn epistemic_payload(sender: &str, subject: &str, object: &str, operators: &[&st
         format!("RELATION [type={op}, subject={subject}, object={object}]\n")
     }).collect();
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=epistemic_antonym_smoke, sender={sender}, receiver=server]\n\
          {relations}\
@@ -58,8 +58,8 @@ fn epistemic_payload(sender: &str, subject: &str, object: &str, operators: &[&st
     )
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -77,7 +77,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15181;
     let server = make_test_server(port);
     tokio::spawn(async move {

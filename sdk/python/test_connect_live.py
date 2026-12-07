@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-test_connect_live.py -- le connecteur embarque (cstl_connect) contre le VRAI
-serveur CSTL (2026-11-27).
+test_connect_live.py -- le connecteur embarque (amthe_connect) contre le VRAI
+serveur AMTHE (2026-11-27).
 
 - `@guarded` : un outil permis s'execute ; un outil interdit, un montant
   au-dessus du plafond, un serveur injoignable ou une mauvaise cle publique
@@ -11,9 +11,9 @@ serveur CSTL (2026-11-27).
   `@guarded` : le refus revient au client comme erreur d'outil.
 - `A2AGuard` : middleware ASGI appele comme le ferait un serveur ASGI ; sans
   jeton, jeton reutilise, mauvaise methode ou lot mixte -> l'application ne
-  recoit rien ; avec jeton -> elle recoit X-CSTL-Agent.
+  recoit rien ; avec jeton -> elle recoit X-AMTHE-Agent.
 
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import asyncio
 import inspect
@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 5878, 8878
 
@@ -38,14 +38,14 @@ PORT, REST = 5878, 8878
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_connect_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_connect_"))
     home = work / "home"
     home.mkdir()
     old_home = os.environ.get("HOME")
     os.environ["HOME"] = str(home)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_KB_VERIFY": "off"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST), "AMTHE_KB_VERIFY": "off"})
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -55,8 +55,8 @@ def server():
             time.sleep(0.25)
     else:
         proc.terminate()
-        pytest.fail("serveur CSTL injoignable")
-    key = (work / "cstl_adn.db.server_key.pub").read_text().strip()
+        pytest.fail("serveur AMTHE injoignable")
+    key = (work / "amthe_adn.db.server_key.pub").read_text().strip()
     yield work, key
     proc.terminate()
     proc.wait(timeout=10)
@@ -65,16 +65,16 @@ def server():
 
 
 def rules(subject, relations):
-    """Sans CSTL_POLICY_AUTHORS, la regle d'un agent enregistre compte."""
-    import cstl_llm_agent as m
-    owner = m.CstlAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    """Sans AMTHE_POLICY_AUTHORS, la regle d'un agent enregistre compte."""
+    import amthe_llm_agent as m
+    owner = m.AmtheAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     assert owner.register()
     resp = owner.send_relations("server", [{"type": "PERFORM", "subject": subject, **r} for r in relations])
     assert not resp.is_error, resp.raw
 
 
 def test_guarded_tools_run_only_with_a_verified_authorization(server):
-    import cstl_connect as cc
+    import amthe_connect as cc
     _, key = server
     name = f"mcp_{uuid.uuid4().hex[:6]}"
     rules(name, [{"object": "wipe_db", "modality": "MUST_NOT", "reason": "production"},
@@ -100,7 +100,7 @@ def test_guarded_tools_run_only_with_a_verified_authorization(server):
 
     # La signature reste celle de l'outil : un SDK MCP en tire le meme schema.
     assert str(inspect.signature(refund_order)) == "(order_id: int, amount: float = 10.0) -> str"
-    assert refund_order.__doc__ == "Rembourse une commande." and refund_order.cstl_action == "refund_order"
+    assert refund_order.__doc__ == "Rembourse une commande." and refund_order.amthe_action == "refund_order"
 
     assert refund_order(1, 80) == "rembourse 80"
     assert refund_order(order_id=2) == "rembourse 10.0", "le montant par defaut est celui qui est autorise"
@@ -111,7 +111,7 @@ def test_guarded_tools_run_only_with_a_verified_authorization(server):
         wipe_db()
     assert asyncio.run(refund_async(4, 50)) == "ok async"
     msg = asyncio.run(refund_async(5, 900))
-    assert msg.startswith("Refuse par CSTL") and "forbidden" in msg
+    assert msg.startswith("Refuse par AMTHE") and "forbidden" in msg
     assert ran == [("refund", 1, 80), ("refund", 2, 10.0), ("refund_async", 4, 50)], ran
 
     # Arguments exacts (2026-12-05) : un jeton obtenu pour la commande 42 ne
@@ -124,8 +124,8 @@ def test_guarded_tools_run_only_with_a_verified_authorization(server):
 
 
 def test_closed_by_default(server):
-    import cstl_connect as cc
-    import cstl_signing
+    import amthe_connect as cc
+    import amthe_signing
     _, key = server
     ran = []
 
@@ -137,9 +137,9 @@ def test_closed_by_default(server):
 
     with pytest.raises(cc.ActionDenied) as e:
         read_logs()
-    assert e.value.reason.startswith("cstl_indisponible")
+    assert e.value.reason.startswith("amthe_indisponible")
 
-    _, other_key, _ = cstl_signing.generate_keypair()
+    _, other_key, _ = amthe_signing.generate_keypair()
     fake = cc.Connector(agent=f"mcp_{uuid.uuid4().hex[:6]}", server_key=other_key, port=PORT)
 
     @fake.guarded("read_logs")
@@ -159,8 +159,8 @@ def test_closed_by_default(server):
 
 MCP_SERVER = r'''
 import json, os, sys
-sys.path.insert(0, os.environ["CSTL_SDK"])
-from cstl_connect import guarded, ActionDenied
+sys.path.insert(0, os.environ["AMTHE_SDK"])
+from amthe_connect import guarded, ActionDenied
 
 @guarded("send_email")
 def send_email(to: str) -> str:
@@ -192,8 +192,8 @@ def test_an_mcp_server_with_guarded_tools(server):
     script, log = work / "mcp_server.py", work / f"ran_{name}.log"
     script.write_text(MCP_SERVER)
     log.touch()
-    env = {**os.environ, "CSTL_AGENT": name, "CSTL_PORT": str(PORT), "CSTL_SERVER_PUBLIC_KEY": key,
-           "CSTL_SDK": str(SDK), "RAN_LOG": str(log)}
+    env = {**os.environ, "AMTHE_AGENT": name, "AMTHE_PORT": str(PORT), "AMTHE_SERVER_PUBLIC_KEY": key,
+           "AMTHE_SDK": str(SDK), "RAN_LOG": str(log)}
     p = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          text=True, env=env, bufsize=1)
     try:
@@ -234,23 +234,23 @@ def asgi_post(app, body, headers):
 
 
 def test_a2a_guard_middleware(server):
-    import cstl_a2a
-    import cstl_connect as cc
-    import cstl_llm_agent as m
+    import amthe_a2a
+    import amthe_connect as cc
+    import amthe_llm_agent as m
     _, key = server
     seen = []
 
     async def agent_app(scope, receive, send):           # l'agent A2A, qui note ce qu'il recoit
         msg = await receive()
         hdrs = dict(scope["headers"])
-        seen.append((json.loads(msg["body"]), hdrs.get(b"x-cstl-agent", b"").decode(),
-                     b"x-cstl-authorization" in hdrs))
+        seen.append((json.loads(msg["body"]), hdrs.get(b"x-amthe-agent", b"").decode(),
+                     b"x-amthe-authorization" in hdrs))
         data = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"ok": True}}).encode()
         await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
         await send({"type": "http.response.body", "body": data})
 
     app = cc.A2AGuard(agent_app, name="billing", server_key=key)
-    caller = m.CstlAgent(f"caller_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    caller = m.AmtheAgent(f"caller_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     assert caller.register()
     rules(caller.name, [{"object": "a2a.billing.CancelTask", "modality": "MUST_NOT"}])
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": {}}).encode()
@@ -259,27 +259,27 @@ def test_a2a_guard_middleware(server):
     assert status == 401 and r["error"]["code"] == -32050
 
     def bound(action, data):
-        t = caller.authorize(cstl_a2a.action_for("billing", action), bind_key=True, args=json.loads(data)["params"])
-        return {"X-CSTL-Authorization": cstl_a2a.encode_token(t), cstl_a2a.PROOF_HEADER: caller.prove(t, data)}
+        t = caller.authorize(amthe_a2a.action_for("billing", action), bind_key=True, args=json.loads(data)["params"])
+        return {"X-AMTHE-Authorization": amthe_a2a.encode_token(t), amthe_a2a.PROOF_HEADER: caller.prove(t, data)}
 
     hdr = bound("SendMessage", body)
-    status, r = asgi_post(app, body, {"X-CSTL-Authorization": hdr["X-CSTL-Authorization"]})
-    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_PROOF_REQUIRED", "jeton lu sur le lien"
-    status, r = asgi_post(app, body, {**hdr, "X-CSTL-Agent": "usurpateur"})
+    status, r = asgi_post(app, body, {"X-AMTHE-Authorization": hdr["X-AMTHE-Authorization"]})
+    assert status == 403 and r["error"]["data"][0]["reason"] == "AMTHE_PROOF_REQUIRED", "jeton lu sur le lien"
+    status, r = asgi_post(app, body, {**hdr, "X-AMTHE-Agent": "usurpateur"})
     assert status == 200 and r["result"] == {"ok": True}
     assert seen[-1] == (json.loads(body), caller.name, False), "appelant verifie ; jeton et faux en-tete retires"
 
     status, r = asgi_post(app, body, hdr)
-    assert status == 403 and "CSTL_" in r["error"]["data"][0]["reason"], "jeton deja utilise"
+    assert status == 403 and "AMTHE_" in r["error"]["data"][0]["reason"], "jeton deja utilise"
 
-    unbound = cstl_a2a.encode_token(caller.authorize(cstl_a2a.action_for("billing", "SendMessage"), bind_key=False))
-    status, r = asgi_post(app, body, {"X-CSTL-Authorization": unbound})
-    assert status == 403 and r["error"]["data"][0]["reason"] == "CSTL_UNBOUND_TOKEN", "non lie : refuse par defaut"
+    unbound = amthe_a2a.encode_token(caller.authorize(amthe_a2a.action_for("billing", "SendMessage"), bind_key=False))
+    status, r = asgi_post(app, body, {"X-AMTHE-Authorization": unbound})
+    assert status == 403 and r["error"]["data"][0]["reason"] == "AMTHE_UNBOUND_TOKEN", "non lie : refuse par defaut"
 
     other = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "GetTask", "params": {}}).encode()
     status, r = asgi_post(app, other, bound("SendMessage", other))
     assert status == 403, "un jeton pour SendMessage ne vaut pas pour GetTask"
 
     with pytest.raises(m.ActionDenied):
-        caller.authorize(cstl_a2a.action_for("billing", "CancelTask"))
+        caller.authorize(amthe_a2a.action_for("billing", "CancelTask"))
     assert len(seen) == 1, "seul l'appel autorise a atteint l'agent"

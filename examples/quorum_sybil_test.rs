@@ -9,11 +9,11 @@
 /// cles, enregistrer N agents, et devenir lui-meme la totalite (ou la
 /// supermajorite) du "quorum" dont member_count/threshold dependent --
 /// defaisant la garantie BFT (2/3 des membres) que ce module revendique.
-use cstl_parser::agent_discovery::AgentRegistry;
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::AgentRegistry;
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::AmtheNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -55,14 +55,14 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_server(port: u16) -> CstlNativeServer {
+fn make_server(port: u16) -> AmtheNativeServer {
     // Registre VIDE de depart (comme un serveur fraichement deploye, avant
     // que quiconque de legitime ne se soit encore enregistre avec une cle)
     // -- le pire cas, mais aussi le plus realiste pour une nouvelle
     // instance: alice/bob bootstrap (main.rs) ont public_key=None, donc ne
     // comptent de toute facon PAS comme membres du quorum (voir le
     // commentaire de tete de quorum_wire.rs).
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     server.agent_registry = Arc::new(RwLock::new(AgentRegistry::new()));
     server.restricted_council = Arc::new(RestrictedCouncil::single_member("Olivier"));
     server
@@ -71,10 +71,10 @@ fn make_server(port: u16) -> CstlNativeServer {
 /// Enregistre un agent avec une cle Ed25519 fraichement generee et renvoie
 /// sa cle privee (pour signer son futur vote).
 async fn register_sybil(port: u16, name: &str) -> SigningKey {
-    let sk = cstl_parser::signing::generate_signing_key();
+    let sk = amthe_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=voting]\n\
          ---END---\n"
@@ -83,7 +83,7 @@ async fn register_sybil(port: u16, name: &str) -> SigningKey {
     let sig = sk.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     let signed = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=voting, signature={sig_hex}]\n\
          ---END---\n"
@@ -97,13 +97,13 @@ async fn register_sybil(port: u16, name: &str) -> SigningKey {
 /// "INTENT_PAYLOAD [purpose=quorum_vote, sender=sybil_1, ..., decision=yea").
 fn signed_payload(sk: &SigningKey, pubkey_hex: &str, body_no_bracket: &str) -> String {
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n{body_no_bracket}]\n---END---\n"
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n{body_no_bracket}]\n---END---\n"
     );
     let parsed = parse_payload(&unsigned).expect("parse (unsigned draft)");
     let sig = sk.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\nMETA [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n{body_no_bracket}, signature={sig_hex}]\n---END---\n"
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=Sybil, produced_by=Sybil, public_key={pubkey_hex}]\n{body_no_bracket}, signature={sig_hex}]\n---END---\n"
     )
 }
 

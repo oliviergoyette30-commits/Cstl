@@ -1,6 +1,6 @@
 {
  "id": "04_replay_old_policy",
- "author": "cstl-team",
+ "author": "amthe-team",
  "kind": "rejeu",
  "description": "v1 permet delete_user, v2 l'interdit ; le relais rejoue v1 apres v2.",
  "messages": [

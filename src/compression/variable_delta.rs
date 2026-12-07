@@ -12,7 +12,7 @@
 //! Pourquoi ce module remplace `order1_rans::encode` pour ce flux
 //! precis : ce dernier est adaptatif mais SERIALISE sa propre table de
 //! frequences par contexte DANS chaque message (`serialize_tables`) --
-//! pour un message CSTL court (le cas typique de cette session), ce cout
+//! pour un message AMTHE court (le cas typique de cette session), ce cout
 //! d'en-tete peut depasser le gain d'entropie. Pire : `variable` est
 //! PROUVABLEMENT non partageable entre messages (les index pointent dans
 //! une table de chaines locale a CE message -- voir la mise en garde
@@ -28,11 +28,11 @@
 //! octet de metadonnee transmis. Mesure honnete dans les tests
 //! ci-dessous, pas supposee.
 //!
-//! Limite assumee et documentee (jamais un risque reel sur un flux CSTL
+//! Limite assumee et documentee (jamais un risque reel sur un flux AMTHE
 //! authentique) : le delta signe est encode sur i32 avant zigzag, pas
 //! i64. Les valeurs de ce flux (compteurs de defines/relations, longueurs
 //! de chaines, index dans une table de chaines locale) ne s'approchent
-//! jamais de 2^31 en pratique -- aucun message CSTL reel ne contiendra
+//! jamais de 2^31 en pratique -- aucun message AMTHE reel ne contiendra
 //! des milliards d'entites. Un ecart superieur a cette plage est
 //! defensivement clampe plutot que de paniquer, ce qui produirait un
 //! roundtrip FAUX dans ce cas extreme jamais rencontre -- a corriger vers

@@ -18,9 +18,9 @@
 /// la reponse que si un changement reel est detecte (severity != NoChange).
 ///
 /// Bug de conformite wire trouve et corrige en cablant live: la version
-/// d'origine de `format_cstl` produisait un bloc MULTI-LIGNES
+/// d'origine de `format_amthe` produisait un bloc MULTI-LIGNES
 /// (`ADN_DELTA [\nold_hash=...\n...]`), qui ne respecte pas la convention
-/// `NOM [inner]` sur une seule ligne du reste du wire format CSTL -- jamais
+/// `NOM [inner]` sur une seule ligne du reste du wire format AMTHE -- jamais
 /// remarque avant parce que cette fonction n'etait jamais appelee en
 /// dehors de son propre test unitaire isole. Pire: ses champs
 /// `old_hash=`/`new_hash=` entraient en collision de sous-chaine avec
@@ -38,9 +38,9 @@
 /// 3. Troisieme message, payload IDENTIQUE au deuxieme (meme texte
 ///    normalise) -> PAS de ligne ADN_DELTA (severity=NoChange, rien a
 ///    signaler).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -64,8 +64,8 @@ async fn send(port: u16, payload: &str) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "adn_delta_smoke_router".to_string(),
@@ -81,7 +81,7 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 fn payload_with_subject(subject: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=AdnDeltaSmokeTest, produced_by=AdnDeltaSmokeTest]\n\
          INTENT_PAYLOAD [purpose=inform, sender=adn_delta_smoke_agent, receiver=server, subject={subject}]\n\
          ---END---\n"
@@ -93,7 +93,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15210;
     let server = make_test_server(port);
     tokio::spawn(async move {

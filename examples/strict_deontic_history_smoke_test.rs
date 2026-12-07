@@ -25,8 +25,8 @@
 ///      avec purpose=validation_error et un code E107H par violation.
 ///   3. AVEC le flag, mais AUCUNE contradiction -- le payload passe
 ///      normalement (pas de faux positif introduit par le flag lui-meme).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -53,7 +53,7 @@ async fn send(port: u16, payload: &str) -> String {
 fn deontic_payload(sender: &str, subject: &str, object: &str, modality: &str, strict: bool) -> String {
     let strict_field = if strict { ", strict_deontic_history=true" } else { "" };
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=StrictSmokeTest, produced_by=StrictSmokeTest]\n\
          INTENT_PAYLOAD [purpose=strict_deontic_smoke, sender={sender}, receiver=server{strict_field}]\n\
          RELATION [type=PERFORM, subject={subject}, object={object}, modality={modality}]\n\
@@ -78,8 +78,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -97,7 +97,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15181;
     let server = make_test_server(port);
     tokio::spawn(async move {

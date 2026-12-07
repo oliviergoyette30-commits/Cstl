@@ -6,15 +6,15 @@ mesuré dans le dépôt.
 
 ## English
 
-**CSTL: AI agents ask before they act, and the system that acts checks the answer**
+**Amthe: AI agents ask before they act, and the system that acts checks the answer**
 
-I've spent the last months building CSTL, a control layer
+I've spent the last months building Amthe, a control layer
 for AI agents (Rust server, Python and TypeScript SDKs). The server is
 source-available under the Business Source License: free to read and test,
 and free in production with up to 3 agents. The client SDKs are Apache 2.0.
 
 The idea: the decision and the action are separated by a signed token.
-1. The agent asks the CSTL server before acting.
+1. The agent asks the Amthe server before acting.
 2. The server decides from signed rules that only designated authors can
    write.
 3. If allowed, it returns a token signed with its own key. The token is
@@ -27,9 +27,9 @@ The idea: the decision and the action are separated by a signed token.
 What I measured, with the scripts in the repo:
 - **Against the real OPA (1.23.0, signed bundles), on 12 attacks on the
   policy channel:** OPA was compromised in 4 cases (a replayed old bundle
-  activated again, a dropped update, reordering). CSTL in 0.
+  activated again, a dropped update, reordering). Amthe in 0.
 - **In claude.ai, from a phone:** Claude created and commented a real
-  GitHub issue through a CSTL-guarded tool. When it tried to close the
+  GitHub issue through a Amthe-guarded tool. When it tried to close the
   issue directly, without asking, the tool refused and GitHub was never
   called.
 - **Tool results converted losslessly** to an indented tree before they
@@ -47,16 +47,16 @@ What it is not:
 - No external security audit has been done. An attack review is in the
   repo (`docs/RED_TEAM_2026-11-27.md`).
 
-Try it: `docker compose up -d && docker compose exec cstl cstl demo`.
+Try it: `docker compose up -d && docker compose exec amthe amthe demo`.
 Repo: https://github.com/oliviergoyette30-commits/Cstl
 
 Feedback, attacks and a pilot team are all welcome.
 
 ## Français
 
-**CSTL : les agents IA demandent avant d'agir, et le système qui agit vérifie la réponse**
+**Amthe : les agents IA demandent avant d'agir, et le système qui agit vérifie la réponse**
 
-Depuis plusieurs mois, je construis CSTL, une couche de contrôle
+Depuis plusieurs mois, je construis Amthe, une couche de contrôle
 pour agents IA (serveur en Rust, SDK Python et TypeScript). Le
 serveur est sous Business Source License : gratuit à lire et à tester, et
 en production jusqu'à 3 agents. Les SDK clients sont sous Apache 2.0.
@@ -69,7 +69,7 @@ lui-même ce jeton. Tout est inscrit dans un audit signé.
 
 Mesuré :
 - **Face au vrai OPA, avec ses paquets signés, sur 12 attaques :** OPA est
-  compromis dans 4 cas, CSTL dans aucun.
+  compromis dans 4 cas, Amthe dans aucun.
 - **Dans claude.ai, depuis un téléphone :** Claude a créé et commenté une
   vraie issue GitHub. Quand il a tenté de la fermer sans demander,
   l'outil a refusé, et GitHub n'a jamais été appelé.
@@ -85,7 +85,7 @@ Limites :
 - projet jeune, sans utilisateurs en production ;
 - pas encore d'audit de sécurité externe.
 
-Essayer : `docker compose up -d && docker compose exec cstl cstl demo`
+Essayer : `docker compose up -d && docker compose exec amthe amthe demo`
 Dépôt : https://github.com/oliviergoyette30-commits/Cstl
 
 Les retours, les attaques et les équipes pilotes sont bienvenus.

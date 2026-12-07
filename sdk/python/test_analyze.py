@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-test_analyze.py -- l'analyseur symbolique (cstl_analyze, Z3) contre le moteur
+test_analyze.py -- l'analyseur symbolique (amthe_analyze, Z3) contre le moteur
 du serveur (2026-12-06).
 
 Chaque exemple que l'analyseur construit est rejoue dans `decide` du serveur
-(`cstl_parser --decide-context`) et doit donner la decision annoncee. Et
+(`amthe_parser --decide-context`) et doit donner la decision annoncee. Et
 quand il conclut `never`, `always` ou `equivalent`, des milliers de demandes
 tirees au hasard, rejouees dans le serveur, ne doivent jamais le contredire.
 """
@@ -18,13 +18,13 @@ import pytest
 
 z3 = pytest.importorskip("z3")
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
-import cstl_analyze as A  # noqa: E402
+import amthe_analyze as A  # noqa: E402
 from test_local_policy import ACTIONS, MODALITIES, rand_expr  # noqa: E402
 
 AGENT = "bot"
-pytestmark = pytest.mark.skipif(not BINARY.exists(), reason="cargo build --bin cstl_parser requis")
+pytestmark = pytest.mark.skipif(not BINARY.exists(), reason="cargo build --bin amthe_parser requis")
 
 
 def rust(cases):
@@ -177,9 +177,9 @@ def test_dates_in_examples_are_real_dates():
             "when": "resource.due > '2026-12-31' and resource.due < '2027-01-02' and resource.due != '2027-01-01'"}]
     res = A.analyze(pol, AGENT, "ship")
     due = res["allowed_example"]["resource"]["attrs"]["due"]
-    import cstl_local
-    t = cstl_local.parse_time(due)
-    assert cstl_local.parse_time("2026-12-31") < t < cstl_local.parse_time("2027-01-02") and due != "2027-01-01", due
+    import amthe_local
+    t = amthe_local.parse_time(due)
+    assert amthe_local.parse_time("2026-12-31") < t < amthe_local.parse_time("2027-01-02") and due != "2027-01-01", due
     assert rust([A.replay_case(pol, AGENT, "ship", res["allowed_example"])])[0]["allowed"]
 
 
@@ -188,7 +188,7 @@ def test_the_cli_reports_a_widening_and_fails_in_ci(tmp_path):
     new = [{"type": "PERFORM", "subject": AGENT, "object": "refund_order", "modality": "MAY", "amount_at_most": "1000"}]
     (tmp_path / "old.json").write_text(json.dumps(old))
     (tmp_path / "new.json").write_text(json.dumps(new))
-    run = lambda *a: subprocess.run([sys.executable, str(SDK / "cstl_cli.py"), "policy", "analyze", *a],  # noqa: E731
+    run = lambda *a: subprocess.run([sys.executable, str(SDK / "amthe_cli.py"), "policy", "analyze", *a],  # noqa: E731
                                     capture_output=True, text=True, cwd=tmp_path, timeout=120)
     r = run("new.json", "--agent", AGENT, "--against", "old.json", "--fail-on-widen")
     assert r.returncode == 3 and "PLUS" in r.stdout, r.stdout + r.stderr

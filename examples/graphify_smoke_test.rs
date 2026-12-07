@@ -13,7 +13,7 @@
 /// Scenarios verifies:
 /// 1. Avant tout trafic: /graphify/export retourne un graphe vide valide
 ///    (0 noeuds, 0 arcs) -- pas une erreur, pas un payload absent.
-/// 2. Apres 3 payloads CSTL envoyes par 2 agents distincts sur le port TCP:
+/// 2. Apres 3 payloads AMTHE envoyes par 2 agents distincts sur le port TCP:
 ///    /graphify/export reflete le nombre REEL de noeuds (3 audit_entry + 2
 ///    agents = 5) et d'arcs (sends_to + responds_to par entree = jusqu'a 6).
 /// 3. Un payload dont `purpose` contient un caractere UTF-8 multi-octets
@@ -25,15 +25,15 @@
 /// 4. /graphify/stats retourne les memes comptes, calcules independamment
 ///    via GraphifyExporter::get_graph_stats (deja teste en isolation mais
 ///    jamais appele depuis une route reelle avant ce commit).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::RwLock;
 
-async fn send_cstl(port: u16, payload: &str) -> String {
+async fn send_amthe(port: u16, payload: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
     stream.write_all(payload.as_bytes()).await.expect("send");
     let mut buf = Vec::new();
@@ -53,15 +53,15 @@ async fn send_cstl(port: u16, payload: &str) -> String {
 
 fn born_in_payload(sender: &str, purpose_extra: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=GraphifySmokeTest, produced_by=GraphifySmokeTest]\n\
          INTENT_PAYLOAD [purpose=graphify_smoke{purpose_extra}, sender={sender}, receiver=server]\n\
          ---END---\n"
     )
 }
 
-fn make_test_server(tcp_port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(tcp_port, ":memory:");
+fn make_test_server(tcp_port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(tcp_port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "graphify_smoke_router".to_string(),
@@ -79,11 +79,11 @@ fn make_test_server(tcp_port: u16) -> CstlNativeServer {
 async fn main() {
     // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
     const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
-    std::env::set_var("CSTL_REST_TOKEN", REST_TOKEN);
+    std::env::set_var("AMTHE_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let tcp_port: u16 = 15190;
     let rest_port: u16 = 15191;
 
@@ -98,7 +98,7 @@ async fn main() {
         server.start().await.expect("TCP server start");
     });
     tokio::spawn(async move {
-        cstl_parser::server::rest_api::start_rest_api(adn_store_for_rest, chain_for_rest, deontic_for_rest, wai_registry_for_rest, sigma_calibrator_for_rest, "127.0.0.1", rest_port)
+        amthe_parser::server::rest_api::start_rest_api(adn_store_for_rest, chain_for_rest, deontic_for_rest, wai_registry_for_rest, sigma_calibrator_for_rest, "127.0.0.1", rest_port)
             .await
             .expect("REST API start");
     });
@@ -129,10 +129,10 @@ async fn main() {
     }
 
     // ---- Scenario 2: 3 payloads, 2 agents -> comptes reels ----
-    println!("[2/4] Envoi de 3 payloads CSTL (agents alice/bob) puis /graphify/export...");
-    send_cstl(tcp_port, &born_in_payload("alice", "_1")).await;
-    send_cstl(tcp_port, &born_in_payload("bob", "_2")).await;
-    send_cstl(tcp_port, &born_in_payload("alice", "_3")).await;
+    println!("[2/4] Envoi de 3 payloads AMTHE (agents alice/bob) puis /graphify/export...");
+    send_amthe(tcp_port, &born_in_payload("alice", "_1")).await;
+    send_amthe(tcp_port, &born_in_payload("bob", "_2")).await;
+    send_amthe(tcp_port, &born_in_payload("alice", "_3")).await;
 
     match http.get(&export_url).send().await {
         Ok(resp) => {
@@ -157,7 +157,7 @@ async fn main() {
     // "graphify_smoke" fait 14 octets; on ajoute du texte pour que 'é' (2
     // octets) tombe exactement sur l'ancienne limite de troncature (20).
     let tricky_purpose = "_caf\u{e9}_test_overflow_text";
-    send_cstl(tcp_port, &born_in_payload("alice", tricky_purpose)).await;
+    send_amthe(tcp_port, &born_in_payload("alice", tricky_purpose)).await;
     match tokio::time::timeout(std::time::Duration::from_secs(3), http.get(&export_url).send()).await {
         Ok(Ok(resp)) => {
             let status = resp.status();

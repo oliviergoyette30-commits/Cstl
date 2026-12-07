@@ -51,10 +51,10 @@ class CastleModeBUnified:
     """Orchestrateur CASTLE Mode B avec garanties complètes"""
 
     def __init__(self,
-                 lineage_path: str = "~/.cstl/mode_b/lineage.jsonl",
-                 trace_path: str = "~/.cstl/mode_b/traces.jsonl",
-                 dictionary_path: str = "~/.cstl/mode_b/dictionary.jsonl",
-                 archaeology_path: str = "~/.cstl/mode_b/archaeology.jsonl"):
+                 lineage_path: str = "~/.amthe/mode_b/lineage.jsonl",
+                 trace_path: str = "~/.amthe/mode_b/traces.jsonl",
+                 dictionary_path: str = "~/.amthe/mode_b/dictionary.jsonl",
+                 archaeology_path: str = "~/.amthe/mode_b/archaeology.jsonl"):
 
         self.lineage_path = Path(lineage_path).expanduser()
         self.trace_path = Path(trace_path).expanduser()

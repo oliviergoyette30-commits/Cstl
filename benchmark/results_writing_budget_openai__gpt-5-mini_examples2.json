@@ -21,7 +21,7 @@
   {
    "orders": 8,
    "budget": 4000,
-   "format": "cstl",
+   "format": "amthe",
    "correct": 12,
    "correct_with_headers": 12,
    "of": 12,
@@ -51,7 +51,7 @@
   {
    "orders": 8,
    "budget": 8000,
-   "format": "cstl",
+   "format": "amthe",
    "correct": 12,
    "correct_with_headers": 12,
    "of": 12,
@@ -81,7 +81,7 @@
   {
    "orders": 16,
    "budget": 4000,
-   "format": "cstl",
+   "format": "amthe",
    "correct": 12,
    "correct_with_headers": 12,
    "of": 12,
@@ -111,7 +111,7 @@
   {
    "orders": 16,
    "budget": 8000,
-   "format": "cstl",
+   "format": "amthe",
    "correct": 12,
    "correct_with_headers": 12,
    "of": 12,
@@ -164,7 +164,7 @@
   {
    "orders": 8,
    "problem": 0,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -182,7 +182,7 @@
   {
    "orders": 8,
    "problem": 0,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -236,7 +236,7 @@
   {
    "orders": 8,
    "problem": 1,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -254,7 +254,7 @@
   {
    "orders": 8,
    "problem": 1,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -308,7 +308,7 @@
   {
    "orders": 8,
    "problem": 2,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -326,7 +326,7 @@
   {
    "orders": 8,
    "problem": 2,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -380,7 +380,7 @@
   {
    "orders": 8,
    "problem": 3,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -398,7 +398,7 @@
   {
    "orders": 8,
    "problem": 3,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -452,7 +452,7 @@
   {
    "orders": 8,
    "problem": 4,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -470,7 +470,7 @@
   {
    "orders": 8,
    "problem": 4,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -524,7 +524,7 @@
   {
    "orders": 8,
    "problem": 5,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -542,7 +542,7 @@
   {
    "orders": 8,
    "problem": 5,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -596,7 +596,7 @@
   {
    "orders": 8,
    "problem": 6,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -614,7 +614,7 @@
   {
    "orders": 8,
    "problem": 6,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -668,7 +668,7 @@
   {
    "orders": 8,
    "problem": 7,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -686,7 +686,7 @@
   {
    "orders": 8,
    "problem": 7,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -740,7 +740,7 @@
   {
    "orders": 8,
    "problem": 8,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -758,7 +758,7 @@
   {
    "orders": 8,
    "problem": 8,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -812,7 +812,7 @@
   {
    "orders": 8,
    "problem": 9,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -830,7 +830,7 @@
   {
    "orders": 8,
    "problem": 9,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -884,7 +884,7 @@
   {
    "orders": 8,
    "problem": 10,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -902,7 +902,7 @@
   {
    "orders": 8,
    "problem": 10,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -956,7 +956,7 @@
   {
    "orders": 8,
    "problem": 11,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -974,7 +974,7 @@
   {
    "orders": 8,
    "problem": 11,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1028,7 +1028,7 @@
   {
    "orders": 16,
    "problem": 0,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1046,7 +1046,7 @@
   {
    "orders": 16,
    "problem": 0,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1100,7 +1100,7 @@
   {
    "orders": 16,
    "problem": 1,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1118,7 +1118,7 @@
   {
    "orders": 16,
    "problem": 1,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1172,7 +1172,7 @@
   {
    "orders": 16,
    "problem": 2,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1190,7 +1190,7 @@
   {
    "orders": 16,
    "problem": 2,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1244,7 +1244,7 @@
   {
    "orders": 16,
    "problem": 3,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1262,7 +1262,7 @@
   {
    "orders": 16,
    "problem": 3,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1316,7 +1316,7 @@
   {
    "orders": 16,
    "problem": 4,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1334,7 +1334,7 @@
   {
    "orders": 16,
    "problem": 4,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1388,7 +1388,7 @@
   {
    "orders": 16,
    "problem": 5,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1406,7 +1406,7 @@
   {
    "orders": 16,
    "problem": 5,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1460,7 +1460,7 @@
   {
    "orders": 16,
    "problem": 6,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1478,7 +1478,7 @@
   {
    "orders": 16,
    "problem": 6,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1532,7 +1532,7 @@
   {
    "orders": 16,
    "problem": 7,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1550,7 +1550,7 @@
   {
    "orders": 16,
    "problem": 7,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1604,7 +1604,7 @@
   {
    "orders": 16,
    "problem": 8,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1622,7 +1622,7 @@
   {
    "orders": 16,
    "problem": 8,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1676,7 +1676,7 @@
   {
    "orders": 16,
    "problem": 9,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1694,7 +1694,7 @@
   {
    "orders": 16,
    "problem": 9,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1748,7 +1748,7 @@
   {
    "orders": 16,
    "problem": 10,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1766,7 +1766,7 @@
   {
    "orders": 16,
    "problem": 10,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -1820,7 +1820,7 @@
   {
    "orders": 16,
    "problem": 11,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 4000,
    "correct": true,
    "correct_with_headers": true,
@@ -1838,7 +1838,7 @@
   {
    "orders": 16,
    "problem": 11,
-   "format": "cstl",
+   "format": "amthe",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,

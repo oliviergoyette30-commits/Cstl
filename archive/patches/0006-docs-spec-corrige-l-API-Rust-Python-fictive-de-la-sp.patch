@@ -11,15 +11,15 @@ Trouvailles les plus trompeuses de l'audit multi-angle du repo (2026-09-04),
 verifiees personnellement fichier par fichier avant correction:
 
 - Section 20.1 (Parser Rust) documentait une API qui n'a JAMAIS existe dans
-  ce depot: `parse()`/`is_valid()`/`equivalent()`, le type `CstlDocument`,
-  le CLI `cstl_validate`, les modules `canonical`/`relation_validator`/
+  ce depot: `parse()`/`is_valid()`/`equivalent()`, le type `AmtheDocument`,
+  le CLI `amthe_validate`, les modules `canonical`/`relation_validator`/
   `validator_semantic` (tous soit jamais construits ainsi, soit supprimes
   cette session pour code mort). Reecrite pour decrire les vrais points
   d'entree (`server::parser::parse_payload`, `server::validator::
   validate_payload`, `semantic::SemanticValidator::validate`, etc.) et
   retirer la fausse affirmation "zero dependances externes" (tokio,
   rusqlite, sha2, ed25519-dalek, serde sont toutes reelles).
-- Section 20.2 (Parser Python) documentait un `CSTLError`/`SessionValidator`/
+- Section 20.2 (Parser Python) documentait un `AMTHEError`/`SessionValidator`/
   "201 tests" introuvables: verifie qu'aucun fichier de test Python n'existe
   dans ce depot et que sdk/python/ ne contient que des clients TCP vers le
   serveur Rust, pas un second parser. Retiree plutot que corrigee.
@@ -53,14 +53,14 @@ inchange (143 passed).
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- CSTL_SPEC_v5_0.md | 181 ++++++++++++++++++++++++++++++++++++++--------
+ AMTHE_SPEC_v5_0.md | 181 ++++++++++++++++++++++++++++++++++++++--------
  DOMAINS_SYNC.md   |  43 ++++++-----
  2 files changed, 175 insertions(+), 49 deletions(-)
 
-diff --git a/CSTL_SPEC_v5_0.md b/CSTL_SPEC_v5_0.md
+diff --git a/AMTHE_SPEC_v5_0.md b/AMTHE_SPEC_v5_0.md
 index 5d3943c..b55bcf8 100644
---- a/CSTL_SPEC_v5_0.md
-+++ b/CSTL_SPEC_v5_0.md
+--- a/AMTHE_SPEC_v5_0.md
++++ b/AMTHE_SPEC_v5_0.md
 @@ -550,7 +550,7 @@ toutes dans `src/server/audit.rs`.
  
  ## 16. Codes d'erreur
@@ -181,7 +181,7 @@ index 5d3943c..b55bcf8 100644
 -`relation_validator`, `validator_semantic`, `domains`.
 -
 -Points d'entrée :
--- `parse(input: &str) -> CstlDocument`
+-- `parse(input: &str) -> AmtheDocument`
 -- `is_valid(input: &str) -> bool`
 -- `equivalent(a: &str, b: &str) -> bool`
 -
@@ -189,22 +189,22 @@ index 5d3943c..b55bcf8 100644
 -- `doc.relations` — `Vec<Relation>` nœuds structurés
 -- `doc.relations_by_op("ENTAILS")` — filtre par opérateur
 -- `doc.relations_by_subject("agent_A")` — filtre par sujet
--- `CstlDocument::relation_sigma(&rel)` — extrait sigma
+-- `AmtheDocument::relation_sigma(&rel)` — extrait sigma
 -
--CLI : `cstl_validate <file.cstl>` ou `cstl_validate -` (stdin).
+-CLI : `amthe_validate <file.amthe>` ou `amthe_validate -` (stdin).
 -**112 tests, 0 failures, 0 warnings** — 13–40 µs par payload.
 -
 -### 20.2 Parser Python (référence)
 -
--`CSTLError(Exception)`. Helpers : `cstl.equivalent()`, `cstl.canonicalize()`.
+-`AMTHEError(Exception)`. Helpers : `amthe.equivalent()`, `amthe.canonicalize()`.
 -**201 tests** (baseline v4.9.3) + 15 opérateurs v5.0, 0 warnings R5.
 -`SessionValidator` : détection E106–E112 sur ensemble de payloads.
 +### 20.1 Parser Rust (production) — réécrite intégralement, 2026-09-04
 +
 +**Cette section décrivait une API qui n'a JAMAIS existé dans ce dépôt** — trouvaille
 +de l'audit multi-angle du 2026-09-04. Aucun des points d'entrée listés ci-dessous
-+(`parse()`, `is_valid()`, `equivalent()`, le type `CstlDocument`, le binaire CLI
-+`cstl_validate`) n'a jamais été implémenté ; les modules `canonical`,
++(`parse()`, `is_valid()`, `equivalent()`, le type `AmtheDocument`, le binaire CLI
++`amthe_validate`) n'a jamais été implémenté ; les modules `canonical`,
 +`relation_validator` et `validator_semantic` cités ont soit été des tentatives
 +abandonnées puis supprimées (`validator_semantic.rs`, 987 lignes, supprimé 2026-09-04
 +— aucun appelant réel en dehors de ses propres tests), soit n'ont jamais eu
@@ -212,15 +212,15 @@ index 5d3943c..b55bcf8 100644
 +`parser.rs`/`validator.rs` (racine) ont eux aussi été supprimés le 2026-09-04 pour la
 +même raison (code mort, zéro appelant réel).
 +
-+**Ce qui existe réellement et tourne en production** (crate `cstl_parser`, voir
++**Ce qui existe réellement et tourne en production** (crate `amthe_parser`, voir
 +`src/lib.rs` pour la liste exhaustive des modules) :
 +
-+- Format wire à plat (pas d'AST/arbre `CstlDocument`) : chaque payload est parsé en
-+  une structure `CstlPayload` (HashMap de blocs → HashMap de clé/valeur), pas en un
++- Format wire à plat (pas d'AST/arbre `AmtheDocument`) : chaque payload est parsé en
++  une structure `AmthePayload` (HashMap de blocs → HashMap de clé/valeur), pas en un
 +  arbre de `Block`/`Field` structuré. Point d'entrée réel :
-+  `server::parser::parse_payload(raw: &str) -> Result<CstlPayload, ParseError>`.
++  `server::parser::parse_payload(raw: &str) -> Result<AmthePayload, ParseError>`.
 +- Validation structurelle/format : `server::validator::validate_payload(payload:
-+  &CstlPayload) -> ValidationResult` (codes E301–E310, voir §16.4).
++  &AmthePayload) -> ValidationResult` (codes E301–E310, voir §16.4).
 +- Validation sémantique : `semantic::SemanticValidator::validate()` (codes E101,
 +  E107–E109, E701, W502–W605, R9, R10, voir §16.4).
 +- Hachage canonique et chaîne d'audit : `server::audit::canonical_hash()` /
@@ -230,7 +230,7 @@ index 5d3943c..b55bcf8 100644
 +  pour l'historique ADN et la chaîne d'audit depuis la fusion du 2026-09-04).
 +- Identité cryptographique : `signing::check_signature`/`check_rotation_signature`
 +  (Ed25519 via `ed25519-dalek`).
-+- Serveur TCP natif : `server::CstlNativeServer` (`with_data_path`/
++- Serveur TCP natif : `server::AmtheNativeServer` (`with_data_path`/
 +  `try_with_data_path`, `start()`).
 +
 +**"Rust pur, zéro dépendances externes" est faux** et l'a toujours été pour la couche
@@ -240,7 +240,7 @@ index 5d3943c..b55bcf8 100644
 +correction-là datait déjà du 2026-09-03 dans le README ; cette section de la spec ne
 +l'avait jamais reprise.
 +
-+Aucun binaire CLI `cstl_validate` n'existe. Le seul binaire du crate est le serveur
++Aucun binaire CLI `amthe_validate` n'existe. Le seul binaire du crate est le serveur
 +TCP lui-même (`src/main.rs`, port 5050).
 +
 +Compte de tests : voir `cargo test --lib` — ce nombre change à chaque session de
@@ -251,10 +251,10 @@ index 5d3943c..b55bcf8 100644
 +### 20.2 Parser Python (référence) — également fictif, corrigé 2026-09-04
 +
 +**Cette sous-section décrivait elle aussi une implémentation qui n'existe pas dans ce
-+dépôt.** Aucun `CSTLError`, aucune fonction `cstl.equivalent()`/`cstl.canonicalize()`,
++dépôt.** Aucun `AMTHEError`, aucune fonction `amthe.equivalent()`/`amthe.canonicalize()`,
 +aucun `SessionValidator` Python n'a été trouvé — ni dans `sdk/python/`, ni ailleurs.
 +Zéro fichier de test Python existe dans ce dépôt (`sdk/python/` contient
-+`cstl_client.py`, `cstl_llm_agent.py`, `cstl_orchestrator.py` : des clients/relais TCP
++`amthe_client.py`, `amthe_llm_agent.py`, `amthe_orchestrator.py` : des clients/relais TCP
 +vers le serveur Rust, pas un second parser/validateur indépendant). Le nombre "201
 +tests" cité ici n'a jamais pu être vérifié et est retiré plutôt que corrigé, faute de
 +code auquel le rattacher.
@@ -267,13 +267,13 @@ index 5d3943c..b55bcf8 100644
  
 +### v5.0.0 — révision 5 (4 septembre 2026, corrections d'audit)
 +- **Corrigé (critique)** : §20.1 décrivait une API Rust entièrement fictive
-+  (`parse()`/`is_valid()`/`equivalent()`, type `CstlDocument`, CLI `cstl_validate`,
++  (`parse()`/`is_valid()`/`equivalent()`, type `AmtheDocument`, CLI `amthe_validate`,
 +  modules `canonical`/`relation_validator`/`validator_semantic` — aucun n'a jamais
 +  existé ou tous ont depuis été supprimés). Réécrite pour décrire les points d'entrée
 +  réels (`server::parser::parse_payload`, `server::validator::validate_payload`,
 +  `semantic::SemanticValidator::validate`, etc.) et retirer la fausse affirmation
 +  "zéro dépendances externes".
-+- **Corrigé (critique)** : §20.2 décrivait un parser Python (`CSTLError`,
++- **Corrigé (critique)** : §20.2 décrivait un parser Python (`AMTHEError`,
 +  `SessionValidator`, "201 tests") qui n'existe pas non plus dans ce dépôt — retirée
 +  et remplacée par un constat honnête (`sdk/python/` ne contient que des clients TCP
 +  vers le serveur Rust, zéro fichier de test Python).
@@ -300,14 +300,14 @@ index d61351b..2d37237 100644
 --- a/DOMAINS_SYNC.md
 +++ b/DOMAINS_SYNC.md
 @@ -1,33 +1,40 @@
- # CSTL Domains — Sync Reference
+ # AMTHE Domains — Sync Reference
  
 -**Source**: `src/domains.rs` (Rust parser)  
--**Référence Python**: `cstl_domains.py` (Replit)  
+-**Référence Python**: `amthe_domains.py` (Replit)  
 -**Généré**: 2026-06-20  
 -**Version**: v4.9.3
 +**Source**: `src/domains.rs` (Rust parser)
-+**Référence Python**: `cstl_domains.py` (Replit) — non vérifiable depuis ce
++**Référence Python**: `amthe_domains.py` (Replit) — non vérifiable depuis ce
 +sandbox (pas d'accès réseau vers Replit ici) ; ce document ne reflète que le
 +côté Rust, à jour.
 +**Régénéré**: 4 septembre 2026 (audit du repo — l'ancienne version, générée le
@@ -353,7 +353,7 @@ index d61351b..2d37237 100644
  - `recherche`
  - `reglementaire`
  - `rh`
-@@ -41,8 +48,8 @@ Pour vérifier la cohérence avec cstl_domains.py (sur Replit) :
+@@ -41,8 +48,8 @@ Pour vérifier la cohérence avec amthe_domains.py (sur Replit) :
  3. Tout domaine présent dans Python mais absent ici = à ajouter dans domains.rs
  4. Tout domaine présent ici mais absent Python = à documenter comme Rust-only
  

@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cstl-control"
+name = "amthego"
 version = "0.1.0"
-description = "Controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur CSTL)"
+description = "Amthego — controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur Amthe)"
 readme = "README_PAQUET.md"
 requires-python = ">=3.10"
 license = {text = "BUSL-1.1 AND Apache-2.0"}
@@ -19,19 +19,19 @@ langchain = ["langchain-core>=0.3", "langgraph>=0.2"]
 openai-agents = ["openai-agents>=0.2"]
 
 [project.scripts]
-cstl = "cstl_cli:cli"
-cstl-demo = "cstl_demo:main"
-cstl-mcp-proxy = "cstl_mcp_proxy:cli"
-cstl-mcp-server = "cstl_mcp_server:cli"
-cstl-mcp-remote = "cstl_mcp_remote:cli"
-cstl-mcp-keys = "cstl_billing:main"
-cstl-witness = "cstl_witness:main"
-cstl-replica = "cstl_replica:main"
-cstl-a2a-proxy = "cstl_a2a:main"
-cstl-gate = "cstl_gate:main"
-cstl-approve = "cstl_approve:cli"
-cstl-deliberate = "cstl_deliberation:cli"
+amthe = "amthe_cli:cli"
+amthe-demo = "amthe_demo:main"
+amthe-mcp-proxy = "amthe_mcp_proxy:cli"
+amthe-mcp-server = "amthe_mcp_server:cli"
+amthe-mcp-remote = "amthe_mcp_remote:cli"
+amthe-mcp-keys = "amthe_billing:main"
+amthe-witness = "amthe_witness:main"
+amthe-replica = "amthe_replica:main"
+amthe-a2a-proxy = "amthe_a2a:main"
+amthe-gate = "amthe_gate:main"
+amthe-approve = "amthe_approve:cli"
+amthe-deliberate = "amthe_deliberation:cli"
 
 [tool.setuptools]
-py-modules = ["cstl_approve", "cstl_cli", "cstl_connect", "cstl_mcp_remote", "cstl_client", "cstl_deliberation", "cstl_compact", "cstl_formes", "cstl_guard", "cstl_llm_agent",
-              "cstl_signing", "cstl_mcp_proxy", "cstl_mcp_server", "cstl_witness", "cstl_demo", "cstl_a2a", "cstl_gate", "cstl_receipt", "cstl_shield", "cstl_doctor", "cstl_billing", "cstl_secrets", "cstl_replica", "cstl_local", "cstl_expr", "cstl_analyze", "cstl_oauth", "cstl_frameworks"]
+py-modules = ["amthe_approve", "amthe_cli", "amthe_connect", "amthe_mcp_remote", "amthe_client", "amthe_deliberation", "amthe_compact", "amthe_formes", "amthe_guard", "amthe_llm_agent",
+              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks"]

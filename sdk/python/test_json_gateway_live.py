@@ -3,13 +3,13 @@
 test_json_gateway_live.py -- entree JSON du serveur (POST /v1/message),
 contre le VRAI serveur (2026-11-25).
 
-Le client de ce test ne connait PAS le format texte CSTL : il envoie du JSON
+Le client de ce test ne connait PAS le format texte AMTHE : il envoie du JSON
 par HTTP (bibliotheque standard) et signe le dictionnaire JSON avec
-`cstl_signing.signing_bytes`. Il recoit exactement la protection d'un client
-CSTL : enregistrement signe, interdiction appliquee, signature falsifiee
+`amthe_signing.signing_bytes`. Il recoit exactement la protection d'un client
+AMTHE : enregistrement signe, interdiction appliquee, signature falsifiee
 refusee, message non signe refuse, trace d'audit.
 
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import json
 import os
@@ -26,9 +26,9 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
-import cstl_signing  # noqa: E402
+import amthe_signing  # noqa: E402
 
 PORT, REST = 5656, 8686
 
@@ -36,10 +36,10 @@ PORT, REST = 5656, 8686
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST)}
-    env.pop("CSTL_DEV_MODE", None)
-    proc = subprocess.Popen([str(BINARY)], cwd=tempfile.mkdtemp(prefix="cstl_json_"), env=env,
+        pytest.skip("cargo build --bin amthe_parser requis")
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": str(REST)}
+    env.pop("AMTHE_DEV_MODE", None)
+    proc = subprocess.Popen([str(BINARY)], cwd=tempfile.mkdtemp(prefix="amthe_json_"), env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -69,7 +69,7 @@ class JsonAgent:
     """Un agent qui ne parle que JSON."""
 
     def __init__(self, name):
-        _, self.pub, self.priv = cstl_signing.generate_keypair()
+        _, self.pub, self.priv = amthe_signing.generate_keypair()
         self.name = name
 
     def message(self, purpose, relations=(), sign=True, **intent):
@@ -78,7 +78,7 @@ class JsonAgent:
                "intent": {"purpose": purpose, "sender": self.name, "receiver": "server", **intent},
                "relations": list(relations)}
         if sign:
-            msg["intent"]["signature"] = cstl_signing.sign_intent(msg, self.priv)
+            msg["intent"]["signature"] = amthe_signing.sign_intent(msg, self.priv)
         return msg
 
     def send(self, purpose, relations=(), **intent):
@@ -139,7 +139,7 @@ def _pki(d: Path):
     def run(*a):
         subprocess.run(["openssl", *a], cwd=d, check=True, capture_output=True)
     run("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
-        "-subj", "/CN=cstl-test-ca", "-keyout", "ca.key", "-out", "ca.pem")
+        "-subj", "/CN=amthe-test-ca", "-keyout", "ca.key", "-out", "ca.pem")
     (d / "server.ext").write_text("subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n")
     (d / "client.ext").write_text("extendedKeyUsage=clientAuth\n")
     for name, cn in (("server", "localhost"), ("client", "json-gateway")):
@@ -157,17 +157,17 @@ def test_json_gateway_relays_to_a_mutual_tls_listener():
     certificat client, le serveur refuse la poignee de main."""
     import shutil
     if not BINARY.exists() or not shutil.which("openssl"):
-        pytest.skip("cstl_parser et openssl requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_json_tls_"))
+        pytest.skip("amthe_parser et openssl requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_json_tls_"))
     _pki(work)
     port, rest = 5757, 8787
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-           "CSTL_TLS_CERT_PATH": str(work / "server.pem"), "CSTL_TLS_KEY_PATH": str(work / "server.p8"),
-           "CSTL_TLS_REQUIRE_MUTUAL_AUTH": "true", "CSTL_TLS_CLIENT_CA_PATH": str(work / "ca.pem"),
-           "CSTL_GATEWAY_TLS_CA_PATH": str(work / "ca.pem"),
-           "CSTL_GATEWAY_CLIENT_CERT_PATH": str(work / "client.pem"),
-           "CSTL_GATEWAY_CLIENT_KEY_PATH": str(work / "client.p8")}
-    env.pop("CSTL_DEV_MODE", None)
+    env = {**os.environ, "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest), "AMTHE_KB_VERIFY": "off",
+           "AMTHE_TLS_CERT_PATH": str(work / "server.pem"), "AMTHE_TLS_KEY_PATH": str(work / "server.p8"),
+           "AMTHE_TLS_REQUIRE_MUTUAL_AUTH": "true", "AMTHE_TLS_CLIENT_CA_PATH": str(work / "ca.pem"),
+           "AMTHE_GATEWAY_TLS_CA_PATH": str(work / "ca.pem"),
+           "AMTHE_GATEWAY_CLIENT_CERT_PATH": str(work / "client.pem"),
+           "AMTHE_GATEWAY_CLIENT_KEY_PATH": str(work / "client.p8")}
+    env.pop("AMTHE_DEV_MODE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(120):
@@ -198,7 +198,7 @@ def test_json_gateway_relays_to_a_mutual_tls_listener():
         with pytest.raises((ssl.SSLError, ConnectionResetError, OSError)):
             with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
                 with ctx.wrap_socket(raw, server_hostname="localhost") as s:
-                    s.sendall(b"#!CSTL v5.0.0 MODE=A\n---END---\n")
+                    s.sendall(b"#!AMTHE v5.0.0 MODE=A\n---END---\n")
                     if not s.recv(10):
                         raise ConnectionResetError("ferme")
     finally:

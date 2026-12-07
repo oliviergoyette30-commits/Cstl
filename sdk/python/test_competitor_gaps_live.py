@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test_competitor_gaps_live.py -- les points forts des concurrents, repris par
-CSTL, contre le VRAI serveur (2026-12-05).
+AMTHE, contre le VRAI serveur (2026-12-05).
 
   - groupes (ReBAC, OpenFGA) : une regle sur `group:x` vaut pour les membres,
     transitivement ;
@@ -10,12 +10,12 @@ CSTL, contre le VRAI serveur (2026-12-05).
   - quota en nombre (passerelles) : `count_at_most` ;
   - version de la politique dans le jeton (EBDP) : une regle plus stricte
     fait refuser un jeton deja delivre (`policy_changed`) ;
-  - intention humaine (aiAuthZ) : une action de CSTL_INTENT_ACTIONS exige un
+  - intention humaine (aiAuthZ) : une action de AMTHE_INTENT_ACTIONS exige un
     mandat signe par un humain ; un agent piege n'en a pas ;
   - delegation a portee reduite (Mandato) : on ne delegue que ce qu'on a, une
     sous-delegation ne peut que restreindre, un mandat se revoque ;
   - parrain et revue des agents (Entra) : sans parrain valide, rien.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import io
 import os
@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -45,12 +45,12 @@ def free_port():
 
 def start(extra):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_gaps_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_gaps_"))
     port, rest = free_port(), free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-                "CSTL_POLICY_AUTHORS": "owner_*", "CSTL_ACTION_DEFAULT": "deny", **extra})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_ACTION_DEFAULT": "deny", **extra})
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(240):
         try:
@@ -64,7 +64,7 @@ def start(extra):
 
 @pytest.fixture(scope="module")
 def server():
-    proc, work, port = start({"CSTL_PRINCIPALS": "human_*", "CSTL_INTENT_ACTIONS": "wire_*"})
+    proc, work, port = start({"AMTHE_PRINCIPALS": "human_*", "AMTHE_INTENT_ACTIONS": "wire_*"})
     yield work, port
     proc.terminate()
     proc.wait(timeout=15)
@@ -74,11 +74,11 @@ def server():
 def mk(server, monkeypatch):
     work, port = server
     monkeypatch.setenv("HOME", str(work))
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
 
     def make(prefix):
         with redirect_stdout(io.StringIO()):
-            a = m.CstlAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
+            a = m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
             assert a.register()
         return a
     return make
@@ -97,7 +97,7 @@ def denied(m, agent, action, **kw):
 
 
 def test_group_rules_reach_members_transitively(server, mk):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot, other = mk("owner_ops"), mk("bot"), mk("bot")
     team = f"t{uuid.uuid4().hex[:6]}"
     rules(owner,
@@ -115,7 +115,7 @@ def test_group_rules_reach_members_transitively(server, mk):
 
 
 def test_a_dangerous_sequence_and_a_count_quota(server, mk):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     n = bot.name
     rules(owner,
@@ -133,14 +133,14 @@ def test_a_dangerous_sequence_and_a_count_quota(server, mk):
 
 
 def test_a_stricter_policy_stops_tokens_already_issued(server, mk):
-    from cstl_guard import CstlGuard, Unauthorized
+    from amthe_guard import AmtheGuard, Unauthorized
     owner, bot = mk("owner_ops"), mk("bot")
     work, port = server
     rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "export_report", "modality": "MAY"})
     assert bot.authorize("export_report").policy_hash is None     # sur demande seulement
     token = bot.authorize("export_report", bind_policy=True)
     assert token.policy_hash and token.policy_hash.startswith("sha256:")
-    guard = CstlGuard((work / "cstl_adn.db.server_key.pub").read_text(), online=("127.0.0.1", port))
+    guard = AmtheGuard((work / "amthe_adn.db.server_key.pub").read_text(), online=("127.0.0.1", port))
     assert guard.live_status(token) == "valid"
     # La politique change pour (bot, export_report) : le jeton deja delivre ne vaut plus.
     rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "export_report", "modality": "MUST_NOT",
@@ -153,7 +153,7 @@ def test_a_stricter_policy_stops_tokens_already_issued(server, mk):
 
 
 def test_an_intent_action_needs_a_human_mandate(server, mk):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, human, bot = mk("owner_ops"), mk("human"), mk("bot")
     rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY"})
     # Les regles le permettent, mais aucun humain ne l'a demande (agent piege).
@@ -179,7 +179,7 @@ def test_an_intent_action_needs_a_human_mandate(server, mk):
 
 
 def test_delegation_never_exceeds_the_delegator(server, mk):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, lead, helper, sub = mk("owner_ops"), mk("bot"), mk("bot"), mk("bot")
     rules(owner,
           {"type": "PERFORM", "subject": lead.name, "object": "refund_order", "modality": "MAY",
@@ -208,7 +208,7 @@ def test_delegation_never_exceeds_the_delegator(server, mk):
     # Une intention humaine ne cree pas de droit, meme relayee par un agent.
     human = mk("human")
     via = human.grant_mandate(lead.name, ["export_*"])
-    relay = lead.grant_mandate(sub.name, ["export_data"], parent=via)
+    relay = lead.grant_mandate(sub.name, ["export_data"], parent=via, expires_in=600)
     assert denied(m, sub, "export_data", mandate=relay) == "default_deny_no_explicit_permission"
     # Revoquer la racine arrete toute la chaine.
     lead.revoke_mandate(mid)
@@ -217,14 +217,14 @@ def test_delegation_never_exceeds_the_delegator(server, mk):
 
 
 def test_agents_need_a_sponsor_and_are_reviewed(monkeypatch):
-    proc, work, port = start({"CSTL_REQUIRE_SPONSOR": "1", "CSTL_SPONSORS": "human_*", "CSTL_AGENT_MAX_DAYS": "30"})
+    proc, work, port = start({"AMTHE_REQUIRE_SPONSOR": "1", "AMTHE_SPONSORS": "human_*", "AMTHE_AGENT_MAX_DAYS": "30"})
     try:
         monkeypatch.setenv("HOME", str(work))
-        import cstl_llm_agent as m
+        import amthe_llm_agent as m
         with redirect_stdout(io.StringIO()):
-            owner = m.CstlAgent("owner_ops", "none", port=port)
-            human = m.CstlAgent("human_lea", "none", port=port)
-            bot = m.CstlAgent("bot_new", "none", port=port)
+            owner = m.AmtheAgent("owner_ops", "none", port=port)
+            human = m.AmtheAgent("human_lea", "none", port=port)
+            bot = m.AmtheAgent("bot_new", "none", port=port)
             assert owner.register() and human.register() and bot.register()
             owner.send_relations("server", [{"type": "PERFORM", "subject": "bot_new", "object": "read_logs", "modality": "MAY"}])
         assert denied(m, bot, "read_logs") == "agent_unsponsored"
@@ -247,7 +247,7 @@ def test_agents_need_a_sponsor_and_are_reviewed(monkeypatch):
 
 
 def test_the_server_proves_what_an_agent_can_never_do(server, mk):
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     n = bot.name
     rules(owner,
@@ -272,7 +272,7 @@ def test_the_server_proves_what_an_agent_can_never_do(server, mk):
 
 def test_decisions_are_exported_to_an_opentelemetry_collector(monkeypatch):
     """Quotas et observabilite (2026-12-05) : chaque decision devient un span
-    OTLP/HTTP JSON `cstl.decision`, relie a son maillon d'audit."""
+    OTLP/HTTP JSON `amthe.decision`, relie a son maillon d'audit."""
     import json
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -291,14 +291,14 @@ def test_decisions_are_exported_to_an_opentelemetry_collector(monkeypatch):
             self.wfile.write(b"{}")
     col = ThreadingHTTPServer(("127.0.0.1", 0), Collector)
     threading.Thread(target=col.serve_forever, daemon=True).start()
-    proc, work, port = start({"CSTL_OTEL_ENDPOINT": f"http://127.0.0.1:{col.server_address[1]}",
-                              "CSTL_OTEL_HEADERS": "x-api-key=k1", "CSTL_OTEL_SERVICE_NAME": "cstl-test"})
+    proc, work, port = start({"AMTHE_OTEL_ENDPOINT": f"http://127.0.0.1:{col.server_address[1]}",
+                              "AMTHE_OTEL_HEADERS": "x-api-key=k1", "AMTHE_OTEL_SERVICE_NAME": "amthe-test"})
     try:
         monkeypatch.setenv("HOME", str(work))
-        import cstl_llm_agent as m
+        import amthe_llm_agent as m
         with redirect_stdout(io.StringIO()):
-            owner = m.CstlAgent("owner_ops", "none", port=port)
-            bot = m.CstlAgent("bot_otel", "none", port=port)
+            owner = m.AmtheAgent("owner_ops", "none", port=port)
+            bot = m.AmtheAgent("bot_otel", "none", port=port)
             assert owner.register() and bot.register()
             owner.send_relations("server", [
                 {"type": "PERFORM", "subject": "bot_otel", "object": "refund_order", "modality": "MAY", "amount_at_most": "100"}])
@@ -312,15 +312,15 @@ def test_decisions_are_exported_to_an_opentelemetry_collector(monkeypatch):
             time.sleep(0.25)
         assert {p for p, _, _ in got} == {"/v1/traces"} and {k for _, k, _ in got} == {"k1"}
         res = got[0][2]["resourceSpans"][0]["resource"]["attributes"][0]
-        assert res == {"key": "service.name", "value": {"stringValue": "cstl-test"}}
+        assert res == {"key": "service.name", "value": {"stringValue": "amthe-test"}}
 
         def attrs(s):
             return {a["key"]: next(iter(a["value"].values())) for a in s["attributes"]}
-        by = sorted((attrs(s) for s in spans), key=lambda a: a["cstl.amount"])
-        assert [(a["cstl.decision"], a["cstl.amount"]) for a in by] == [("allowed", 80.0), ("denied", 500.0)]
-        assert all(a["cstl.agent"] == "bot_otel" and a["cstl.action"] == "refund_order"
-                   and a["cstl.audit_hash"].startswith("sha256:") for a in by)
-        assert by[1]["cstl.reason"] == "conditions_not_met"
+        by = sorted((attrs(s) for s in spans), key=lambda a: a["amthe.amount"])
+        assert [(a["amthe.decision"], a["amthe.amount"]) for a in by] == [("allowed", 80.0), ("denied", 500.0)]
+        assert all(a["amthe.agent"] == "bot_otel" and a["amthe.action"] == "refund_order"
+                   and a["amthe.audit_hash"].startswith("sha256:") for a in by)
+        assert by[1]["amthe.reason"] == "conditions_not_met"
     finally:
         proc.terminate()
         proc.wait(timeout=15)
@@ -330,11 +330,11 @@ def test_decisions_are_exported_to_an_opentelemetry_collector(monkeypatch):
 def test_otel_endpoint_must_be_https_beyond_this_machine():
     proc, work, port = None, None, None
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_gaps_"))
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(free_port()), "CSTL_REST_PORT": str(free_port()), "CSTL_KB_VERIFY": "off",
-                "CSTL_OTEL_ENDPOINT": "http://otel.example.com:4318"})
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_gaps_"))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(free_port()), "AMTHE_REST_PORT": str(free_port()), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_OTEL_ENDPOINT": "http://otel.example.com:4318"})
     p = subprocess.run([str(BINARY)], cwd=work, env=env, capture_output=True, text=True, timeout=60)
     assert p.returncode != 0 and "https" in (p.stderr + p.stdout)
 
@@ -346,8 +346,8 @@ def test_the_gate_calls_the_api_with_the_mandating_users_own_oauth_token(server,
     import json
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    import cstl_gate
-    import cstl_secrets
+    import amthe_gate
+    import amthe_secrets
     import test_secrets
     work, _ = server
     seen = []
@@ -372,54 +372,54 @@ def test_the_gate_calls_the_api_with_the_mandating_users_own_oauth_token(server,
                                            "headers": {"Authorization": "Bearer {vault:oauth/users/$user#access_token}"},
                                            "json": {"to": "{to}"}, "params": {"to": "word"}, "users": ["human_*"]}}}
     (tmp_path / "gate.json").write_text(json.dumps(config))
-    old = cstl_secrets._default
-    cstl_secrets._default = cstl_secrets.Vault({"CSTL_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
-                                                "CSTL_VAULT_TOKEN": test_secrets.TOKEN})
-    gate = cstl_gate.serve("127.0.0.1:0", cstl_gate.load_config(tmp_path / "gate.json"),
-                           (work / "cstl_adn.db.server_key.pub").read_text().strip(), replay_db=None)
+    old = amthe_secrets._default
+    amthe_secrets._default = amthe_secrets.Vault({"AMTHE_VAULT_ADDR": f"http://127.0.0.1:{vault.server_address[1]}",
+                                                "AMTHE_VAULT_TOKEN": test_secrets.TOKEN})
+    gate = amthe_gate.serve("127.0.0.1:0", amthe_gate.load_config(tmp_path / "gate.json"),
+                           (work / "amthe_adn.db.server_key.pub").read_text().strip(), replay_db=None)
     threading.Thread(target=gate.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{gate.server_address[1]}"
     try:
         rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "wire_mail", "modality": "MAY"})
         for human, expected in ((lea, "Bearer ya29.lea"), (max_, "Bearer ya29.max")):
             mid = human.grant_mandate(bot.name, ["wire_mail"], uses=1)
-            status, r = cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
+            status, r = amthe_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
             assert status == 200, r
             assert seen[-1] == expected                      # le jeton de CET humain
-        # Un mandat d'agent (pas d'humain) : la regle CSTL_INTENT_ACTIONS refuse deja.
+        # Un mandat d'agent (pas d'humain) : la regle AMTHE_INTENT_ACTIONS refuse deja.
         peer = mk("bot")
         rules(owner, {"type": "PERFORM", "subject": peer.name, "object": "wire_mail", "modality": "MAY"})
         with pytest.raises(Exception):
-            cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=peer.grant_mandate(bot.name, ["wire_mail"]))
+            amthe_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=peer.grant_mandate(bot.name, ["wire_mail"]))
         # Un humain sans jeton OAuth dans Vault : rien ne part.
         n = len(seen)
         mid = mk("human").grant_mandate(bot.name, ["wire_mail"])
-        status, r = cstl_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
+        status, r = amthe_gate.call(bot, url, "wire_mail", {"to": "acme"}, mandate=mid)
         assert status == 502 and r["error"] == "secret_indisponible" and len(seen) == n
     finally:
-        cstl_secrets._default = old
+        amthe_secrets._default = old
         for srv in (gate, api, vault):
             srv.shutdown()
 
 
 def test_per_user_secret_needs_a_signed_human(tmp_path):
-    import cstl_secrets
-    with pytest.raises(cstl_secrets.SecretError, match="on_behalf_of"):
-        cstl_secrets.resolve("vault:oauth/users/$user#t", vault=cstl_secrets.Vault({}), user=None)
-    with pytest.raises(cstl_secrets.SecretError, match="on_behalf_of"):
-        cstl_secrets.resolve("vault:oauth/users/$user#t", vault=cstl_secrets.Vault({}), user="../root")
+    import amthe_secrets
+    with pytest.raises(amthe_secrets.SecretError, match="on_behalf_of"):
+        amthe_secrets.resolve("vault:oauth/users/$user#t", vault=amthe_secrets.Vault({}), user=None)
+    with pytest.raises(amthe_secrets.SecretError, match="on_behalf_of"):
+        amthe_secrets.resolve("vault:oauth/users/$user#t", vault=amthe_secrets.Vault({}), user="../root")
     import json
-    import cstl_gate
+    import amthe_gate
     (tmp_path / "g.json").write_text(json.dumps({"operations": {"x": {
         "type": "http", "url": "http://127.0.0.1:1/", "headers": {"Authorization": "vault:oauth/$user#t"}}}}))
     with pytest.raises(SystemExit, match="users"):
-        cstl_gate.load_config(tmp_path / "g.json")
+        amthe_gate.load_config(tmp_path / "g.json")
 
 
 def test_the_policy_simulator_shows_what_a_change_would_do_without_storing_it(server, mk):
     """Simulateur (2026-12-05, spec 8.2) : un auteur voit l'effet de regles
     candidates avant de les publier ; rien n'est enregistre."""
-    import cstl_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "refund_order", "modality": "MAY",
                   "amount_at_most": "500"})

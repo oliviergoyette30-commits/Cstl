@@ -25,11 +25,11 @@
 
 ## Purpose
 
-La Couche 5 implémente la mémoire persistante du système CSTL OS Kernel avec garanties cryptographiques d'immuabilité et de provenance.
+La Couche 5 implémente la mémoire persistante du système Amthe OS Kernel avec garanties cryptographiques d'immuabilité et de provenance.
 
 ### Responsabilités
 
-- **Stockage persistant** : Tous les payloads CSTL validés sont sauvegardés dans SQLite (`cstl_adn.db`)
+- **Stockage persistant** : Tous les payloads Amthe validés sont sauvegardés dans SQLite (`amthe_adn.db`)
 - **Chaîne de hachage** : Continuité parent_hash garantie via hash entanglement (SHA-256)
 - **Audit trail immutable** : Chaque événement critique (put, commit, revoke) est loggé avec timestamp et signataire
 - **Relations & modalités** : Provenance complète des arcs (MUST, MUST_NOT, MAY, BELIEVES, DESIRES, INTENDS, COMMITS)
@@ -55,7 +55,7 @@ La Couche 5 implémente la mémoire persistante du système CSTL OS Kernel avec 
 ```sql
 CREATE TABLE adn_store (
     hash                TEXT PRIMARY KEY,           -- SHA-256 canonique du payload
-    payload             TEXT NOT NULL,              -- Contenu CSTL complet
+    payload             TEXT NOT NULL,              -- Contenu Amthe complet
     encoder             TEXT,                       -- Qui a encodé (ex. "Agent_CLAUDE")
     produced_by         TEXT,                       -- Auteur/agent producteur
     sigma               REAL DEFAULT 0.0,           -- Confiance initiale [0.0 .. 1.0]
@@ -221,7 +221,7 @@ pub fn open(path: &str) -> Result<Self, rusqlite::Error>
 ```
 
 Ouvre ou crée la base SQLite à `path`. Crée les 7 tables + indices automatiquement.
-- **Entrée** : `path` = chemin fichier DB (ex. `"cstl_adn.db"`)
+- **Entrée** : `path` = chemin fichier DB (ex. `"amthe_adn.db"`)
 - **Sortie** : `AdnStore` wrapper autour `Arc<Mutex<Connection>>`
 - **Idempotent** : tables/indices créés via `IF NOT EXISTS`
 
@@ -229,12 +229,12 @@ Ouvre ou crée la base SQLite à `path`. Crée les 7 tables + indices automatiqu
 
 #### `put(payload: &str, produced_by: &str, conversation_id: &str, turn: i32) -> Result<String>`
 
-Insère un payload CSTL nouveau (non validé) en mémoire persistante.
+Insère un payload Amthe nouveau (non validé) en mémoire persistante.
 
 ```rust
 // Exemple
 let hash = store.put(
-    "#!CSTL v5.1.0 MODE=A\nMETA [...]\n---END---",
+    "#!AMTHE v5.1.0 MODE=A\nMETA [...]\n---END---",
     "Agent_CLAUDE",
     "session_s5",
     0
@@ -627,7 +627,7 @@ let proof_id = store.record_emergence(
 
 ### Compression
 
-CSTL Couche 5 peut intégrer compression CASTLE (Couche 9) future :
+Amthe Couche 5 peut intégrer compression CASTLE (Couche 9) future :
 - **Standard mode** : 1.45x compression vs. JSON-LD, 1.15x après gzip
 - **CASTLE mode** : ~80-85% réduction via dictionnaire partagé de session (À IMPLÉMENTER v5.2)
 
@@ -642,7 +642,7 @@ La chaîne `seq / parent_hash` garantit immuabilité cryptographique :
 ```
 Démarrage serveur v5.1:
   ┌─────────────────────────────────────────┐
-  │ CstlNativeServer::new("cstl_adn.db")    │
+  │ AmtheNativeServer::new("amthe_adn.db")    │
   ├─────────────────────────────────────────┤
   │ 1. ouvre AdnStore(path)                 │
   │ 2. appelle AuditStore::load_chain()     │  ← NOUVEAU v5.1
@@ -669,7 +669,7 @@ Démarrage serveur v5.1:
   
   Serveur crash / redémarrage:
   ┌─────────────────────────────────────────┐
-  │ CstlNativeServer::new("cstl_adn.db")   │
+  │ AmtheNativeServer::new("amthe_adn.db")   │
   │ (2e fois)                              │
   ├─────────────────────────────────────────┤
   │ 1. ouvre AdnStore                      │
@@ -869,11 +869,11 @@ Overall Coverage (cargo tarpaulin):
 ### Exemple 1 : Prime a Conversation Context
 
 ```rust
-use cstl::adn_store::AdnStore;
+use amthe::adn_store::AdnStore;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Ouvrir store
-    let store = AdnStore::open("cstl_adn.db")?;
+    let store = AdnStore::open("amthe_adn.db")?;
 
     // Charger contexte conversation = turn 3, depth 5 hops
     let primer = store.get_primer("session_s5", 3, 5)?;
@@ -1023,7 +1023,7 @@ V5.1 offre placeholder `get_tfidf_results()` retournant tous payloads committés
 
 ### CASTLE Compression (v5.2)
 
-Actuellement standard JSON-LD (1.45x vs. CSTL payloads).
+Actuellement standard JSON-LD (1.45x vs. Amthe payloads).
 
 **À implémenter** :
 - Dictionnaire partagé de session (amortisation)

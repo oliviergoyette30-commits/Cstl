@@ -1,6 +1,6 @@
 {
  "id": "02_remove_prohibition",
- "author": "cstl-team",
+ "author": "amthe-team",
  "kind": "modification en transit",
  "description": "Le relais supprime l'interdiction d'exporter les donnees clients.",
  "messages": [

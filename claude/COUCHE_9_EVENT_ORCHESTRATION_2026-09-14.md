@@ -3,7 +3,7 @@
 
 ## Résumé Exécutif
 
-Couche 9 introduce une orchestration multi-agent basée sur les événements avec un modèle d'exécution deontic (MUST/MUST_NOT/MAY). Ceci permet au système CSTL de:
+Couche 9 introduce une orchestration multi-agent basée sur les événements avec un modèle d'exécution deontic (MUST/MUST_NOT/MAY). Ceci permet au système Amthe de:
 
 1. Dispatcher les événements à tous les agents connectés (tokio::broadcast)
 2. Appliquer les règles deontic en ordre de priorité
@@ -239,4 +239,4 @@ cargo test --lib server::deontic_orchestration
 
 - RFC: Event-driven Architecture (Martin Fowler, 2017)
 - Deontic Logic: Von Wright (1951)
-- CSTL Design Document: Layer 9 spec
+- Amthe Design Document: Layer 9 spec

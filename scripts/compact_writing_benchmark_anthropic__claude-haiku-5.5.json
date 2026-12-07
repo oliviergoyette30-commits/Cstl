@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl": {
+    "amthe": {
       "cases": 12,
       "exact": 11,
       "unreadable": 0,
@@ -45,7 +45,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -97,7 +97,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -149,7 +149,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -201,7 +201,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -253,7 +253,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -305,7 +305,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -359,7 +359,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 1,
@@ -411,7 +411,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -463,7 +463,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -515,7 +515,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -569,7 +569,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -621,7 +621,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,

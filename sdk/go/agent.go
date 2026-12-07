@@ -1,4 +1,4 @@
-package cstl
+package amthe
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ type Response struct {
 	Audit  Fields
 }
 
-// ToResponse parses raw CSTL text.
+// ToResponse parses raw AMTHE text.
 func ToResponse(raw string) *Response {
 	b := Parse(raw)
 	return &Response{Raw: raw, Blocks: b, Meta: First(b, "META"), Intent: First(b, "INTENT_PAYLOAD"), Audit: First(b, "AUDIT")}
@@ -55,13 +55,13 @@ func (e *ControlDenied) Error() string { return e.Request + " refuse : " + e.Rea
 
 func dial(host string, port int, timeout time.Duration) (net.Conn, error) {
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	ca := os.Getenv("CSTL_TLS_CA_PATH")
+	ca := os.Getenv("AMTHE_TLS_CA_PATH")
 	if ca == "" {
 		return net.DialTimeout("tcp", addr, timeout)
 	}
-	// TLS, as in the Python and TypeScript SDKs: CSTL_TLS_CA_PATH,
-	// CSTL_TLS_SERVER_NAME (localhost) and, for mutual TLS,
-	// CSTL_TLS_CLIENT_CERT_PATH / CSTL_TLS_CLIENT_KEY_PATH.
+	// TLS, as in the Python and TypeScript SDKs: AMTHE_TLS_CA_PATH,
+	// AMTHE_TLS_SERVER_NAME (localhost) and, for mutual TLS,
+	// AMTHE_TLS_CLIENT_CERT_PATH / AMTHE_TLS_CLIENT_KEY_PATH.
 	pem, err := os.ReadFile(ca)
 	if err != nil {
 		return nil, err
@@ -70,12 +70,12 @@ func dial(host string, port int, timeout time.Duration) (net.Conn, error) {
 	if !pool.AppendCertsFromPEM(pem) {
 		return nil, fmt.Errorf("%s : aucun certificat lisible", ca)
 	}
-	name := os.Getenv("CSTL_TLS_SERVER_NAME")
+	name := os.Getenv("AMTHE_TLS_SERVER_NAME")
 	if name == "" {
 		name = "localhost"
 	}
 	cfg := &tls.Config{RootCAs: pool, ServerName: name, MinVersion: tls.VersionTLS12}
-	if cert, key := os.Getenv("CSTL_TLS_CLIENT_CERT_PATH"), os.Getenv("CSTL_TLS_CLIENT_KEY_PATH"); cert != "" && key != "" {
+	if cert, key := os.Getenv("AMTHE_TLS_CLIENT_CERT_PATH"), os.Getenv("AMTHE_TLS_CLIENT_KEY_PATH"); cert != "" && key != "" {
 		pair, err := tls.LoadX509KeyPair(cert, key)
 		if err != nil {
 			return nil, err
@@ -85,7 +85,7 @@ func dial(host string, port int, timeout time.Duration) (net.Conn, error) {
 	return tls.DialWithDialer(&net.Dialer{Timeout: timeout}, "tcp", addr, cfg)
 }
 
-// SendRaw sends CSTL text and returns the answer up to ---END---.
+// SendRaw sends AMTHE text and returns the answer up to ---END---.
 func SendRaw(text, host string, port int, timeout time.Duration) (string, error) {
 	conn, err := dial(host, port, timeout)
 	if err != nil {
@@ -111,7 +111,7 @@ func SendRaw(text, host string, port int, timeout time.Duration) (string, error)
 	return buf.String(), nil
 }
 
-// Agent is a registered CSTL agent with its own Ed25519 key.
+// Agent is a registered AMTHE agent with its own Ed25519 key.
 type Agent struct {
 	Name      string
 	Host      string
@@ -127,16 +127,16 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-// DefaultKeyFile is ~/.cstl/agent_<name>.key, shared with the Python and
+// DefaultKeyFile is ~/.amthe/agent_<name>.key, shared with the Python and
 // TypeScript SDKs: an agent keeps one identity in every language.
 func DefaultKeyFile(name string) string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".cstl", "agent_"+name+".key")
+	return filepath.Join(home, ".amthe", "agent_"+name+".key")
 }
 
 // NewAgent reads the agent's raw 32-byte key from keyFile ("" for the default
-// file), or creates it with mode 0600. Host and port come from CSTL_HOST and
-// CSTL_PORT (127.0.0.1:5050 by default).
+// file), or creates it with mode 0600. Host and port come from AMTHE_HOST and
+// AMTHE_PORT (127.0.0.1:5050 by default).
 func NewAgent(name, keyFile string) (*Agent, error) {
 	if keyFile == "" {
 		keyFile = DefaultKeyFile(name)
@@ -176,10 +176,10 @@ func NewAgent(name, keyFile string) (*Agent, error) {
 func NewAgentWithKey(name string, seed []byte) *Agent {
 	key := ed25519.NewKeyFromSeed(seed)
 	port := 5050
-	if p, err := strconv.Atoi(os.Getenv("CSTL_PORT")); err == nil {
+	if p, err := strconv.Atoi(os.Getenv("AMTHE_PORT")); err == nil {
 		port = p
 	}
-	host := os.Getenv("CSTL_HOST")
+	host := os.Getenv("AMTHE_HOST")
 	if host == "" {
 		host = "127.0.0.1"
 	}
@@ -199,7 +199,7 @@ func (a *Agent) Message(purpose string, relations []Fields, intent Fields) Messa
 		}
 	}
 	m := Message{Version: "v5.0.0", Mode: "A",
-		Meta:   Fields{"encoder": "cstl-go", "produced_by": "cstl-go", "public_key": a.PublicKey},
+		Meta:   Fields{"encoder": "amthe-go", "produced_by": "amthe-go", "public_key": a.PublicKey},
 		Intent: in, Relations: relations}
 	m.Intent["signature"] = SignMessage(m, a.key)
 	return m
@@ -283,9 +283,9 @@ func (a *Agent) RequestAction(action string, o AuthorizeOptions) (bool, *Respons
 }
 
 // Authorize returns the token signed by the server, or an *ActionDenied error.
-// BindKey defaults to CSTL_BIND_TOKENS.
+// BindKey defaults to AMTHE_BIND_TOKENS.
 func (a *Agent) Authorize(action string, o AuthorizeOptions) (*Token, error) {
-	if !o.BindKey && envTrue("CSTL_BIND_TOKENS") {
+	if !o.BindKey && envTrue("AMTHE_BIND_TOKENS") {
 		o.BindKey = true
 	}
 	allowed, r, err := a.RequestAction(action, o)
@@ -306,7 +306,7 @@ func (a *Agent) Authorize(action string, o AuthorizeOptions) (*Token, error) {
 	return t, nil
 }
 
-// Prove signs a bound token and the exact request body (cstl-proof-v2).
+// Prove signs a bound token and the exact request body (amthe-proof-v2).
 func (a *Agent) Prove(t *Token, body []byte) string {
 	return hex.EncodeToString(ed25519.Sign(a.key, ProofMessage(t, body)))
 }

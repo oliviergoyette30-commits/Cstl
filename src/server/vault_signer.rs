@@ -8,10 +8,10 @@
 //!   POST {addr}/v1/{mount}/sign/{cle}  {"input": base64, "key_version": N}
 //!        -> data.signature = "vault:v{N}:<base64, 64 octets>"
 //!
-//! Variables : CSTL_VAULT_ADDR, CSTL_VAULT_TOKEN (ou CSTL_VAULT_TOKEN_FILE),
-//! CSTL_VAULT_TRANSIT_KEY, CSTL_VAULT_TRANSIT_MOUNT (defaut "transit"),
-//! CSTL_VAULT_KEY_VERSION (defaut : la derniere au demarrage, puis fixee),
-//! CSTL_VAULT_CACERT (autorite du coffre, en PEM).
+//! Variables : AMTHE_VAULT_ADDR, AMTHE_VAULT_TOKEN (ou AMTHE_VAULT_TOKEN_FILE),
+//! AMTHE_VAULT_TRANSIT_KEY, AMTHE_VAULT_TRANSIT_MOUNT (defaut "transit"),
+//! AMTHE_VAULT_KEY_VERSION (defaut : la derniere au demarrage, puis fixee),
+//! AMTHE_VAULT_CACERT (autorite du coffre, en PEM).
 //!
 //! Ferme par defaut :
 //! - coffre injoignable ou cle non ed25519 au demarrage : le serveur ne demarre
@@ -41,27 +41,27 @@ pub struct VaultConfig {
 }
 
 impl VaultConfig {
-    /// `None` sans CSTL_VAULT_TRANSIT_KEY ; `Some(Err)` si la configuration est
+    /// `None` sans AMTHE_VAULT_TRANSIT_KEY ; `Some(Err)` si la configuration est
     /// incomplete (le serveur refuse alors de demarrer).
     pub fn from_env() -> Option<Result<Self, String>> {
         let get = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let key = get("CSTL_VAULT_TRANSIT_KEY")?;
+        let key = get("AMTHE_VAULT_TRANSIT_KEY")?;
         Some((|| {
-            let addr = get("CSTL_VAULT_ADDR").ok_or("CSTL_VAULT_ADDR manquant")?.trim_end_matches('/').to_string();
+            let addr = get("AMTHE_VAULT_ADDR").ok_or("AMTHE_VAULT_ADDR manquant")?.trim_end_matches('/').to_string();
             if !(addr.starts_with("https://") || addr.starts_with("http://127.0.0.1") || addr.starts_with("http://localhost")) {
-                return Err("CSTL_VAULT_ADDR doit etre en https (sauf vers la machine elle-meme)".to_string());
+                return Err("AMTHE_VAULT_ADDR doit etre en https (sauf vers la machine elle-meme)".to_string());
             }
-            let token = match (get("CSTL_VAULT_TOKEN"), get("CSTL_VAULT_TOKEN_FILE")) {
+            let token = match (get("AMTHE_VAULT_TOKEN"), get("AMTHE_VAULT_TOKEN_FILE")) {
                 (Some(t), _) => t,
                 (None, Some(f)) => std::fs::read_to_string(&f).map_err(|e| format!("{f} : {e}"))?.trim().to_string(),
-                _ => return Err("CSTL_VAULT_TOKEN ou CSTL_VAULT_TOKEN_FILE manquant".to_string()),
+                _ => return Err("AMTHE_VAULT_TOKEN ou AMTHE_VAULT_TOKEN_FILE manquant".to_string()),
             };
-            let version = match get("CSTL_VAULT_KEY_VERSION") {
-                Some(v) => Some(v.parse::<u64>().map_err(|_| "CSTL_VAULT_KEY_VERSION invalide".to_string())?),
+            let version = match get("AMTHE_VAULT_KEY_VERSION") {
+                Some(v) => Some(v.parse::<u64>().map_err(|_| "AMTHE_VAULT_KEY_VERSION invalide".to_string())?),
                 None => None,
             };
-            Ok(VaultConfig { addr, token, mount: get("CSTL_VAULT_TRANSIT_MOUNT").unwrap_or_else(|| "transit".into()),
-                             key, version, cacert: get("CSTL_VAULT_CACERT") })
+            Ok(VaultConfig { addr, token, mount: get("AMTHE_VAULT_TRANSIT_MOUNT").unwrap_or_else(|| "transit".into()),
+                             key, version, cacert: get("AMTHE_VAULT_CACERT") })
         })())
     }
 }
@@ -125,7 +125,7 @@ impl VaultSigner {
         let (tx, rx) = mpsc::channel::<Request>();
         let (ready_tx, ready_rx) = mpsc::channel();
         let label = format!("{}/v1/{}/keys/{}", cfg.addr, cfg.mount, cfg.key);
-        std::thread::Builder::new().name("cstl-vault-signer".into()).spawn(move || {
+        std::thread::Builder::new().name("amthe-vault-signer".into()).spawn(move || {
             let c = match client(&cfg) {
                 Ok(c) => c,
                 Err(e) => { let _ = ready_tx.send(Err(e)); return; }

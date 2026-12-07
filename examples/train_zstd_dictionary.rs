@@ -1,6 +1,6 @@
 /// examples/train_zstd_dictionary.rs -- genere le dictionnaire zstd EMBARQUE
-/// (src/compression/zstd_cstl_dict.bin) a partir d'un corpus synthetique
-/// large et varie de flux structurels CSTL. Ce fichier binaire est ensuite
+/// (src/compression/zstd_amthe_dict.bin) a partir d'un corpus synthetique
+/// large et varie de flux structurels AMTHE. Ce fichier binaire est ensuite
 /// embarque via `include_bytes!` dans master.rs -- memes octets des deux
 /// cotes (compresseur ET decompresseur), jamais transmis sur le fil
 /// (reponse a la question d'Olivier : "peut-on pre-entrainer le
@@ -10,11 +10,11 @@
 /// semantique maison).
 ///
 /// A re-executer seulement si on veut RE-entrainer le dictionnaire sur un
-/// corpus different (plus representatif du vrai trafic CSTL, par
+/// corpus different (plus representatif du vrai trafic AMTHE, par
 /// exemple). Le binaire genere est commis au depot, pas regenere a chaque
 /// build.
-use cstl_parser::compression::structural::encode_structural;
-use cstl_parser::compression::wai_core::encode_varint;
+use amthe_parser::compression::structural::encode_structural;
+use amthe_parser::compression::wai_core::encode_varint;
 use std::collections::HashMap;
 use std::fs;
 
@@ -86,7 +86,7 @@ fn main() {
     let dict_bytes = zstd::dict::from_samples(&samples, 8192).expect("entrainement dictionnaire zstd");
     println!("Dictionnaire genere: {} octets", dict_bytes.len());
 
-    let out_path = "src/compression/zstd_cstl_dict.bin";
+    let out_path = "src/compression/zstd_amthe_dict.bin";
     fs::write(out_path, &dict_bytes).expect("ecriture dictionnaire");
     println!("Ecrit dans {out_path}");
 }

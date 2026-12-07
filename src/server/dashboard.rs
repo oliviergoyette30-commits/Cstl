@@ -121,7 +121,7 @@ pub fn render_html(v: &Value) -> String {
         }).collect()));
     format!(r#"<!doctype html><html lang=fr><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv=refresh content=10>
-<title>CSTL tableau de bord</title><style>
+<title>AMTHE tableau de bord</title><style>
 :root{{--bg:#f7f7f5;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--line:#e3e2dc;--ok:#1f7a4d;--no:#b3261e;--stop:#fdecea}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#161615;--fg:#ecebe6;--mut:#a3a29c;--card:#201f1d;--line:#34332f;--ok:#5cc28f;--no:#f2867c;--stop:#3a1d1a}}}}
 body{{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}}
@@ -135,7 +135,7 @@ section{{background:var(--card);border:1px solid var(--line);border-radius:10px;
 th,td{{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}}
 th{{color:var(--mut);font-weight:500}}.ok{{color:var(--ok)}}.no{{color:var(--no)}}.empty{{color:var(--mut);margin:0}}
 .banner{{padding:12px 16px;border-radius:10px;margin:0 0 16px;font-weight:600}}.stop{{background:var(--stop);color:var(--no)}}
-code{{font-size:13px}}</style></head><body><main><h1>CSTL — tableau de bord</h1>
+code{{font-size:13px}}</style></head><body><main><h1>AMTHE — tableau de bord</h1>
 <p class=sub>Mis à jour {} · lecture seule · JSON : <a href="/v1/dashboard.json">/v1/dashboard.json</a></p>{body}</main></body></html>"#,
         when(&v["generated_at"]))
 }

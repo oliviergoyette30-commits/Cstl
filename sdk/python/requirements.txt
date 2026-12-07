@@ -18,7 +18,7 @@ pydantic==2.14.3
 # faisait que porter la surface de vulnerabilite sans raison -- retiree
 # plutot que mitigee.
 # Importes par le SDK mais jamais declares avant le 2026-11-17 :
-# cryptography (signature Ed25519 : cstl_signing*.py, cstl_llm_agent.py),
-# requests (cstl_obsidian_bridge.py).
+# cryptography (signature Ed25519 : amthe_signing*.py, amthe_llm_agent.py),
+# requests (amthe_obsidian_bridge.py).
 cryptography==50.0.2
 requests==2.34.2

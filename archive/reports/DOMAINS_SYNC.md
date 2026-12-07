@@ -1,7 +1,7 @@
-# CSTL Domains — Sync Reference
+# Amthe Domains — Sync Reference
 
 **Source**: `src/domains.rs` (Rust parser)
-**Référence Python**: `cstl_domains.py` (Replit) — non vérifiable depuis ce
+**Référence Python**: `amthe_domains.py` (Replit) — non vérifiable depuis ce
 sandbox (pas d'accès réseau vers Replit ici) ; ce document ne reflète que le
 côté Rust, à jour.
 **Régénéré**: 4 septembre 2026 (audit du repo — l'ancienne version, générée le
@@ -42,8 +42,8 @@ retirée le 2026-09-04.
 
 ## Instructions sync
 
-Pour vérifier la cohérence avec cstl_domains.py (sur Replit) :
-1. Exporter les clés de DOMAIN_ONTOLOGIES depuis cstl_domains.py
+Pour vérifier la cohérence avec amthe_domains.py (sur Replit) :
+1. Exporter les clés de DOMAIN_ONTOLOGIES depuis amthe_domains.py
 2. Comparer avec cette liste
 3. Tout domaine présent dans Python mais absent ici = à ajouter dans domains.rs
 4. Tout domaine présent ici mais absent Python = à documenter comme Rust-only

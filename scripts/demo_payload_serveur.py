@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-scripts/demo_payload_serveur.py -- un vrai echange avec le serveur CSTL,
+scripts/demo_payload_serveur.py -- un vrai echange avec le serveur AMTHE,
 capture tel quel dans deux fichiers (2026-11-23).
 
-Lance un serveur CSTL temporaire (base jetable), puis :
+Lance un serveur AMTHE temporaire (base jetable), puis :
   1. la source (agent `boutique`) s'engage sur le document : empreinte signee ;
   2. un autre agent (`assistant`) l'envoie, ecrit en arbre indente ;
   3. un transmetteur modifie un prix et essaie de l'envoyer au nom de la source ;
@@ -11,11 +11,11 @@ Lance un serveur CSTL temporaire (base jetable), puis :
 
 Ecrit :
   <dossier>/1_payload.txt   ce que l'agent envoie : l'arbre indente, puis le
-                            message CSTL signe reellement transmis
+                            message AMTHE signe reellement transmis
   <dossier>/2_serveur.txt   ce que le serveur repond a chaque etape, avec ce
                             qu'il a verifie
 
-Usage : python3 scripts/demo_payload_serveur.py [dossier]   (cargo build --bin cstl_parser avant)
+Usage : python3 scripts/demo_payload_serveur.py [dossier]   (cargo build --bin amthe_parser avant)
 """
 import json
 import os
@@ -28,7 +28,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-BINARY = REPO / "target" / "debug" / "cstl_parser"
+BINARY = REPO / "target" / "debug" / "amthe_parser"
 PORT = 5757
 
 DOC = {"magasin": "Montreal", "commandes": [
@@ -43,9 +43,9 @@ DOC = {"magasin": "Montreal", "commandes": [
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     out.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="cstl_demo_"))
+    work = Path(tempfile.mkdtemp(prefix="amthe_demo_"))
     os.environ["HOME"] = str(work)                       # cles des agents : jetables
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": "8787"}
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "8787"}
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(120):
@@ -55,11 +55,11 @@ def main():
             except OSError:
                 time.sleep(0.25)
         import copy
-        import cstl_compact
-        import cstl_llm_agent as m
-        boutique = m.CstlAgent("boutique", "none", port=PORT)
-        assistant = m.CstlAgent("assistant", "none", port=PORT)
-        fraudeur = m.CstlAgent("fraudeur", "none", port=PORT)
+        import amthe_compact
+        import amthe_llm_agent as m
+        boutique = m.AmtheAgent("boutique", "none", port=PORT)
+        assistant = m.AmtheAgent("assistant", "none", port=PORT)
+        fraudeur = m.AmtheAgent("fraudeur", "none", port=PORT)
         for a in (boutique, assistant, fraudeur):
             assert a.register()
 
@@ -75,7 +75,7 @@ def main():
             agent.client.send_raw = send_raw
             return orig
 
-        text = cstl_compact.encode_tree_indented(DOC, counts="line")
+        text = amthe_compact.encode_tree_indented(DOC, counts="line")
 
         o = capture(boutique, "1. La source (boutique) s'engage : empreinte signee du document")
         sel, _ = boutique.commit_tree(DOC, "commandes_nov")
@@ -88,7 +88,7 @@ def main():
         fake = copy.deepcopy(DOC)
         fake["commandes"][1]["lignes"][0]["prix"] = 22
         o = capture(fraudeur, "3. Un fraudeur change le prix de l'ecran (220 -> 22) et l'envoie au nom de la source")
-        fraudeur.send_tree("server", cstl_compact.encode_tree_indented(fake, counts="line"),
+        fraudeur.send_tree("server", amthe_compact.encode_tree_indented(fake, counts="line"),
                            tree_id="commandes_nov", source="boutique", nonce=sel)
         fraudeur.client.send_raw = o
 
@@ -98,9 +98,9 @@ def main():
 
         (out / "1_payload.txt").write_text(
             "CE QUE L'AGENT ENVOIE\n=====================\n\n"
-            "A. Le document, ecrit en arbre indente CSTL (ce qu'un modele lit ou ecrit) :\n\n"
+            "A. Le document, ecrit en arbre indente AMTHE (ce qu'un modele lit ou ecrit) :\n\n"
             + text + "\n\n"
-            "B. Le message CSTL reellement transmis au serveur (etape 2) : chaque element\n"
+            "B. Le message AMTHE reellement transmis au serveur (etape 2) : chaque element\n"
             "   devient une RELATION marquee tree=commandes_nov, avec tree_n (nombre\n"
             "   d'enfants), tree_types (types des valeurs) et, sur tree_root,\n"
             "   tree_source=boutique et tree_nonce (le sel de l'engagement, recu de la\n"
@@ -110,7 +110,7 @@ def main():
             + log[1][1] + "\n", encoding="utf-8")
 
         lines = ["CE QUE LE SERVEUR FAIT", "======================", "",
-                 "Echange reel avec le serveur CSTL (src/server/handler.rs), base jetable.", "",
+                 "Echange reel avec le serveur AMTHE (src/server/handler.rs), base jetable.", "",
                  "Note : dans un accuse de reception, receiver= n'est pas l'expediteur mais",
                  "l'agent que le serveur choisit par routage pondere par la confiance parmi",
                  "les agents enregistres (handler.rs, STEP 5) ; l'expediteur est dans",

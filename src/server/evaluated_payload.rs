@@ -8,17 +8,17 @@
 //! server calibration results without ever modifying the signed payload.
 
 use serde::{Deserialize, Serialize};
-use crate::server::parser::CstlPayload;
+use crate::server::parser::AmthePayload;
 use crate::calibration::EwmaCalibration;
 
 /// Layer 2: Server-side evaluation metadata
 ///
-/// This struct NEVER replaces the original CstlPayload. Instead, it wraps it
+/// This struct NEVER replaces the original AmthePayload. Instead, it wraps it
 /// and adds computed confidence metrics that remain separate in the audit trail.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvaluatedPayload {
     /// Layer 1: Original immutable payload (signed, hashed)
-    pub raw_payload: CstlPayload,
+    pub raw_payload: AmthePayload,
 
     /// SHA-256 hash of raw_payload (immutable reference)
     pub payload_hash: String,
@@ -71,7 +71,7 @@ pub struct VerdictRecord {
 impl EvaluatedPayload {
     /// Create a new evaluated payload
     pub fn new(
-        raw_payload: CstlPayload,
+        raw_payload: AmthePayload,
         payload_hash: String,
         server_sigma_effective: f64,
         agent_trust_snapshot: f64,
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn test_evaluated_payload_creation() {
-        let raw = CstlPayload::default();
+        let raw = AmthePayload::default();
         let evaluated = EvaluatedPayload::new(
             raw,
             "abc123".to_string(),
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn test_verdict_consensus() {
-        let raw = CstlPayload::default();
+        let raw = AmthePayload::default();
         let mut evaluated = EvaluatedPayload::new(
             raw,
             "abc123".to_string(),

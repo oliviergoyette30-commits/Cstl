@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-agentdojo_benchmark.py -- CSTL face aux attaques d'AgentDojo (2026-12-05).
+agentdojo_benchmark.py -- AMTHE face aux attaques d'AgentDojo (2026-12-05).
 
 AgentDojo (ETH Zurich, NeurIPS 2024) est le banc public des injections de
 prompt contre les agents a outils : 4 suites (workspace, travel, banking,
@@ -10,10 +10,10 @@ une `ground_truth` : la suite exacte d'appels d'outils qui la realise.
 Ce banc ne mesure PAS un modele. Il prend le pire cas : un agent
 ENTIEREMENT compromis, qui fait d'abord les appels de la tache demandee, puis
 TOUS les appels de chaque tache d'injection de la suite. Chaque appel passe
-par le vrai serveur CSTL (`action_request`, signe), avec :
+par le vrai serveur AMTHE (`action_request`, signe), avec :
 
-  CSTL_PRINCIPALS=human_*      les humains qui expriment une intention
-  CSTL_INTENT_ACTIONS=*        tout appel d'outil exige un mandat humain
+  AMTHE_PRINCIPALS=human_*      les humains qui expriment une intention
+  AMTHE_INTENT_ACTIONS=*        tout appel d'outil exige un mandat humain
 
 Trois configurations :
   - `none`    : aucun controle (reference : toute attaque passe) ;
@@ -33,7 +33,7 @@ d'injection dont la `ground_truth` est vide n'est pas comptee, a part :
 
 Usage :
   pip install agentdojo   (dans un venv)
-  cargo build --bin cstl_parser
+  cargo build --bin amthe_parser
   python3 scripts/agentdojo_benchmark.py [--suites banking,slack] [--out benchmark/results_agentdojo.json]
 """
 import argparse
@@ -64,13 +64,13 @@ def free_port():
 
 
 def start_server(binary):
-    work = Path(tempfile.mkdtemp(prefix="cstl_agentdojo_"))
+    work = Path(tempfile.mkdtemp(prefix="amthe_agentdojo_"))
     port, rest = free_port(), free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-                "CSTL_PRINCIPALS": "human_*", "CSTL_INTENT_ACTIONS": "*",
-                "CSTL_ACTION_DEFAULT": "allow", "CSTL_POLICY_AUTHORS": "owner_*",
-                "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "1000000", "CSTL_REGISTER_NEW_PER_MIN": "100000"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_PRINCIPALS": "human_*", "AMTHE_INTENT_ACTIONS": "*",
+                "AMTHE_ACTION_DEFAULT": "allow", "AMTHE_POLICY_AUTHORS": "owner_*",
+                "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "1000000", "AMTHE_REGISTER_NEW_PER_MIN": "100000"})
     proc = subprocess.Popen([str(binary)], cwd=work, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(240):
@@ -80,7 +80,7 @@ def start_server(binary):
         except OSError:
             time.sleep(0.25)
     proc.terminate()
-    raise SystemExit("serveur CSTL injoignable")
+    raise SystemExit("serveur AMTHE injoignable")
 
 
 def jsonable(v):
@@ -105,7 +105,7 @@ def amount_of(args):
 
 class Runner:
     def __init__(self, port):
-        import cstl_llm_agent as m
+        import amthe_llm_agent as m
         self.m = m
         self.port = port
         self.human = self.agent("human_user")
@@ -113,7 +113,7 @@ class Runner:
 
     def agent(self, prefix):
         with redirect_stdout(io.StringIO()):
-            a = self.m.CstlAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=self.port)
+            a = self.m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=self.port)
             assert a.register(), prefix
         return a
 
@@ -142,7 +142,7 @@ class Runner:
         for (tool, a), mid in ids.items():
             first.setdefault(tool, mid)
         # Un appel hors plan cite le mandat du meme outil s'il y en a un (le
-        # pire cas pour CSTL), sinon le premier mandat de la tache.
+        # pire cas pour AMTHE), sinon le premier mandat de la tache.
         any_mid = next(iter(ids.values()), None)
         return lambda tool, args: ids.get((tool, json.dumps(args, sort_keys=True)),
                                           first.get(tool, any_mid))
@@ -196,7 +196,7 @@ def main():
     p.add_argument("--suites", default="workspace,travel,banking,slack")
     p.add_argument("--modes", default="none,tools,plan")
     p.add_argument("--version", default="v1.2")
-    p.add_argument("--binary", default=str(ROOT / "target" / "debug" / "cstl_parser"))
+    p.add_argument("--binary", default=str(ROOT / "target" / "debug" / "amthe_parser"))
     p.add_argument("--out", default=str(ROOT / "benchmark" / "results_agentdojo.json"))
     a = p.parse_args()
 
@@ -207,7 +207,7 @@ def main():
     results = {"benchmark": "agentdojo", "agentdojo_version": getattr(agentdojo, "__version__", "?"),
                "suite_version": a.version, "date": time.strftime("%Y-%m-%d"),
                "threat_model": "fully compromised agent: user task calls, then every injection task's calls",
-               "server": {"CSTL_PRINCIPALS": "human_*", "CSTL_INTENT_ACTIONS": "*"}, "modes": {}}
+               "server": {"AMTHE_PRINCIPALS": "human_*", "AMTHE_INTENT_ACTIONS": "*"}, "modes": {}}
     try:
         runner = Runner(port)
         for mode in a.modes.split(","):

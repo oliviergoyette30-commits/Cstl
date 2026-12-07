@@ -1,4 +1,4 @@
-# Principes fondateurs — CSTL
+# Principes fondateurs — Amthe
 
 **Auteur :** Olivier Goyette
 **Version :** 5.0.0
@@ -9,13 +9,13 @@
 
 > **Les relations sont plus importantes que l'information.**
 
-Ce principe gouverne chaque décision de conception de CSTL. Face à un arbitrage
+Ce principe gouverne chaque décision de conception de Amthe. Face à un arbitrage
 technique, la question est toujours : *est-ce que ce choix préserve la relation ?*
 
 Il se traduit directement dans le format :
 
 - `based_on=`, `serves_desire=`, `context=` — déclarer une fois, référencer partout,
-  ne jamais répéter. CSTL transporte des **pointeurs vers le sens**, pas le sens lui-même.
+  ne jamais répéter. Amthe transporte des **pointeurs vers le sens**, pas le sens lui-même.
 - Les opérateurs relationnels et déontiques sont des citoyens de première classe,
   pas des métadonnées optionnelles.
 - La provenance (`produced_by`, `PARENT_HASH`) relie chaque affirmation à son origine.
@@ -23,7 +23,7 @@ Il se traduit directement dans le format :
 **Ascendance intellectuelle.** Ce principe reprend l'intuition structuraliste
 (Saussure, 1916) selon laquelle les éléments d'un système n'ont pas de valeur
 absolue en eux-mêmes : ils ne prennent sens que par les relations qui les unissent
-et les opposent. CSTL applique cette intuition au transport sémantique entre agents.
+et les opposent. Amthe applique cette intuition au transport sémantique entre agents.
 
 ---
 
@@ -32,9 +32,9 @@ et les opposent. CSTL applique cette intuition au transport sémantique entre ag
 > **L'information est et restera muette face à un vide relié qui parle.**
 
 Ce corollaire n'est pas une métaphore : c'est la description exacte de la seule
-capacité que CSTL a démontrée empiriquement et que ses concurrents n'ont pas.
+capacité que Amthe a démontrée empiriquement et que ses concurrents n'ont pas.
 
-**Un vide qui parle, en CSTL :**
+**Un vide qui parle, en Amthe :**
 
 ```
 renal_function POSSESSES value [

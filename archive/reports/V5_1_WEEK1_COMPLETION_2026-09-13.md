@@ -1,4 +1,4 @@
-# CSTL v5.1 Week 1 - Completion Report
+# Amthe v5.1 Week 1 - Completion Report
 
 **Date:** 2026-09-13  
 **Status:** ✅ COMPLETE — All 281 tests passing  
@@ -67,7 +67,7 @@ Added 14 production dependencies for v5.1:
 ### Handler/Listener Refactoring Bridge
 - **Issue:** handler.rs signature refactored mid-session from 9 parameters → ServerContext type, but listener.rs never updated
 - **Solution:** 
-  - Added `pub type ServerContext = CstlNativeServer;` in server/mod.rs
+  - Added `pub type ServerContext = AmtheNativeServer;` in server/mod.rs
   - Created compatibility wrapper `handle_connection_compat()` in handler.rs
   - Updated listener.rs to call compat wrapper
   - This allows v5.1 work to proceed without blocking on incomplete refactor
@@ -79,7 +79,7 @@ src/lib.rs:
   pub mod compression;
 
 src/server/mod.rs:
-  pub type ServerContext = CstlNativeServer;
+  pub type ServerContext = AmtheNativeServer;
   pub mod parser;
   pub mod validator;
   pub mod audit;

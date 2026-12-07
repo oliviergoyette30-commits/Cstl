@@ -1,9 +1,9 @@
-//! CSTL-Native Server
-//! Agent-to-agent communication natively in CSTL
+//! AMTHE-Native Server
+//! Agent-to-agent communication natively in AMTHE
 //!
 //! Architecture:
-//! 1. TCP Listener (incoming CSTL payloads)
-//! 2. Parser (validates CSTL format)
+//! 1. TCP Listener (incoming AMTHE payloads)
+//! 2. Parser (validates AMTHE format)
 //! 3. Validator (semantic checking)
 //! 4. Router (finds destination agent)
 //! 5. Audit Trail (immutable SHA-256 record)
@@ -101,14 +101,14 @@ pub struct ServerContext {
     pub deontic: Arc<deontic_orchestration::DeonticOrchestrator>,
     /// Corpus de collecte des reponses plain-text (2026-10-01, voir
     /// `adn_store::record_response_corpus_entry`) -- opt-in explicite via
-    /// la variable d'environnement CSTL_COLLECT_RESPONSE_CORPUS, lue UNE
-    /// fois au demarrage (voir `CstlNativeServer::start`), jamais active
+    /// la variable d'environnement AMTHE_COLLECT_RESPONSE_CORPUS, lue UNE
+    /// fois au demarrage (voir `AmtheNativeServer::start`), jamais active
     /// par defaut. Objectif: accumuler du vrai vocabulaire de reponse pour
     /// pouvoir un jour reentrainer text_dictionary/stable_dictionary --
     /// jusqu'ici bloque par l'absence de ce genre de donnees (voir
     /// README, section Response-side compression).
     pub collect_response_corpus: bool,
-    /// Mode strict (2026-11-20, `CSTL_REQUIRE_SIGNATURES=true`) : TOUT
+    /// Mode strict (2026-11-20, `AMTHE_REQUIRE_SIGNATURES=true`) : TOUT
     /// expediteur doit etre enregistre avec une cle Ed25519 et signer chaque
     /// message (hors agent_register/arbiter_register, qui portent leur propre
     /// auto-signature). Par defaut, seuls les agents DEJA enregistres avec
@@ -121,19 +121,19 @@ pub struct ServerContext {
     pub server_key: Arc<server_key::ServerKey>,
 }
 
-/// Mode developpement (`CSTL_DEV_MODE=1`, 2026-11-21). SEUL cas ou le serveur
+/// Mode developpement (`AMTHE_DEV_MODE=1`, 2026-11-21). SEUL cas ou le serveur
 /// accepte des messages non signes par defaut et cree les agents de
 /// demonstration `alice`/`bob` sans cle. Refuse hors ecoute locale.
 pub fn dev_mode() -> bool {
-    std::env::var("CSTL_DEV_MODE").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false)
+    std::env::var("AMTHE_DEV_MODE").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false)
 }
 
-/// Signatures obligatoires : la valeur explicite de `CSTL_REQUIRE_SIGNATURES`
+/// Signatures obligatoires : la valeur explicite de `AMTHE_REQUIRE_SIGNATURES`
 /// si elle est donnee, sinon OUI hors mode developpement. Avant le
 /// 2026-11-21, le defaut etait NON : n'importe quel processus pouvait parler
 /// sous un nom libre sans rien prouver.
 pub fn require_signatures_from_env() -> bool {
-    match std::env::var("CSTL_REQUIRE_SIGNATURES") {
+    match std::env::var("AMTHE_REQUIRE_SIGNATURES") {
         Ok(v) if !v.trim().is_empty() => v == "1" || v.eq_ignore_ascii_case("true"),
         _ => !dev_mode(),
     }
@@ -143,7 +143,7 @@ fn is_loopback(host: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1" | "[::1]") || host.starts_with("127.")
 }
 
-pub struct CstlNativeServer {
+pub struct AmtheNativeServer {
     pub port: u16,
     /// Mutable derriere un verrou depuis l'ajout de purpose=agent_register
     /// (2026-09-04) -- avant ca, le registre etait fige a la compilation
@@ -197,7 +197,7 @@ pub struct CstlNativeServer {
     /// TLS 1.3 (optionnel, mutuellement authentifie ou non) -- `None` par
     /// defaut (`try_with_data_path`), comportement inchange: TCP brut, meme
     /// qu'avant ce cablage. `start()` construit cette valeur depuis
-    /// `CSTL_TLS_*` (voir plus bas) si `None` et que les variables
+    /// `AMTHE_TLS_*` (voir plus bas) si `None` et que les variables
     /// d'environnement sont presentes; un test/smoke-test peut aussi
     /// l'assigner directement avant d'appeler `start()` (meme patron que
     /// `agent_registry`/`restricted_council`, voir les smoke-tests
@@ -208,15 +208,15 @@ pub struct CstlNativeServer {
     pub server_key: Arc<server_key::ServerKey>,
 }
 
-impl CstlNativeServer {
-    /// Temoin externe (`CSTL_WITNESS_URL`, voir `witness.rs`) : refuse de
+impl AmtheNativeServer {
+    /// Temoin externe (`AMTHE_WITNESS_URL`, voir `witness.rs`) : refuse de
     /// demarrer sur un historique plus ancien que celui que le temoin a vu,
     /// puis lui envoie chaque nouveau maillon. Sans temoin configure : rien.
-    /// `CSTL_ACCEPT_BROKEN_CHAIN=1` laisse demarrer malgre une alerte, comme
+    /// `AMTHE_ACCEPT_BROKEN_CHAIN=1` laisse demarrer malgre une alerte, comme
     /// pour la verification d'integrite locale.
     pub async fn check_with_witness(&self) -> Result<(), String> {
         let Some(client) = witness::WitnessClient::from_env() else { return Ok(()) };
-        let accept_broken = std::env::var("CSTL_ACCEPT_BROKEN_CHAIN").map(|v| v == "1").unwrap_or(false);
+        let accept_broken = std::env::var("AMTHE_ACCEPT_BROKEN_CHAIN").map(|v| v == "1").unwrap_or(false);
         let entries = self.chain.lock().await.entries.clone();
         // Temoin configure mais injoignable : refus aussi. Demarrer sans lui
         // reviendrait a ne plus rien verifier, en silence.
@@ -233,15 +233,15 @@ impl CstlNativeServer {
         let witnessed = match lookup {
             Ok(w) => w,
             Err(e) if accept_broken => {
-                eprintln!("[Temoin] ⚠️  {e} -- demarrage FORCE (CSTL_ACCEPT_BROKEN_CHAIN=1)");
+                eprintln!("[Temoin] ⚠️  {e} -- demarrage FORCE (AMTHE_ACCEPT_BROKEN_CHAIN=1)");
                 None
             }
-            Err(e) => return Err(format!("{e} -- demarrage refuse (temoin configure par CSTL_WITNESS_URL)")),
+            Err(e) => return Err(format!("{e} -- demarrage refuse (temoin configure par AMTHE_WITNESS_URL)")),
         };
         match witnessed {
             Some(cp) => match witness::check_against_witness(&self.server_key, &entries, &cp) {
                 Ok(()) => eprintln!("[Temoin] {} : dernier maillon vu seq={}, chaine locale a jour", client.base(), cp.seq),
-                Err(e) if accept_broken => eprintln!("[Temoin] ⚠️  {e} -- demarrage FORCE (CSTL_ACCEPT_BROKEN_CHAIN=1)"),
+                Err(e) if accept_broken => eprintln!("[Temoin] ⚠️  {e} -- demarrage FORCE (AMTHE_ACCEPT_BROKEN_CHAIN=1)"),
                 Err(e) => return Err(format!("{e} -- demarrage refuse")),
             },
             None => eprintln!("[Temoin] {} : aucun maillon connu pour cette cle (premier contact)", client.base()),
@@ -259,11 +259,11 @@ impl CstlNativeServer {
     }
 
     pub fn new(port: u16) -> Self {
-        Self::with_data_path(port, "cstl_adn.db")
+        Self::with_data_path(port, "amthe_adn.db")
     }
 
     /// Comme `new`, mais avec le chemin de la base SQLite explicite --
-    /// utilisee par `new` (avec "cstl_adn.db", chemin qui etait fige en dur
+    /// utilisee par `new` (avec "amthe_adn.db", chemin qui etait fige en dur
     /// avant ce refactor) et par les smoke-tests/tests qui veulent une base
     /// isolee (":memory:") sans passer par une reconstruction manuelle de
     /// chaque champ apres coup. Une seule `Connection` SQLite vers
@@ -307,10 +307,10 @@ impl CstlNativeServer {
         // depuis le 2026-11-20, chaque maillon de la chaine d'audit. Chargee
         // AVANT la verification d'integrite, qui en a besoin.
         let server_key = server_key::ServerKey::for_data_path(data_path)?;
-        if let Ok(pinned) = std::env::var("CSTL_SERVER_PUBLIC_KEY") {
+        if let Ok(pinned) = std::env::var("AMTHE_SERVER_PUBLIC_KEY") {
             if !pinned.trim().is_empty() && !pinned.trim().eq_ignore_ascii_case(&server_key.public_hex()) {
                 return Err(format!(
-                    "la cle du serveur ({}) n'est pas celle attendue par CSTL_SERVER_PUBLIC_KEY ({}) -- cle remplacee ? demarrage refuse",
+                    "la cle du serveur ({}) n'est pas celle attendue par AMTHE_SERVER_PUBLIC_KEY ({}) -- cle remplacee ? demarrage refuse",
                     server_key.public_hex(), pinned.trim()
                 ));
             }
@@ -327,7 +327,7 @@ impl CstlNativeServer {
         // Verification d'integrite au demarrage (2026-11-20) -- avant, une base
         // falsifiee etait rechargee sans aucune alerte. Echec SUR par defaut :
         // un historique d'audit qui ne se verifie pas ne doit pas servir de
-        // base aux decisions suivantes. CSTL_ACCEPT_BROKEN_CHAIN=1 permet de
+        // base aux decisions suivantes. AMTHE_ACCEPT_BROKEN_CHAIN=1 permet de
         // demarrer quand meme, en connaissance de cause (alerte maintenue).
         let integrity = adn_store
             .verify_integrity(&chain)
@@ -341,15 +341,15 @@ impl CstlNativeServer {
             for p in &integrity.problems {
                 eprintln!("[AdnStore] INTEGRITE COMPROMISE : {p}");
             }
-            let accepted = std::env::var("CSTL_ACCEPT_BROKEN_CHAIN").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+            let accepted = std::env::var("AMTHE_ACCEPT_BROKEN_CHAIN").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
             if !accepted {
                 return Err(format!(
                     "historique d'audit compromis dans '{data_path}' ({} probleme(s), detail ci-dessus) -- demarrage refuse. \
-                     Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+                     Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec AMTHE_ACCEPT_BROKEN_CHAIN=1.",
                     integrity.problems.len()
                 ));
             }
-            eprintln!("[AdnStore] CSTL_ACCEPT_BROKEN_CHAIN=1 : demarrage malgre un historique compromis");
+            eprintln!("[AdnStore] AMTHE_ACCEPT_BROKEN_CHAIN=1 : demarrage malgre un historique compromis");
         }
 
         // Seed la Couche 2 (gouvernance) depuis ce qui est deja persiste --
@@ -376,8 +376,8 @@ impl CstlNativeServer {
         let sigma_calibrator = SigmaCalibrator::new(0.2);
 
         // Initialise le registre WAI avec le dictionnaire statique v5.0.0
-        let mut wai_registry = wai::DictionaryRegistry::new("cstl-v5.0.0".to_string());
-        let standard_dict = wai::DictionaryVersion::new_standard_cstl_v5_0_0();
+        let mut wai_registry = wai::DictionaryRegistry::new("amthe-v5.0.0".to_string());
+        let standard_dict = wai::DictionaryVersion::new_standard_amthe_v5_0_0();
         let dict_hash = standard_dict.version_hash.clone();
         let dict_timestamp = standard_dict.timestamp;
         let dict_symbols_json = serde_json::to_string(&standard_dict.symbols)
@@ -413,7 +413,7 @@ impl CstlNativeServer {
         // Portee reduite v1, decision explicite de l'utilisateur: un seul membre
         // autorise pour bootstrap le systeme, pas le quorum 2/3 multi-personnes
         // decrit dans le README.
-        // Config production (2026-09-04): CSTL_COUNCIL_MEMBERS (noms
+        // Config production (2026-09-04): AMTHE_COUNCIL_MEMBERS (noms
         // separes par des virgules) permet un vrai conseil multi-membres;
         // absent -> single_member("Olivier"), comportement identique a
         // avant ce changement. Voir restricted_council.rs::from_env()
@@ -435,12 +435,12 @@ impl CstlNativeServer {
         ));
         match &server_key.path {
             Some(p) => eprintln!(
-                "[CSTL-Native Server] Cle serveur : {} (publique : {}, a distribuer aux systemes qui verifient les autorisations)",
+                "[AMTHE-Native Server] Cle serveur : {} (publique : {}, a distribuer aux systemes qui verifient les autorisations)",
                 server_key.public_hex(), server_key::public_key_path(p).display()
             ),
-            None => eprintln!("[CSTL-Native Server] Cle serveur EPHEMERE (base en memoire) : {}", server_key.public_hex()),
+            None => eprintln!("[AMTHE-Native Server] Cle serveur EPHEMERE (base en memoire) : {}", server_key.public_hex()),
         }
-        Ok(CstlNativeServer {
+        Ok(AmtheNativeServer {
             port,
             agent_registry: Arc::new(RwLock::new(agent_registry)),
             chain: Arc::new(Mutex::new(chain)),
@@ -463,7 +463,7 @@ impl CstlNativeServer {
     }
 
     pub async fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
-        eprintln!("[CSTL-Native Server] Starting on port {}", self.port);
+        eprintln!("[AMTHE-Native Server] Starting on port {}", self.port);
         self.check_with_witness().await?;
         otel::init_from_env()?;
 
@@ -484,10 +484,10 @@ impl CstlNativeServer {
         self.deontic.register_rule(deontic_orchestration::DeonticRule::new_may(
             "governance_breach", "all_breaches", "log_governance_breach",
         )).await;
-        eprintln!("[CSTL-Native Server] Deontic orchestrator actif ({} regles par defaut)", self.deontic.rules_count().await);
+        eprintln!("[AMTHE-Native Server] Deontic orchestrator actif ({} regles par defaut)", self.deontic.rules_count().await);
 
         if let Some(telegram) = &self.telegram {
-            eprintln!("[CSTL-Native Server] Telegram poller actif");
+            eprintln!("[AMTHE-Native Server] Telegram poller actif");
             let telegram = telegram.clone();
             let adn_store = self.adn_store.clone();
             let restricted_council = self.restricted_council.clone();
@@ -495,56 +495,56 @@ impl CstlNativeServer {
                 crate::telegram_council::run_telegram_poller(telegram, adn_store, restricted_council).await;
             });
         } else {
-            eprintln!("[CSTL-Native Server] Telegram desactive (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID absents)");
+            eprintln!("[AMTHE-Native Server] Telegram desactive (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID absents)");
         }
 
-        // Hote d'ecoute configurable (`CSTL_BIND_HOST`). DEFAUT CHANGE le
+        // Hote d'ecoute configurable (`AMTHE_BIND_HOST`). DEFAUT CHANGE le
         // 2026-11-20 : "127.0.0.1" au lieu de "0.0.0.0". Avec 0.0.0.0, toute
         // machine du reseau pouvait envoyer des messages -- et, signatures
         // optionnelles par defaut, sous un nom libre. Exposer le serveur est
-        // maintenant un choix explicite : CSTL_BIND_HOST=0.0.0.0 (a combiner
-        // avec CSTL_REQUIRE_SIGNATURES=true et TLS).
-        let bind_host = std::env::var("CSTL_BIND_HOST")
+        // maintenant un choix explicite : AMTHE_BIND_HOST=0.0.0.0 (a combiner
+        // avec AMTHE_REQUIRE_SIGNATURES=true et TLS).
+        let bind_host = std::env::var("AMTHE_BIND_HOST")
             .ok()
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| "127.0.0.1".to_string());
         if dev_mode() && !is_loopback(&bind_host) {
             return Err(format!(
-                "CSTL_DEV_MODE n'est autorise qu'en ecoute locale (CSTL_BIND_HOST={bind_host}) : il accepte des messages non signes -- demarrage refuse"
+                "AMTHE_DEV_MODE n'est autorise qu'en ecoute locale (AMTHE_BIND_HOST={bind_host}) : il accepte des messages non signes -- demarrage refuse"
             ).into());
         }
         if !is_loopback(&bind_host) && !require_signatures_from_env() {
-            eprintln!("[CSTL-Native Server] ATTENTION: ecoute sur {bind_host} avec CSTL_REQUIRE_SIGNATURES=false -- n'importe quelle machine du reseau peut envoyer des messages non signes");
+            eprintln!("[AMTHE-Native Server] ATTENTION: ecoute sur {bind_host} avec AMTHE_REQUIRE_SIGNATURES=false -- n'importe quelle machine du reseau peut envoyer des messages non signes");
         }
         let addr = format!("{}:{}", bind_host, self.port);
         let listener = listener::create_listener(&addr).await?;
 
-        eprintln!("[CSTL-Native Server] Listening on {}", addr);
+        eprintln!("[AMTHE-Native Server] Listening on {}", addr);
 
         // TLS 1.3 (optionnel, mutuellement authentifie ou non) -- 2026-10-01,
         // voir server/tls.rs. Priorite: `self.tls` (deja construit, ex. par
         // un smoke-test avec des certificats generes en memoire) > variables
-        // d'environnement `CSTL_TLS_*` (chargees UNE SEULE FOIS ici, meme
-        // discipline que CSTL_COLLECT_RESPONSE_CORPUS juste plus bas) > rien
+        // d'environnement `AMTHE_TLS_*` (chargees UNE SEULE FOIS ici, meme
+        // discipline que AMTHE_COLLECT_RESPONSE_CORPUS juste plus bas) > rien
         // (TCP brut, comportement inchange -- c'est l'etat par defaut tant
         // qu'aucune des deux sources n'est fournie).
         let tls_server: Option<Arc<tls::TlsServer>> = if let Some(tls) = &self.tls {
-            eprintln!("[CSTL-Native Server] TLS 1.3 actif (configure directement sur CstlNativeServer.tls)");
+            eprintln!("[AMTHE-Native Server] TLS 1.3 actif (configure directement sur AmtheNativeServer.tls)");
             Some(tls.clone())
         } else {
-            match (std::env::var("CSTL_TLS_CERT_PATH"), std::env::var("CSTL_TLS_KEY_PATH")) {
+            match (std::env::var("AMTHE_TLS_CERT_PATH"), std::env::var("AMTHE_TLS_KEY_PATH")) {
                 (Ok(cert_path), Ok(key_path)) => {
                     let cert_chain_pem = std::fs::read(&cert_path)
-                        .map_err(|e| format!("lecture de CSTL_TLS_CERT_PATH='{}' echouee: {}", cert_path, e))?;
+                        .map_err(|e| format!("lecture de AMTHE_TLS_CERT_PATH='{}' echouee: {}", cert_path, e))?;
                     let private_key_pem = std::fs::read(&key_path)
-                        .map_err(|e| format!("lecture de CSTL_TLS_KEY_PATH='{}' echouee: {}", key_path, e))?;
-                    let require_mutual_auth = std::env::var("CSTL_TLS_REQUIRE_MUTUAL_AUTH")
+                        .map_err(|e| format!("lecture de AMTHE_TLS_KEY_PATH='{}' echouee: {}", key_path, e))?;
+                    let require_mutual_auth = std::env::var("AMTHE_TLS_REQUIRE_MUTUAL_AUTH")
                         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                         .unwrap_or(false);
-                    let client_ca_pem = match std::env::var("CSTL_TLS_CLIENT_CA_PATH") {
+                    let client_ca_pem = match std::env::var("AMTHE_TLS_CLIENT_CA_PATH") {
                         Ok(ca_path) => Some(
                             std::fs::read(&ca_path)
-                                .map_err(|e| format!("lecture de CSTL_TLS_CLIENT_CA_PATH='{}' echouee: {}", ca_path, e))?,
+                                .map_err(|e| format!("lecture de AMTHE_TLS_CLIENT_CA_PATH='{}' echouee: {}", ca_path, e))?,
                         ),
                         Err(_) => None,
                     };
@@ -555,34 +555,34 @@ impl CstlNativeServer {
                         require_mutual_auth,
                     };
                     let tls_server = tls::TlsServer::new(tls_config)
-                        .map_err(|e| format!("configuration TLS invalide (CSTL_TLS_*): {}", e))?;
+                        .map_err(|e| format!("configuration TLS invalide (AMTHE_TLS_*): {}", e))?;
                     eprintln!(
-                        "[CSTL-Native Server] TLS 1.3 actif (CSTL_TLS_CERT_PATH/CSTL_TLS_KEY_PATH, mutual_auth={})",
+                        "[AMTHE-Native Server] TLS 1.3 actif (AMTHE_TLS_CERT_PATH/AMTHE_TLS_KEY_PATH, mutual_auth={})",
                         require_mutual_auth
                     );
                     Some(Arc::new(tls_server))
                 }
                 _ => {
                     // TLS par defaut hors de la machine locale (2026-12-02).
-                    // `CSTL_ALLOW_PLAINTEXT=1` garde le TCP brut, explicitement ;
-                    // `CSTL_TLS_AUTO=1` active aussi le certificat automatique en local.
-                    let plaintext_ok = std::env::var("CSTL_ALLOW_PLAINTEXT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
-                    let auto = std::env::var("CSTL_TLS_AUTO").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+                    // `AMTHE_ALLOW_PLAINTEXT=1` garde le TCP brut, explicitement ;
+                    // `AMTHE_TLS_AUTO=1` active aussi le certificat automatique en local.
+                    let plaintext_ok = std::env::var("AMTHE_ALLOW_PLAINTEXT").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
+                    let auto = std::env::var("AMTHE_TLS_AUTO").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
                     if (!is_loopback(&bind_host) && !plaintext_ok) || auto {
                         let (cert_chain_pem, private_key_pem, ca_path) =
-                            tls::auto_server_tls("cstl_adn.db", tls::auto_server_names(&bind_host))
+                            tls::auto_server_tls("amthe_adn.db", tls::auto_server_names(&bind_host))
                                 .map_err(|e| format!("TLS automatique impossible : {e}"))?;
                         let tls_server = tls::TlsServer::new(tls::TlsConfig {
                             cert_chain_pem, private_key_pem, client_ca_pem: None, require_mutual_auth: false,
                         }).map_err(|e| format!("TLS automatique invalide : {e}"))?;
-                        eprintln!("[CSTL-Native Server] TLS 1.3 actif (certificat automatique). Donnez {ca_path} aux clients \
-                                   (CSTL_TLS_CA_PATH), hors bande. Noms : {:?}", tls::auto_server_names(&bind_host));
+                        eprintln!("[AMTHE-Native Server] TLS 1.3 actif (certificat automatique). Donnez {ca_path} aux clients \
+                                   (AMTHE_TLS_CA_PATH), hors bande. Noms : {:?}", tls::auto_server_names(&bind_host));
                         Some(Arc::new(tls_server))
                     } else {
                         if is_loopback(&bind_host) {
-                            eprintln!("[CSTL-Native Server] TLS desactive en ecoute locale ({bind_host}) -- TCP brut");
+                            eprintln!("[AMTHE-Native Server] TLS desactive en ecoute locale ({bind_host}) -- TCP brut");
                         } else {
-                            eprintln!("[CSTL-Native Server] ⚠️  TCP BRUT sur {bind_host} (CSTL_ALLOW_PLAINTEXT=1) : le reseau peut lire et bloquer les messages");
+                            eprintln!("[AMTHE-Native Server] ⚠️  TCP BRUT sur {bind_host} (AMTHE_ALLOW_PLAINTEXT=1) : le reseau peut lire et bloquer les messages");
                         }
                         None
                     }
@@ -610,24 +610,24 @@ impl CstlNativeServer {
             // Lu UNE fois ici (pas a chaque requete): la collecte est une
             // decision de deploiement, pas quelque chose qui doit changer
             // en cours de route sans redemarrer le serveur.
-            collect_response_corpus: std::env::var("CSTL_COLLECT_RESPONSE_CORPUS")
+            collect_response_corpus: std::env::var("AMTHE_COLLECT_RESPONSE_CORPUS")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
             require_signatures: require_signatures_from_env(),
             server_key: self.server_key.clone(),
         };
         if ctx.require_signatures {
-            eprintln!("[CSTL-Native Server] Signatures OBLIGATOIRES -- tout message doit etre signe par un agent enregistre (CSTL_DEV_MODE=1 pour un essai local sans signature)");
+            eprintln!("[AMTHE-Native Server] Signatures OBLIGATOIRES -- tout message doit etre signe par un agent enregistre (AMTHE_DEV_MODE=1 pour un essai local sans signature)");
         } else {
-            eprintln!("[CSTL-Native Server] ⚠️  Signatures FACULTATIVES ({}) -- n'importe quel processus local peut parler sous un nom libre. A reserver aux essais.",
-                if dev_mode() { "CSTL_DEV_MODE" } else { "CSTL_REQUIRE_SIGNATURES=false" });
+            eprintln!("[AMTHE-Native Server] ⚠️  Signatures FACULTATIVES ({}) -- n'importe quel processus local peut parler sous un nom libre. A reserver aux essais.",
+                if dev_mode() { "AMTHE_DEV_MODE" } else { "AMTHE_REQUIRE_SIGNATURES=false" });
         }
         if !dev_mode() && matches!(action_authorization::PolicyAuthors::from_env(), action_authorization::PolicyAuthors::Anyone) {
-            eprintln!("[CSTL-Native Server] ⚠️  CSTL_POLICY_AUTHORS non defini -- les regles de TOUT agent enregistre comptent pour la couche 9, et une interdiction ne peut pas etre levee");
+            eprintln!("[AMTHE-Native Server] ⚠️  AMTHE_POLICY_AUTHORS non defini -- les regles de TOUT agent enregistre comptent pour la couche 9, et une interdiction ne peut pas etre levee");
         }
 
         if ctx.collect_response_corpus {
-            eprintln!("[CSTL-Native Server] Collecte du corpus de reponses ACTIVE (CSTL_COLLECT_RESPONSE_CORPUS) -- chaque reponse plain-text sera persistee dans response_corpus");
+            eprintln!("[AMTHE-Native Server] Collecte du corpus de reponses ACTIVE (AMTHE_COLLECT_RESPONSE_CORPUS) -- chaque reponse plain-text sera persistee dans response_corpus");
         }
 
         listener::accept_connections(listener, Arc::new(ctx), tls_acceptor, connection_limits).await?;
@@ -642,7 +642,7 @@ mod tests {
 
     #[test]
     fn test_server_creation() {
-        let server = CstlNativeServer::new(5000);
+        let server = AmtheNativeServer::new(5000);
         assert_eq!(server.port, 5000);
     }
 }

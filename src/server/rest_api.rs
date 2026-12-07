@@ -509,7 +509,7 @@ async fn calibration_for_agent(State(state): State<ApiState>, Path(agent_name): 
 /// Root endpoint
 async fn root() -> impl IntoResponse {
     let response = json!({
-        "service": "CSTL Audit Trail Server (Rust)",
+        "service": "AMTHE Audit Trail Server (Rust)",
         "version": "5.1.0",
         "endpoints": {
             "health": "GET /health",
@@ -535,10 +535,10 @@ async fn root() -> impl IntoResponse {
 
 /// `POST /v1/message` (2026-11-25) : entree JSON du serveur, voir
 /// `json_gateway.rs`. Le message passe par le listener TCP, donc par le meme
-/// traitement que tout message CSTL (signature, politique, audit).
+/// traitement que tout message AMTHE (signature, politique, audit).
 /// Tableau de bord (2026-11-25, voir dashboard.rs), lecture seule.
 async fn dashboard_state(state: &ApiState) -> serde_json::Value {
-    let key = std::env::var("CSTL_SERVER_KEY_PATH").unwrap_or_else(|_| "cstl_adn.db.server_key".to_string());
+    let key = std::env::var("AMTHE_SERVER_KEY_PATH").unwrap_or_else(|_| "amthe_adn.db.server_key".to_string());
     let file = crate::server::emergency::stop_file(Some(std::path::Path::new(&key)));
     let operator = crate::server::emergency::operator_stop(file.as_deref());
     let store = state.adn_store.lock().await;
@@ -558,15 +558,15 @@ async fn dashboard_html(State(state): State<ApiState>) -> impl IntoResponse {
 /// `server/replica.rs`). Sous le verrou de la base : la base (`VACUUM INTO`),
 /// puis le marqueur signe de la chaine (mis a jour a chaque maillon, sous ce
 /// meme verrou) et les passages de relais de cle. Corps : la base ; en-tetes
-/// `X-CSTL-Audit-Marker` et `X-CSTL-Key-Rotations` (base64). Jeton REST
+/// `X-AMTHE-Audit-Marker` et `X-AMTHE-Key-Rotations` (base64). Jeton REST
 /// requis, comme toute lecture : la copie contient tout l'historique.
 async fn replica_snapshot(State(state): State<ApiState>) -> axum::response::Response {
     use base64::Engine;
-    let key = std::env::var("CSTL_SERVER_KEY_PATH").unwrap_or_else(|_| "cstl_adn.db.server_key".to_string());
+    let key = std::env::var("AMTHE_SERVER_KEY_PATH").unwrap_or_else(|_| "amthe_adn.db.server_key".to_string());
     let key = std::path::PathBuf::from(key);
     let mut name = [0u8; 12];
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut name);
-    let tmp = std::env::temp_dir().join(format!("cstl_snapshot_{}.db", hex::encode(name)));
+    let tmp = std::env::temp_dir().join(format!("amthe_snapshot_{}.db", hex::encode(name)));
     let read = |p: std::path::PathBuf| std::fs::read(p).ok();
     let taken = {
         let store = state.adn_store.lock().await;
@@ -584,8 +584,8 @@ async fn replica_snapshot(State(state): State<ApiState>) -> axum::response::Resp
             let h = resp.headers_mut();
             h.insert(axum::http::header::CONTENT_TYPE, "application/vnd.sqlite3".parse().unwrap());
             h.insert(axum::http::header::CACHE_CONTROL, "no-store".parse().unwrap());
-            if let Ok(v) = b64(marker).parse() { h.insert("x-cstl-audit-marker", v); }
-            if let Ok(v) = b64(rotations).parse() { h.insert("x-cstl-key-rotations", v); }
+            if let Ok(v) = b64(marker).parse() { h.insert("x-amthe-audit-marker", v); }
+            if let Ok(v) = b64(rotations).parse() { h.insert("x-amthe-key-rotations", v); }
             resp
         }
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": "copie_impossible", "detail": e}))).into_response(),
@@ -598,7 +598,7 @@ async fn json_message(Json(msg): Json<serde_json::Value>) -> impl IntoResponse {
         Ok(w) => w,
         Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({"error": "message_refuse", "detail": e}))),
     };
-    let port = std::env::var("CSTL_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(5050u16);
+    let port = std::env::var("AMTHE_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(5050u16);
     match json_gateway::relay(&wire, port).await {
         Ok(text) => (StatusCode::OK, Json(json_gateway::wire_to_json(&text))),
         Err(e) => (StatusCode::BAD_GATEWAY, Json(json!({"error": "relais_impossible", "detail": e}))),
@@ -637,7 +637,7 @@ pub fn create_router(
         .route("/v1/dashboard.json", get(dashboard_json))
         .route("/v1/replica/snapshot", get(replica_snapshot))
         // Cle publique du serveur en JWKS (2026-12-06, oauth.rs) : pour les API
-        // qui verifient le JWT d'acces CSTL. Publique, comme toute cle publique.
+        // qui verifient le JWT d'acces AMTHE. Publique, comme toute cle publique.
         .route("/.well-known/jwks.json", get(|| async {
             ([(axum::http::header::CACHE_CONTROL, "max-age=300")], Json(super::oauth::jwks()))
         }))
@@ -647,18 +647,18 @@ pub fn create_router(
 /// Jeton d'acces aux routes REST de lecture (2026-12-02, revue d'attaque).
 /// Avant, le tableau de bord, le graphe, l'audit et la calibration etaient
 /// lisibles sans authentification par tout processus local -- y compris
-/// l'agent s'il tourne sur la meme machine. Source : `CSTL_REST_TOKEN` (32
-/// caracteres au moins), sinon le fichier `CSTL_REST_TOKEN_PATH` (defaut
-/// `cstl_adn.db.rest_token`, a cote de la base), cree au premier demarrage
+/// l'agent s'il tourne sur la meme machine. Source : `AMTHE_REST_TOKEN` (32
+/// caracteres au moins), sinon le fichier `AMTHE_REST_TOKEN_PATH` (defaut
+/// `amthe_adn.db.rest_token`, a cote de la base), cree au premier demarrage
 /// avec 32 octets aleatoires, en mode 0600.
 pub fn rest_token() -> Result<String, String> {
-    if let Ok(t) = std::env::var("CSTL_REST_TOKEN") {
+    if let Ok(t) = std::env::var("AMTHE_REST_TOKEN") {
         if t.len() < 32 {
-            return Err("CSTL_REST_TOKEN doit faire 32 caracteres au moins".into());
+            return Err("AMTHE_REST_TOKEN doit faire 32 caracteres au moins".into());
         }
         return Ok(t);
     }
-    let path = std::env::var("CSTL_REST_TOKEN_PATH").unwrap_or_else(|_| "cstl_adn.db.rest_token".to_string());
+    let path = std::env::var("AMTHE_REST_TOKEN_PATH").unwrap_or_else(|_| "amthe_adn.db.rest_token".to_string());
     if let Ok(t) = std::fs::read_to_string(&path) {
         let t = t.trim().to_string();
         if t.len() >= 32 {
@@ -694,18 +694,18 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 /// lui-meme (un cookie vole ne donne pas acces aux autres routes).
 fn dashboard_cookie_value(token: &str) -> String {
     use sha2::{Digest, Sha256};
-    hex::encode(Sha256::digest(format!("cstl-dashboard-v1\n{token}").as_bytes()))
+    hex::encode(Sha256::digest(format!("amthe-dashboard-v1\n{token}").as_bytes()))
 }
 
-const DASHBOARD_COOKIE: &str = "cstl_dashboard";
+const DASHBOARD_COOKIE: &str = "amthe_dashboard";
 
 /// Page servie sans jeton : lit le jeton dans le FRAGMENT de l'URL
 /// (`/v1/dashboard#token=...`), que le navigateur n'envoie jamais au serveur
 /// ni aux proxys, l'efface de la barre d'adresse et de l'historique, puis
 /// l'echange contre un cookie HttpOnly (POST /v1/dashboard/session, Bearer).
-const DASHBOARD_LOGIN: &str = r#"<!doctype html><meta charset=utf-8><title>CSTL</title>
+const DASHBOARD_LOGIN: &str = r#"<!doctype html><meta charset=utf-8><title>AMTHE</title>
 <meta name=referrer content=no-referrer>
-<p id=m>Ouvrez <code>/v1/dashboard#token=&lt;jeton&gt;</code> (fichier cstl_adn.db.rest_token).</p>
+<p id=m>Ouvrez <code>/v1/dashboard#token=&lt;jeton&gt;</code> (fichier amthe_adn.db.rest_token).</p>
 <script>
 const t = new URLSearchParams(location.hash.slice(1)).get("token");
 history.replaceState(null, "", location.pathname);
@@ -765,7 +765,7 @@ pub fn require_token(router: Router, token: String) -> Router {
             } else {
                 (StatusCode::UNAUTHORIZED, Json(json!({
                     "error": "jeton_requis",
-                    "detail": "Authorization: Bearer <jeton> (fichier cstl_adn.db.rest_token ou CSTL_REST_TOKEN) ; navigateur : /v1/dashboard#token=<jeton>"
+                    "detail": "Authorization: Bearer <jeton> (fichier amthe_adn.db.rest_token ou AMTHE_REST_TOKEN) ; navigateur : /v1/dashboard#token=<jeton>"
                 }))).into_response()
             }
         }

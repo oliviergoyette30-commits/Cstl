@@ -42,11 +42,11 @@
 ///    aucun bloc DEONTIC_AUDIT (pas de faux positif sur l'historique).
 ///
 /// Ajoute le 2026-09-05 (item #4/"verification deontique forte" de la liste
-/// des choses a faire -- aucun `cstl_verifier.py` reel n'a ete retrouve nulle
+/// des choses a faire -- aucun `amthe_verifier.py` reel n'a ete retrouve nulle
 /// part dans ce depot ni dans les docs du projet malgre la mention de la
 /// liste, seulement une reference a un fichier qui n'a jamais existe comme
 /// code fonctionnel ; ce qui suit est donc construit directement en Rust a
-/// partir des axiomes SDL deja documentes dans CSTL_SPEC_v5_0.md §3, pas un
+/// partir des axiomes SDL deja documentes dans AMTHE_SPEC_v5_0.md §3, pas un
 /// port) :
 ///
 /// 5. Axiome K (distributivite, semantic.rs::check_axiom_k_entailment, E110):
@@ -54,8 +54,8 @@
 ///    et (MUST_NOT) physician PERFORM monitoring_required -- E107 seul ne
 ///    detecte rien (objets differents), E110 doit rejeter la contradiction
 ///    transportee explicitement par la chaine ENTAILS du payload.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -84,7 +84,7 @@ fn deontic_payload(sender: &str, subject: &str, object: &str, modalities: &[&str
         format!("RELATION [type=PERFORM, subject={subject}, object={object}, modality={m}]\n")
     }).collect();
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=deontic_audit_smoke, sender={sender}, receiver=server]\n\
          {relations}\
@@ -109,8 +109,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -128,7 +128,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15180;
     let server = make_test_server(port);
     tokio::spawn(async move {
@@ -187,7 +187,7 @@ async fn main() {
 
     // ---- Scenario 5: contradiction distribuee via une chaine ENTAILS ----
     println!("[5/5] MUST sur A, A ENTAILS B, MUST_NOT sur B (doit etre rejete E110, Axiome K)...");
-    let payload5 = "#!CSTL v5.0.0 MODE=A\n\
+    let payload5 = "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=deontic_audit_smoke, sender=agent_5, receiver=server]\n\
          RELATION [type=PRESCRIBE, subject=physician, object=drug_A, modality=MUST]\n\

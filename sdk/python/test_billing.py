@@ -1,5 +1,5 @@
 """
-test_billing.py -- les cles payantes du serveur MCP distant (cstl_billing,
+test_billing.py -- les cles payantes du serveur MCP distant (amthe_billing,
 2026-12-04) : empreinte seule en base, quota mensuel, signature Stripe
 (valide, falsifiee, trop vieille, rejouee), activation et annulation.
 """
@@ -12,14 +12,14 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cstl_billing as b  # noqa: E402
+import amthe_billing as b  # noqa: E402
 
 SECRET = "whsec_test_" + "x" * 24
 
 
 @pytest.fixture()
 def bill(tmp_path, monkeypatch):
-    monkeypatch.delenv("CSTL_MCP_PLANS", raising=False)
+    monkeypatch.delenv("AMTHE_MCP_PLANS", raising=False)
     return b.Billing(str(tmp_path / "billing.db"))
 
 
@@ -29,10 +29,10 @@ def event(etype, obj, eid=None):
 
 def test_only_the_hash_is_stored(bill, tmp_path):
     sid, key = bill.create("communaute")
-    assert key.startswith("cstlk_") and bill.lookup(key)["id"] == sid
+    assert key.startswith("amthek_") and bill.lookup(key)["id"] == sid
     raw = (tmp_path / "billing.db").read_bytes()
     assert key.encode() not in raw and b.key_hash(key).encode() in raw
-    assert bill.lookup("cstlk_" + "a" * 43) is None and bill.lookup(None) is None
+    assert bill.lookup("amthek_" + "a" * 43) is None and bill.lookup(None) is None
 
 
 def test_free_plan_is_active_and_capped_per_month(bill, monkeypatch):
@@ -96,7 +96,7 @@ def test_no_secret_means_no_activation(bill):
 
 
 def test_cli_create_list_revoke(tmp_path, capsys, monkeypatch):
-    monkeypatch.setenv("CSTL_STRIPE_PAYMENT_LINKS", json.dumps({"solo": "https://buy.stripe.com/test_x"}))
+    monkeypatch.setenv("AMTHE_STRIPE_PAYMENT_LINKS", json.dumps({"solo": "https://buy.stripe.com/test_x"}))
     db = str(tmp_path / "k.db")
     assert b.main(["--db", db, "create", "--plan", "solo", "--note", "Acme"]) == 0
     out = capsys.readouterr().out
@@ -144,10 +144,10 @@ def test_unknown_plan_gives_nothing(bill):
 
 
 def test_plans_from_the_environment_are_checked(monkeypatch, tmp_path):
-    monkeypatch.setenv("CSTL_MCP_PLANS", json.dumps({"x": {"calls_per_month": 5, "agents": -1}}))
+    monkeypatch.setenv("AMTHE_MCP_PLANS", json.dumps({"x": {"calls_per_month": 5, "agents": -1}}))
     with pytest.raises(SystemExit):
         b.Billing(str(tmp_path / "x.db"))
-    monkeypatch.setenv("CSTL_MCP_PLANS", json.dumps({"x": {"calls_per_month": "5"}}))
+    monkeypatch.setenv("AMTHE_MCP_PLANS", json.dumps({"x": {"calls_per_month": "5"}}))
     with pytest.raises(SystemExit):
         b.Billing(str(tmp_path / "y.db"))
 
@@ -164,7 +164,7 @@ def test_self_signup_recognizes_the_plan_by_its_price_and_hands_the_key_once(bil
     body = checkout(cs, 1999)
     assert bill.stripe_event(body, b.sign_stripe(body, SECRET), SECRET) == (200, "inscrit")
     state, key, who = bill.claim(cs)
-    assert state == "key" and key.startswith("cstlk_") and who["plan"] == "pro" and who["status"] == "active"
+    assert state == "key" and key.startswith("amthek_") and who["plan"] == "pro" and who["status"] == "active"
     assert bill.lookup(key)["id"] == who["id"]
     assert bill.claim(cs)[:2] == ("claimed", None), "la cle ne se montre qu'une fois"
     # Le meme paiement rejoue (autre id d'evenement) ne cree pas un 2e client.
@@ -220,7 +220,7 @@ def test_reissue_replaces_a_lost_key(bill):
 
 
 def test_a_database_from_before_self_signup_is_upgraded(tmp_path, monkeypatch):
-    monkeypatch.delenv("CSTL_MCP_PLANS", raising=False)
+    monkeypatch.delenv("AMTHE_MCP_PLANS", raising=False)
     db = tmp_path / "old.db"
     con = sqlite3.connect(db)
     con.execute("CREATE TABLE subscribers (id TEXT PRIMARY KEY, key_hash TEXT UNIQUE, plan TEXT, status TEXT, "

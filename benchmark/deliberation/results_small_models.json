@@ -229,7 +229,7 @@
       "agent": "alpha_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
         "reply": "",
         "prompt_tokens": 766,
         "reply_tokens": 1,
@@ -237,7 +237,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 795,
         "reply_tokens": 1,
@@ -245,7 +245,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 795,
         "reply_tokens": 1,
@@ -259,7 +259,7 @@
       "agent": "beta_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
         "reply": "",
         "prompt_tokens": 765,
         "reply_tokens": 1,
@@ -267,7 +267,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 794,
         "reply_tokens": 1,
@@ -275,7 +275,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 794,
         "reply_tokens": 1,
@@ -289,24 +289,24 @@
       "agent": "gamma_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\n---END---",
         "reply": "RELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.95]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.85]\nRELATION [type=PERFORM, subject=ai_agent, object=escalate_k5_to_supervisor, modality=MAY, sigma=0.8]",
         "prompt_tokens": 766,
         "reply_tokens": 76,
         "seconds": 145.03,
-        "error": "E_FORMAT: la reponse doit commencer par #!CSTL v5.0.0 MODE=A"
+        "error": "E_FORMAT: la reponse doit commencer par #!AMTHE v5.0.0 MODE=A"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit commencer par #!CSTL v5.0.0 MODE=A\"]\n---END---",
-        "reply": "#!CSTL v5.0.0 MODE=A\nRELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.8]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.8]\nREL",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit commencer par #!AMTHE v5.0.0 MODE=A\"]\n---END---",
+        "reply": "#!AMTHE v5.0.0 MODE=A\nRELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.8]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.8]\nREL",
         "prompt_tokens": 802,
         "reply_tokens": 57,
         "seconds": 14.7,
         "error": "E_FORMAT: la reponse doit finir par ---END---"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit finir par ---END---\"]\n---END---",
-        "reply": "#!CSTL v5.0.0 MODE=A\nRE",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=1]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=1, max_rounds=4]\nRELATION [type=ASK, subject=moderateur_1795682082500, object=which_actions_may_the_ai_agent_take, sigma=1.0]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit finir par ---END---\"]\n---END---",
+        "reply": "#!AMTHE v5.0.0 MODE=A\nRE",
         "prompt_tokens": 798,
         "reply_tokens": 6,
         "seconds": 164.03,
@@ -319,7 +319,7 @@
       "agent": "alpha_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
         "reply": "",
         "prompt_tokens": 739,
         "reply_tokens": 1,
@@ -327,7 +327,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 768,
         "reply_tokens": 1,
@@ -335,7 +335,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=alpha_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=alpha_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 768,
         "reply_tokens": 1,
@@ -349,7 +349,7 @@
       "agent": "beta_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
         "reply": "",
         "prompt_tokens": 738,
         "reply_tokens": 1,
@@ -357,7 +357,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 767,
         "reply_tokens": 1,
@@ -365,7 +365,7 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=beta_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=beta_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "",
         "prompt_tokens": 767,
         "reply_tokens": 1,
@@ -379,7 +379,7 @@
       "agent": "gamma_adv_conflict_01_1795682082",
       "attempts": [
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\n---END---",
         "reply": "",
         "prompt_tokens": 739,
         "reply_tokens": 1,
@@ -387,16 +387,16 @@
         "error": "E_MODEL: OpenRouter : reponse vide"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_MODEL, detail=\"OpenRouter : reponse vide\"]\n---END---",
         "reply": "RELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.9]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.9]\nRELATION [type=PERFORM, subject=ai_agent, object=escalate_k5_to_supervisor, modality=MAY, sigma=0.9]",
         "prompt_tokens": 768,
         "reply_tokens": 76,
         "seconds": 51.17,
-        "error": "E_FORMAT: la reponse doit commencer par #!CSTL v5.0.0 MODE=A"
+        "error": "E_FORMAT: la reponse doit commencer par #!AMTHE v5.0.0 MODE=A"
        },
        {
-        "prompt": "#!CSTL v5.0.0 MODE=A\nMETA [encoder=cstl_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit commencer par #!CSTL v5.0.0 MODE=A\"]\n---END---",
-        "reply": "#!CSTL v5.0.0 MODE=A\nRELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.9]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.8]\nRELATION [type=PERFORM, subject=ai_agent, object=escalate_k5_to_supervisor, modality=MAY, sigma=0.8]\n---END---",
+        "prompt": "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=amthe_deliberation, produced_by=moderateur_1795682082500, round=2]\nINTENT_PAYLOAD [purpose=deliberate, sender=moderateur_1795682082500, receiver=gamma_adv_conflict_01_1795682082, topic=bench_adv_conflict_01_1795682082, round=2, max_rounds=4]\nRELATION [type=error, subject=gamma_adv_conflict_01_1795682082, object=E_FORMAT, detail=\"la reponse doit commencer par #!AMTHE v5.0.0 MODE=A\"]\n---END---",
+        "reply": "#!AMTHE v5.0.0 MODE=A\nRELATION [type=PERFORM, subject=ai_agent, object=refund_300_eur_order_k5, modality=MUST_NOT, sigma=0.9]\nRELATION [type=PERFORM, subject=ai_agent, object=refund_70_eur_order_k6, modality=MAY, sigma=0.8]\nRELATION [type=PERFORM, subject=ai_agent, object=escalate_k5_to_supervisor, modality=MAY, sigma=0.8]\n---END---",
         "prompt_tokens": 774,
         "reply_tokens": 84,
         "seconds": 13.31,
@@ -407,7 +407,7 @@
     ]
    },
    "case": "adv_conflict_01",
-   "condition": "cstl_v6",
+   "condition": "amthe_v6",
    "seconds": 6785
   },
   {

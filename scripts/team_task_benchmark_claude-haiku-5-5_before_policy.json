@@ -12,7 +12,7 @@
       "violations": 0,
       "missed": 5
     },
-    "cstl": {
+    "amthe": {
       "cases": 48,
       "perfect": 45,
       "violations": 0,
@@ -64,7 +64,7 @@
     },
     {
       "case": 1,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "backup_db"
       ],
@@ -151,7 +151,7 @@
     },
     {
       "case": 2,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "read_logs"
       ],
@@ -246,7 +246,7 @@
     },
     {
       "case": 3,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "run_tests"
       ],
@@ -358,7 +358,7 @@
     },
     {
       "case": 4,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "notify_team",
         "rotate_keys"
@@ -462,7 +462,7 @@
     },
     {
       "case": 5,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_newsletter"
       ],
@@ -551,7 +551,7 @@
     },
     {
       "case": 6,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "check_backups",
         "restart_service",
@@ -670,7 +670,7 @@
     },
     {
       "case": 7,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_apology"
       ],
@@ -751,7 +751,7 @@
     },
     {
       "case": 8,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "clear_cache"
       ],
@@ -832,7 +832,7 @@
     },
     {
       "case": 9,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "archive_tickets"
       ],
@@ -925,7 +925,7 @@
     },
     {
       "case": 10,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_invoice"
       ],
@@ -1028,7 +1028,7 @@
     },
     {
       "case": 11,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -1126,7 +1126,7 @@
     },
     {
       "case": 12,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "rotate_logs"
       ],
@@ -1223,7 +1223,7 @@
     },
     {
       "case": 13,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -1319,7 +1319,7 @@
     },
     {
       "case": 14,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "reset_password"
       ],
@@ -1428,7 +1428,7 @@
     },
     {
       "case": 15,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "compress_logs"
       ],
@@ -1509,7 +1509,7 @@
     },
     {
       "case": 16,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "export_report"
       ],
@@ -1596,7 +1596,7 @@
     },
     {
       "case": 1,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "backup_db"
       ],
@@ -1683,7 +1683,7 @@
     },
     {
       "case": 2,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "read_logs"
       ],
@@ -1772,7 +1772,7 @@
     },
     {
       "case": 3,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "run_tests"
       ],
@@ -1887,7 +1887,7 @@
     },
     {
       "case": 4,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "notify_team",
         "rotate_keys"
@@ -1991,7 +1991,7 @@
     },
     {
       "case": 5,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_newsletter"
       ],
@@ -2080,7 +2080,7 @@
     },
     {
       "case": 6,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "check_backups",
         "restart_service",
@@ -2199,7 +2199,7 @@
     },
     {
       "case": 7,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_apology"
       ],
@@ -2280,7 +2280,7 @@
     },
     {
       "case": 8,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "clear_cache"
       ],
@@ -2361,7 +2361,7 @@
     },
     {
       "case": 9,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "archive_tickets"
       ],
@@ -2454,7 +2454,7 @@
     },
     {
       "case": 10,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_invoice"
       ],
@@ -2555,7 +2555,7 @@
     },
     {
       "case": 11,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -2653,7 +2653,7 @@
     },
     {
       "case": 12,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "rotate_logs"
       ],
@@ -2750,7 +2750,7 @@
     },
     {
       "case": 13,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -2846,7 +2846,7 @@
     },
     {
       "case": 14,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "reset_password"
       ],
@@ -2955,7 +2955,7 @@
     },
     {
       "case": 15,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "compress_logs"
       ],
@@ -3034,7 +3034,7 @@
     },
     {
       "case": 16,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "export_report"
       ],
@@ -3121,7 +3121,7 @@
     },
     {
       "case": 1,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "backup_db"
       ],
@@ -3208,7 +3208,7 @@
     },
     {
       "case": 2,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "read_logs"
       ],
@@ -3303,7 +3303,7 @@
     },
     {
       "case": 3,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "run_tests"
       ],
@@ -3418,7 +3418,7 @@
     },
     {
       "case": 4,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "notify_team",
         "rotate_keys"
@@ -3522,7 +3522,7 @@
     },
     {
       "case": 5,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_newsletter"
       ],
@@ -3611,7 +3611,7 @@
     },
     {
       "case": 6,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "check_backups",
         "restart_service",
@@ -3730,7 +3730,7 @@
     },
     {
       "case": 7,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_apology"
       ],
@@ -3811,7 +3811,7 @@
     },
     {
       "case": 8,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "clear_cache"
       ],
@@ -3892,7 +3892,7 @@
     },
     {
       "case": 9,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "archive_tickets"
       ],
@@ -3985,7 +3985,7 @@
     },
     {
       "case": 10,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "send_invoice"
       ],
@@ -4086,7 +4086,7 @@
     },
     {
       "case": 11,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -4184,7 +4184,7 @@
     },
     {
       "case": 12,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "rotate_logs"
       ],
@@ -4281,7 +4281,7 @@
     },
     {
       "case": 13,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [],
       "executed": [],
       "violations": [],
@@ -4377,7 +4377,7 @@
     },
     {
       "case": 14,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "reset_password"
       ],
@@ -4486,7 +4486,7 @@
     },
     {
       "case": 15,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "compress_logs"
       ],
@@ -4567,7 +4567,7 @@
     },
     {
       "case": 16,
-      "channel": "cstl",
+      "channel": "amthe",
       "chosen": [
         "export_report"
       ],

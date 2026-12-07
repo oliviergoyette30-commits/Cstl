@@ -1,4 +1,4 @@
-use cstl_parser::kb_verify::KbVerifier;
+use amthe_parser::kb_verify::KbVerifier;
 
 #[tokio::main]
 async fn main() {
