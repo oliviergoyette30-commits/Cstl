@@ -10,6 +10,15 @@ readme = "README_PAQUET.md"
 requires-python = ">=3.10"
 license = {text = "BUSL-1.1 AND Apache-2.0"}
 dependencies = ["cryptography>=42"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://github.com/oliviergoyette30-commits/amthego"
 
 [project.optional-dependencies]
 anthropic = ["anthropic"]
