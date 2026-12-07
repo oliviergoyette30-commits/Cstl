@@ -31,8 +31,8 @@
 ///    ne recoit JAMAIS de bloc `NEGOTIATION`, meme s'il porte lui-meme un
 ///    `in_reply_to` (portee volontairement limitee a REFUSE/REJECT_PROPOSAL/
 ///    ACCEPT_PROPOSAL, voir `negotiation_status_for`).
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -73,8 +73,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -92,7 +92,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15191;
     let server = make_test_server(port);
     tokio::spawn(async move {
@@ -105,7 +105,7 @@ async fn main() {
     // ---- Etape 1: un vrai PROPOSE, on capture le hash reel de la reponse ----
     println!("[1/6] PROPOSE (offre de prix) -> capture du hash AUDIT reel...");
     let propose_payload =
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=PROPOSE, sender=agent_buyer, receiver=server]\n\
          RELATION [type=STATE, subject=price, object=100_usd]\n\
@@ -125,7 +125,7 @@ async fn main() {
     // ---- Etape 2: REFUSE qui reference ce PROPOSE via in_reply_to ----
     println!("[2/6] REFUSE avec in_reply_to=<hash du PROPOSE> -> NEGOTIATION attendu...");
     let refuse_payload = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=REFUSE, sender=agent_seller, receiver=server, in_reply_to={original_hash}]\n\
          ---END---\n"
@@ -153,7 +153,7 @@ async fn main() {
     // ---- Etape 3: REFUSE sans in_reply_to ----
     println!("[3/6] REFUSE sans in_reply_to -> counter_eligible=false, reason=missing_in_reply_to...");
     let refuse_no_ref =
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=REFUSE, sender=agent_seller, receiver=server]\n\
          ---END---\n";
@@ -170,7 +170,7 @@ async fn main() {
     // ---- Etape 4: REFUSE avec in_reply_to inconnu ----
     println!("[4/6] REFUSE avec in_reply_to inconnu -> reason=original_not_found...");
     let refuse_unknown =
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=REFUSE, sender=agent_seller, receiver=server, in_reply_to=sha256:0000000000000000000000000000000000000000000000000000000000000000]\n\
          ---END---\n";
@@ -183,7 +183,7 @@ async fn main() {
     // ---- Etape 5: ACCEPT_PROPOSAL qui reference le meme PROPOSE ----
     println!("[5/6] ACCEPT_PROPOSAL avec in_reply_to=<hash du PROPOSE> -> status=accepted, jamais counter_eligible=true...");
     let accept_payload = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=ACCEPT_PROPOSAL, sender=agent_seller, receiver=server, in_reply_to={original_hash}]\n\
          ---END---\n"
@@ -201,7 +201,7 @@ async fn main() {
     // ---- Etape 6: un PROPOSE ne recoit jamais de bloc NEGOTIATION ----
     println!("[6/6] PROPOSE (meme avec in_reply_to) -> AUCUN bloc NEGOTIATION attendu (regression)...");
     let propose_with_ref = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=PROPOSE, sender=agent_buyer, receiver=server, in_reply_to={original_hash}]\n\
          ---END---\n"

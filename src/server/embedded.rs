@@ -1,7 +1,7 @@
 //! src/server/embedded.rs -- mode integre : decider DANS le processus de
 //! l'application, en microsecondes (2026-12-05).
 //!
-//! OPA ou Cedar en bibliotheque decident sans aller-retour reseau. VOIDGUARD
+//! OPA ou Cedar en bibliotheque decident sans aller-retour reseau. AMTHE
 //! passait toujours par le serveur (quelques millisecondes : signature,
 //! regles, audit, jeton). Le mode integre ajoute la voie rapide, SANS changer
 //! qui fait autorite :
@@ -10,7 +10,7 @@
 //!    message signe) ; le serveur repond avec tout ce que la couche 9 lirait
 //!    pour lui -- regles, faits, roles, groupes, arrets d'urgence, politique
 //!    par defaut, actions reservees au serveur -- SIGNE par la cle du serveur,
-//!    valable `VOIDGUARD_BUNDLE_TTL_SECS` (60 s par defaut, 3600 au plus) ;
+//!    valable `AMTHE_BUNDLE_TTL_SECS` (60 s par defaut, 3600 au plus) ;
 //! 2. `LocalDecider` verifie la signature avec la cle PUBLIQUE du serveur
 //!    (recue hors bande), refuse un paquet expire ou plus ancien que le
 //!    precedent, puis decide avec LE MEME code que le serveur
@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use super::policy_expr::Entity;
 use super::action_authorization::{self as authz, Conditions, Decision, DefaultPolicy, PolicyAuthors, RequestContext, Rule};
 
-pub const BUNDLE_VERSION: &str = "voidguard-policy-bundle-v1";
+pub const BUNDLE_VERSION: &str = "amthe-policy-bundle-v1";
 
 /// Une regle du paquet : ses attributs bruts, relus par `Conditions::from_attrs`
 /// comme sur le serveur.
@@ -71,7 +71,7 @@ pub struct Bundle {
     /// Arrets d'urgence qui concernent l'agent (`all`, `agent:<nom>`,
     /// `action:<motif>`, `operator`).
     pub stops: Vec<String>,
-    /// Actions refusees sans regle d'un auteur (`VOIDGUARD_GOVERNED_ACTIONS`).
+    /// Actions refusees sans regle d'un auteur (`AMTHE_GOVERNED_ACTIONS`).
     pub governed: Vec<String>,
     /// Motifs d'actions que seul le serveur peut decider (accord humain,
     /// mandat).
@@ -279,7 +279,7 @@ impl LocalDecider {
     }
 }
 
-/// `voidguard_parser --decide-bundle` : lit sur l'entree standard
+/// `amthe_parser --decide-bundle` : lit sur l'entree standard
 /// `{"server_key", "agent", "bundle", "bundle_sig", "load_now", "queries":
 /// [{"action", "amount", "now"}]}` et ecrit les decisions en JSON. Sert aux
 /// autres langages (et aux tests croises : le moteur Python doit rendre
@@ -329,10 +329,10 @@ pub fn cli() -> i32 {
     0
 }
 
-/// `voidguard_parser --decide-context` (2026-12-06) : la fonction `decide` du
+/// `amthe_parser --decide-context` (2026-12-06) : la fonction `decide` du
 /// serveur, sur un contexte COMPLET donne en JSON (historique compris), sans
 /// paquet ni signature. Sert a verifier l'analyseur symbolique
-/// (`sdk/python/voidguard_analyze.py`) : chaque exemple qu'il construit est rejoue
+/// (`sdk/python/amthe_analyze.py`) : chaque exemple qu'il construit est rejoue
 /// ici, et doit donner la decision qu'il annonce.
 /// Entree : une liste de cas `{"agent", "action", "default", "authors",
 /// "rules": [{subject, object, modality, authorized, attrs}], "ctx": {now,

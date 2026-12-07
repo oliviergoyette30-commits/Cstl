@@ -10,7 +10,7 @@ name: CI
 # chaque pull request -- un signal verifiable par n'importe qui via l'onglet
 # Actions, independant de ce que dit ce depot ou son auteur.
 #
-# LIMITE HONNETE: ceci ne rend PAS le serveur VOIDGUARD public ni interrogeable
+# LIMITE HONNETE: ceci ne rend PAS le serveur AMTHE public ni interrogeable
 # en continu par un tiers -- chaque run demarre un serveur ephemere, le
 # teste, et le detruit. C'est une preuve que le code marche a cet instant,
 # pas un endpoint permanent. La question de l'hebergement public reste
@@ -43,8 +43,8 @@ jobs:
       - name: cargo build --lib
         run: cargo build --lib --verbose
 
-      - name: cargo build --bin voidguard_parser
-        run: cargo build --bin voidguard_parser --verbose
+      - name: cargo build --bin amthe_parser
+        run: cargo build --bin amthe_parser --verbose
 
       # --all-targets (2026-11-17) : sans ca, un exemple/bench/test d'integration
       # qui ne compile plus passait inapercu (examples/parser_coverage_n100.rs
@@ -55,7 +55,7 @@ jobs:
       - name: cargo test (unitaires + integration tests/)
         run: cargo test --verbose
 
-      # Scenarios live: demarrent un vrai VoidguardNativeServer sur un port
+      # Scenarios live: demarrent un vrai AmtheNativeServer sur un port
       # ephemere et verifient son comportement reel de bout en bout, pas
       # juste des assertions en memoire isolees. Memes exemples que ceux
       # documentes dans AGENTS.md -- si l'un de ceux-ci echoue ici, les
@@ -106,24 +106,24 @@ jobs:
       - name: Couverture parser N=100 (catalogue officiel)
         run: cargo run --example parser_coverage_n100
 
-      # Banc d'essai VOIDGUARD vs JSON Schema + Ed25519 (2026-11-17) : echoue si VOIDGUARD
+      # Banc d'essai AMTHE vs JSON Schema + Ed25519 (2026-11-17) : echoue si AMTHE
       # rate une des 12 erreurs attendues ou rejette un des 5 messages valides.
       - name: Installe Python (banc d'essai comparatif)
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
-      - name: Banc d'essai VOIDGUARD vs JSON Schema + Ed25519
+      - name: Banc d'essai AMTHE vs JSON Schema + Ed25519
         run: |
           pip install cryptography jsonschema pytest pyyaml mcp a2a-sdk uvicorn httpx z3-solver langchain-core langgraph openai-agents
-          python3 scripts/benchmark_voidguard_vs_jsonschema.py
+          python3 scripts/benchmark_amthe_vs_jsonschema.py
 
       # Agent LLM -> vrai serveur (stub de modele) : enregistrement, relations
       # verifiables, signalements lus, contradiction visible dans Obsidian et
       # Graphify. Avant le 2026-11-17 l'agent n'avait jamais ete execute contre
       # le serveur (enregistrement rejete, messages en parse_error).
       # Vrai OPA (2026-12-06) pour test_external_decider_live.py : la meme
-      # politique en Rego, derriere VOIDGUARD_DECIDER=opa:...
+      # politique en Rego, derriere AMTHE_DECIDER=opa:...
       - name: Installe OPA
         run: |
           curl -sSfL -o /usr/local/bin/opa https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static
@@ -131,15 +131,15 @@ jobs:
           opa version
 
       - name: Agent LLM contre le vrai serveur
-        run: python3 -m pytest -q sdk/python/test_llm_agent_live.py sdk/python/test_strict_mode_live.py sdk/python/test_action_authorization_live.py sdk/python/test_mandatory_authorization_live.py sdk/python/test_witness_rollback_live.py sdk/python/test_secure_defaults_live.py sdk/python/test_json_gateway_live.py sdk/python/test_mcp_proxy_live.py sdk/python/test_demo_live.py sdk/python/test_conformance.py sdk/python/test_a2a_proxy_live.py sdk/python/test_gate_live.py sdk/python/test_control_benchmark.py sdk/python/test_policy_receipt_live.py sdk/python/test_revocation_live.py sdk/python/test_approval_live.py sdk/python/test_spiffe_live.py sdk/python/test_oidc_live.py sdk/python/test_federation_live.py tripartite/test_tripartite.py sdk/python/test_deliberation_live.py sdk/python/test_cli_live.py sdk/python/test_connect_live.py sdk/python/test_mcp_remote_live.py sdk/python/test_wire_values.py sdk/python/test_voidguard_shield.py sdk/python/test_redteam_live.py sdk/python/test_vault_signer_live.py sdk/python/test_signed_config_live.py sdk/python/test_void_policy_live.py sdk/python/test_hardening_2026_12_03_live.py sdk/python/test_replay_reissue_live.py sdk/python/test_args_binding_live.py sdk/python/test_competitor_gaps_live.py sdk/python/test_mcp_billing_live.py sdk/python/test_billing.py sdk/python/test_secrets.py sdk/python/test_official_sdks_live.py sdk/python/test_replica_live.py sdk/python/test_local_policy.py sdk/python/test_resource_policy_live.py sdk/python/test_analyze.py sdk/python/test_rust_guard_live.py sdk/python/test_external_decider_live.py sdk/python/test_execution_receipts_live.py sdk/python/test_oauth_live.py sdk/python/test_frameworks_live.py
+        run: python3 -m pytest -q sdk/python/test_llm_agent_live.py sdk/python/test_strict_mode_live.py sdk/python/test_action_authorization_live.py sdk/python/test_mandatory_authorization_live.py sdk/python/test_witness_rollback_live.py sdk/python/test_secure_defaults_live.py sdk/python/test_json_gateway_live.py sdk/python/test_mcp_proxy_live.py sdk/python/test_demo_live.py sdk/python/test_conformance.py sdk/python/test_a2a_proxy_live.py sdk/python/test_gate_live.py sdk/python/test_control_benchmark.py sdk/python/test_policy_receipt_live.py sdk/python/test_revocation_live.py sdk/python/test_approval_live.py sdk/python/test_spiffe_live.py sdk/python/test_oidc_live.py sdk/python/test_federation_live.py tripartite/test_tripartite.py sdk/python/test_deliberation_live.py sdk/python/test_cli_live.py sdk/python/test_connect_live.py sdk/python/test_mcp_remote_live.py sdk/python/test_wire_values.py sdk/python/test_amthe_shield.py sdk/python/test_redteam_live.py sdk/python/test_vault_signer_live.py sdk/python/test_signed_config_live.py sdk/python/test_void_policy_live.py sdk/python/test_hardening_2026_12_03_live.py sdk/python/test_replay_reissue_live.py sdk/python/test_args_binding_live.py sdk/python/test_competitor_gaps_live.py sdk/python/test_mcp_billing_live.py sdk/python/test_billing.py sdk/python/test_secrets.py sdk/python/test_official_sdks_live.py sdk/python/test_replica_live.py sdk/python/test_local_policy.py sdk/python/test_resource_policy_live.py sdk/python/test_analyze.py sdk/python/test_rust_guard_live.py sdk/python/test_external_decider_live.py sdk/python/test_execution_receipts_live.py sdk/python/test_oauth_live.py sdk/python/test_frameworks_live.py
 
       # Paquet Python (2026-11-25) : la roue se construit, s'installe dans un
       # environnement vierge, et la demonstration passe 7/7 depuis le paquet.
-      - name: Paquet Python installe + voidguard-demo
+      - name: Paquet Python installe + amthe-demo
         run: |
-          python3 -m venv /tmp/voidguard_pkg
-          /tmp/voidguard_pkg/bin/pip install ./sdk/python
-          cd /tmp && VOIDGUARD_BINARY=$GITHUB_WORKSPACE/target/debug/voidguard_parser /tmp/voidguard_pkg/bin/voidguard-demo
+          python3 -m venv /tmp/amthe_pkg
+          /tmp/amthe_pkg/bin/pip install ./sdk/python
+          cd /tmp && AMTHE_BINARY=$GITHUB_WORKSPACE/target/debug/amthe_parser /tmp/amthe_pkg/bin/amthe-demo
 
       # SDK TypeScript (2026-11-25) : vecteurs de conformite, puis tests en
       # direct contre le serveur compile plus haut.
@@ -200,7 +200,7 @@ jobs:
         run: pip install -r requirements-dev.txt pip-audit
 
       - name: pytest (les DeprecationWarning du SDK sont des erreurs)
-        run: python -m pytest -q -W error::DeprecationWarning:voidguard_adn_server -W error::DeprecationWarning:voidguard_obsidian_bridge -W error::DeprecationWarning:voidguard_graphify_bridge
+        run: python -m pytest -q -W error::DeprecationWarning:amthe_adn_server -W error::DeprecationWarning:amthe_obsidian_bridge -W error::DeprecationWarning:amthe_graphify_bridge
 
       - name: pip-audit (vulnerabilites connues des dependances)
         run: pip-audit -r requirements.txt

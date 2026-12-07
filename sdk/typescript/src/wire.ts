@@ -1,4 +1,4 @@
-// Format texte VOIDGUARD (specification controle v1, sections 2 et 3).
+// Format texte AMTHE (specification controle v1, sections 2 et 3).
 
 export type Fields = Record<string, string>;
 
@@ -15,7 +15,7 @@ export interface Block {
   fields: Fields;
 }
 
-/** Erreur d'une valeur ou d'une cle que le fil VOIDGUARD ne peut pas porter a l'identique. */
+/** Erreur d'une valeur ou d'une cle que le fil AMTHE ne peut pas porter a l'identique. */
 export class WireError extends Error {}
 
 const BAD_KEY = /[\s=,[\]"]/;
@@ -40,7 +40,7 @@ function block(name: string, f: Fields): string {
 }
 
 export function render(m: Message): string {
-  let out = `#!VOIDGUARD ${m.version} MODE=${m.mode}\n` + block("META", m.meta) + block("INTENT_PAYLOAD", m.intent);
+  let out = `#!AMTHE ${m.version} MODE=${m.mode}\n` + block("META", m.meta) + block("INTENT_PAYLOAD", m.intent);
   for (const r of m.relations ?? []) out += block("RELATION", r);
   return out + "---END---\n";
 }

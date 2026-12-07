@@ -8,7 +8,7 @@
 //! Mise a jour honnete (2026-09-04, audit du repo): `src/canonical.rs`,
 //! mentionne ci-dessous dans une note plus ancienne, a ete supprime --
 //! il implementait un second algorithme de hachage (canonicalisation de
-//! texte brut VOIDGUARD, documente comme normatif dans VOIDGUARD_SPEC_v5_0.md
+//! texte brut AMTHE, documente comme normatif dans AMTHE_SPEC_v5_0.md
 //! section 15) qui n'avait JAMAIS eu d'appelant reel dans ce depot. CE
 //! `canonical_hash()` ci-dessous est et reste le seul qui existe: c'est
 //! lui qui est reellement utilise par le serveur TCP en production (via
@@ -19,7 +19,7 @@
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use unicode_normalization::UnicodeNormalization;
-use super::parser::VoidguardPayload;
+use super::parser::AmthePayload;
 
 /// Applique NFC avant de pousser une chaine dans le buffer canonique.
 /// Corrige la meme trouvaille NFC que src/canonical.rs (ratifiee
@@ -59,19 +59,19 @@ pub struct HashChain {
 /// et `reason=ok, role=false`) avaient le meme hash : quelqu'un qui peut ecrire
 /// dans la base pouvait echanger l'un contre l'autre sans que la verification
 /// au demarrage le voie. Les maillons ecrits avant gardent la version 1 : la
-/// version d'un maillon est celle de sa signature serveur (`voidguard-audit-v2` ou
-/// `voidguard-audit-v1`), qu'un attaquant ne peut pas changer sans la cle.
-pub fn canonical_hash(payload: &VoidguardPayload) -> String {
+/// version d'un maillon est celle de sa signature serveur (`amthe-audit-v2` ou
+/// `amthe-audit-v1`), qu'un attaquant ne peut pas changer sans la cle.
+pub fn canonical_hash(payload: &AmthePayload) -> String {
     canonical_hash_version(payload, true)
 }
 
 /// Hash d'audit version 1 (avant le 2026-12-02), pour verifier les anciens
 /// maillons et reconnaitre le renvoi d'un ancien message.
-pub fn canonical_hash_v1(payload: &VoidguardPayload) -> String {
+pub fn canonical_hash_v1(payload: &AmthePayload) -> String {
     canonical_hash_version(payload, false)
 }
 
-fn canonical_hash_version(payload: &VoidguardPayload, v2: bool) -> String {
+fn canonical_hash_version(payload: &AmthePayload, v2: bool) -> String {
     let e = |s: &str| if v2 { esc(s) } else { s.to_string() };
     let mut canon = String::new();
     if v2 {
@@ -172,7 +172,7 @@ pub fn esc(s: &str) -> String {
     out
 }
 
-pub fn signing_bytes(payload: &VoidguardPayload) -> Vec<u8> {
+pub fn signing_bytes(payload: &AmthePayload) -> Vec<u8> {
     let mut canon = String::new();
 
     canon.push_str("VERSION|");
@@ -260,7 +260,7 @@ impl HashChain {
     /// pour cette entree pourtant reellement NOUVELLE se faisait alors
     /// silencieusement ignorer par la meme contrainte `PRIMARY KEY` sur
     /// `seq` -- perte silencieuse d'un payload jamais vu, confirmee en
-    /// direct sur `~/Voidguard/voidguard_adn.db` (payload x3/y3, hash
+    /// direct sur `~/Amthe/amthe_adn.db` (payload x3/y3, hash
     /// 8d7132bd..., seq=2 rapporte au client, absent de `audit_trail`
     /// apres un vrai redemarrage du processus). Corrige: `seq` se calcule
     /// desormais a partir du DERNIER `seq` reellement present (`+1`), pas
@@ -268,7 +268,7 @@ impl HashChain {
     /// rechargement partiel depuis le disque ou toute autre cause future
     /// de desynchronisation entre `entries.len()` et le plus haut `seq`
     /// utilise.
-    pub fn append(&mut self, payload: &VoidguardPayload) -> AuditEntry {
+    pub fn append(&mut self, payload: &AmthePayload) -> AuditEntry {
         self.append_with_replay_flag(payload).0
     }
 
@@ -283,13 +283,13 @@ impl HashChain {
     /// examples/adn_delta_smoke_test.rs, scenario 3).
     /// Vrai si ce payload est deja dans la chaine (meme contenu canonique,
     /// version 2 ou 1) : un renvoi. Ne modifie rien (2026-12-05).
-    pub fn is_replay(&self, payload: &VoidguardPayload) -> bool {
+    pub fn is_replay(&self, payload: &AmthePayload) -> bool {
         let hash = canonical_hash(payload);
         let hash_v1 = canonical_hash_v1(payload);
         self.entries.iter().any(|e| e.hash == hash || e.hash == hash_v1)
     }
 
-    pub fn append_with_replay_flag(&mut self, payload: &VoidguardPayload) -> (AuditEntry, bool) {
+    pub fn append_with_replay_flag(&mut self, payload: &AmthePayload) -> (AuditEntry, bool) {
         let hash = canonical_hash(payload);
         // Un ancien message (ecrit en version 1) renvoye tel quel reste un
         // renvoi (2026-12-02).
@@ -393,7 +393,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn mk(sender: &str, purpose: &str) -> VoidguardPayload {
+    fn mk(sender: &str, purpose: &str) -> AmthePayload {
         let mut meta = HashMap::new();
         meta.insert("encoder".to_string(), "Agent_CLAUDE".to_string());
         meta.insert("produced_by".to_string(), "Claude".to_string());
@@ -403,7 +403,7 @@ mod tests {
         intent.insert("sender".to_string(), sender.to_string());
         intent.insert("receiver".to_string(), "bob".to_string());
 
-        VoidguardPayload {
+        AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta,
@@ -593,7 +593,7 @@ mod tests {
     /// persistance (`INSERT OR IGNORE`, cf. audit_store.rs) -- une `Vec`
     /// avec un TROU de seq (ici seq=0 et seq=2, pas de seq=1), exactement
     /// ce qui a ete observe via `sqlite3 ... SELECT seq FROM audit_trail`
-    /// sur `~/Voidguard/voidguard_adn.db`. Avant le fix, `append()` suivant aurait
+    /// sur `~/Amthe/amthe_adn.db`. Avant le fix, `append()` suivant aurait
     /// recalcule `seq=self.entries.len()=2`, entrant en collision avec la
     /// ligne seq=2 deja presente -- perte silencieuse du prochain payload
     /// pourtant reellement nouveau. Le fix (`last().seq+1`) doit produire

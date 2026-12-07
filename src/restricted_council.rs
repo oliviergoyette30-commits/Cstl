@@ -42,7 +42,7 @@ impl RestrictedCouncil {
         (2 * n).div_ceil(3)
     }
 
-    /// Charge la liste des membres autorisés depuis `VOIDGUARD_COUNCIL_MEMBERS`
+    /// Charge la liste des membres autorisés depuis `AMTHE_COUNCIL_MEMBERS`
     /// (noms séparés par des virgules), même patron que
     /// `TelegramNotifier::from_env()`. Absent/vide -> `single_member("Olivier")`,
     /// comportement identique à avant cette fonction (aucune régression sur
@@ -60,7 +60,7 @@ impl RestrictedCouncil {
     /// rend un vote de conseil reellement infalsifiable par un tiers
     /// connaissant simplement les noms des membres.
     pub fn from_env() -> Self {
-        match std::env::var("VOIDGUARD_COUNCIL_MEMBERS") {
+        match std::env::var("AMTHE_COUNCIL_MEMBERS") {
             Ok(raw) => Self::from_members_str(&raw),
             Err(_) => Self::single_member("Olivier"),
         }

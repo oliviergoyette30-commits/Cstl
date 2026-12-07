@@ -2,7 +2,7 @@
 """
 conformance/make_vectors.py -- produit conformance/vectors.json (2026-11-25).
 
-Vecteurs de la specification VOIDGUARD controle v1 (docs/VOIDGUARD_CONTROLE_SPEC_v1.md) :
+Vecteurs de la specification AMTHE controle v1 (docs/AMTHE_CONTROLE_SPEC_v1.md) :
   - signature des messages : dictionnaire -> octets canoniques -> signature
     Ed25519 (deterministe : cle privee fixe, donc signature fixe) ;
   - jetons d'autorisation : champs -> message canonique -> signature du
@@ -23,8 +23,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "sdk" / "python"))
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from cryptography.hazmat.primitives import serialization  # noqa: E402
-import voidguard_signing  # noqa: E402
-from voidguard_guard import AuthorizationToken  # noqa: E402
+import amthe_signing  # noqa: E402
+from amthe_guard import AuthorizationToken  # noqa: E402
 
 AGENT_SK = "11" * 32
 SERVER_SK = "22" * 32
@@ -42,7 +42,7 @@ def sign(sk_hex, data):
 def signing_case(name, payload, note):
     payload = json.loads(json.dumps(payload))
     payload["meta"]["public_key"] = pub(AGENT_SK)
-    canon = voidguard_signing.signing_bytes(payload)
+    canon = amthe_signing.signing_bytes(payload)
     payload["intent"]["signature"] = sign(AGENT_SK, canon)
     return {"name": name, "note": note, "message": payload, "canonical": canon.decode()}
 
@@ -92,7 +92,7 @@ def main():
          "agent": "bot", "amount": "8000", "now": 1010, "expect": "bad_signature"},
     ]
     out = {
-        "spec": "VOIDGUARD controle v1 (docs/VOIDGUARD_CONTROLE_SPEC_v1.md)",
+        "spec": "AMTHE controle v1 (docs/AMTHE_CONTROLE_SPEC_v1.md)",
         "warning": "cles privees de test, publiques : ne jamais les utiliser ailleurs",
         "agent_private_key": AGENT_SK, "agent_public_key": pub(AGENT_SK),
         "signing": signing,

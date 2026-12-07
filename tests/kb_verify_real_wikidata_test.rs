@@ -29,7 +29,7 @@
 //! propriete biographique stable, non sujette a revision editoriale
 //! contrairement par exemple a une population ou une frontiere.
 
-use voidguard_parser::kb_verify::KbVerifier;
+use amthe_parser::kb_verify::KbVerifier;
 
 #[tokio::test]
 #[ignore]

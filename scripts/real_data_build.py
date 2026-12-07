@@ -134,12 +134,12 @@ TRIM = {"pypi": pypi, "npm": npm, "crates": crates, "wd": wikidata}
 
 
 def main():
-    raw = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="voidguard_real_"))
+    raw = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="amthe_real_"))
     OUT.mkdir(exist_ok=True)
     for name, url in SOURCES.items():
         src = raw / f"{name}.json"
         if not src.exists():
-            req = urllib.request.Request(url, headers={"User-Agent": "voidguard-bench/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "amthe-bench/1.0"})
             src.write_bytes(urllib.request.urlopen(req, timeout=60).read())
         doc = TRIM[name.split("_")[0]](json.loads(src.read_text()))
         (OUT / f"{name}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")

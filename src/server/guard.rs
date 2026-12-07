@@ -12,7 +12,7 @@
 //! explicitement (`allow_unbound_tokens`, `allow_unbound_args`).
 //!
 //! ```no_run
-//! use voidguard_parser::server::guard::{Guard, Call};
+//! use amthe_parser::server::guard::{Guard, Call};
 //! # let (pubkey, fields, body, proof) = ("", std::collections::HashMap::new(), b"".as_slice(), "");
 //! let guard = Guard::new(pubkey).unwrap();
 //! let token = Guard::token_from_fields(&fields).unwrap();
@@ -68,7 +68,7 @@ impl<'a> Call<'a> {
         self.args = Some(a);
         self
     }
-    /// Preuve de possession (en-tete `X-VOIDGUARD-Proof`) et corps exact de la requete.
+    /// Preuve de possession (en-tete `X-AMTHE-Proof`) et corps exact de la requete.
     pub fn proof(mut self, proof_hex: &'a str, body: &'a [u8]) -> Self {
         self.proof = Some(proof_hex);
         self.body = body;
@@ -225,7 +225,7 @@ impl AuthzError {
     }
 }
 
-/// `voidguard_parser --guard-check` : lit sur l'entree standard une liste de cas
+/// `amthe_parser --guard-check` : lit sur l'entree standard une liste de cas
 /// JSON `{server_key, token: {agent, action, request_id, issued_at,
 /// expires_at, audit_hash, signature, amount?, agent_key?, args_sha256?,
 /// policy_hash?, mandate?, on_behalf_of?}, call: {action, agent?, amount?,
@@ -303,7 +303,7 @@ pub struct ArgsError(pub String);
 const MAX_SAFE: u64 = 1 << 53;
 
 /// Nombre au format ECMAScript (`Number.prototype.toString`), comme
-/// `voidguard_guard.canonical_args` en Python et `canonicalArgs` en TypeScript.
+/// `amthe_guard.canonical_args` en Python et `canonicalArgs` en TypeScript.
 fn es_number(f: f64) -> Result<String, ArgsError> {
     if !f.is_finite() {
         return Err(ArgsError("nombre non fini".into()));

@@ -1,9 +1,9 @@
-//! src/compression/structural.rs — Couche 1 du Master Compresseur VOIDGUARD :
+//! src/compression/structural.rs — Couche 1 du Master Compresseur AMTHE :
 //! squelette relationnel + dictionnaire d'opcodes fixe (2026-09-29, revise
 //! le meme jour pour separer flux stable/variable -- voir plus bas).
 //!
 //! Contexte : cette session a etabli, par calcul a la main puis par mesure
-//! reelle, que le poids d'un payload VOIDGUARD se divise en deux regions de
+//! reelle, que le poids d'un payload AMTHE se divise en deux regions de
 //! nature tres differente -- le squelette relationnel (operateurs,
 //! modalites, statuts d'incertitude : vocabulaire FERME, ~33+10+4 symboles,
 //! entropie de Shannon quasi nulle car hautement previsible) et les valeurs
@@ -117,7 +117,7 @@ pub struct StructuralStreams {
     pub ids: Vec<u8>,
 }
 
-/// Attribut reserve (jamais un nom d'attribut VOIDGUARD valide : il commence par un
+/// Attribut reserve (jamais un nom d'attribut AMTHE valide : il commence par un
 /// caractere de controle) qui liste les champs de base absents d'une relation.
 /// Corrige le 2026-11-21 : `master_decompress` ajoutait `object=""` a une
 /// relation sans `object` (ex. `RELATION [type=received, subject=inform,
@@ -462,7 +462,7 @@ pub fn encode_structural(
 type DecodedTriple = (Vec<HashMap<String, String>>, Vec<HashMap<String, String>>, Vec<HashMap<String, String>>);
 
 /// Inverse de `encode_structural`. Reconstruit exactement les 3 Vec de
-/// HashMap encodes (roundtrip garanti, voir tests) -- pas un `VoidguardPayload`
+/// HashMap encodes (roundtrip garanti, voir tests) -- pas un `AmthePayload`
 /// complet, voir portee assumee en tete de module.
 pub fn decode_structural(streams: &StructuralStreams) -> Result<DecodedTriple, StructuralError> {
     let stable = &streams.stable;

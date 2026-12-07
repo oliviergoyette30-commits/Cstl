@@ -1,8 +1,8 @@
-# Render (render.com) : New -> Blueprint -> ce depot. Cree le service VOIDGUARD pour
+# Render (render.com) : New -> Blueprint -> ce depot. Cree le service AMTHE pour
 # claude.ai et GENERE le jeton secret. Pas a pas : docs/CLAUDE_AI.md.
 services:
   - type: web
-    name: voidguard
+    name: amthe
     runtime: docker
     dockerfilePath: ./Dockerfile.cloud
     # Offre payante « starter » (environ 7 $ US/mois) : elle seule garde un
@@ -12,34 +12,34 @@ services:
     plan: starter
     healthCheckPath: /healthz
     disk:
-      name: voidguard-data
+      name: amthe-data
       mountPath: /data
       sizeGB: 1
     envVars:
-      # Acces payant (voidguard_billing) : la base des clients, sur le disque.
-      - key: VOIDGUARD_MCP_BILLING_DB
+      # Acces payant (amthe_billing) : la base des clients, sur le disque.
+      - key: AMTHE_MCP_BILLING_DB
         value: /data/billing.db
       # Le secret du webhook Stripe (whsec_...), a remplir dans Render
       # (Environment) une fois le webhook declare dans Stripe.
-      - key: VOIDGUARD_STRIPE_WEBHOOK_SECRET
+      - key: AMTHE_STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: VOIDGUARD_MCP_TOKEN
+      - key: AMTHE_MCP_TOKEN
         generateValue: true
-      - key: VOIDGUARD_MCP_AGENT
+      - key: AMTHE_MCP_AGENT
         value: agent_claude
       # Outils de demonstration du vrai controle (faux depots et paiements,
       # proteges par @guarded) : "1" pour les montrer, "0" en usage reel.
       # Coupes par defaut depuis la revue d'attaque du 2026-11-27.
-      - key: VOIDGUARD_DEMO_TOOLS
+      - key: AMTHE_DEMO_TOOLS
         value: "0"
       # Vraies actions GitHub (facultatif) : un jeton a grain fin limite a UN
       # depot, permission Issues en lecture et ecriture. A remplir dans Render
       # (Environment) ; sans les deux, les outils GitHub n'existent pas.
-      - key: VOIDGUARD_GITHUB_TOKEN
+      - key: AMTHE_GITHUB_TOKEN
         sync: false
-      - key: VOIDGUARD_GITHUB_REPO
+      - key: AMTHE_GITHUB_REPO
         sync: false
-      - key: VOIDGUARD_POLICY
+      - key: AMTHE_POLICY
         value: |
           agent_claude MAY read_issues
           agent_claude MUST_NOT delete_repo "irreversible"

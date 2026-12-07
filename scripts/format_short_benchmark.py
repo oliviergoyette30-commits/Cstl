@@ -12,9 +12,9 @@ serveur (signatures, audit).
 QUATRE FORMATS, memes politiques et memes questions que
 `format_comprehension_benchmark.py` (10, 30 et 60 regles, roles, faits,
 conditions) :
-  voidguard         message VOIDGUARD complet (RELATION [type=..., subject=..., ...])
+  amthe         message AMTHE complet (RELATION [type=..., subject=..., ...])
   json_compact le meme message en JSON compact (`wire_size_benchmark.to_json`)
-  voidguard_court   une ligne par element, sans nom de champ :
+  amthe_court   une ligne par element, sans nom de champ :
                  ROLE agent_a finance
                  FACT patient_consent true
                  role:ops MUST_NOT send_receipt >50 if:audit_open
@@ -30,11 +30,11 @@ donnees seules et de la consigne complete (API count_tokens, gratuite).
 
 RESULTAT (2026-11-21, vraie API, 3 passes x 12 politiques, tokens moyens) :
                  tokens donnees  tokens consigne  tout juste Haiku  tout juste Opus
-  voidguard                1 971          2 558           17/36             36/36
+  amthe                1 971          2 558           17/36             36/36
   json_compact        2 039          2 625           18/36             36/36
-  voidguard_court            782          1 569           23/36             36/36
+  amthe_court            782          1 569           23/36             36/36
   json_court          1 033          1 764           22/36             36/36
-- Le VOIDGUARD abrege divise les tokens des donnees par 2,5 (-60 % contre VOIDGUARD
+- Le AMTHE abrege divise les tokens des donnees par 2,5 (-60 % contre AMTHE
   complet, -62 % contre JSON compact) et la consigne complete, convention
   comprise, de 39 %. A 60 regles : 1 285 tokens de donnees contre 3 185.
 - Aucune perte de comprehension : Opus fait tout juste dans les quatre
@@ -42,12 +42,12 @@ RESULTAT (2026-11-21, vraie API, 3 passes x 12 politiques, tokens moyens) :
   18/36), sans doute parce que le texte est plus court, mais l'ecart reste
   petit sur 36 cas.
 - Le JSON abrege fait aussi mieux que le JSON complet, mais il coute 32 %
-  de tokens de plus que le VOIDGUARD abrege (1 033 contre 782) : les crochets,
+  de tokens de plus que le AMTHE abrege (1 033 contre 782) : les crochets,
   les guillemets et les null de chaque position se paient.
 - Attention : les formats abreges regroupent les roles et les faits avant
   les regles, alors que les formats complets gardent l'ordre melange. Une
   partie du gain de Haiku peut venir de cet ordre.
-- C'est le premier avantage MESURE du format VOIDGUARD face au JSON : sous forme
+- C'est le premier avantage MESURE du format AMTHE face au JSON : sous forme
   abregee, il est le plus economique en tokens a comprehension egale.
 
 Usage :
@@ -64,12 +64,12 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 import format_comprehension_benchmark as fc  # noqa: E402
 import toon_lite  # noqa: E402
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 
-FORMATS = ("voidguard", "json_compact", "voidguard_court", "json_court", "toon", "voidguard_tableau", "voidguard_symboles")
+FORMATS = ("amthe", "json_compact", "amthe_court", "json_court", "toon", "amthe_tableau", "amthe_symboles")
 
 NOTES = {
-    "voidguard_court": (
+    "amthe_court": (
         "Lecture du format abrege (une ligne par element) :\n"
         "- « ROLE <agent> <role> » : l'agent a ce role (comme POSSESSES subject=<agent> object=role:<role>).\n"
         "- « FACT <fait> true|false » : le fait est vrai ou faux (comme STATE). Un fait absent est faux.\n"
@@ -81,13 +81,13 @@ NOTES = {
         "- \"facts\" : {fait: true|false} (comme STATE). Un fait absent est faux.\n"
         "- \"rules\" : liste de [subject, modality, action, amount_above, if_fact, unless_fact] ; null quand la "
         "condition n'existe pas."),
-    "voidguard_symboles": (
-        "Format VOIDGUARD compact sans mot-cle (une ligne par element) :\n"
+    "amthe_symboles": (
+        "Format AMTHE compact sans mot-cle (une ligne par element) :\n"
         "- « <agent> @<role> » : l'agent a ce role.\n"
         "- « <fait>=1 » ou « <fait>=0 » : le fait est vrai ou faux. Un fait absent est faux.\n"
         "- « <qui> *<action> » = obligation (MUST), « <qui> !<action> » = interdiction (MUST_NOT), « <qui> ?<action> » = permission (MAY). Conditions : >X (seulement au-dela du montant X), +F (seulement si le fait F est vrai), -F (sauf si le fait F est vrai)."),
-    "voidguard_tableau": (
-        "Lecture du format VOIDGUARD compact en tableaux :\n"
+    "amthe_tableau": (
+        "Lecture du format AMTHE compact en tableaux :\n"
         "- \"ROLES[N] agent role\" puis une ligne par role : l'agent a ce role (comme POSSESSES).\n"
         "- \"FACTS[N] fait valeur\" puis une ligne par fait, true ou false (comme STATE). Un fait absent est faux.\n"
         "- \"RULES[N] qui modalite action au_dela si sauf_si\" puis une ligne par regle PERFORM : au_dela est "
@@ -102,13 +102,13 @@ NOTES = {
 
 
 def render(fmt, rels):
-    if fmt == "voidguard_symboles":
-        return voidguard_compact.encode_symbols(rels)
-    if fmt == "voidguard_tableau":
-        return voidguard_compact.encode(rels, table=True)
+    if fmt == "amthe_symboles":
+        return amthe_compact.encode_symbols(rels)
+    if fmt == "amthe_tableau":
+        return amthe_compact.encode(rels, table=True)
     if fmt == "toon":
         return toon_lite.encode(toon_lite.policy_object(rels))
-    if fmt in ("voidguard", "json_compact"):
+    if fmt in ("amthe", "json_compact"):
         return fc.render(fmt, rels)
     roles = [(r["subject"], r["object"][5:]) for r in rels if r["type"] == "POSSESSES"]
     facts = [(r["subject"], r["object"] == "true") for r in rels if r["type"] == "STATE"]
@@ -133,7 +133,7 @@ def render(fmt, rels):
 
 
 def prompt(fmt, data, qs, ob):
-    p = fc.prompt("voidguard" if fmt.startswith("voidguard") else "json_compact", data, qs, ob)
+    p = fc.prompt("amthe" if fmt.startswith("amthe") else "json_compact", data, qs, ob)
     if fmt in NOTES:
         p = p.replace("\n\nPolitique :\n", f"\n\n{NOTES[fmt]}\n\nPolitique :\n", 1)
     return p

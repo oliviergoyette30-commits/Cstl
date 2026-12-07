@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-scripts/wire_size_benchmark.py -- taille de VOIDGUARD contre un JSON qui porte
+scripts/wire_size_benchmark.py -- taille de AMTHE contre un JSON qui porte
 EXACTEMENT TOUT (2026-11-21).
 
 Pourquoi : l'ancien comparatif (`examples/benchmark_wire_formats.rs`)
-etait injuste envers VOIDGUARD. Son JSON n'avait ni la version, ni le mode, ni
+etait injuste envers AMTHE. Son JSON n'avait ni la version, ni le mode, ni
 le bloc META (encoder, produced_by), et aucun message n'etait signe. Son
 contenu etait synthetique (20 concepts « concept_i implies concept_i+1 »).
 
@@ -15,24 +15,24 @@ ICI :
     politique et une autorisation avec montant. On garde la requete ET la
     reponse du serveur (verification, coherence, gouvernance, audit, jeton
     signe) ;
-  - chaque message VOIDGUARD est converti en JSON SANS RIEN PERDRE : version,
+  - chaque message AMTHE est converti en JSON SANS RIEN PERDRE : version,
     mode, chaque bloc et chaque attribut, signatures comprises. La
-    conversion est verifiee dans les deux sens (VOIDGUARD -> JSON -> blocs
+    conversion est verifiee dans les deux sens (AMTHE -> JSON -> blocs
     identiques) ; un message qui ne repasse pas est signale ;
   - deux JSON : compact (sans espaces, le plus petit possible) et indente
     (ce qu'ecrivent souvent les modeles et les journaux).
 
 MESURES : octets bruts, octets apres gzip -9, tokens (API count_tokens de
-Claude, gratuite) pour VOIDGUARD, JSON compact et JSON indente.
+Claude, gratuite) pour AMTHE, JSON compact et JSON indente.
 
 RESULTAT (2026-11-21, 16 vrais messages, 8 requetes et 8 reponses) :
                     octets   gzip -9   tokens (Claude)
-  VOIDGUARD              13 046    6 511     6 625
+  AMTHE              13 046    6 511     6 625
   JSON compact      14 010    6 321     6 823
   JSON indente      17 691    6 639     8 414
-- Contre le JSON compact, VOIDGUARD est 7 % plus petit en octets et 3 % en
+- Contre le JSON compact, AMTHE est 7 % plus petit en octets et 3 % en
   tokens, mais 3 % plus GROS apres gzip.
-- Contre le JSON indente, VOIDGUARD est 26 % plus petit en octets et 21 % en
+- Contre le JSON indente, AMTHE est 26 % plus petit en octets et 21 % en
   tokens.
 - Les signatures et les cles publiques (en hexadecimal) pesent autant dans
   les deux formats et ne se compressent pas.
@@ -56,9 +56,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import team_task_benchmark as tb  # noqa: E402
-from voidguard_client import VoidguardClient, _parse_kv_block  # noqa: E402
+from amthe_client import AmtheClient, _parse_kv_block  # noqa: E402
 
-HEADER = re.compile(r"^#!VOIDGUARD (\S+) MODE=(\S+)\s*$")
+HEADER = re.compile(r"^#!AMTHE (\S+) MODE=(\S+)\s*$")
 BLOCK = re.compile(r"^([A-Z_]+) \[(.*)\]\s*$")
 
 
@@ -86,7 +86,7 @@ def to_json(wire):
     les blocs repetes, dans l'ordre d'apparition."""
     version, mode, blocks, other = blocks_of(wire)
     names = [n for n, _ in blocks]
-    obj = {"voidguard": version, "mode": mode}
+    obj = {"amthe": version, "mode": mode}
     for n, kv in blocks:
         key = n.lower()
         if names.count(n) > 1:
@@ -102,11 +102,11 @@ def from_json(obj):
     """Blocs reconstruits a partir du JSON, pour verifier qu'il ne manque rien."""
     out = []
     for k, v in obj.items():
-        if k in ("voidguard", "mode", "lines"):
+        if k in ("amthe", "mode", "lines"):
             continue
         for kv in v if isinstance(v, list) else [v]:
             out.append((k.upper(), kv))
-    return obj["voidguard"], obj["mode"], out, obj.get("lines", [])
+    return obj["amthe"], obj["mode"], out, obj.get("lines", [])
 
 
 def same(wire, obj):
@@ -120,14 +120,14 @@ def capture(tag="size", seed=0):
     `tag` et `seed` font varier les noms et les montants (corpus d'entrainement
     des dictionnaires de `compression_benchmark.py`)."""
     log = []
-    orig = VoidguardClient.send_raw
+    orig = AmtheClient.send_raw
 
     def spy(self, payload):
         resp = orig(self, payload)
         log.append((payload, resp.raw))
         return resp
 
-    VoidguardClient.send_raw = spy
+    AmtheClient.send_raw = spy
     proc = tb.start_server("owner_*")
     try:
         owner = tb.new_agent(None, f"owner_{tag}")
@@ -153,7 +153,7 @@ def capture(tag="size", seed=0):
     finally:
         proc.terminate()
         proc.wait(timeout=10)
-        VoidguardClient.send_raw = orig
+        AmtheClient.send_raw = orig
     names = ["enregistrement (owner)", "enregistrement (exec)", "politique, 4 regles avec conditions",
              "5 faits", "demande de politique", "autorisation accordee (jeton signe)", "autorisation refusee",
              "20 relations causales"]
@@ -196,29 +196,29 @@ def main():
         c = wire.encode()
         jc = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
         ji = json.dumps(obj, ensure_ascii=False, indent=2).encode()
-        r = {"message": name, "voidguard": len(c), "json": len(jc), "json_indente": len(ji),
-             "voidguard_gz": gz(c), "json_gz": gz(jc), "json_indente_gz": gz(ji),
+        r = {"message": name, "amthe": len(c), "json": len(jc), "json_indente": len(ji),
+             "amthe_gz": gz(c), "json_gz": gz(jc), "json_indente_gz": gz(ji),
              "unparsed_lines": len(blocks_of(wire)[3])}
         if count:
-            r.update({"voidguard_tok": count(c.decode()), "json_tok": count(jc.decode()), "json_indente_tok": count(ji.decode())})
+            r.update({"amthe_tok": count(c.decode()), "json_tok": count(jc.decode()), "json_indente_tok": count(ji.decode())})
         rows.append(r)
     tot = {k: sum(r[k] for r in rows) for k in rows[0] if k != "message"}
 
     def pct(a, b):
         return f"{100 * (a - b) / b:+.0f}%"
 
-    print(f"{'message':52} | {'VOIDGUARD':>6} {'JSON':>6} {'indente':>7} | gzip : {'VOIDGUARD':>5} {'JSON':>5}"
-          + (f" | tokens : {'VOIDGUARD':>5} {'JSON':>5} {'indente':>7}" if count else ""))
+    print(f"{'message':52} | {'AMTHE':>6} {'JSON':>6} {'indente':>7} | gzip : {'AMTHE':>5} {'JSON':>5}"
+          + (f" | tokens : {'AMTHE':>5} {'JSON':>5} {'indente':>7}" if count else ""))
     for r in rows + [{"message": "TOTAL", **tot}]:
-        line = (f"{r['message'][:52]:52} | {r['voidguard']:>6} {r['json']:>6} {r['json_indente']:>7} | "
-                f"       {r['voidguard_gz']:>5} {r['json_gz']:>5}")
+        line = (f"{r['message'][:52]:52} | {r['amthe']:>6} {r['json']:>6} {r['json_indente']:>7} | "
+                f"       {r['amthe_gz']:>5} {r['json_gz']:>5}")
         if count:
-            line += f" |          {r['voidguard_tok']:>5} {r['json_tok']:>5} {r['json_indente_tok']:>7}"
+            line += f" |          {r['amthe_tok']:>5} {r['json_tok']:>5} {r['json_indente_tok']:>7}"
         print(line)
-    print(f"\nVOIDGUARD par rapport au JSON compact : octets {pct(tot['voidguard'], tot['json'])}, gzip {pct(tot['voidguard_gz'], tot['json_gz'])}"
-          + (f", tokens {pct(tot['voidguard_tok'], tot['json_tok'])}" if count else ""))
-    print(f"VOIDGUARD par rapport au JSON indente : octets {pct(tot['voidguard'], tot['json_indente'])}, gzip {pct(tot['voidguard_gz'], tot['json_indente_gz'])}"
-          + (f", tokens {pct(tot['voidguard_tok'], tot['json_indente_tok'])}" if count else ""))
+    print(f"\nAMTHE par rapport au JSON compact : octets {pct(tot['amthe'], tot['json'])}, gzip {pct(tot['amthe_gz'], tot['json_gz'])}"
+          + (f", tokens {pct(tot['amthe_tok'], tot['json_tok'])}" if count else ""))
+    print(f"AMTHE par rapport au JSON indente : octets {pct(tot['amthe'], tot['json_indente'])}, gzip {pct(tot['amthe_gz'], tot['json_indente_gz'])}"
+          + (f", tokens {pct(tot['amthe_tok'], tot['json_indente_tok'])}" if count else ""))
     print(f"Conversion verifiee dans les deux sens : {len(rows) - len(broken)}/{len(rows)} messages"
           + (f" (ECHEC : {broken})" if broken else "") + f" ; lignes non reconnues : {tot['unparsed_lines']}")
     dest = REPO / "scripts" / "wire_size_benchmark.json"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/domains_benchmark.py -- les formats sur les 18 domaines de VOIDGUARD
+scripts/domains_benchmark.py -- les formats sur les 18 domaines de AMTHE
 (src/domains.rs), hors ligne (2026-11-22).
 
 Pour chaque domaine, un echange realiste et reproductible :
@@ -12,22 +12,22 @@ Pour chaque domaine, un echange realiste et reproductible :
     ou non selon la ligne.
 Les operateurs sont lus dans src/domains.rs (seule source de verite).
 
-Six formats, memes donnees, aller-retour verifie pour les formats VOIDGUARD :
-  json, toon, voidguard (complet), voidguard_compact (lignes), voidguard_tableau, voidguard_symboles.
+Six formats, memes donnees, aller-retour verifie pour les formats AMTHE :
+  json, toon, amthe (complet), amthe_compact (lignes), amthe_tableau, amthe_symboles.
 
 MESURE : caracteres. Les tokens et la comprehension demandent l'API (limite
 de depense atteinte au moment de l'ecriture) : `--tokens` les compte quand
 elle est disponible.
 
 RESULTAT (2026-11-22, caracteres, 18 domaines) :
-  total : json 87 405, toon 52 920, voidguard 89 108, voidguard_compact 49 675,
-          voidguard_tableau 48 549, voidguard_symboles 40 753
+  total : json 87 405, toon 52 920, amthe 89 108, amthe_compact 49 675,
+          amthe_tableau 48 549, amthe_symboles 40 753
 - Le mode sans mot-cle est le plus court dans les 18 domaines : 23 % de
   moins que TOON, 53 % de moins que le JSON compact.
 - Ici, meme le mode ligne bat TOON (49 675 contre 52 920) : les donnees
   melangent beaucoup de types de relations (un par operateur), et TOON doit
   les mettre dans un seul tableau, avec des null pour les attributs absents.
-- Allers-retours sans perte pour tous les formats VOIDGUARD, dans tous les domaines.
+- Allers-retours sans perte pour tous les formats AMTHE, dans tous les domaines.
 - Tokens et comprehension non mesures (limite de depense de l'API).
 
 Usage : python3 scripts/domains_benchmark.py [--tokens]
@@ -46,9 +46,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import relay_tamper_benchmark as rt  # noqa: E402
 import toon_lite  # noqa: E402
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 
-FORMATS = ("json", "toon", "voidguard", "voidguard_compact", "voidguard_tableau", "voidguard_symboles")
+FORMATS = ("json", "toon", "amthe", "amthe_compact", "amthe_tableau", "amthe_symboles")
 
 
 def domains():
@@ -107,13 +107,13 @@ def render(fmt, rels):
         for r in recs:
             cols += [k for k in r if k not in cols]
         return toon_lite.encode({**policy, "records": [{c: r.get(c) for c in cols} for r in recs]})
-    if fmt == "voidguard":
+    if fmt == "amthe":
         return rt.render_relations(rels)
-    if fmt == "voidguard_compact":
-        return voidguard_compact.encode(rels)
-    if fmt == "voidguard_tableau":
-        return voidguard_compact.encode(rels, table=True)
-    return voidguard_compact.encode_symbols(rels)
+    if fmt == "amthe_compact":
+        return amthe_compact.encode(rels)
+    if fmt == "amthe_tableau":
+        return amthe_compact.encode(rels, table=True)
+    return amthe_compact.encode_symbols(rels)
 
 
 # ------------------------------------------------------------ comprehension
@@ -122,9 +122,9 @@ NOTES = {
     "json": "Format : JSON. roles = [agent, role] ; facts = {fait: vrai/faux} ; rules = regles PERFORM ; records = relations du domaine.",
     "toon": ("Format : TOON. « nom[N]{champs}: » puis une ligne par element, valeurs dans l'ordre des champs ; null = absent. "
              "roles, facts et rules forment la politique ; records = relations du domaine."),
-    "voidguard_compact": ("Format : VOIDGUARD compact. ROLE <agent> <role> ; FACT <fait> true|false ; regle : <qui> <MUST|MUST_NOT|MAY> "
+    "amthe_compact": ("Format : AMTHE compact. ROLE <agent> <role> ; FACT <fait> true|false ; regle : <qui> <MUST|MUST_NOT|MAY> "
                      "<action> [>X] [if:F] [unless:F] ; relation du domaine : REL <type> <subject> <object> cle=valeur."),
-    "voidguard_symboles": ("Format : VOIDGUARD compact sans mot-cle. <agent> @<role> ; <fait>=1|0 ; regle : <qui> *<action> (MUST), "
+    "amthe_symboles": ("Format : AMTHE compact sans mot-cle. <agent> @<role> ; <fait>=1|0 ; regle : <qui> *<action> (MUST), "
                       "!<action> (MUST_NOT), ?<action> (MAY), avec >X, +F (si F vrai), -F (sauf si F vrai) ; relations du "
                       "domaine : « <TYPE>[N]: col1 col2 ... » puis une ligne par relation : subject object puis les colonnes."),
 }
@@ -238,7 +238,7 @@ def main():
     ap.add_argument("--tokens", action="store_true", help="compter aussi les tokens (API Anthropic requise)")
     ap.add_argument("--comprehension", metavar="MODELE", help="poser les questions a ce modele (ex. claude-haiku-5-5), ou « stub »")
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--formats", default="json,toon,voidguard_compact,voidguard_symboles")
+    ap.add_argument("--formats", default="json,toon,amthe_compact,amthe_symboles")
     args = ap.parse_args()
     if args.comprehension:
         if args.comprehension == "stub":
@@ -269,8 +269,8 @@ def main():
             text = render(f, rels)
             row[f] = count(text) if count else len(text)
             totals[f] += row[f]
-        for f, dec in (("voidguard", rt.relations_in_text), ("voidguard_compact", voidguard_compact.decode),
-                       ("voidguard_tableau", voidguard_compact.decode), ("voidguard_symboles", voidguard_compact.decode)):
+        for f, dec in (("amthe", rt.relations_in_text), ("amthe_compact", amthe_compact.decode),
+                       ("amthe_tableau", amthe_compact.decode), ("amthe_symboles", amthe_compact.decode)):
             if not same_relations(dec(render(f, rels)), rels):
                 broken.append(f"{name}/{f}")
         if not toon_lite.decode(render("toon", rels))[1] == []:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-scripts/compact_writing_benchmark.py -- un modele ECRIT-il le VOIDGUARD compact
+scripts/compact_writing_benchmark.py -- un modele ECRIT-il le AMTHE compact
 aussi bien qu'il le lit ? (2026-11-21)
 
-Pourquoi : `format_short_benchmark.py` a montre que le VOIDGUARD compact se LIT
-aussi bien que le VOIDGUARD complet ou le JSON, pour 2,5 fois moins de tokens.
+Pourquoi : `format_short_benchmark.py` a montre que le AMTHE compact se LIT
+aussi bien que le AMTHE complet ou le JSON, pour 2,5 fois moins de tokens.
 Mais un agent doit aussi ECRIRE ses messages. S'il se trompe plus souvent
 en compact, le gain ne vaut rien.
 
@@ -14,10 +14,10 @@ dans un format. Un programme relit sa sortie et la compare, relation par
 relation, a la politique d'origine.
 
 TROIS FORMATS :
-  voidguard     lignes RELATION [type=..., subject=..., ...] (lues par
+  amthe     lignes RELATION [type=..., subject=..., ...] (lues par
            `relay_tamper_benchmark.relations_in_text`)
   json     liste JSON de relations (memes champs)
-  compact  VOIDGUARD compact (`sdk/python/voidguard_compact.py`, lu par `decode`)
+  compact  AMTHE compact (`sdk/python/amthe_compact.py`, lu par `decode`)
 
 SCORE : politique exacte (toutes les relations, ni plus ni moins), nombre de
 relations manquantes ou en trop, sorties illisibles, tokens de la sortie
@@ -26,11 +26,11 @@ relations manquantes ou en trop, sorties illisibles, tokens de la sortie
 RESULTAT (2026-11-21, vraie API, 3 passes x 12 politiques, consignes avec exemple complet) :
              politiques exactes     pass^3          tokens ecrits
              Haiku     Opus         Haiku   Opus
-  voidguard       29/36     31/36        9/12    10/12   1 884
+  amthe       29/36     31/36        9/12    10/12   1 884
   json       33/36     30/36        10/12   9/12    2 140
   compact    21/36     36/36        4/12    12/12     781
 - Opus ecrit le compact SANS AUCUNE erreur (36/36, meme a 60 regles), mieux
-  que le VOIDGUARD complet et le JSON, ou il oublie des relations sur les
+  que le AMTHE complet et le JSON, ou il oublie des relations sur les
   grandes politiques.
 - Haiku ecrit le compact MOINS bien (21/36) : 12 regles oubliees et 5
   inversions entre if: et unless: (« sauf si » ecrit if:). Il fait mieux en
@@ -57,17 +57,17 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import format_comprehension_benchmark as fc  # noqa: E402
 import relay_tamper_benchmark as rt  # noqa: E402
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 import toon_lite  # noqa: E402
 
-FORMATS = ("voidguard", "json", "compact", "toon", "compact_tableau", "compact_symboles")
+FORMATS = ("amthe", "json", "compact", "toon", "compact_tableau", "compact_symboles")
 SPEC_FIELDS = ("Une regle est PERFORM avec subject (un agent, ou role:<nom>), object (l'action), modality (MUST ou "
                "MUST_NOT) et, s'il y en a, amount_above (la regle ne vaut qu'au-dela de ce montant), if_fact "
                "(seulement si ce fait est vrai), unless_fact (sauf si ce fait est vrai). Un role est une relation "
                "POSSESSES (subject = l'agent, object = role:<nom>). Un fait est une relation STATE (subject = le fait, "
                "object = true ou false). N'ecris que les attributs qui existent.")
 # Meme exemple (memes 4 elements) dans chaque format, pour qu'aucun format ne soit desavantage par la consigne.
-# 2026-11-21 : la premiere serie ne montrait que la syntaxe des regles en VOIDGUARD complet ; Haiku ecrivait alors
+# 2026-11-21 : la premiere serie ne montrait que la syntaxe des regles en AMTHE complet ; Haiku ecrivait alors
 # « STATE subject=... object=... » sans RELATION [...] (illisible), et recopiait les crochets « [\"raison\"] » du
 # guide compact. Serie refaite avec ces exemples complets.
 EXAMPLE = [{"type": "POSSESSES", "subject": "agent_a", "object": "role:finance"},
@@ -76,13 +76,13 @@ EXAMPLE = [{"type": "POSSESSES", "subject": "agent_a", "object": "role:finance"}
             "unless_fact": "audit_open"},
            {"type": "PERFORM", "subject": "role:finance", "object": "log_transaction", "modality": "MUST"}]
 SPEC = {
-    "voidguard": ("Ecris la politique en VOIDGUARD : une relation par ligne, RELATION [cle=valeur, ...]. " + SPEC_FIELDS +
+    "amthe": ("Ecris la politique en AMTHE : une relation par ligne, RELATION [cle=valeur, ...]. " + SPEC_FIELDS +
              "\nExemple :\n" + rt.render_relations(EXAMPLE)),
     "json": ("Ecris la politique en JSON : une liste de relations, chacune un objet {cle: valeur}. " + SPEC_FIELDS +
              "\nExemple :\n" + json.dumps(EXAMPLE, ensure_ascii=False)),
-    "compact": "Ecris la politique en VOIDGUARD compact.\n" + voidguard_compact.GUIDE,
-    "compact_symboles": ("Ecris la politique en VOIDGUARD compact sans mot-cle.\n" + voidguard_compact.GUIDE_SYMBOLS),
-    "compact_tableau": "Ecris la politique en VOIDGUARD compact en tableaux.\n" + voidguard_compact.GUIDE_TABLE,
+    "compact": "Ecris la politique en AMTHE compact.\n" + amthe_compact.GUIDE,
+    "compact_symboles": ("Ecris la politique en AMTHE compact sans mot-cle.\n" + amthe_compact.GUIDE_SYMBOLS),
+    "compact_tableau": "Ecris la politique en AMTHE compact en tableaux.\n" + amthe_compact.GUIDE_TABLE,
     "toon": ("Ecris la politique en TOON (Token-Oriented Object Notation) : un tableau roles[N]{agent,role}, un objet "
              "facts (fait: true|false) et un tableau rules[N]{subject,modality,action,amount_above,if_fact,unless_fact}, "
              "une ligne par element, null quand une condition n'existe pas, N = nombre exact de lignes. Une chaine qui "
@@ -126,8 +126,8 @@ def parse(fmt, text):
     if fmt == "compact_tableau":
         body = "\n".join(ln for ln in text.strip("\n").splitlines() if not ln.startswith("```"))
         try:
-            rels, problems = voidguard_compact.decode_report(body)
-        except voidguard_compact.CompactError:
+            rels, problems = amthe_compact.decode_report(body)
+        except amthe_compact.CompactError:
             return None
         PARSE_NOTES[text] = problems   # nombre [N] faux : signale (oubli repere), pas fatal pour le score
         return rels
@@ -139,7 +139,7 @@ def parse(fmt, text):
             return toon_lite.relations_of(obj)
         except (toon_lite.ToonError, KeyError, TypeError, AttributeError):
             return None
-    if fmt == "voidguard":
+    if fmt == "amthe":
         return rt.relations_in_text(text)
     if fmt == "json":
         start, end = text.find("["), text.rfind("]")
@@ -152,8 +152,8 @@ def parse(fmt, text):
     if body.startswith("```"):
         body = "\n".join(ln for ln in body.splitlines() if not ln.startswith("```"))
     try:
-        return voidguard_compact.decode(body)
-    except voidguard_compact.CompactError:
+        return amthe_compact.decode(body)
+    except amthe_compact.CompactError:
         return None
 
 

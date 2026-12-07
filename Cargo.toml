@@ -1,19 +1,19 @@
 [package]
-name = "voidguard_parser"
+name = "amthe_parser"
 version = "5.0.0"
 edition = "2021"
-description = "Voidguard v5.0.0 — control layer for AI agents. Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
+description = "Amthego (Amthe protocol v5.0.0) — control layer for AI agents. Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
 authors = ["Olivier Goyette"]
 license = "BUSL-1.1"
 
 [lib]
-name = "voidguard_parser"
+name = "amthe_parser"
 path = "src/lib.rs"
 
 # Pas de section [[bin]] explicite: Cargo detecte automatiquement src/main.rs
-# comme binaire par defaut (nomme d'apres le package, "voidguard_parser") -- c'est
+# comme binaire par defaut (nomme d'apres le package, "amthe_parser") -- c'est
 # ce que `cargo run` lance depuis le debut de cette session. Un bloc [[bin]]
-# commente nommant "voidguard_validate" trainait ici et ne correspondait a rien
+# commente nommant "amthe_validate" trainait ici et ne correspondait a rien
 # de reel; retire le 2026-09-03 pour ne pas induire en erreur.
 
 [dependencies]
@@ -87,7 +87,7 @@ features = ["json", "blocking"]
 # 2026-11-20 : aes-gcm, chacha20poly1305, zeroize, parking_lot, notify, tower,
 # tower-http retires -- declares mais jamais utilises par le code (verifie par
 # recherche sur src/tests/examples/benches). Les deux chiffrements laissaient
-# croire que VOIDGUARD chiffre des donnees : ce n'est pas le cas.
+# croire que AMTHE chiffre des donnees : ce n'est pas le cas.
 [dependencies.serde]
 version = "1"
 features = ["derive"]
@@ -186,7 +186,7 @@ version = "6"
 # [dependencies.prometheus] et [dependencies.protobuf] retires le 2026-10-30
 # (Dependabot: alerte medium "Crash due to uncontrolled recursion in protobuf
 # crate"). `cargo tree -i protobuf` confirmait que les deux seuls
-# consommateurs de protobuf etaient prometheus elle-meme et voidguard_parser (via
+# consommateurs de protobuf etaient prometheus elle-meme et amthe_parser (via
 # cet override direct) -- et `grep -rln prometheus src/` ne trouvait ZERO
 # usage reel: prometheus n'a jamais ete importee nulle part dans ce depot.
 # Un bump de version etait impossible de toute facon: prometheus 0.14.0
@@ -227,7 +227,7 @@ version = "1.0"
 # examples/benchmark_zstd_dictionary.rs) montre un gain de 23-47% vs le
 # mode hybride dict-maison/gzip, grace au mecanisme de dictionnaire NATIF
 # de zstd (zdict/COVER) entraine une fois hors-ligne et EMBARQUE dans le
-# binaire (src/compression/zstd_voidguard_dict.bin via include_bytes!), jamais
+# binaire (src/compression/zstd_amthe_dict.bin via include_bytes!), jamais
 # transmis sur le fil -- meme principe que stable_dictionary.rs/
 # text_dictionary.rs mais pour un dictionnaire d'octets bruts plutot que
 # semantique. feature "zdict_builder" (activee par defaut) necessaire
@@ -260,8 +260,8 @@ version = "0.17"
 
 [dependencies.cedar-policy]
 # Decideur externe embarque (2026-12-06, src/server/external_decider.rs) :
-# VOIDGUARD garde l'identite, les arrets, les mandats, l'accord humain, le jeton
+# AMTHE garde l'identite, les arrets, les mandats, l'accord humain, le jeton
 # signe et l'audit, et laisse Cedar decider la regle. Sans
-# VOIDGUARD_DECIDER=cedar:..., ce code ne sert pas.
+# AMTHE_DECIDER=cedar:..., ce code ne sert pas.
 version = "4.5"
 default-features = false

@@ -1,4 +1,4 @@
-//! Layer 7: Agent Discovery & Routing (VOIDGUARD Native)
+//! Layer 7: Agent Discovery & Routing (AMTHE Native)
 
 pub struct AgentCard {
     pub name: String,

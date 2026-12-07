@@ -8,11 +8,11 @@
 //! Jetons : le message canonique et chaque verdict doivent etre ceux du
 //! vecteur.
 
-use voidguard_parser::server::audit::signing_bytes;
-use voidguard_parser::server::json_gateway::json_to_wire;
-use voidguard_parser::server::parser::parse_payload;
-use voidguard_parser::server::server_key::{verify_authorization, Authorization, AuthzError};
-use voidguard_parser::signing::{check_signature, SignatureCheck};
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::json_gateway::json_to_wire;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::server_key::{verify_authorization, Authorization, AuthzError};
+use amthe_parser::signing::{check_signature, SignatureCheck};
 
 fn vectors() -> serde_json::Value {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/conformance/vectors.json");

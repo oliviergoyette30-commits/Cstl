@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-writing_budget_benchmark.py -- un modele qui ECRIT sa reponse en VOIDGUARD plutot
+writing_budget_benchmark.py -- un modele qui ECRIT sa reponse en AMTHE plutot
 qu'en JSON garde-t-il plus de budget pour reflechir ? (2026-11-29)
 
 Hypothese d'Olivier : ecrire moins de jetons laisse plus de puissance au
@@ -17,7 +17,7 @@ chaque commande, son statut (complete / partial / none) et chaque ligne
 c'est du raisonnement, pas de la copie.
 
 Meme enonce pour les deux formats ; seule la forme de la reponse demandee
-change : JSON compact, ou arbre indente VOIDGUARD (en-tetes donnes). La reponse
+change : JSON compact, ou arbre indente AMTHE (en-tetes donnes). La reponse
 est juste si elle redonne EXACTEMENT la verite (toutes les commandes, toutes
 les lignes). Aussi note : la part des lignes justes, la reponse coupee ou
 vide, et les jetons de sortie (reflexion comprise).
@@ -41,7 +41,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 
 ITEMS = ["gpu", "ssd", "ram", "psu", "fan", "cpu", "nic", "hdd"]
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -88,7 +88,7 @@ FORMATS = {
     "json": """Answer with ONLY this compact JSON, nothing before or after, no code fence:
 {"orders":[{"id":"o1","status":"complete","lines":[{"item":"gpu","shipped":3,"backordered":0}]}]}
 (one object per order, in order; one object per line, in the order of the order's lines)""",
-    "voidguard": """Answer with ONLY this indented tree, nothing before or after, no code fence:
+    "amthe": """Answer with ONLY this indented tree, nothing before or after, no code fence:
 @orders: id status
 @lines^orders: item shipped backordered
 o1 complete
@@ -152,7 +152,7 @@ def parse(fmt, text, headers=False):
     text = (text or "").strip()
     text = re.sub(r"^```[a-z]*\n|\n```$", "", text).strip()
     try:
-        doc = json.loads(text) if fmt == "json" else voidguard_compact.decode_tree_indented(
+        doc = json.loads(text) if fmt == "json" else amthe_compact.decode_tree_indented(
             text, lenient=True, headers=HEADERS if headers else None)
     except Exception:  # noqa: BLE001
         return None
@@ -165,7 +165,7 @@ def parse_error(fmt, text):
     if not text:
         return "reponse vide"
     try:
-        doc = json.loads(text) if fmt == "json" else voidguard_compact.decode_tree_indented(text, lenient=True)
+        doc = json.loads(text) if fmt == "json" else amthe_compact.decode_tree_indented(text, lenient=True)
     except Exception as e:  # noqa: BLE001
         return f"{type(e).__name__}: {e}"[:300]
     return "structure inattendue" if norm(doc) is None else None
@@ -186,7 +186,7 @@ def ask(model, text, budget, history=None):
     for attempt in range(4):
         req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json",
                                                                "Authorization": f"Bearer {key}",
-                                                               "X-Title": "VOIDGUARD writing budget benchmark"})
+                                                               "X-Title": "AMTHE writing budget benchmark"})
         try:
             with urllib.request.urlopen(req, timeout=600) as r:
                 d = json.load(r)
@@ -247,8 +247,8 @@ def main():
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--examples", type=int, default=0, help="exemples resolus dans la consigne (0 par defaut)")
     ap.add_argument("--retry", action="store_true",
-                    help="VOIDGUARD illisible : un deuxieme essai avec le message d'aide et la demo (tree_error_hint)")
-    ap.add_argument("--formats", default="json,voidguard")
+                    help="AMTHE illisible : un deuxieme essai avec le message d'aide et la demo (tree_error_hint)")
+    ap.add_argument("--formats", default="json,amthe")
     ap.add_argument("--reasoning", default=None, choices=("low", "medium", "high"),
                     help="active la reflexion du modele (pour un modele qui ne reflechit pas par defaut)")
     ap.add_argument("--out", default=None)
@@ -282,10 +282,10 @@ def main():
                     lines_ok += sum(1 for a, c in zip(g[2], o[2]) if a == c)
         got_h = parse(fmt, r.get("content"), headers=True) if "error" not in r else None
         retry = {}
-        if args.retry and fmt == "voidguard" and got is None and "error" not in r and r.get("finish") != "length":
+        if args.retry and fmt == "amthe" and got is None and "error" not in r and r.get("finish") != "length":
             # Deuxieme essai : le message d'aide avec la demo generale (sans
             # les en-tetes : le cas d'un agent qui ecrit son propre arbre).
-            hint = voidguard_compact.tree_error_hint(parse_error(fmt, r.get("content")))
+            hint = amthe_compact.tree_error_hint(parse_error(fmt, r.get("content")))
             r2 = ask(args.model, hint, b, history=[{"role": "user", "content": text},
                                                    {"role": "assistant", "content": r.get("content") or ""}])
             got2 = parse(fmt, r2.get("content")) if "error" not in r2 else None

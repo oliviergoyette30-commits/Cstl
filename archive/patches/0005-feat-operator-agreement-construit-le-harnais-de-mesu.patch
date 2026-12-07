@@ -12,7 +12,7 @@ categories epistemique/temporel/relationnel/causalite/actes de langage/
 dynamique du README §"v5.0.0 Operators", prompt standardise, interface
 OperatorChoiceBackend pluggable (AnthropicBackend reel avec degradation
 propre si `anthropic`/ANTHROPIC_API_KEY absents, meme patron que
-AnthropicAgentBrain.from_env() dans sdk/python/voidguard_llm_agent.py --
+AnthropicAgentBrain.from_env() dans sdk/python/amthe_llm_agent.py --
 DeterministicStubBackend sans reseau pour tout le reste), scoring accord
 brut + Cohen's kappa (2 annotateurs) / Fleiss' kappa (N>=3), rapport avec
 les faits les plus controverses en tete.
@@ -23,7 +23,7 @@ passants, dont un desaccord force sur 3 faits connus correctement detecte
 et remonte en tete du rapport -- et `operator_agreement_study.py
 --dry-run` end-to-end sans reseau. Aucun appel LLM reel n'a ete effectue.
 
-Met a jour VOIDGUARD_SPEC_v5_0.md §23 point 4 : remplace l'item ouvert par une
+Met a jour AMTHE_SPEC_v5_0.md §23 point 4 : remplace l'item ouvert par une
 description precise de ce qui existe, ce qui a ete verifie, et comment
 l'utilisateur produit une vraie mesure (cle API + backend reel).
 
@@ -33,24 +33,24 @@ cargo build / cargo test --lib : 168 tests, 0 echec, aucune regression
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- VOIDGUARD_SPEC_v5_0.md                        |   2 +-
+ AMTHE_SPEC_v5_0.md                        |   2 +-
  scripts/operator_agreement_study.py      | 585 +++++++++++++++++++++++
  scripts/test_operator_agreement_study.py | 180 +++++++
  3 files changed, 766 insertions(+), 1 deletion(-)
  create mode 100644 scripts/operator_agreement_study.py
  create mode 100644 scripts/test_operator_agreement_study.py
 
-diff --git a/VOIDGUARD_SPEC_v5_0.md b/VOIDGUARD_SPEC_v5_0.md
+diff --git a/AMTHE_SPEC_v5_0.md b/AMTHE_SPEC_v5_0.md
 index 419719b..a7776b3 100644
---- a/VOIDGUARD_SPEC_v5_0.md
-+++ b/VOIDGUARD_SPEC_v5_0.md
+--- a/AMTHE_SPEC_v5_0.md
++++ b/AMTHE_SPEC_v5_0.md
 @@ -987,7 +987,7 @@ DECISION: example_decision [sigma=0.88]
  1. **Courbe multi-hop** — dégradation sémantique sur 1/2/3/5 hops (BLOCKER arXiv)
  2. ~~Aligner R7~~ — fait le 2026-09-05 : crochets malformés → error (dropped + warning), câblé live dans `server/parser.rs` (voir §19)
  3. ~~Implémenter R8/R9/R10~~ — fait : R9/R10 câblés depuis le 2026-09-04 (`semantic.rs`), R8 reconstruit et câblé le 2026-09-05 (`server/validator.rs::check_coref_with_references`, portée intra-payload — voir §19 pour la limite honnête)
 -4. **Mesure accord inter-opérateurs** — quel opérateur les LLM choisissent pour un fait donné ?
 +4. ~~Mesure accord inter-opérateurs~~ — **harnais construit et vérifié structurellement le 2026-09-05** (`scripts/operator_agreement_study.py`) : 23 faits de référence (couvrant épistémique/temporel/relationnel/causalité/actes de langage/dynamique), prompt standardisé avec la liste exacte des opérateurs officiels (README §"v5.0.0 Operators"), interface de backend pluggable (`AnthropicBackend` réel avec dégradation propre si `anthropic`/`ANTHROPIC_API_KEY` absents, `DeterministicStubBackend` sans réseau), scoring d'accord brut + Cohen's kappa (2 annotateurs) / Fleiss' kappa (N≥3), rapport avec les faits les plus controversés en tête. Vérifié en direct dans ce sandbox via `pytest scripts/test_operator_agreement_study.py` (6 tests, tous passants — accord parfait entre stubs identiques, désaccord forcé sur 3 faits connus correctement détecté et remonté en tête du rapport) et `python3 scripts/operator_agreement_study.py --dry-run`. **Aucune mesure empirique réelle n'existe encore** — ni `ANTHROPIC_API_KEY` ni aucune autre clé LLM n'étaient disponibles dans cet environnement, et aucun appel réseau réel n'a été fait ; il reste à l'utilisateur de lancer `python3 scripts/operator_agreement_study.py --backends anthropic` (après `pip install anthropic` + `export ANTHROPIC_API_KEY=...`) sur sa propre machine, idéalement en ajoutant un second backend réel (OpenAI/Gemini, à implémenter sur le même patron `OperatorChoiceBackend`) pour une vraie comparaison inter-modèles.
- 5. **Vérification déontique forte** — porter voidguard_verifier.py en Rust
+ 5. **Vérification déontique forte** — porter amthe_verifier.py en Rust
  6. **Multi-judge** — validation indépendante des résultats empiriques
  7. **Open weights** — Mistral, DeepSeek, Qwen
 diff --git a/scripts/operator_agreement_study.py b/scripts/operator_agreement_study.py
@@ -62,7 +62,7 @@ index 0000000..f7f4d4e
 +#!/usr/bin/env python3
 +"""
 +operator_agreement_study.py -- harnais de mesure pour la question ouverte
-+listee dans VOIDGUARD_SPEC_v5_0.md §23 point 4 : "Mesure accord inter-operateurs
++listee dans AMTHE_SPEC_v5_0.md §23 point 4 : "Mesure accord inter-operateurs
 +-- quel operateur les LLM choisissent pour un fait donne ?"
 +
 +CE QUE CE FICHIER EST : un pipeline complet et deterministe --
@@ -86,7 +86,7 @@ index 0000000..f7f4d4e
 +`test_forced_disagreement_is_detected`).
 +
 +Meme patron de degradation propre que AnthropicAgentBrain.from_env()
-+(sdk/python/voidguard_llm_agent.py) / TelegramNotifier::from_env()
++(sdk/python/amthe_llm_agent.py) / TelegramNotifier::from_env()
 +(src/telegram_council.rs) : AnthropicBackend.from_env() retourne None
 +(pas d'exception) si le paquet `anthropic` ou la cle sont absents.
 +
@@ -295,11 +295,11 @@ index 0000000..f7f4d4e
 +    mesure reflete une difference de jugement du modele et non une
 +    difference de formulation du prompt."""
 +    return (
-+        "Tu dois choisir UN SEUL operateur VOIDGUARD (protocole de transfert "
++        "Tu dois choisir UN SEUL operateur AMTHE (protocole de transfert "
 +        "semantique compresse) pour encoder le fait suivant en langage "
 +        "naturel :\n\n"
 +        f'  "{fact.text}"\n\n'
-+        "Voici la liste complete des operateurs officiels VOIDGUARD v5.0.0 et "
++        "Voici la liste complete des operateurs officiels AMTHE v5.0.0 et "
 +        "leur definition courte :\n\n"
 +        f"{format_operator_menu()}\n\n"
 +        "Reponds STRICTEMENT en JSON, sur une seule ligne, avec exactement "
@@ -314,7 +314,7 @@ index 0000000..f7f4d4e
 +    Tolere un texte autour du JSON (certains modeles ajoutent des
 +    preambules malgre l'instruction) en cherchant la premiere accolade
 +    ouvrante et la derniere fermante, meme patron que
-+    AnthropicAgentBrain.generate_relation (sdk/python/voidguard_llm_agent.py)."""
++    AnthropicAgentBrain.generate_relation (sdk/python/amthe_llm_agent.py)."""
 +    try:
 +        obj = json.loads(text)
 +    except json.JSONDecodeError:
@@ -332,7 +332,7 @@ index 0000000..f7f4d4e
 +
 +# ---------------------------------------------------------------------------
 +# Backend reel -- meme patron from_env() que AnthropicAgentBrain
-+# (sdk/python/voidguard_llm_agent.py) / TelegramNotifier::from_env()
++# (sdk/python/amthe_llm_agent.py) / TelegramNotifier::from_env()
 +# (src/telegram_council.rs) : degradation propre (retourne None), jamais
 +# d'exception, si le paquet ou la cle manquent.
 +# ---------------------------------------------------------------------------
@@ -534,7 +534,7 @@ index 0000000..f7f4d4e
 +
 +    def render(self) -> str:
 +        lines = [
-+            "=== Rapport d'accord inter-operateurs VOIDGUARD ===",
++            "=== Rapport d'accord inter-operateurs AMTHE ===",
 +            f"Backends: {self.n_backends}  |  Faits: {self.n_facts}",
 +            f"Accord brut global (moyenne des paires par fait): {self.overall_raw_agreement:.1%}",
 +            f"{self.kappa_label}: {self.kappa_value:.3f}",

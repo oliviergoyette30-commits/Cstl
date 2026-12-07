@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, publicHex } from "../src/signing.js";
-import { VoidguardGuard, Unauthorized, tokenMessage, tokenFromFields, canonicalArgs, argsSha256, ArgsError,
+import { AmtheGuard, Unauthorized, tokenMessage, tokenFromFields, canonicalArgs, argsSha256, ArgsError,
          type AuthorizationToken } from "../src/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,14 +33,14 @@ function token(fields: Partial<AuthorizationToken>): AuthorizationToken {
 const reason = (f: () => void) => { try { f(); return "ok"; } catch (e) { return (e as Unauthorized).reason; } };
 
 test("un jeton pour la commande 42 ne vaut pas pour la 43", () => {
-  const g = new VoidguardGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
   const t = token({ args_sha256: argsSha256({ order_id: 42, amount: 80 }) });
   assert.equal(reason(() => g.check(t, "refund_order", null, null, null, "", { amount: 80.0, order_id: 42 })), "ok");
   assert.equal(reason(() => g.check(t, "refund_order", null, null, null, "", { order_id: 43, amount: 80 })), "wrong_args");
   assert.equal(reason(() => g.check(t, "refund_order")), "wrong_args");
   // L'empreinte est signee : la retirer du jeton casse la signature.
   assert.equal(reason(() => g.check({ ...t, args_sha256: null }, "refund_order")), "bad_signature");
-  const strict = new VoidguardGuard(serverHex, { clock: () => 1010, requireArgs: true });
+  const strict = new AmtheGuard(serverHex, { clock: () => 1010, requireArgs: true });
   assert.equal(reason(() => strict.check(token({}), "refund_order")), "unbound_args");
   const f = tokenFromFields({ decision: "allowed", receiver: "bot", action: "a", request_id: "r", issued_at: "1",
     expires_at: "2", audit_hash: "h", authorization: "s", args_sha256: "ab" });

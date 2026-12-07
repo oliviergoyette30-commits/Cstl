@@ -1,5 +1,5 @@
-// VOIDGUARD compact : memes textes et memes relations que le SDK Python
-// (vecteurs produits par voidguard_compact.encode / encode_symbols / decode / policy_to_*).
+// AMTHE compact : memes textes et memes relations que le SDK Python
+// (vecteurs produits par amthe_compact.encode / encode_symbols / decode / policy_to_*).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

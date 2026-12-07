@@ -1,7 +1,7 @@
 -- Migration v5.2: ADN Sigma Audit Log (Double Livre Layer 2 Metadata)
 -- ====================================================================
 --
--- Purpose: Implement Layer 2 of the Double Livre pattern for VOIDGUARD v5.2
+-- Purpose: Implement Layer 2 of the Double Livre pattern for AMTHE v5.2
 -- - Separates server-side confidence evaluation from immutable payloads
 -- - Stores EWMA calibration history per agent
 -- - Enables post-evaluation verdict collection for continuous learning

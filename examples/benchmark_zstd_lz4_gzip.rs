@@ -1,11 +1,11 @@
 /// examples/benchmark_zstd_lz4_gzip.rs -- repond a la question d'Olivier
 /// (2026-10-02): "zstd est meilleur que gzip et lz4 le plus rapide, c'est
 /// bien ca ?" Mesure directe plutot que confirmer de memoire -- gzip
-/// (deflate), zstd et lz4 sur les MEMES flux structurels VOIDGUARD que
+/// (deflate), zstd et lz4 sur les MEMES flux structurels AMTHE que
 /// `benchmark_master_vs_gzip_sizes.rs`, pour que la reponse soit ancree
 /// dans le contexte reel (pas un micro-benchmark generique deja fait mille
 /// fois sur le web).
-use voidguard_parser::compression::structural::encode_structural;
+use amthe_parser::compression::structural::encode_structural;
 use flate2::write::GzEncoder;
 use flate2::Compression as GzCompression;
 use std::collections::HashMap;
@@ -93,7 +93,7 @@ fn bench(label: &str, n_relations: usize, entity_pool: usize, iters: u32) {
 }
 
 fn main() {
-    println!("=== gzip vs zstd vs lz4 sur les flux structurels VOIDGUARD (meme contenu que benchmark_master_vs_gzip_sizes.rs) ===\n");
+    println!("=== gzip vs zstd vs lz4 sur les flux structurels AMTHE (meme contenu que benchmark_master_vs_gzip_sizes.rs) ===\n");
     bench("3 relations, pool=3 (petit message typique)", 3, 3, 3000);
     bench("20 relations, pool=20 (realiste varie)", 20, 20, 1000);
     bench("50 relations, pool=5 (grand, tres repetitif)", 50, 5, 500);

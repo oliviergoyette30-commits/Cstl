@@ -7,10 +7,10 @@
 
 ## Overview
 
-Layer 6 (Human Interface) provides a complete visualization and synchronization layer for Voidguard audit trails, agent networks, and deontic modalities. It enables:
+Layer 6 (Human Interface) provides a complete visualization and synchronization layer for Amthe audit trails, agent networks, and deontic modalities. It enables:
 
 - **Live graph export** from audit trail into Graphify JSON format (589+ nodes)
-- **Obsidian vault bidirectional sync** (Voidguard → Obsidian automatic, Obsidian → Voidguard manual)
+- **Obsidian vault bidirectional sync** (Amthe → Obsidian automatic, Obsidian → Amthe manual)
 - **Deontic modal coloring** (MUST=crimson, MUST_NOT=dark red, MAY=green)
 - **Node filtering by type** (agent, audit_entry, deontic_must/must_not/may)
 - **Full-text search** across nodes and metadata
@@ -19,22 +19,22 @@ Layer 6 (Human Interface) provides a complete visualization and synchronization 
 
 ## Components
 
-### 1. Python SDK: `sdk/python/voidguard_graphify_bridge.py` (450 lines)
+### 1. Python SDK: `sdk/python/amthe_graphify_bridge.py` (450 lines)
 
-**Purpose:** Convert Voidguard audit trail data into Graphify JSON + Obsidian markdown formats.
+**Purpose:** Convert Amthe audit trail data into Graphify JSON + Obsidian markdown formats.
 
 **Key Classes:**
 - `GraphifyNode` — Represents a node (agent, audit_entry, or deontic modality)
 - `GraphifyEdge` — Represents edges (sends_to, responds_to, authorizes, restricts, etc.)
-- `GraphifyExporter` — Reads from `voidguard_adn.db`, builds graph, exports formats
+- `GraphifyExporter` — Reads from `amthe_adn.db`, builds graph, exports formats
 
 **Usage:**
 ```python
-from voidguard_graphify_bridge import GraphifyExporter
+from amthe_graphify_bridge import GraphifyExporter
 
-exporter = GraphifyExporter("voidguard_adn.db")
+exporter = GraphifyExporter("amthe_adn.db")
 
-graph_json = exporter.export_to_json("voidguard_graph.json")
+graph_json = exporter.export_to_json("amthe_graph.json")
 
 vault_files = exporter.export_for_obsidian("/vault/path")
 
@@ -117,7 +117,7 @@ cargo test --lib graphify
 # Expected: 5 passed (color mappings, serialization)
 ```
 
-### 4. Obsidian Plugin Template: `sdk/obsidian/voidguard-graphify-plugin.md`
+### 4. Obsidian Plugin Template: `sdk/obsidian/amthe-graphify-plugin.md`
 
 **Purpose:** Documentation + configuration template for Obsidian plugin.
 
@@ -144,8 +144,8 @@ vault/
 ```json
 {
   "plugins": {
-    "voidguard-graphify": {
-      "voidguard_server_url": "http://127.0.0.1:5050",
+    "amthe-graphify": {
+      "amthe_server_url": "http://127.0.0.1:5050",
       "sync_interval_seconds": 30,
       "max_audit_entries": 500,
       "max_graph_depth": 3,
@@ -164,7 +164,7 @@ vault/
 **Layer 2 (Governance):** No direct integration yet  
 **Layer 3 (Knowledge Base):** No direct integration yet  
 **Layer 4 (Calibration):** No direct integration yet  
-**Layer 5 (Persistence):** Reads from SQLite (`voidguard_adn.db`)  
+**Layer 5 (Persistence):** Reads from SQLite (`amthe_adn.db`)  
 **Layer 7 (Agent Discovery):** Renders agent registry + relationships  
 **Layer 8 (Audit Trail):** Primary data source (audit_trail table)  
 **Layer 9 (Deontic Orchestration):** Renders deontic modalities + rules  
@@ -188,18 +188,18 @@ POST /graphify/sync                → Force sync from audit trail
 ### Minimal Setup (CLI Only)
 
 ```bash
-python3 sdk/python/voidguard_graphify_bridge.py
+python3 sdk/python/amthe_graphify_bridge.py
 
 # Generates:
-# - voidguard_graph.json (Graphify format)
-# - voidguard_vault/ (Obsidian structure)
+# - amthe_graph.json (Graphify format)
+# - amthe_vault/ (Obsidian structure)
 ```
 
 ### With Obsidian Integration
 
 1. **Install Obsidian**
-2. **Copy plugin template** to `.obsidian/plugins/voidguard-graphify/`
-3. **Configure** `obsidian.json` with Voidguard server URL
+2. **Copy plugin template** to `.obsidian/plugins/amthe-graphify/`
+3. **Configure** `obsidian.json` with Amthe server URL
 4. **Enable plugin** in Community Plugins
 5. **Sync** (Cmd+Shift+G)
 
@@ -247,7 +247,7 @@ curl http://127.0.0.1:5050/graphify/export | jq '.metadata'
 
 ## Known Limitations (v1.0)
 
-1. **One-way sync (Obsidian → Voidguard)**: Manual workflow only
+1. **One-way sync (Obsidian → Amthe)**: Manual workflow only
 2. **No real-time updates**: Polling interval configured (default 30s)
 3. **No custom node shapes**: Circles only (future: agents=hexagon, decisions=diamond)
 4. **Graph rendering limited to 1000 nodes**: Performance limit (future: virtual scrolling)
@@ -268,9 +268,9 @@ python3 sdk/python/test_graphify_integration.py  # 11 Python tests
 python3 -c "
 import sys
 sys.path.insert(0, 'sdk/python')
-from voidguard_graphify_bridge import GraphifyExporter
+from amthe_graphify_bridge import GraphifyExporter
 
-exp = GraphifyExporter('voidguard_adn.db')
+exp = GraphifyExporter('amthe_adn.db')
 stats = exp.get_graph_stats()
 print(f'Graph: {stats[\"total_nodes\"]} nodes, {stats[\"total_edges\"]} edges')
 "
@@ -284,7 +284,7 @@ print(f'Graph: {stats[\"total_nodes\"]} nodes, {stats[\"total_edges\"]} edges')
 - Custom node shapes per type
 
 **v1.2:**
-- Automatic Obsidian → Voidguard export
+- Automatic Obsidian → Amthe export
 - Collaborative editing (multiple users)
 - Graph animation on audit trail updates
 
@@ -295,7 +295,7 @@ print(f'Graph: {stats[\"total_nodes\"]} nodes, {stats[\"total_edges\"]} edges')
 
 ## Troubleshooting
 
-### "No module named 'voidguard_graphify_bridge'"
+### "No module named 'amthe_graphify_bridge'"
 
 Ensure PYTHONPATH includes `sdk/python/`:
 ```bash
@@ -303,13 +303,13 @@ export PYTHONPATH="$PWD/sdk/python:$PYTHONPATH"
 python3 script.py
 ```
 
-### "voidguard_adn.db: No such file"
+### "amthe_adn.db: No such file"
 
 Run server first or use explicit path:
 ```bash
 python3 -c "
-from voidguard_graphify_bridge import GraphifyExporter
-exp = GraphifyExporter('/path/to/voidguard_adn.db')
+from amthe_graphify_bridge import GraphifyExporter
+exp = GraphifyExporter('/path/to/amthe_adn.db')
 "
 ```
 
@@ -317,7 +317,7 @@ exp = GraphifyExporter('/path/to/voidguard_adn.db')
 
 Check audit trail has entries:
 ```bash
-sqlite3 voidguard_adn.db "SELECT COUNT(*) FROM audit_trail;"
+sqlite3 amthe_adn.db "SELECT COUNT(*) FROM audit_trail;"
 ```
 
 ### Obsidian vault not syncing
@@ -344,8 +344,8 @@ sqlite3 voidguard_adn.db "SELECT COUNT(*) FROM audit_trail;"
 - Obsidian notes use frontmatter tags for programmatic access
 
 **Why bidirectional sync is manual→auto?**
-- Reading from Voidguard guaranteed safe (audit trail immutable)
-- Writing to Voidguard requires authentication + authorization checks
+- Reading from Amthe guaranteed safe (audit trail immutable)
+- Writing to Amthe requires authentication + authorization checks
 - Manual workflow preserves audit trail integrity
 
 ---

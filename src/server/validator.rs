@@ -1,5 +1,5 @@
-//! VOIDGUARD Semantic Validator
-//! Validates VOIDGUARD payloads against deontic constraints
+//! AMTHE Semantic Validator
+//! Validates AMTHE payloads against deontic constraints
 //!
 //! Rules:
 //! - META must have encoder + produced_by
@@ -8,7 +8,7 @@
 //! - MUST constraints cannot be violated
 //! - No circular dependencies
 
-use super::parser::VoidguardPayload;
+use super::parser::AmthePayload;
 use crate::ast::Relation as AstRelation;
 use crate::semantic::SemanticValidator;
 
@@ -25,7 +25,7 @@ pub struct ValidationResult {
     pub warnings: Vec<String>,
 }
 
-pub fn validate_payload(payload: &VoidguardPayload) -> ValidationResult {
+pub fn validate_payload(payload: &AmthePayload) -> ValidationResult {
     let mut result = ValidationResult {
         valid: true,
         errors: Vec::new(),
@@ -100,9 +100,9 @@ pub fn validate_payload(payload: &VoidguardPayload) -> ValidationResult {
         // objet passait la validation, etait stockee avec un objet vide
         // (`unwrap_or_default` plus bas), et n'entrait dans AUCUNE verification
         // (KB, coherence) -- perte silencieuse, alors que JSON Schema + champ
-        // requis la rejette. Trouve par scripts/benchmark_voidguard_vs_jsonschema.py
+        // requis la rejette. Trouve par scripts/benchmark_amthe_vs_jsonschema.py
         // (cas E2). La spec impose RELATION [type, subject, object] ; aucune des
-        // 668 lignes RELATION des fichiers .voidguard du depot n'omet l'objet.
+        // 668 lignes RELATION des fichiers .amthe du depot n'omet l'objet.
         if relation.get("object").is_none_or(|o| o.trim().is_empty()) {
             result.errors.push(ValidationError {
                 code: format!("E317[{}]", idx),
@@ -137,7 +137,7 @@ pub fn validate_payload(payload: &VoidguardPayload) -> ValidationResult {
         }
     }
 
-    // INTENT_PAYLOAD.priority (VOIDGUARD_SPEC_v5_0.md §6, ligne ~231) -- champ
+    // INTENT_PAYLOAD.priority (AMTHE_SPEC_v5_0.md §6, ligne ~231) -- champ
     // optionnel, DECLARE dans la grammaire depuis la v5.0 mais jamais verifie
     // ni exploite nulle part dans ce depot avant ce fix (trouvaille du
     // 2026-09-06: `grep -rn '"priority"' src/` ne retournait rien). Validation
@@ -165,14 +165,14 @@ pub fn validate_payload(payload: &VoidguardPayload) -> ValidationResult {
     validate_deontic_constraints(payload, &mut result);
 
     // Validation FORMAT des blocs GUARDRAIL_REPORT / SCOPE_LOCK (ajoutee
-    // 2026-09-08 -- voir VOIDGUARD_SPEC_v5_0.md, nouvelle section). Codes E311-E314,
+    // 2026-09-08 -- voir AMTHE_SPEC_v5_0.md, nouvelle section). Codes E311-E314,
     // premiers libres apres E301-E310 (verifie contre §16.4 et la grille de
     // codes deja emis dans ce fichier au 2026-09-08, aucune collision).
     validate_guardrail_reports(payload, &mut result);
     validate_scope_lock(payload, &mut result);
 
     // Validation FORMAT de la forme CLIENT de ERROR_SIGNAL (ajoutee
-    // 2026-09-08 -- VOIDGUARD_SPEC_v5_0.md §16.6). Codes E315-E316, premiers
+    // 2026-09-08 -- AMTHE_SPEC_v5_0.md §16.6). Codes E315-E316, premiers
     // libres apres E311-E314 pris juste au-dessus (verifie: `grep -rn
     // "E31\|E32\|W60\|W61" src/` au moment de cet ajout, aucune collision).
     validate_error_signal_request(payload, &mut result);
@@ -199,7 +199,7 @@ pub fn validate_payload(payload: &VoidguardPayload) -> ValidationResult {
 /// pour SCOPE_LOCK ci-dessous et dans la session de mai). Un payload
 /// malveillant peut donc affirmer un GUARDRAIL_REPORT bidon -- ce check
 /// bloque seulement les blocs MAL FORMES, pas les blocs FAUX.
-fn validate_guardrail_reports(payload: &VoidguardPayload, result: &mut ValidationResult) {
+fn validate_guardrail_reports(payload: &AmthePayload, result: &mut ValidationResult) {
     const KNOWN_STATUSES: [&str; 3] = ["BLOCKED", "PARTIAL", "ALLOWED"];
 
     for (idx, report) in payload.guardrail_reports.iter().enumerate() {
@@ -247,7 +247,7 @@ fn validate_guardrail_reports(payload: &VoidguardPayload, result: &mut Validatio
 /// REELLEMENT respecte le scope verrouille dans sa reponse en langage naturel.
 /// Non resolvable par le format seul (comme P2, session du 22 mai) : seul un
 /// vrai LLM tiers connecte en boucle (hors de ce depot) pourrait le confirmer.
-fn validate_scope_lock(payload: &VoidguardPayload, result: &mut ValidationResult) {
+fn validate_scope_lock(payload: &AmthePayload, result: &mut ValidationResult) {
     const KNOWN_MODES: [&str; 2] = ["STRICT", "OPEN"];
 
     let Some(lock) = &payload.scope_lock else { return; };
@@ -271,7 +271,7 @@ fn validate_scope_lock(payload: &VoidguardPayload, result: &mut ValidationResult
 }
 
 /// Validation FORMAT de la forme CLIENT du bloc `ERROR_SIGNAL [role=REQUEST]`
-/// (ajoutee 2026-09-08 -- VOIDGUARD_SPEC_v5_0.md §16.6, session tripartite du
+/// (ajoutee 2026-09-08 -- AMTHE_SPEC_v5_0.md §16.6, session tripartite du
 /// 22 mai 2026). Contrairement a GUARDRAIL_REPORT/SCOPE_LOCK, `ERROR_SIGNAL`
 /// n'a qu'UNE seule valeur de `role` valide venant du client: `REQUEST`.
 /// `role=REPORT` est la forme SERVEUR (voir handler.rs) -- un client qui
@@ -286,7 +286,7 @@ fn validate_scope_lock(payload: &VoidguardPayload, result: &mut ValidationResult
 /// dans `server/handler.rs` -- rien ici ne calcule quoi que ce soit, ce
 /// fichier ne fait que refuser une requete mal formee avant qu'elle
 /// n'atteigne ce calcul.
-fn validate_error_signal_request(payload: &VoidguardPayload, result: &mut ValidationResult) {
+fn validate_error_signal_request(payload: &AmthePayload, result: &mut ValidationResult) {
     const KNOWN_CLIENT_ROLES: [&str; 1] = ["REQUEST"];
 
     let Some(req) = &payload.error_signal_request else { return; };
@@ -337,7 +337,7 @@ fn validate_error_signal_request(payload: &VoidguardPayload, result: &mut Valida
 /// caractères -- même heuristique que semantic.rs::token_is_operator_candidate) ;
 /// les prédicats KB en minuscules sont ignorés par construction, pas par
 /// accident.
-pub fn check_sdl_operator_whitelist(payload: &VoidguardPayload) -> Vec<String> {
+pub fn check_sdl_operator_whitelist(payload: &AmthePayload) -> Vec<String> {
     fn looks_like_sdl_operator(tok: &str) -> bool {
         !tok.is_empty()
             && tok.chars().all(|c| c.is_ascii_uppercase() || c == '.' || c == '_')
@@ -390,7 +390,7 @@ pub fn check_sdl_operator_whitelist(payload: &VoidguardPayload) -> Vec<String> {
 /// DOUBTS...), donc un predicat KB minuscule (born_in, part_of...) ne peut
 /// jamais matcher par accident -- pas besoin de l'heuristique majuscules
 /// utilisee pour la whitelist generique.
-fn relations_to_ast_full(payload: &VoidguardPayload) -> Vec<AstRelation> {
+fn relations_to_ast_full(payload: &AmthePayload) -> Vec<AstRelation> {
     payload.relations.iter().enumerate()
         .map(|(idx, r)| {
             let attrs: Vec<crate::ast::Field> = r.iter()
@@ -430,7 +430,7 @@ fn relations_to_ast_full(payload: &VoidguardPayload) -> Vec<AstRelation> {
 /// promouvoir directement en erreurs bloquantes serait un changement de
 /// comportement non demande (et non verifie) sur des payloads qui passaient
 /// jusqu'ici, pas juste "reveiller du code mort".
-pub fn check_extended_semantic_diagnostics(payload: &VoidguardPayload) -> Vec<String> {
+pub fn check_extended_semantic_diagnostics(payload: &AmthePayload) -> Vec<String> {
     let relations = relations_to_ast_full(payload);
     if relations.is_empty() {
         return Vec::new();
@@ -443,9 +443,9 @@ pub fn check_extended_semantic_diagnostics(payload: &VoidguardPayload) -> Vec<St
 }
 
 /// R8 -- reconstruit le 2026-09-05 sur le VRAI modele de donnees du chemin
-/// serveur (`VoidguardPayload`: `relations`/`defines` en `HashMap<String,String>`
+/// serveur (`AmthePayload`: `relations`/`defines` en `HashMap<String,String>`
 /// plats), PAS sur `ast::Block` (retire le 2026-09-04 -- voir semantic.rs et
-/// VOIDGUARD_SPEC_v5_0.md §19 pour l'historique complet). L'ancienne
+/// AMTHE_SPEC_v5_0.md §19 pour l'historique complet). L'ancienne
 /// implementation (`defined_entities()`/`check_undefined_entity_reference()`)
 /// dependait d'un arbre `Block` que ni le tokenizer ni le parser reel n'ont
 /// jamais construit hors tests -- elle etait donc morte a vie, pas juste non
@@ -469,7 +469,7 @@ pub fn check_extended_semantic_diagnostics(payload: &VoidguardPayload) -> Vec<St
 /// Code choisi : `R8` (chaine litterale, meme convention que R9/R10 dans
 /// semantic.rs -- pas de collision, verifie contre §16.4 et les codes E/W
 /// deja emis par ce fichier et par semantic.rs).
-pub fn check_coref_with_references(payload: &VoidguardPayload) -> Vec<String> {
+pub fn check_coref_with_references(payload: &AmthePayload) -> Vec<String> {
     let defined_ids: std::collections::HashSet<&str> = payload.defines.iter()
         .filter_map(|d| d.get("id").map(String::as_str))
         .collect();
@@ -507,7 +507,7 @@ pub fn check_coref_with_references(payload: &VoidguardPayload) -> Vec<String> {
 /// Quand `allowed_ids` est absent, aucun avertissement n'est possible faute
 /// de reference contre laquelle comparer -- `mode=STRICT` seul confirme
 /// simplement le scope actif au client (voir handler.rs, ligne SCOPE_LOCK_ACK).
-pub fn check_scope_lock_drift(payload: &VoidguardPayload) -> Vec<String> {
+pub fn check_scope_lock_drift(payload: &AmthePayload) -> Vec<String> {
     let Some(lock) = &payload.scope_lock else { return Vec::new(); };
     if lock.get("mode").map(String::as_str) != Some("STRICT") {
         return Vec::new();
@@ -543,7 +543,7 @@ pub fn check_scope_lock_drift(payload: &VoidguardPayload) -> Vec<String> {
 
 /// W608 -- entite DEFINE jamais referencee par aucune RELATION de ce
 /// payload (intra-payload, meme portee que R8/W607). Trouvaille du
-/// 2026-09-23 (voidguard_legal_test.py, item legal_003, "This agreement
+/// 2026-09-23 (amthe_legal_test.py, item legal_003, "This agreement
 /// terminates automatically if either party is acquired by a competitor."):
 /// l'encodeur LLM a defini `Agreement AS Contract [id=e004]` puis a
 /// construit la relation de terminaison sur `e001` (Party) au lieu de
@@ -565,7 +565,7 @@ pub fn check_scope_lock_drift(payload: &VoidguardPayload) -> Vec<String> {
 /// Avertissement seul, jamais un rejet -- meme politique que R8/W607 : un
 /// DEFINE inutilise peut etre legitime (contexte pose pour une future
 /// RELATION, entite nommee sans besoin de relation explicite).
-pub fn check_orphaned_entities(payload: &VoidguardPayload) -> Vec<String> {
+pub fn check_orphaned_entities(payload: &AmthePayload) -> Vec<String> {
     if payload.defines.is_empty() || payload.relations.is_empty() {
         return Vec::new();
     }
@@ -626,7 +626,7 @@ pub fn check_orphaned_entities(payload: &VoidguardPayload) -> Vec<String> {
 /// vraies `AstRelation` (avec `.modality` peuple) et appelle le vrai moteur
 /// SDL Axiome D deja ecrit et teste (`semantic.rs`) au lieu de reinventer
 /// une verification de substring.
-fn validate_deontic_constraints(payload: &VoidguardPayload, result: &mut ValidationResult) {
+fn validate_deontic_constraints(payload: &AmthePayload, result: &mut ValidationResult) {
     let relations: Vec<AstRelation> = payload.relations.iter().enumerate()
         .map(|(idx, r)| AstRelation {
             subject: r.get("subject").cloned().unwrap_or_default(),
@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     fn test_valid_payload() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta: {
@@ -696,7 +696,7 @@ mod tests {
 
     #[test]
     fn test_missing_encoder() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta: HashMap::new(),
@@ -718,7 +718,7 @@ mod tests {
 
     #[test]
     fn test_missing_intent_fields() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".to_string(),
             mode: "A".to_string(),
             meta: {
@@ -758,7 +758,7 @@ mod tests {
         // part_of / located_in / born_in sont des predicats KB (kb_verify.rs),
         // pas des operateurs SDL -- ne doivent JAMAIS declencher un warning
         // "operateur inconnu", meme s'ils sont absents des 35 officiels.
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".into(), mode: "A".into(),
             meta: HashMap::new(), intent: HashMap::new(),
             relations: vec![
@@ -780,7 +780,7 @@ mod tests {
 
     #[test]
     fn test_known_sdl_operator_uppercase_produces_no_warning() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".into(), mode: "A".into(),
             meta: HashMap::new(), intent: HashMap::new(),
             relations: vec![
@@ -800,7 +800,7 @@ mod tests {
 
     #[test]
     fn test_unknown_uppercase_operator_warns() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".into(), mode: "A".into(),
             meta: HashMap::new(), intent: HashMap::new(),
             relations: vec![
@@ -820,7 +820,7 @@ mod tests {
 
     #[test]
     fn test_mutual_uppercase_warns_as_deprecated_via_real_pipeline_adapter() {
-        let payload = VoidguardPayload {
+        let payload = AmthePayload {
             version: "v5.0.0".into(), mode: "A".into(),
             meta: HashMap::new(), intent: HashMap::new(),
             relations: vec![
@@ -844,8 +844,8 @@ mod tests {
     // seul champ RELATION.type, jamais capable de detecter une vraie
     // contradiction ET generant un faux positif sur MUST_NOT isole).
 
-    fn payload_with(relations: Vec<HashMap<String, String>>) -> VoidguardPayload {
-        VoidguardPayload {
+    fn payload_with(relations: Vec<HashMap<String, String>>) -> AmthePayload {
+        AmthePayload {
             version: "v5.0.0".into(), mode: "A".into(),
             meta: {
                 let mut m = HashMap::new();
@@ -939,7 +939,7 @@ mod tests {
     }
 
     // ── check_coref_with_references (R8, reconstruit le 2026-09-05 sur le
-    // vrai VoidguardPayload -- PAS ast::Block, voir le commentaire de tete de la
+    // vrai AmthePayload -- PAS ast::Block, voir le commentaire de tete de la
     // fonction pour l'historique complet de la trouvaille du 2026-09-04) ──
 
     fn define(pairs: &[(&str, &str)]) -> HashMap<String, String> {
@@ -982,7 +982,7 @@ mod tests {
     }
 
     // ── check_orphaned_entities (W608, 2026-09-23) -- trouvaille
-    // voidguard_legal_test.py/legal_003: sujet mal cable (Party au lieu
+    // amthe_legal_test.py/legal_003: sujet mal cable (Party au lieu
     // d'Agreement), l'entite visee par la question ("l'accord se
     // termine-t-il ?") reste orpheline, aucune RELATION ne la touche.
 
@@ -1052,7 +1052,7 @@ mod tests {
         assert!(check_orphaned_entities(&payload).is_empty());
     }
 
-    // ── INTENT_PAYLOAD.priority (E311, VOIDGUARD_SPEC_v5_0.md §6) ──
+    // ── INTENT_PAYLOAD.priority (E311, AMTHE_SPEC_v5_0.md §6) ──
 
     #[test]
     fn test_priority_absent_valid_default_behavior_unchanged() {
@@ -1110,7 +1110,7 @@ mod tests {
     }
 
     // ── GUARDRAIL_REPORT / SCOPE_LOCK (ajoutes 2026-09-08, session
-    // tripartite du 22 mai 2026 -- voir VOIDGUARD_SPEC_v5_0.md) ──
+    // tripartite du 22 mai 2026 -- voir AMTHE_SPEC_v5_0.md) ──
 
     #[test]
     fn test_guardrail_report_valid_status_and_reason_no_error() {
@@ -1239,7 +1239,7 @@ mod tests {
         assert!(check_scope_lock_drift(&payload).is_empty());
     }
 
-    // ── ERROR_SIGNAL (forme CLIENT, E315/E316 -- VOIDGUARD_SPEC_v5_0.md §16.6) ──
+    // ── ERROR_SIGNAL (forme CLIENT, E315/E316 -- AMTHE_SPEC_v5_0.md §16.6) ──
 
     #[test]
     fn test_error_signal_request_valid_no_error() {
@@ -1305,9 +1305,9 @@ mod tests {
         assert!(!validate_payload(&p).errors.iter().any(|e| e.code.starts_with("E317")));
     }
 
-    fn valid_minimal_payload_for_e317() -> VoidguardPayload {
+    fn valid_minimal_payload_for_e317() -> AmthePayload {
         crate::server::parser::parse_payload(
-            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\nINTENT_PAYLOAD [purpose=inform, sender=a, receiver=b]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\nINTENT_PAYLOAD [purpose=inform, sender=a, receiver=b]\n---END---\n",
         )
         .expect("payload minimal")
     }

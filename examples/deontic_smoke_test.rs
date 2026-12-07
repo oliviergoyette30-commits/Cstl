@@ -43,11 +43,11 @@
 /// construit sur plusieurs payloads -- hors de la portee de ce smoke test
 /// ponctuel. Couverte par lecture de code + les tests existants de
 /// `governance.rs`, pas par un trafic live ici.
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::restricted_council::RestrictedCouncil;
-use voidguard_parser::server::audit::signing_bytes;
-use voidguard_parser::server::parser::parse_payload;
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::AmtheNativeServer;
 use ed25519_dalek::Signer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -89,8 +89,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(tcp_port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(tcp_port, ":memory:");
+fn make_test_server(tcp_port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(tcp_port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "deontic_smoke_router".to_string(),
@@ -107,7 +107,7 @@ fn make_test_server(tcp_port: u16) -> VoidguardNativeServer {
 fn arbitrage_channel_payload(action: &str, case_id: Option<&str>, extra: &str) -> String {
     let case_field = case_id.map(|c| format!(", case_id={c}")).unwrap_or_default();
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=deontic_smoke_opener, receiver=server, action={action}{case_field}{extra}]\n\
          ---END---\n"
@@ -118,11 +118,11 @@ fn arbitrage_channel_payload(action: &str, case_id: Option<&str>, extra: &str) -
 async fn main() {
     // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
     const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
-    std::env::set_var("VOIDGUARD_REST_TOKEN", REST_TOKEN);
+    std::env::set_var("AMTHE_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let tcp_port: u16 = 15200;
     let rest_port: u16 = 15201;
 
@@ -137,7 +137,7 @@ async fn main() {
         server.start().await.expect("TCP server start");
     });
     tokio::spawn(async move {
-        voidguard_parser::server::rest_api::start_rest_api(adn_store_for_rest, chain_for_rest, deontic_for_rest, wai_registry_for_rest, sigma_calibrator_for_rest, "127.0.0.1", rest_port)
+        amthe_parser::server::rest_api::start_rest_api(adn_store_for_rest, chain_for_rest, deontic_for_rest, wai_registry_for_rest, sigma_calibrator_for_rest, "127.0.0.1", rest_port)
             .await
             .expect("REST API start");
     });
@@ -171,11 +171,11 @@ async fn main() {
 
     // ---- Scenario 2: agent_register reel (vraie signature Ed25519) ----
     println!("[2/3] purpose=agent_register reel (Ed25519) -> execution deontique Must/log_agent_registration...");
-    let signing_key = voidguard_parser::signing::generate_signing_key();
+    let signing_key = amthe_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "deontic_smoke_agent";
     let draft = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication]\n\
          ---END---\n"
@@ -184,7 +184,7 @@ async fn main() {
     let sig = signing_key.sign(&signing_bytes(&parsed_draft));
     let sig_hex = hex::encode(sig.to_bytes());
     let register_payload = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication, signature={sig_hex}]\n\
          ---END---\n"
@@ -220,11 +220,11 @@ async fn main() {
     // Un arbitre doit exister AVANT assign_arbiters (select_arbiters_round_robin
     // tire dans le registre reel des arbitres actifs, voir arbitrage.rs) --
     // meme pattern self-signe que agent_register.
-    let arbiter_key = voidguard_parser::signing::generate_signing_key();
+    let arbiter_key = amthe_parser::signing::generate_signing_key();
     let arbiter_pubkey_hex = hex::encode(arbiter_key.verifying_key().to_bytes());
     let arbiter_id = "deontic_smoke_arbiter";
     let arbiter_draft = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest, public_key={arbiter_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=deontic_smoke_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100]\n\
          ---END---\n"
@@ -233,7 +233,7 @@ async fn main() {
     let arbiter_sig = arbiter_key.sign(&signing_bytes(&arbiter_parsed));
     let arbiter_sig_hex = hex::encode(arbiter_sig.to_bytes());
     let arbiter_register_payload = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest, public_key={arbiter_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=deontic_smoke_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100, signature={arbiter_sig_hex}]\n\
          ---END---\n"
@@ -261,10 +261,10 @@ async fn main() {
 
         // ruling_id choisi par le CLIENT (voir le fix dans handler.rs): il doit
         // le connaitre AVANT de signer, le serveur ne peut pas lui en generer
-        // un a l'avance. Signature Ed25519 BRUTE (pas signing_bytes/VoidguardPayload
+        // un a l'avance. Signature Ed25519 BRUTE (pas signing_bytes/AmthePayload
         // -- verify_ruling_signatures verifie sur
         // "ruling_id||decision||justification" tel quel, voir arbitrage.rs).
-        // Valeurs SANS espace: le parser VOIDGUARD ne decode pas "+"/"%20" --
+        // Valeurs SANS espace: le parser AMTHE ne decode pas "+"/"%20" --
         // ce qui est signe doit correspondre OCTET PAR OCTET a ce que
         // `payload.intent.get(..)` retournera une fois reparse cote serveur.
         let ruling_id = "ruling_deontic_smoke_1";
@@ -275,7 +275,7 @@ async fn main() {
         let ruling_sig_hex = hex::encode(ruling_sig.to_bytes());
 
         let submit_ruling_payload = format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\n\
+            "#!AMTHE v5.0.0 MODE=A\n\
              META [encoder=DeonticSmokeTest, produced_by=DeonticSmokeTest, signature={ruling_sig_hex}]\n\
              INTENT_PAYLOAD [purpose=arbitrage_channel, sender=deontic_smoke_opener, receiver=server, action=submit_ruling, case_id={cid}, ruling_id={ruling_id}, arbiter_id={arbiter_id}, decision={decision}, justification={justification}]\n\
              ---END---\n"

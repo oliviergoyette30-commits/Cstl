@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verificateur du test tripartite, sur un faux transcript avec les erreurs
-typiques d'un chatbot, contre le VRAI serveur VOIDGUARD (2026-11-26).
-Saute si target/debug/voidguard_parser n'est pas compile."""
+typiques d'un chatbot, contre le VRAI serveur AMTHE (2026-11-26).
+Saute si target/debug/amthe_parser n'est pas compile."""
 import sys
 from pathlib import Path
 
@@ -16,7 +16,7 @@ RULES = "\n".join(t.rules())
 
 def msg(sender, receiver, rels, rules=RULES, agree=True, extra=""):
     blocks = "AGREEMENT_BLOCK [\nSTRENGTH faster_results [sigma=0.8]\n]\n" if agree else ""
-    return (f"#!VOIDGUARD v5.0.0 MODE=A\n{rules}\nMETA [encoder={sender}, produced_by={sender}, turn=1]\n"
+    return (f"#!AMTHE v5.0.0 MODE=A\n{rules}\nMETA [encoder={sender}, produced_by={sender}, turn=1]\n"
             f"INTENT_PAYLOAD [purpose=propose, sender={sender}, receiver={receiver}]\n{rels}\n{blocks}{extra}---END---")
 
 
@@ -26,10 +26,10 @@ GOOD = ("RELATION [type=BELIEVES, subject=chatgpt, object=pilot_is_useful, sigma
 
 
 def test_checker_reports_each_typical_mistake(tmp_path):
-    if not (t.REPO / "target" / "debug" / "voidguard_parser").exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
+    if not (t.REPO / "target" / "debug" / "amthe_parser").exists():
+        pytest.skip("cargo build --bin amthe_parser requis")
     transcript = "\n=====\n".join([
-        (HERE / "1_sujet.voidguard").read_text(),
+        (HERE / "1_sujet.amthe").read_text(),
         "Voici ma reponse :\n```\n" + msg("chatgpt", "gemini", GOOD) + "\n```",
         msg("gemini", "claude", GOOD.replace("sigma=0.7", "sigma=1.5"), rules="\n".join(t.rules()[:5])),
         msg("claude", "chatgpt",

@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn test_decode_after_encode() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
 
         let mut encoder = ANSEncoder::new(table.clone());
         let original = vec![0x01, 0x02, 0x03];
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_invalid_marker() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let invalid = vec![0xFF, 0xFF, 0xFF, 0xFF, 0x08, 0x00, 0, 0, 0, 0, 0, 0, 0, 0];
         let result = ANSDecoder::new(table, &invalid);
         assert!(result.is_err());
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn test_truncated_data() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let truncated = vec![0x41, 0x4E, 0x53, 0x01, 0x08, 0x00];
         let result = ANSDecoder::new(table, &truncated);
         assert!(result.is_err());
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn test_round_trip_5_symbols() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
 
         let mut encoder = ANSEncoder::new(table.clone());
         let original: Vec<u8> = (0..5)
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn test_wire_format_variable_bitstream() {
         // Validate wire format with variable-length bitstream
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let mut encoder = ANSEncoder::new(table.clone());
 
         let symbols = vec![0x01, 0x02, 0x03, 0x04, 0x05];

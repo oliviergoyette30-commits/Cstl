@@ -1,10 +1,10 @@
-# Voidguard v5.1 — Fixe Immédiate (1-2 heures)
+# Amthe v5.1 — Fixe Immédiate (1-2 heures)
 **Appliquée le:** 2026-09-12  
 **Status:** ✅ COMPLÈTE
 
 ---
 
-## 1. Update Model Names en `sdk/python/voidguard_llm_agent.py`
+## 1. Update Model Names en `sdk/python/amthe_llm_agent.py`
 
 ### Changements appliqués:
 
@@ -38,19 +38,19 @@ Le modèle `gemini-1.5-pro` (Gemini 1.5 optimisé) est le standard en production
 
 ### Syntaxe Python
 ```bash
-$ python3 -m py_compile sdk/python/voidguard_llm_agent.py
+$ python3 -m py_compile sdk/python/amthe_llm_agent.py
 ✅ Syntax OK
 ```
 
 ### Ligne d'Anthropic
 ```bash
-$ grep -n "claude-3-5-sonnet" sdk/python/voidguard_llm_agent.py
+$ grep -n "claude-3-5-sonnet" sdk/python/amthe_llm_agent.py
 185:                model="claude-3-5-sonnet-20250515",
 ```
 
 ### Ligne de Gemini
 ```bash
-$ grep -n "GenerativeModel" sdk/python/voidguard_llm_agent.py
+$ grep -n "GenerativeModel" sdk/python/amthe_llm_agent.py
 204:        self.model = genai.GenerativeModel("gemini-1.5-pro")
 ```
 
@@ -68,10 +68,10 @@ $ grep -n "GenerativeModel" sdk/python/voidguard_llm_agent.py
 ### Test de vérification (pour l'utilisateur sur sa machine)
 ```bash
 # Avec ANTHROPIC_API_KEY et GOOGLE_API_KEY configurées
-python3 sdk/python/voidguard_llm_agent.py --name alice --provider anthropic --turns 1
+python3 sdk/python/amthe_llm_agent.py --name alice --provider anthropic --turns 1
 # Expected: ✅ Anthropic response generated (no 404)
 
-python3 sdk/python/voidguard_llm_agent.py --name charlie --provider gemini --turns 1
+python3 sdk/python/amthe_llm_agent.py --name charlie --provider gemini --turns 1
 # Expected: ✅ Gemini response generated (no 404)
 ```
 

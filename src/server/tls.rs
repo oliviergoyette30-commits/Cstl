@@ -17,10 +17,10 @@
 //! fichiers pour le branchement reseau), pas seulement une bibliotheque
 //! isolee comme avant.
 //!
-//! Opt-in, backward compatible: si `VOIDGUARD_TLS_CERT_PATH`/`VOIDGUARD_TLS_KEY_PATH`
+//! Opt-in, backward compatible: si `AMTHE_TLS_CERT_PATH`/`AMTHE_TLS_KEY_PATH`
 //! ne sont pas definies au demarrage, le serveur continue en TCP brut
 //! (comportement inchange depuis le debut de la session) -- meme discipline
-//! que `VOIDGUARD_COLLECT_RESPONSE_CORPUS`/`castle_response`: une nouvelle
+//! que `AMTHE_COLLECT_RESPONSE_CORPUS`/`castle_response`: une nouvelle
 //! capacite ne doit jamais changer le comportement par defaut.
 
 use std::io::Cursor;
@@ -48,7 +48,7 @@ fn ensure_crypto_provider_installed() {
 }
 
 /// Octets PEM bruts -- charges depuis le disque par l'appelant (voir
-/// `server/mod.rs::start`, variables d'environnement `VOIDGUARD_TLS_*`). Garder
+/// `server/mod.rs::start`, variables d'environnement `AMTHE_TLS_*`). Garder
 /// ce type ignorant de la source (fichier/env/autre) rend `TlsServer::new`
 /// testable sans toucher au disque.
 #[derive(Clone)]
@@ -258,7 +258,7 @@ pub fn generate_test_pki(server_names: Vec<String>, client_common_name: &str) ->
 /// un serveur qui ecoute ailleurs que sur la machine locale cree une petite
 /// autorite et un certificat serveur, puis active TLS. Les fichiers sont gardes
 /// et reutilises au redemarrage :
-///   `<base>.tls_ca.crt`  a donner aux clients, hors bande (`VOIDGUARD_TLS_CA_PATH`),
+///   `<base>.tls_ca.crt`  a donner aux clients, hors bande (`AMTHE_TLS_CA_PATH`),
 ///                        comme la cle publique du serveur ;
 ///   `<base>.tls.crt`     certificat du serveur ;
 ///   `<base>.tls.key`     sa cle privee, mode 0600.
@@ -275,14 +275,14 @@ pub fn auto_server_tls(base: &str, names: Vec<String>) -> Result<(Vec<u8>, Vec<u
     let ca_key = KeyPair::generate().map_err(|e| format!("cle de l'autorite : {e}"))?;
     let mut ca_params = CertificateParams::new(Vec::<String>::new()).map_err(|e| format!("autorite : {e}"))?;
     ca_params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
-    ca_params.distinguished_name.push(rcgen::DnType::CommonName, "VOIDGUARD server local CA");
+    ca_params.distinguished_name.push(rcgen::DnType::CommonName, "AMTHE server local CA");
     ca_params.key_usages = vec![rcgen::KeyUsagePurpose::KeyCertSign, rcgen::KeyUsagePurpose::CrlSign,
                                 rcgen::KeyUsagePurpose::DigitalSignature];
     let ca_cert = ca_params.self_signed(&ca_key).map_err(|e| format!("autorite : {e}"))?;
     let issuer = Issuer::from_params(&ca_params, &ca_key);
     let key = KeyPair::generate().map_err(|e| format!("cle TLS : {e}"))?;
     let mut params = CertificateParams::new(names).map_err(|e| format!("noms du certificat : {e}"))?;
-    params.distinguished_name.push(rcgen::DnType::CommonName, "VOIDGUARD server");
+    params.distinguished_name.push(rcgen::DnType::CommonName, "AMTHE server");
     // Verification stricte (Python 3.13, VERIFY_X509_STRICT) : identifiant de
     // la cle de l'autorite, usages de la cle et usage serveur.
     params.use_authority_key_identifier_extension = true;
@@ -311,13 +311,13 @@ pub fn auto_server_tls(base: &str, names: Vec<String>) -> Result<(Vec<u8>, Vec<u
 }
 
 /// Noms du certificat automatique : localhost, 127.0.0.1, l'hote d'ecoute
-/// s'il est precis, et `VOIDGUARD_TLS_SANS` (liste separee par des virgules).
+/// s'il est precis, et `AMTHE_TLS_SANS` (liste separee par des virgules).
 pub fn auto_server_names(bind_host: &str) -> Vec<String> {
     let mut names = vec!["localhost".to_string(), "127.0.0.1".to_string()];
     if !matches!(bind_host, "0.0.0.0" | "::" | "[::]" | "" | "localhost" | "127.0.0.1") {
         names.push(bind_host.trim_matches(['[', ']']).to_string());
     }
-    for n in std::env::var("VOIDGUARD_TLS_SANS").unwrap_or_default().split(',') {
+    for n in std::env::var("AMTHE_TLS_SANS").unwrap_or_default().split(',') {
         let n = n.trim();
         if !n.is_empty() && !names.iter().any(|x| x == n) {
             names.push(n.to_string());
@@ -332,9 +332,9 @@ mod tests {
 
     #[test]
     fn auto_tls_files_are_created_once_and_reused() {
-        let dir = std::env::temp_dir().join(format!("voidguard_autotls_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("amthe_autotls_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let base = dir.join("voidguard_adn.db").to_string_lossy().to_string();
+        let base = dir.join("amthe_adn.db").to_string_lossy().to_string();
         let (c1, k1, ca) = auto_server_tls(&base, vec!["localhost".into(), "10.0.0.5".into()]).unwrap();
         assert!(TlsServer::new(TlsConfig { cert_chain_pem: c1.clone(), private_key_pem: k1, client_ca_pem: None,
                                            require_mutual_auth: false }).is_ok());

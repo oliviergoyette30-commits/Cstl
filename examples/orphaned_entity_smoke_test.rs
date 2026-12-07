@@ -1,7 +1,7 @@
 /// examples/orphaned_entity_smoke_test.rs -- verification live du fix W608
 /// (2026-09-23), meme patron que examples/epistemic_antonym_smoke_test.rs.
 ///
-/// Trouvaille de fond (voidguard_legal_test.py, item legal_003): le VOIDGUARD genere
+/// Trouvaille de fond (amthe_legal_test.py, item legal_003): le AMTHE genere
 /// pour "This agreement terminates automatically if either party is
 /// acquired by a competitor" definissait Agreement AS Contract [id=e004]
 /// mais construisait la relation de terminaison sur e001 (Party) au lieu
@@ -20,8 +20,8 @@
 ///    sur une autre entite a la place) -- W608 present, nomme l'entite.
 /// 3. Reference par NOM plutot que par ID (legal_001 utilise ce style) --
 ///    toujours reconnue comme referencee, aucun faux positif W608.
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -45,8 +45,8 @@ async fn send(port: u16, payload: &str) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
-fn make_test_server(port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -61,7 +61,7 @@ fn make_test_server(port: u16) -> VoidguardNativeServer {
 
 fn payload(defines: &str, relations: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=orphaned_entity_smoke, sender=agent_x, receiver=server]\n\
          {defines}\
@@ -75,7 +75,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15182;
     let server = make_test_server(port);
     tokio::spawn(async move {

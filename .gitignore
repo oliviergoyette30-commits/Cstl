@@ -3,7 +3,7 @@
 Cargo.lock
 __pycache__/
 *.db
-# Cle PRIVEE du serveur VOIDGUARD (src/server/server_key.rs) et sa cle publique
+# Cle PRIVEE du serveur AMTHE (src/server/server_key.rs) et sa cle publique
 *.server_key
 *.server_key.pub
 *.server_key.audit_since
@@ -28,8 +28,8 @@ agent_*.key
 # Couche 6 / docs/ARCHITECTURE.md pour la commande et les chiffres actuels).
 graphify-out/
 
-# Logs et fichiers d'etat ecrits par VOIDGUARD_OS.app au demarrage -- locaux,
-# jamais versionnes (voir dashboard/VOIDGUARD_OS.app/Contents/MacOS/VOIDGUARD_OS).
+# Logs et fichiers d'etat ecrits par AMTHE_OS.app au demarrage -- locaux,
+# jamais versionnes (voir dashboard/AMTHE_OS.app/Contents/MacOS/AMTHE_OS).
 dashboard/logs/
 .claude/worktrees/
 Claude outputs/

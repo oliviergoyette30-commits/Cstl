@@ -1,6 +1,6 @@
-//! src/kb_verify.rs — Couche 3a de l'architecture VOIDGUARD (port Rust fidèle)
-//! Vérification d'une relation VOIDGUARD (subject, predicate, object) contre Wikidata.
-//! Port de orchestrator/voidguard_verify_public_kb.py — même logique, même mapping,
+//! src/kb_verify.rs — Couche 3a de l'architecture AMTHE (port Rust fidèle)
+//! Vérification d'une relation AMTHE (subject, predicate, object) contre Wikidata.
+//! Port de orchestrator/amthe_verify_public_kb.py — même logique, même mapping,
 //! mêmes bornes BFS, mêmes corrections empiriques (2026-08-06 / 08-10 / 08-12).
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -12,7 +12,7 @@ use crate::hypothesis_engine::{EntanglementHypothesis, overlap_coefficient};
 
 const WIKIDATA_SEARCH_API: &str = "https://www.wikidata.org/w/api.php";
 const WIKIDATA_SPARQL_ENDPOINT: &str = "https://query.wikidata.org/sparql";
-const USER_AGENT: &str = "VOIDGUARD-Verifier/1.1 (research project; contact: orchestrator)";
+const USER_AGENT: &str = "AMTHE-Verifier/1.1 (research project; contact: orchestrator)";
 const DISAMBIGUATION_PAGE_QID: &str = "Q4167410";
 
 fn predicate_to_property(predicate: &str) -> Option<&'static str> {
@@ -40,7 +40,7 @@ fn predicate_to_property(predicate: &str) -> Option<&'static str> {
 /// cette fonction encodait independamment (`matches!(property_id, "P131" |
 /// "P361")`) la MEME notion que `execution_lab::CHAINABLE_PREDICATES`
 /// (`["part_of", "located_in"]`), dans un espace de cles different (ID
-/// Wikidata ici, nom de predicat VOIDGUARD la-bas), sans aucune reference
+/// Wikidata ici, nom de predicat AMTHE la-bas), sans aucune reference
 /// croisee. Un ajout dans l'une sans l'autre desynchronisait silencieusement
 /// la verification KB (Couche 3a) et le calcul de coherence interne
 /// (ExecutionLab). Desormais derivee directement de
@@ -75,7 +75,7 @@ pub struct KbVerifier {
     /// messages. Ne contient que des resultats DEFINITIFS (QID trouve, ou
     /// "aucune entite"), jamais une erreur passagere (429, reseau).
     entity_cache: Mutex<EntityCache>,
-    /// Sans `VOIDGUARD_KB_VERIFY=on` (defaut depuis 2026-12-03) : aucune requete vers Wikidata.
+    /// Sans `AMTHE_KB_VERIFY=on` (defaut depuis 2026-12-03) : aucune requete vers Wikidata.
     /// Pour un serveur sans acces reseau, ou un banc d'essai qui envoie des
     /// milliers de messages (chaque relation coutait 2 recherches et une
     /// pause de 300 ms, et Wikidata limite le debit). Les relations restent
@@ -85,10 +85,10 @@ pub struct KbVerifier {
 
 /// Desactivee PAR DEFAUT depuis 2026-12-03 : chaque relation verifiee envoyait
 /// son sujet et son objet a wikidata.org, donc le contenu des messages quittait
-/// la machine sans que l'operateur l'ait demande. `VOIDGUARD_KB_VERIFY=on` (ou `1`,
+/// la machine sans que l'operateur l'ait demande. `AMTHE_KB_VERIFY=on` (ou `1`,
 /// `true`) la remet en marche, explicitement.
 fn kb_verify_disabled_from_env() -> bool {
-    !std::env::var("VOIDGUARD_KB_VERIFY").map(|v| v.eq_ignore_ascii_case("on") || v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false)
+    !std::env::var("AMTHE_KB_VERIFY").map(|v| v.eq_ignore_ascii_case("on") || v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false)
 }
 
 /// (libelle normalise, langue) -> (QID eventuel, libelle trouve ou raison).
@@ -118,7 +118,7 @@ impl KbVerifier {
         }
     }
 
-    /// Les vrais endpoints Wikidata, actifs quelle que soit `VOIDGUARD_KB_VERIFY`
+    /// Les vrais endpoints Wikidata, actifs quelle que soit `AMTHE_KB_VERIFY`
     /// (tests contre le vrai wikidata.org).
     pub fn enabled() -> Self {
         let mut v = Self::new();
@@ -391,7 +391,7 @@ impl KbVerifier {
     /// Voisinage generique d'une entite (toute propriete, pas seulement les 12
     /// mappees dans `predicate_to_property`) -- utilise par le moteur d'hypotheses
     /// (Level 4, `src/hypothesis_engine.rs`) pour detecter un recouvrement de
-    /// voisinage entre deux entites, pas pour verifier une relation VOIDGUARD precise
+    /// voisinage entre deux entites, pas pour verifier une relation AMTHE precise
     /// comme `query_property_neighbors` ci-dessus.
     pub async fn query_generic_neighbors(&self, qid: &str, limit: usize) -> HashSet<String> {
         let query = format!(
@@ -506,7 +506,7 @@ impl KbVerifier {
             return VerificationResult {
                 verified: "unchallenged_unproven".into(),
                 source_url: None,
-                reason: "kb_verify_disabled (VOIDGUARD_KB_VERIFY=off)".into(),
+                reason: "kb_verify_disabled (AMTHE_KB_VERIFY=off)".into(),
                 subject_qid: None,
                 object_qid: None,
                 check_method: None,
@@ -588,8 +588,8 @@ mod tests {
 
     #[test]
     fn wikidata_is_off_unless_asked() {
-        // 2026-12-03 : sans VOIDGUARD_KB_VERIFY=on, aucun contenu ne part vers wikidata.org.
-        if std::env::var("VOIDGUARD_KB_VERIFY").is_err() {
+        // 2026-12-03 : sans AMTHE_KB_VERIFY=on, aucun contenu ne part vers wikidata.org.
+        if std::env::var("AMTHE_KB_VERIFY").is_err() {
             assert!(KbVerifier::new().disabled);
         }
         assert!(!KbVerifier::enabled().disabled);
@@ -611,7 +611,7 @@ mod tests {
     }
 
     /// Garde-fou anti-desync (audit multi-angle 2026-09-03, finding majeure):
-    /// verifie mecaniquement que TOUT predicat VOIDGUARD liste dans
+    /// verifie mecaniquement que TOUT predicat AMTHE liste dans
     /// `execution_lab::CHAINABLE_PREDICATES` se mappe, via `predicate_to_property`,
     /// vers un ID Wikidata que `is_chainable` accepte. Si quelqu'un ajoute un
     /// predicat a l'un sans penser a l'autre, ce test casse immediatement --

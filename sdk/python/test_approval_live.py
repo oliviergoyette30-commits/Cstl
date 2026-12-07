@@ -9,7 +9,7 @@ en direct, contre le VRAI serveur (2026-11-25).
   - le systeme qui execute demande au serveur si le jeton vaut encore :
     refus apres une revocation ou un arret d'urgence, meme avant
     l'expiration ; une reponse non signee ou absente fait refuser.
-Saute si target/debug/voidguard_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import io
 import os
@@ -27,7 +27,7 @@ import pytest
 
 SDK = Path(__file__).resolve().parent
 REPO = SDK.parent.parent
-BINARY = REPO / "target" / "debug" / "voidguard_parser"
+BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT = 6666
 
@@ -38,13 +38,13 @@ REST_TOKEN = "r" * 40
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="voidguard_approval_"))
-    env = {**os.environ, "VOIDGUARD_PORT": str(PORT), "VOIDGUARD_REST_PORT": "9696", "VOIDGUARD_KB_VERIFY": "off",
-           "VOIDGUARD_POLICY_AUTHORS": "owner_*", "VOIDGUARD_APPROVERS": "human_*",
-           "VOIDGUARD_APPROVAL_ACTIONS": "wipe_*,refund_*", "VOIDGUARD_ANOMALY_MAX_PER_MIN": "30",
-           "VOIDGUARD_REST_TOKEN": REST_TOKEN}
-    for k in ("VOIDGUARD_DEV_MODE", "VOIDGUARD_EMERGENCY_STOP_FILE", "VOIDGUARD_GOVERNED_ACTIONS"):
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_approval_"))
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9696", "AMTHE_KB_VERIFY": "off",
+           "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*",
+           "AMTHE_APPROVAL_ACTIONS": "wipe_*,refund_*", "AMTHE_ANOMALY_MAX_PER_MIN": "30",
+           "AMTHE_REST_TOKEN": REST_TOKEN}
+    for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS"):
         env.pop(k, None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
@@ -61,20 +61,20 @@ def server():
 @pytest.fixture
 def m(server, monkeypatch):
     monkeypatch.setenv("HOME", str(server))
-    import voidguard_llm_agent
-    return voidguard_llm_agent
+    import amthe_llm_agent
+    return amthe_llm_agent
 
 
 def agent(m, prefix):
     with redirect_stdout(io.StringIO()):
-        a = m.VoidguardAgent(f"{prefix}_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+        a = m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:6]}", "none", port=PORT)
         assert a.register()
     return a
 
 
 def guard(server, **kw):
-    from voidguard_guard import VoidguardGuard
-    return VoidguardGuard((server / "voidguard_adn.db.server_key.pub").read_text(), **kw)
+    from amthe_guard import AmtheGuard
+    return AmtheGuard((server / "amthe_adn.db.server_key.pub").read_text(), **kw)
 
 
 def test_risky_action_needs_a_signed_human_approval_once(m, server):
@@ -152,7 +152,7 @@ def test_no_self_approval_prohibitions_and_stops_still_win(m):
 
 def test_agent_waits_for_the_human_and_the_cli_approves(m, server):
     bot, human = agent(m, "bot"), agent(m, "human")
-    import voidguard_approve
+    import amthe_approve
 
     def person():
         for _ in range(50):
@@ -160,10 +160,10 @@ def test_agent_waits_for_the_human_and_the_cli_approves(m, server):
             if rows:
                 out = io.StringIO()
                 with redirect_stdout(out):
-                    assert voidguard_approve.main(["--agent", human.name, "--port", str(PORT), "list"]) == 0
+                    assert amthe_approve.main(["--agent", human.name, "--port", str(PORT), "list"]) == 0
                 assert rows[0]["approval_id"] in out.getvalue()
                 with redirect_stdout(io.StringIO()):
-                    assert voidguard_approve.main(["--agent", human.name, "--port", str(PORT), "approve", rows[0]["approval_id"]]) == 0
+                    assert amthe_approve.main(["--agent", human.name, "--port", str(PORT), "approve", rows[0]["approval_id"]]) == 0
                 return
             time.sleep(0.2)
 
@@ -200,7 +200,7 @@ def test_live_token_status_catches_revocation_and_stop_before_expiry(m, server):
 def test_live_status_fails_closed_on_forged_or_missing_answers(m, server):
     bot = agent(m, "bot")
     t = bot.authorize("read_logs")
-    from voidguard_guard import AuthorizationToken
+    from amthe_guard import AuthorizationToken
     unknown = AuthorizationToken(**{**t.__dict__, "audit_hash": "sha256:" + "0" * 64})
     assert guard(server, online=("127.0.0.1", PORT)).live_status(unknown) == "unknown"
 
@@ -213,7 +213,7 @@ def test_live_status_fails_closed_on_forged_or_missing_answers(m, server):
         c, _ = fake.accept()
         data = c.recv(65536).decode()
         nonce = data.split("nonce=")[1].split("]")[0]
-        c.sendall(("#!VOIDGUARD v5.0.0 MODE=A\nINTENT_PAYLOAD [purpose=token_status, audit_hash=" + t.audit_hash +
+        c.sendall(("#!AMTHE v5.0.0 MODE=A\nINTENT_PAYLOAD [purpose=token_status, audit_hash=" + t.audit_hash +
                    f", status=valid, nonce={nonce}, checked_at=1, signature={'ab' * 64}]\n---END---\n").encode())
         c.close()
 

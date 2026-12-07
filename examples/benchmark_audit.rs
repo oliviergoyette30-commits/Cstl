@@ -1,8 +1,8 @@
 /// examples/benchmark_audit.rs -- grille d'audit empirique a 10 points
-/// (2026-10-01, sur demande explicite d'Olivier) contre le serveur VOIDGUARD
+/// (2026-10-01, sur demande explicite d'Olivier) contre le serveur AMTHE
 /// DEJA EN COURS D'EXECUTION (port TCP 5050 / REST 8000, PID lance plus
 /// tot dans la session, base ":memory:"-like fraiche sur disque
-/// `voidguard_adn.db`). Ne demarre PAS son propre serveur -- mesure le vrai
+/// `amthe_adn.db`). Ne demarre PAS son propre serveur -- mesure le vrai
 /// processus live, avec le vrai cout TCP/parse/validate/pipeline complet,
 /// pas un micro-benchmark in-process qui sauterait tout ca.
 ///
@@ -17,7 +17,7 @@ use tokio::net::TcpStream;
 
 const TCP_PORT: u16 = 5050;
 const REST_PORT: u16 = 8000;
-const DB_PATH: &str = "voidguard_adn.db";
+const DB_PATH: &str = "amthe_adn.db";
 
 async fn send(payload: &str) -> (String, Duration) {
     let t0 = Instant::now();
@@ -80,7 +80,7 @@ fn stats_line(label: &str, mut samples_ms: Vec<f64>) -> String {
 
 #[tokio::main]
 async fn main() {
-    println!("=== GRILLE D'AUDIT VOIDGUARD -- 10 POINTS (serveur live, port {TCP_PORT}/{REST_PORT}) ===\n");
+    println!("=== GRILLE D'AUDIT AMTHE -- 10 POINTS (serveur live, port {TCP_PORT}/{REST_PORT}) ===\n");
 
     // Verifie que le serveur est bien joignable avant de commencer --
     // echoue fort plutot que de produire des zeros silencieux si le
@@ -110,7 +110,7 @@ async fn main() {
     let bench_sender = "bench_latency_agent";
     for i in 0..n_latency {
         let payload = format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\n\
+            "#!AMTHE v5.0.0 MODE=A\n\
              META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
              INTENT_PAYLOAD [purpose=inform, sender={bench_sender}, receiver=server, subject=bench_point_{i}]\n\
              ---END---\n"
@@ -150,7 +150,7 @@ async fn main() {
             .map(|i| format!("(concept_{i}) implies concept_{}\n", (i + 1) % n_defines))
             .collect();
         let payload = format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\n\
+            "#!AMTHE v5.0.0 MODE=A\n\
              META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
              INTENT_PAYLOAD [purpose=inform, sender=bench_compression_agent, receiver=server, subject=compression_test_{label}]\n\
              {defines}\
@@ -198,7 +198,7 @@ async fn main() {
     // ============================================================
     println!("--- Point 4/10: Overhead de verification de signature Ed25519 (meme pipeline, sender non-enregistre vs enregistre+signe) ---");
     let unsigned_payload = |i: usize| format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
          INTENT_PAYLOAD [purpose=inform, sender=bench_sig_unregistered, receiver=server, subject=sig_overhead_unsigned_{i}]\n\
          ---END---\n"
@@ -212,20 +212,20 @@ async fn main() {
 
     // Enregistre un agent avec une vraie cle Ed25519 (meme pattern que les
     // smoke tests deontic/pub_fn_wiring).
-    let signing_key = voidguard_parser::signing::generate_signing_key();
+    let signing_key = amthe_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
     let agent_name = "bench_sig_registered";
     let draft = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication]\n\
          ---END---\n"
     );
-    let parsed_draft = voidguard_parser::server::parser::parse_payload(&draft).expect("brouillon doit parser");
-    let sig = signing_key.sign(&voidguard_parser::server::audit::signing_bytes(&parsed_draft));
+    let parsed_draft = amthe_parser::server::parser::parse_payload(&draft).expect("brouillon doit parser");
+    let sig = signing_key.sign(&amthe_parser::server::audit::signing_bytes(&parsed_draft));
     let sig_hex = hex::encode(sig.to_bytes());
     let register_payload = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication, signature={sig_hex}]\n\
          ---END---\n"
@@ -238,16 +238,16 @@ async fn main() {
     if reg_ok {
         for i in 0..n_sig {
             let draft = format!(
-                "#!VOIDGUARD v5.0.0 MODE=A\n\
+                "#!AMTHE v5.0.0 MODE=A\n\
                  META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={pubkey_hex}]\n\
                  INTENT_PAYLOAD [purpose=inform, sender={agent_name}, receiver=server, subject=sig_overhead_signed_{i}]\n\
                  ---END---\n"
             );
-            let parsed = voidguard_parser::server::parser::parse_payload(&draft).expect("doit parser");
-            let msg_sig = signing_key.sign(&voidguard_parser::server::audit::signing_bytes(&parsed));
+            let parsed = amthe_parser::server::parser::parse_payload(&draft).expect("doit parser");
+            let msg_sig = signing_key.sign(&amthe_parser::server::audit::signing_bytes(&parsed));
             let msg_sig_hex = hex::encode(msg_sig.to_bytes());
             let signed_payload = format!(
-                "#!VOIDGUARD v5.0.0 MODE=A\n\
+                "#!AMTHE v5.0.0 MODE=A\n\
                  META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={pubkey_hex}]\n\
                  INTENT_PAYLOAD [purpose=inform, sender={agent_name}, receiver=server, subject=sig_overhead_signed_{i}, signature={msg_sig_hex}]\n\
                  ---END---\n"
@@ -272,42 +272,42 @@ async fn main() {
     let t_cycle_start = Instant::now();
     let mut step_times = Vec::new();
 
-    let arbiter_key = voidguard_parser::signing::generate_signing_key();
+    let arbiter_key = amthe_parser::signing::generate_signing_key();
     let arbiter_id = "bench_arbiter_1";
     let t0 = Instant::now();
     let arb_pubkey_hex = hex::encode(arbiter_key.verifying_key().to_bytes());
     let arb_draft = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={arb_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=bench_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100]\n\
          ---END---\n"
     );
-    let arb_parsed = voidguard_parser::server::parser::parse_payload(&arb_draft).expect("doit parser");
-    let arb_sig = arbiter_key.sign(&voidguard_parser::server::audit::signing_bytes(&arb_parsed));
+    let arb_parsed = amthe_parser::server::parser::parse_payload(&arb_draft).expect("doit parser");
+    let arb_sig = arbiter_key.sign(&amthe_parser::server::audit::signing_bytes(&arb_parsed));
     let arb_sig_hex = hex::encode(arb_sig.to_bytes());
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={arb_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=bench_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100, signature={arb_sig_hex}]\n\
          ---END---\n"
     )).await;
     step_times.push(("arbiter_register", t0.elapsed()));
 
-    let reviewer_key = voidguard_parser::signing::generate_signing_key();
+    let reviewer_key = amthe_parser::signing::generate_signing_key();
     let reviewer_id = "bench_arbiter_2";
     let t0 = Instant::now();
     let rev_pubkey_hex = hex::encode(reviewer_key.verifying_key().to_bytes());
     let rev_draft = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={rev_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=bench_opener, receiver=server, arbiter_id={reviewer_id}, authority_level=senior, stake_amount=100]\n\
          ---END---\n"
     );
-    let rev_parsed = voidguard_parser::server::parser::parse_payload(&rev_draft).expect("doit parser");
-    let rev_sig = reviewer_key.sign(&voidguard_parser::server::audit::signing_bytes(&rev_parsed));
+    let rev_parsed = amthe_parser::server::parser::parse_payload(&rev_draft).expect("doit parser");
+    let rev_sig = reviewer_key.sign(&amthe_parser::server::audit::signing_bytes(&rev_parsed));
     let rev_sig_hex = hex::encode(rev_sig.to_bytes());
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, public_key={rev_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=bench_opener, receiver=server, arbiter_id={reviewer_id}, authority_level=senior, stake_amount=100, signature={rev_sig_hex}]\n\
          ---END---\n"
@@ -315,7 +315,7 @@ async fn main() {
     step_times.push(("arbiter_register (2e)", t0.elapsed()));
 
     let t0 = Instant::now();
-    let resp_open = send("#!VOIDGUARD v5.0.0 MODE=A\n\
+    let resp_open = send("#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=open_case, escalation_source=benchmark_audit, contradiction_type=logical_break, description=Benchmark+cycle]\n\
          ---END---\n").await.0;
@@ -324,7 +324,7 @@ async fn main() {
 
     let t0 = Instant::now();
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=assign_arbiters, case_id={case_id}, arbiter_count=2]\n\
          ---END---\n"
@@ -338,7 +338,7 @@ async fn main() {
     let ruling_sig_hex = hex::encode(ruling_sig.to_bytes());
     let t0 = Instant::now();
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, signature={ruling_sig_hex}]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=submit_ruling, case_id={case_id}, ruling_id={ruling_id}, arbiter_id={arbiter_id}, decision={decision}, justification={justification}]\n\
          ---END---\n"
@@ -349,7 +349,7 @@ async fn main() {
     let review_sig_hex = hex::encode(review_sig.to_bytes());
     let t0 = Instant::now();
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit, signature={review_sig_hex}]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=peer_review, ruling_id={ruling_id}, arbiter_id={reviewer_id}]\n\
          ---END---\n"
@@ -358,7 +358,7 @@ async fn main() {
 
     let t0 = Instant::now();
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=escalate_to_council, case_id={case_id}]\n\
          ---END---\n"
@@ -367,7 +367,7 @@ async fn main() {
 
     let t0 = Instant::now();
     let resp_finalize = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=bench_opener, receiver=server, action=finalize_case, case_id={case_id}]\n\
          ---END---\n"
@@ -413,12 +413,12 @@ async fn main() {
     let delta_sender = "bench_delta_agent";
     let base_subject = "bench_delta_subject_A_identique_a_chaque_fois_pour_mesurer_nochange";
     let _ = send(&format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={base_subject}]\n---END---\n"
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={base_subject}]\n---END---\n"
     )).await;
     let mut nochange_lat = Vec::with_capacity(15);
     for _ in 0..15 {
         let (_, dt) = send(&format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={base_subject}]\n---END---\n"
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={base_subject}]\n---END---\n"
         )).await;
         nochange_lat.push(dt.as_secs_f64() * 1000.0);
     }
@@ -426,7 +426,7 @@ async fn main() {
     for i in 0..15 {
         let varied = format!("bench_delta_subject_variant_{i}_completement_different_a_chaque_envoi_pour_forcer_un_diff_reel_non_trivial_avec_beaucoup_de_texte_different");
         let (_, dt) = send(&format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={varied}]\n---END---\n"
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender={delta_sender}, receiver=server, subject={varied}]\n---END---\n"
         )).await;
         change_lat.push(dt.as_secs_f64() * 1000.0);
     }
@@ -483,7 +483,7 @@ async fn main() {
     let t_burst_start = Instant::now();
     for i in 0..n_burst {
         let payload = format!(
-            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender=bench_burst_agent, receiver=server, subject=burst_{i}]\n---END---\n"
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=BenchmarkAudit, produced_by=BenchmarkAudit]\nINTENT_PAYLOAD [purpose=inform, sender=bench_burst_agent, receiver=server, subject=burst_{i}]\n---END---\n"
         );
         let (resp, dt) = send(&payload).await;
         burst_lat.push(dt.as_secs_f64() * 1000.0);

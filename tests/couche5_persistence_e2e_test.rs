@@ -11,8 +11,8 @@
 //! 7. Verify council log persistence
 //! 8. Verify deontic modality persistence
 
-use voidguard_parser::adn_store::AdnStore;
-use voidguard_parser::adn_delta_detector::ADNDeltaDetector;
+use amthe_parser::adn_store::AdnStore;
+use amthe_parser::adn_delta_detector::ADNDeltaDetector;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -66,7 +66,7 @@ fn test_couche5_full_persistence_lifecycle() {
     // Cleanup before test
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     // ========== PHASE 1: CREATE & INSERT 10 ENTRIES ==========
@@ -383,7 +383,7 @@ fn test_couche5_full_persistence_lifecycle() {
     // ========== CLEANUP ==========
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }
 
@@ -394,7 +394,7 @@ fn test_couche5_parent_hash_chain_integrity() {
 
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     // Create a chain of 5 entries
@@ -445,7 +445,7 @@ fn test_couche5_parent_hash_chain_integrity() {
     // Cleanup
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }
 
@@ -456,7 +456,7 @@ fn test_couche5_committed_flag_persistence_cycles() {
 
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     let hash = make_test_hash(42, "cycles");
@@ -526,7 +526,7 @@ fn test_couche5_committed_flag_persistence_cycles() {
     // Cleanup
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }
 
@@ -537,7 +537,7 @@ fn test_couche5_council_log_audit_trail() {
 
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     let hash = make_test_hash(99, "audit");
@@ -593,7 +593,7 @@ fn test_couche5_council_log_audit_trail() {
     // Cleanup
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }
 
@@ -604,7 +604,7 @@ fn test_couche5_relations_modality_persistence() {
 
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     let hash = make_test_hash(777, "relations");
@@ -696,7 +696,7 @@ fn test_couche5_relations_modality_persistence() {
     // Cleanup
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }
 
@@ -707,7 +707,7 @@ fn test_couche5_large_scale_persistence() {
 
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to clean up test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 
     const NUM_ENTRIES: usize = 100;
@@ -777,6 +777,6 @@ fn test_couche5_large_scale_persistence() {
     // Cleanup
     if Path::new(db_path).exists() {
         std::fs::remove_file(db_path).expect("Failed to cleanup test database");
-        voidguard_parser::server::server_key::remove_key_files(db_path);
+        amthe_parser::server::server_key::remove_key_files(db_path);
     }
 }

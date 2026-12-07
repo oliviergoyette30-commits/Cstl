@@ -18,7 +18,7 @@
       "datasets": 20,
       "tokens_data": 1185
     },
-    "voidguard": {
+    "amthe": {
       "questions_ok": 178,
       "questions": 180,
       "cases_ok": 58,
@@ -27,7 +27,7 @@
       "datasets": 20,
       "tokens_data": 2146
     },
-    "voidguard_compact": {
+    "amthe_compact": {
       "questions_ok": 177,
       "questions": 180,
       "cases_ok": 57,
@@ -57,7 +57,7 @@
         "datasets": 4,
         "tokens_data": 973
       },
-      "voidguard": {
+      "amthe": {
         "questions_ok": 35,
         "questions": 36,
         "cases_ok": 11,
@@ -66,7 +66,7 @@
         "datasets": 4,
         "tokens_data": 1922
       },
-      "voidguard_compact": {
+      "amthe_compact": {
         "questions_ok": 34,
         "questions": 36,
         "cases_ok": 10,
@@ -95,7 +95,7 @@
         "datasets": 4,
         "tokens_data": 1054
       },
-      "voidguard": {
+      "amthe": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -104,7 +104,7 @@
         "datasets": 4,
         "tokens_data": 2009
       },
-      "voidguard_compact": {
+      "amthe_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -133,7 +133,7 @@
         "datasets": 4,
         "tokens_data": 995
       },
-      "voidguard": {
+      "amthe": {
         "questions_ok": 35,
         "questions": 36,
         "cases_ok": 11,
@@ -142,7 +142,7 @@
         "datasets": 4,
         "tokens_data": 2052
       },
-      "voidguard_compact": {
+      "amthe_compact": {
         "questions_ok": 35,
         "questions": 36,
         "cases_ok": 11,
@@ -171,7 +171,7 @@
         "datasets": 4,
         "tokens_data": 1540
       },
-      "voidguard": {
+      "amthe": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -180,7 +180,7 @@
         "datasets": 4,
         "tokens_data": 2177
       },
-      "voidguard_compact": {
+      "amthe_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -209,7 +209,7 @@
         "datasets": 4,
         "tokens_data": 1364
       },
-      "voidguard": {
+      "amthe": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -218,7 +218,7 @@
         "datasets": 4,
         "tokens_data": 2570
       },
-      "voidguard_compact": {
+      "amthe_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -284,7 +284,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -309,7 +309,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -396,7 +396,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -427,7 +427,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -516,7 +516,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -545,7 +545,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         false,
@@ -640,7 +640,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -673,7 +673,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -784,7 +784,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -823,7 +823,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -952,7 +952,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -997,7 +997,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1112,7 +1112,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1147,7 +1147,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1272,7 +1272,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1317,7 +1317,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1432,7 +1432,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1467,7 +1467,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1564,7 +1564,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1595,7 +1595,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1736,7 +1736,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1791,7 +1791,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -1940,7 +1940,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -1987,7 +1987,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2104,7 +2104,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2139,7 +2139,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2248,7 +2248,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2285,7 +2285,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2396,7 +2396,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2433,7 +2433,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2540,7 +2540,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2575,7 +2575,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2676,7 +2676,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2709,7 +2709,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2808,7 +2808,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -2841,7 +2841,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -2976,7 +2976,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -3027,7 +3027,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -3176,7 +3176,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "ok": [
         true,
@@ -3225,7 +3225,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 0,
       "ok": [
         true,
@@ -3324,7 +3324,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -3349,7 +3349,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -3436,7 +3436,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -3467,7 +3467,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -3556,7 +3556,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -3585,7 +3585,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -3680,7 +3680,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -3713,7 +3713,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -3824,7 +3824,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -3863,7 +3863,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -3992,7 +3992,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4037,7 +4037,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4152,7 +4152,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4187,7 +4187,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4312,7 +4312,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4357,7 +4357,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4472,7 +4472,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4507,7 +4507,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4604,7 +4604,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4635,7 +4635,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4776,7 +4776,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -4831,7 +4831,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -4980,7 +4980,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5027,7 +5027,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5144,7 +5144,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5179,7 +5179,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5288,7 +5288,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5325,7 +5325,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5436,7 +5436,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5473,7 +5473,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5580,7 +5580,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5615,7 +5615,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5716,7 +5716,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5749,7 +5749,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -5848,7 +5848,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -5881,7 +5881,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -6016,7 +6016,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -6067,7 +6067,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -6216,7 +6216,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "ok": [
         true,
@@ -6265,7 +6265,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 1,
       "ok": [
         true,
@@ -6364,7 +6364,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -6389,7 +6389,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -6476,7 +6476,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -6507,7 +6507,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -6596,7 +6596,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -6625,7 +6625,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         false,
@@ -6720,7 +6720,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -6752,7 +6752,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -6863,7 +6863,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -6902,7 +6902,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7031,7 +7031,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -7076,7 +7076,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7191,7 +7191,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -7226,7 +7226,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7351,7 +7351,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -7396,7 +7396,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7511,7 +7511,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -7546,7 +7546,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7643,7 +7643,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -7674,7 +7674,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -7815,7 +7815,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         false,
@@ -7870,7 +7870,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8019,7 +8019,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8066,7 +8066,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8183,7 +8183,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8218,7 +8218,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8327,7 +8327,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8364,7 +8364,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8475,7 +8475,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8512,7 +8512,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8619,7 +8619,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8654,7 +8654,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8754,7 +8754,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8787,7 +8787,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -8886,7 +8886,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -8919,7 +8919,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -9054,7 +9054,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -9105,7 +9105,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,
@@ -9254,7 +9254,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "ok": [
         true,
@@ -9303,7 +9303,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "voidguard_compact",
+      "format": "amthe_compact",
       "run": 2,
       "ok": [
         true,

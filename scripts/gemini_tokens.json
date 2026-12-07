@@ -1,28 +1,28 @@
 {
   "model": "gemini-3.5-flash",
   "politiques": {
-    "voidguard": 16828,
+    "amthe": 16828,
     "json_compact": 15064,
-    "voidguard_court": 6269,
+    "amthe_court": 6269,
     "json_court": 9236,
     "toon": 9788,
-    "voidguard_tableau": 7575,
-    "voidguard_symboles": 5540
+    "amthe_tableau": 7575,
+    "amthe_symboles": 5540
   },
   "donnees": {
     "json": 32358,
     "toon": 24817,
-    "voidguard": 38169,
-    "voidguard_compact": 26052,
-    "voidguard_tableau": 20813,
-    "voidguard_symboles": 20743
+    "amthe": 38169,
+    "amthe_compact": 26052,
+    "amthe_tableau": 20813,
+    "amthe_symboles": 20743
   },
   "domaines": {
     "json": 30968,
     "toon": 27399,
-    "voidguard": 37127,
-    "voidguard_compact": 21479,
-    "voidguard_tableau": 22210,
-    "voidguard_symboles": 20284
+    "amthe": 37127,
+    "amthe_compact": 21479,
+    "amthe_tableau": 22210,
+    "amthe_symboles": 20284
   }
 }

@@ -1,18 +1,18 @@
 [package]
-name = "voidguard_parser"
+name = "amthe_parser"
 version = "5.0.0"
 edition = "2021"
-description = "VOIDGUARD v5.0.0 — Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
+description = "AMTHE v5.0.0 — Rust TCP-native agentic server (parser, validator, audit chain, KB verification)"
 authors = ["Olivier Goyette"]
 
 [lib]
-name = "voidguard_parser"
+name = "amthe_parser"
 path = "src/lib.rs"
 
 # Pas de section [[bin]] explicite: Cargo detecte automatiquement src/main.rs
-# comme binaire par defaut (nomme d'apres le package, "voidguard_parser") -- c'est
+# comme binaire par defaut (nomme d'apres le package, "amthe_parser") -- c'est
 # ce que `cargo run` lance depuis le debut de cette session. Un bloc [[bin]]
-# commente nommant "voidguard_validate" trainait ici et ne correspondait a rien
+# commente nommant "amthe_validate" trainait ici et ne correspondait a rien
 # de reel; retire le 2026-09-03 pour ne pas induire en erreur.
 
 [dependencies]

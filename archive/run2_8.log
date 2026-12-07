@@ -2,15 +2,15 @@ Modele: claude-haiku-4-5
 Corpus: 1 textes (sous-ensemble restreint: ['medium_002'])
 
 [1/1] medium_002 (medium, 0 litteral(aux) protege(s))
-    encode -> VOIDGUARD (litteraux masques)...
-    reconstruct <- VOIDGUARD (a l'aveugle)...
+    encode -> AMTHE (litteraux masques)...
+    reconstruct <- AMTHE (a l'aveugle)...
     reconstruction (litteraux restaures): The patient obtains a prescription for antibiotics, takes the medication for a w...
 
 ============================================================
 Litteraux proteges au total: 0
-Perdus a l'etape VOIDGUARD: 0
+Perdus a l'etape AMTHE: 0
 Perdus a l'etape reconstruction: 0
-Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): 0 (VOIDGUARD: 0, reconstruction: 0)
+Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): 0 (AMTHE: 0, reconstruction: 0)
 ============================================================
 Audit complet: kappa_v2_pipeline_results.json
 Prompt a coller dans les 3 chatbots: judge_prompt_v2.txt

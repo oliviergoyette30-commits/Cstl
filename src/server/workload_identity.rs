@@ -2,13 +2,13 @@
 //!
 //! En TLS mutuel, le certificat client porte un identifiant SPIFFE dans son
 //! SAN URI : `spiffe://<domaine de confiance>/<chemin>/<nom>`. Avec
-//! `VOIDGUARD_SPIFFE_TRUST_DOMAIN=<domaine>`, le DERNIER segment du chemin est le
+//! `AMTHE_SPIFFE_TRUST_DOMAIN=<domaine>`, le DERNIER segment du chemin est le
 //! nom d'agent de la connexion : chaque message doit avoir `sender=<ce nom>`,
 //! enregistrement compris. Une cle Ed25519 volee ne sert alors a rien depuis
-//! une autre charge de travail. `VOIDGUARD_SPIFFE_REQUIRED=true` refuse aussi les
+//! une autre charge de travail. `AMTHE_SPIFFE_REQUIRED=true` refuse aussi les
 //! connexions sans identifiant SPIFFE.
 //!
-//! `VOIDGUARD_SPIFFE_PATH_PREFIX` (2026-12-02, revue d'attaque) : le chemin doit
+//! `AMTHE_SPIFFE_PATH_PREFIX` (2026-12-02, revue d'attaque) : le chemin doit
 //! etre EXACTEMENT `<prefixe><nom>` (par ex. `ns/prod/sa/`). Sans lui, seul le
 //! dernier segment compte : `spiffe://acme.org/ns/dev/sa/agent_support` et
 //! `.../ns/prod/sa/agent_support` donnent le meme agent, et une charge de
@@ -87,9 +87,9 @@ pub struct SpiffePolicy {
 impl SpiffePolicy {
     pub fn from_env() -> Self {
         SpiffePolicy {
-            trust_domain: std::env::var("VOIDGUARD_SPIFFE_TRUST_DOMAIN").ok().filter(|v| !v.is_empty()),
-            required: std::env::var("VOIDGUARD_SPIFFE_REQUIRED").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false),
-            path_prefix: std::env::var("VOIDGUARD_SPIFFE_PATH_PREFIX").ok()
+            trust_domain: std::env::var("AMTHE_SPIFFE_TRUST_DOMAIN").ok().filter(|v| !v.is_empty()),
+            required: std::env::var("AMTHE_SPIFFE_REQUIRED").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false),
+            path_prefix: std::env::var("AMTHE_SPIFFE_PATH_PREFIX").ok()
                 .map(|v| v.trim_matches('/').to_string())
                 .filter(|v| !v.is_empty())
                 .map(|v| format!("{v}/")),

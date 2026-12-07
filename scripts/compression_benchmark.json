@@ -2,7 +2,7 @@
   "rows": [
     {
       "message": "enregistrement (owner) : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 423,
         "gzip": 333,
         "zstd": 328,
@@ -23,7 +23,7 @@
     },
     {
       "message": "enregistrement (owner) : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 162,
         "gzip": 162,
         "zstd": 147,
@@ -44,7 +44,7 @@
     },
     {
       "message": "enregistrement (exec) : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 421,
         "gzip": 328,
         "zstd": 325,
@@ -65,7 +65,7 @@
     },
     {
       "message": "enregistrement (exec) : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 161,
         "gzip": 162,
         "zstd": 146,
@@ -86,7 +86,7 @@
     },
     {
       "message": "politique, 4 regles avec conditions : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 932,
         "gzip": 522,
         "zstd": 520,
@@ -107,7 +107,7 @@
     },
     {
       "message": "politique, 4 regles avec conditions : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 1340,
         "gzip": 663,
         "zstd": 677,
@@ -128,7 +128,7 @@
     },
     {
       "message": "5 faits : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 645,
         "gzip": 381,
         "zstd": 373,
@@ -149,7 +149,7 @@
     },
     {
       "message": "5 faits : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 1640,
         "gzip": 808,
         "zstd": 819,
@@ -170,7 +170,7 @@
     },
     {
       "message": "demande de politique : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 420,
         "gzip": 332,
         "zstd": 328,
@@ -191,7 +191,7 @@
     },
     {
       "message": "demande de politique : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 905,
         "gzip": 458,
         "zstd": 449,
@@ -212,7 +212,7 @@
     },
     {
       "message": "autorisation accordee (jeton signe) : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 454,
         "gzip": 355,
         "zstd": 348,
@@ -233,7 +233,7 @@
     },
     {
       "message": "autorisation accordee (jeton signe) : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 856,
         "gzip": 551,
         "zstd": 551,
@@ -254,7 +254,7 @@
     },
     {
       "message": "autorisation refusee : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 451,
         "gzip": 355,
         "zstd": 346,
@@ -275,7 +275,7 @@
     },
     {
       "message": "autorisation refusee : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 438,
         "gzip": 345,
         "zstd": 344,
@@ -296,7 +296,7 @@
     },
     {
       "message": "20 relations causales : requete",
-      "voidguard": {
+      "amthe": {
         "brut": 1790,
         "gzip": 459,
         "zstd": 418,
@@ -317,7 +317,7 @@
     },
     {
       "message": "20 relations causales : reponse",
-      "voidguard": {
+      "amthe": {
         "brut": 2008,
         "gzip": 303,
         "zstd": 285,
@@ -337,6 +337,6 @@
       "roundtrip_ok": true
     }
   ],
-  "best_voidguard": 2070,
+  "best_amthe": 2070,
   "best_json": 2076
 }

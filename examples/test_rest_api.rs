@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use voidguard_parser::adn_store::AdnStore;
-use voidguard_parser::server::audit::HashChain;
-use voidguard_parser::server::deontic_orchestration::DeonticOrchestrator;
-use voidguard_parser::server::rest_api;
-use voidguard_parser::governance::GovernanceTracker;
-use voidguard_parser::restricted_council::RestrictedCouncil;
-use voidguard_parser::server::wai::DictionaryRegistry;
-use voidguard_parser::calibration::SigmaCalibrator;
+use amthe_parser::adn_store::AdnStore;
+use amthe_parser::server::audit::HashChain;
+use amthe_parser::server::deontic_orchestration::DeonticOrchestrator;
+use amthe_parser::server::rest_api;
+use amthe_parser::governance::GovernanceTracker;
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::wai::DictionaryRegistry;
+use amthe_parser::calibration::SigmaCalibrator;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -25,7 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(Mutex::new(GovernanceTracker::with_defaults())),
         Arc::new(RestrictedCouncil::single_member("olivier")),
     ));
-    let wai_registry = Arc::new(DictionaryRegistry::new("voidguard-test".to_string()));
+    let wai_registry = Arc::new(DictionaryRegistry::new("amthe-test".to_string()));
     let sigma_calibrator = Arc::new(Mutex::new(SigmaCalibrator::new(0.2)));
 
     // Test that router can be created

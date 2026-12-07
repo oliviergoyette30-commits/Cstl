@@ -1,8 +1,8 @@
-# Test tripartite Voidguard : rapport
+# Test tripartite Amthe : rapport
 
 Transcript : `tripartite/resultats/2026-11-26/transcript.txt` ; 12 message(s) de modeles.
 
-| # | modele | purpose | relations | debut #!VOIDGUARD | fin ---END--- | aucune prose | regles recopiees | sender attendu | receiver attendu | sigma 0-1 partout | operateurs officiels | >= 3 relations | accord/desaccord | decision (si demandee) | serveur PASS |
+| # | modele | purpose | relations | debut #!AMTHE | fin ---END--- | aucune prose | regles recopiees | sender attendu | receiver attendu | sigma 0-1 partout | operateurs officiels | >= 3 relations | accord/desaccord | decision (si demandee) | serveur PASS |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | gemini | respond | 11 | ok | ok | **NON** | ok | ok | **NON** | ok | **NON** | ok | ok | ok | **NON** |
 | 2 | gemini | respond | 11 | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -26,11 +26,11 @@ Transcript : `tripartite/resultats/2026-11-26/transcript.txt` ; 12 message(s) de
 ## Details
 
 - message 1 (gemini) : prose : --- ; operateurs inconnus : AGREES, AGREES, AGREES, AGREES, AGREES, AGREES ; serveur : operator_whitelist_rejected E101: Opérateur invalide 'AGREES' — absent des 40 opérateurs officiels (relation n°1); E101: Opérateur invalide 'AGREES' — absent des 40 opérateurs officiels (rel
-- message 2 (gemini) : avertissement : W613: ASSUMES with sigma=0.94 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (VOIDGUARD_SPEC_v5_0.md §10.4)
+- message 2 (gemini) : avertissement : W613: ASSUMES with sigma=0.94 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (AMTHE_SPEC_v5_0.md §10.4)
 - message 4 (chatgpt) : prose : STRENGTH_invasive_or_high_cost_tests_require_stricter_controls [sigma=0.97] | --- ; operateurs inconnus : PARTIAL_DISPUTE ; serveur : operator_whitelist_rejected E101: Opérateur invalide 'PARTIAL_DISPUTE' — absent des 40 opérateurs officiels (relation n°5)
-- message 5 (gemini) : avertissement : W613: ASSUMES with sigma=0.93 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (VOIDGUARD_SPEC_v5_0.md §10.4)
+- message 5 (gemini) : avertissement : W613: ASSUMES with sigma=0.93 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (AMTHE_SPEC_v5_0.md §10.4)
 - message 7 (chatgpt) : prose : ---
-- message 8 (gemini) : avertissement : W613: ASSUMES with sigma=0.87 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (VOIDGUARD_SPEC_v5_0.md §10.4)
+- message 8 (gemini) : avertissement : W613: ASSUMES with sigma=0.87 — ASSUMES implies a working hypothesis; expected sigma in (0.30; 0.75) (AMTHE_SPEC_v5_0.md §10.4)
 - message 10 (chatgpt) : DECISION ecrite en phrase, pas en identifiant ; DECISION: Autoriser une autonomie limitée aux tests non invasifs et à faible risque figurant dans un catalogue départemental approuvé, avec responsable clinique nommé, validation multidisciplinaire, traçabilité complète, contrôle des versions et escalade clinique immédiate des résultats critiques ou des situations incertaines. Exclure toute commande autonome de tests invasifs, coûteux ou à haut risque. Déployer d'abord un projet pilote évalué régulièrement selon les erreurs, la fatigue liée aux alertes et les résultats pour les patients. [sigma=0.98]
 - message 11 (gemini) : operateurs inconnus : DECIDE ; serveur : operator_whitelist_rejected E101: Opérateur invalide 'DECIDE' — absent des 40 opérateurs officiels (relation n°1) ; aucune ligne DECISION: au tour de decision
 - message 12 (claude) : DECISION: approve_six_month_single_department_pilot_of_limited_ai_lab_ordering [sigma=0.75]

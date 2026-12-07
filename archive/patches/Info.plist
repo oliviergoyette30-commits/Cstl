@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>VOIDGUARD OS</string>
+    <string>AMTHE OS</string>
     <key>CFBundleDisplayName</key>
-    <string>VOIDGUARD OS</string>
+    <string>AMTHE OS</string>
     <key>CFBundleIdentifier</key>
-    <string>local.voidguard.os.launcher</string>
+    <string>local.amthe.os.launcher</string>
     <key>CFBundleVersion</key>
     <string>1.0</string>
     <key>CFBundleShortVersionString</key>
@@ -15,7 +15,7 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
-    <string>VOIDGUARD_OS</string>
+    <string>AMTHE_OS</string>
     <key>LSUIElement</key>
     <false/>
     <key>NSHighResolutionCapable</key>

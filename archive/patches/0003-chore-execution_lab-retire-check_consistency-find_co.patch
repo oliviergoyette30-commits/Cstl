@@ -39,8 +39,8 @@ index 169918a..bc81138 100644
 --- a/src/execution_lab.rs
 +++ b/src/execution_lab.rs
 @@ -1,17 +1,21 @@
--//! src/execution_lab.rs — Couche 3b (partielle) de l'architecture VOIDGUARD.
-+//! src/execution_lab.rs — Couche 3b de l'architecture VOIDGUARD.
+-//! src/execution_lab.rs — Couche 3b (partielle) de l'architecture AMTHE.
++//! src/execution_lab.rs — Couche 3b de l'architecture AMTHE.
  //! `ExecutionLab`: vérification de cohérence interne, computationnellement checkable,
  //! SANS jugement de vérité empirique (ça, c'est le rôle de kb_verify / Wikidata).
  //!

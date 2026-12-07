@@ -39,11 +39,11 @@ def server():
 def mk(server, monkeypatch):
     work, port = server
     monkeypatch.setenv("HOME", str(work))
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
 
     def make(prefix):
         with redirect_stdout(io.StringIO()):
-            a = m.VoidguardAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
+            a = m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
             assert a.register()
         return a
     return make
@@ -68,7 +68,7 @@ def reason(m, agent, action, **kw):
 
 
 def test_a_permission_holds_only_for_the_resources_the_condition_names(server, mk):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     u = uuid.uuid4().hex[:6]
     ok(owner,
@@ -95,7 +95,7 @@ def test_a_permission_holds_only_for_the_resources_the_condition_names(server, m
 
 
 def test_an_unknown_condition_keeps_a_prohibition_and_hierarchy_counts(server, mk):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     u = uuid.uuid4().hex[:6]
     ok(owner,
@@ -119,7 +119,7 @@ def test_an_unknown_condition_keeps_a_prohibition_and_hierarchy_counts(server, m
 
 
 def test_an_agent_cannot_declare_itself_the_owner(server, mk):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     u = uuid.uuid4().hex[:6]
     ok(owner,
@@ -142,7 +142,7 @@ def test_an_agent_cannot_declare_itself_the_owner(server, mk):
     ({"when": "resource.totl > 3", "resource_type": "invoice"}, "absent du schema"),
 ])
 def test_a_badly_written_rule_is_refused_at_publication(server, mk, bad, detail):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     owner, bot = mk("owner_ops"), mk("bot")
     ok(owner, {"type": "SCHEMA", "subject": "entity:invoice", "object": "v1", "total": "num", "owner": "str"})
     rule = {"type": "PERFORM", "subject": bot.name, "object": "pay_invoice", "modality": "MAY", **bad}
@@ -165,8 +165,8 @@ def test_entities_are_checked_and_typed(server, mk):
 
 
 def test_the_signed_bundle_carries_the_principal_and_decides_like_the_server(server, mk):
-    import voidguard_expr
-    import voidguard_local
+    import amthe_expr
+    import amthe_local
     work, port = server
     owner, bot = mk("owner_ops"), mk("bot")
     u = uuid.uuid4().hex[:6]
@@ -175,13 +175,13 @@ def test_the_signed_bundle_carries_the_principal_and_decides_like_the_server(ser
        {"type": "entity", "subject": f"ticket:{u}", "object": "ticket", "owner": f"c{u}"},
        {"type": "PERFORM", "subject": bot.name, "object": "close_ticket", "modality": "MAY",
         "when": "resource.owner == principal.client and principal.level >= 2"})
-    key = (work / "voidguard_adn.db.server_key.pub").read_text().strip()
-    local = voidguard_local.LocalPolicy(key, bot.name)
+    key = (work / "amthe_adn.db.server_key.pub").read_text().strip()
+    local = amthe_local.LocalPolicy(key, bot.name)
     with redirect_stdout(io.StringIO()):
         local.refresh(bot)
     assert local.bundle["principal_attrs"] == {"client": f"c{u}", "level": "3"}
-    mine = voidguard_expr.Entity(f"ticket:{u}", {"owner": f"c{u}"})
-    theirs = voidguard_expr.Entity(f"ticket:{u}x", {"owner": "other"})
+    mine = amthe_expr.Entity(f"ticket:{u}", {"owner": f"c{u}"})
+    theirs = amthe_expr.Entity(f"ticket:{u}x", {"owner": "other"})
     assert local.decide("close_ticket", resource=mine).allowed
     assert bot.authorize("close_ticket", resource=f"ticket:{u}")
     assert not local.decide("close_ticket", resource=theirs).allowed

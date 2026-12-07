@@ -5,10 +5,10 @@
 //! reduit tout contre-exemple au plus petit.
 use std::collections::{HashMap, HashSet};
 
-use voidguard_parser::server::action_authorization::{
+use amthe_parser::server::action_authorization::{
     decide, govern, Conditions, Decision, DefaultPolicy, GovernedActions, PolicyAuthors, RequestContext, Rule,
 };
-use voidguard_parser::server::emergency;
+use amthe_parser::server::emergency;
 use proptest::prelude::*;
 
 const ME: &str = "bot";

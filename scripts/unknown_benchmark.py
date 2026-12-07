@@ -2,7 +2,7 @@
 """
 scripts/unknown_benchmark.py -- le « vide qui parle » mesure (2026-11-23).
 
-Pourquoi : le corollaire fondateur de VOIDGUARD dit que « l'information est et
+Pourquoi : le corollaire fondateur de AMTHE dit que « l'information est et
 restera muette face a un vide relie qui parle ». L'arbre indente ecrit
 maintenant une valeur INCONNUE nativement (`?`, `?{sigma:0.3,pending:...}`),
 distincte de null (connue : pas de valeur) et d'un champ absent (sans objet).
@@ -22,7 +22,7 @@ Formats :
                 (le vide est muet : l'information est PERDUE, pas mal lue)
   json          JSON avec la convention {"$unknown": {...}}
   toon          TOON (toon_lite) avec la meme convention
-  voidguard_indent   arbre indente : `?` natif
+  amthe_indent   arbre indente : `?` natif
 
 Questions (memes pour tous) : patients a l'examen inconnu, patients a
 l'examen connu sans valeur, patients dont la mesure est attendue au prochain
@@ -32,8 +32,8 @@ RESULTATS (2026-11-23, Gemma 4 31B, 6 jeux, 24 questions par format, tous
 complets ; tokens Gemini) :
   format         tokens   justes
   csv             2 293   24/24   (donnees plates : son terrain ideal)
-  voidguard_indent     2 390   24/24
-  voidguard_arbre      2 665   24/24
+  amthe_indent     2 390   24/24
+  amthe_arbre      2 665   24/24
   json_naif       2 972    8/24   (inconnu 1/6, null 0/6, pending 1/6, seuil 6/6)
   json (compact)  3 697   24/24
   yaml            4 802   24/24
@@ -68,11 +68,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 import nested_benchmark as nb  # noqa: E402
 import toon_lite  # noqa: E402
 
-FORMATS = ("json_naif", "json", "toon", "voidguard_indent", "json_indente", "yaml", "xml", "csv", "voidguard_arbre")
+FORMATS = ("json_naif", "json", "toon", "amthe_indent", "json_indente", "yaml", "xml", "csv", "amthe_arbre")
 SIZES = (12, 30)
 SEEDS = (1, 2, 3)
 EXAMS = ("renal", "potassium")
@@ -94,9 +94,9 @@ NOTES = {
     "csv": ("Format : CSV, une ligne par patient. " + SEMANTICS + " Colonne d'examen : un nombre ; « null » = "
             "connu sans valeur ; « ? » = inconnu, avec ses details dans les colonnes <examen>_sigma et "
             "<examen>_pending ; cellule vide = examen absent."),
-    "voidguard_arbre": (nb.NOTES["voidguard_arbre"] + " " + SEMANTICS + ' Une valeur inconnue est une cellule JSON '
+    "amthe_arbre": (nb.NOTES["amthe_arbre"] + " " + SEMANTICS + ' Une valeur inconnue est une cellule JSON '
                    '"{\"$unknown\": {...}}"~ ; null s\'ecrit null.'),
-    "voidguard_indent": (nb.NOTES["voidguard_indent"] + " " + SEMANTICS + " Une valeur inconnue s'ecrit « ? », ou "
+    "amthe_indent": (nb.NOTES["amthe_indent"] + " " + SEMANTICS + " Une valeur inconnue s'ecrit « ? », ou "
                     "« ?{details} » avec ses details ; null s'ecrit null ; un examen absent n'est pas ecrit."),
 }
 
@@ -116,14 +116,14 @@ def gen(n, seed):
                 details = {"sigma": rnd.choice([0.1, 0.3, 0.5])}
                 if rnd.random() < 0.5:
                     details["pending"] = rnd.choice(["next_checkup", "lab_result"])
-                p[exam] = voidguard_compact.unknown(**details)
+                p[exam] = amthe_compact.unknown(**details)
         patients.append(p)
     return {"patients": patients}
 
 
 def naive(v):
     """Ce qu'un producteur JSON ecrit d'habitude : l'inconnu devient null."""
-    if voidguard_compact.is_unknown(v):
+    if amthe_compact.is_unknown(v):
         return None
     if isinstance(v, dict):
         return {k: naive(x) for k, x in v.items()}
@@ -143,7 +143,7 @@ def to_xml(data):
             v = p[exam]
             if v is None:
                 ET.SubElement(e, exam, {"null": "true"})
-            elif voidguard_compact.is_unknown(v):
+            elif amthe_compact.is_unknown(v):
                 ET.SubElement(e, exam, {"unknown": "true", **{k: str(x) for k, x in v["$unknown"].items()}})
             else:
                 ET.SubElement(e, exam).text = str(v)
@@ -164,7 +164,7 @@ def to_csv(data):
             v = p.get(exam, "")
             if v is None:
                 row[exam] = "null"
-            elif voidguard_compact.is_unknown(v):
+            elif amthe_compact.is_unknown(v):
                 row[exam] = "?"
                 row[f"{exam}_sigma"] = v["$unknown"].get("sigma", "")
                 row[f"{exam}_pending"] = v["$unknown"].get("pending", "")
@@ -184,15 +184,15 @@ def render(fmt, data):
         return to_xml(data)
     if fmt == "csv":
         return to_csv(data)
-    if fmt == "voidguard_arbre":
-        return voidguard_compact.encode_tree(data)
+    if fmt == "amthe_arbre":
+        return amthe_compact.encode_tree(data)
     if fmt == "json_naif":
         return json.dumps(naive(data), ensure_ascii=False, separators=(",", ":"))
     if fmt == "json":
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if fmt == "toon":
         return toon_lite.encode_nested(data)
-    return voidguard_compact.encode_tree_indented(data)
+    return amthe_compact.encode_tree_indented(data)
 
 
 def ids(data, pred):
@@ -203,7 +203,7 @@ def questions(data, seed):
     rnd = random.Random(seed)
     exam = rnd.choice(EXAMS)
     other = EXAMS[1 - EXAMS.index(exam)]
-    unknown_ = lambda p, e: voidguard_compact.is_unknown(p.get(e))  # noqa: E731
+    unknown_ = lambda p, e: amthe_compact.is_unknown(p.get(e))  # noqa: E731
     threshold = 60 if exam == "renal" else 4.5
     return [
         (f"Quels patients ont l'examen {exam} INCONNU (pas encore mesure) ? (liste d'id)",
@@ -227,7 +227,7 @@ def main():
     ap.add_argument("--resume", action="store_true", help="ne repose que les jeux en erreur d'API")
     args = ap.parse_args()
     datasets = [(n, s, gen(n, s)) for n in SIZES for s in SEEDS]
-    assert all(voidguard_compact.decode_tree_indented(render("voidguard_indent", d)) == d for _, _, d in datasets)
+    assert all(amthe_compact.decode_tree_indented(render("amthe_indent", d)) == d for _, _, d in datasets)
     out_path = REPO / "scripts" / "unknown_benchmark.json"
     out = json.loads(out_path.read_text()) if out_path.exists() else {}
 

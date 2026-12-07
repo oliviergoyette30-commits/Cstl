@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
-import { signingBytes, signMessage, privateKeyFromRaw, publicHex, VoidguardGuard, Unauthorized, tokenMessage,
+import { signingBytes, signMessage, privateKeyFromRaw, publicHex, AmtheGuard, Unauthorized, tokenMessage,
          render, parse, first, WireError, type AuthorizationToken } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -24,7 +24,7 @@ test("message et verdicts des jetons = vecteurs", async () => {
   const base: AuthorizationToken = { ...t.fields, signature: t.signature };
   assert.equal(tokenMessage(base).toString("utf8"), t.message);
   for (const c of t.verdicts) {
-    const guard = new VoidguardGuard(t.server_public_key, { skew: t.skew, clock: () => c.now });
+    const guard = new AmtheGuard(t.server_public_key, { skew: t.skew, clock: () => c.now });
     let got = "ok";
     try {
       guard.check({ ...base, ...(c.token ?? {}) }, c.action, c.agent, c.amount);

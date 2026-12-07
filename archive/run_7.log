@@ -2,17 +2,17 @@ Modele: claude-haiku-4-5
 Corpus: 1 textes (sous-ensemble restreint: ['medium_002'])
 
 [1/1] medium_002 (medium, 0 litteral(aux) protege(s))
-    encode -> VOIDGUARD (litteraux masques)...
-    [LITERAL_HALLUCINATED @ VOIDGUARD] ['LIT0QZK'] -- token sans antecedent dans protected_spans
-    reconstruct <- VOIDGUARD (a l'aveugle)...
+    encode -> AMTHE (litteraux masques)...
+    [LITERAL_HALLUCINATED @ AMTHE] ['LIT0QZK'] -- token sans antecedent dans protected_spans
+    reconstruct <- AMTHE (a l'aveugle)...
     [LITERAL_HALLUCINATED @ reconstruction] ['LIT0QZK'] -- token sans antecedent dans protected_spans
     reconstruction (litteraux restaures): The patient took antibiotics for LIT0QZK weeks before achieving recovery....
 
 ============================================================
 Litteraux proteges au total: 0
-Perdus a l'etape VOIDGUARD: 0
+Perdus a l'etape AMTHE: 0
 Perdus a l'etape reconstruction: 0
-Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): 2 (VOIDGUARD: 1, reconstruction: 1)
+Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): 2 (AMTHE: 1, reconstruction: 1)
   -> items affectes: ['medium_002']
 ============================================================
 Audit complet: kappa_v2_pipeline_results.json

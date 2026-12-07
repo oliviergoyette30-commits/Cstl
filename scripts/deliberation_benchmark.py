@@ -12,7 +12,7 @@ Trois facons de decider, avec les MEMES modeles :
   nl_debate   debat libre en langage naturel (comme AutoGen) : 2 tours ou
               chacun lit tout l'historique, puis chacun donne ses decisions
               en JSON ; une decision est retenue a la majorite (2 sur 3) ;
-  voidguard_v6     le moteur de deliberation VOIDGUARD v6 (sdk/python/voidguard_deliberation.py) :
+  amthe_v6     le moteur de deliberation AMTHE v6 (sdk/python/amthe_deliberation.py) :
               points numerotes, etat au lieu de l'historique, verification
               par le vrai serveur, CONSENSUS / DEADLOCK.
 
@@ -22,7 +22,7 @@ lieu de MUST ou l'inverse) ou non decidee (escaladee a un humain). Tokens :
 ceux factures par l'API (usage), par condition.
 
   python3 scripts/deliberation_benchmark.py --out benchmark/deliberation/results.json
-  python3 scripts/deliberation_benchmark.py --models a,b,c --cases med_01,fin_01 --conditions voidguard_v6
+  python3 scripts/deliberation_benchmark.py --models a,b,c --cases med_01,fin_01 --conditions amthe_v6
 
 Reprise : un cas deja present dans --out pour une condition n'est pas refait.
 """
@@ -41,7 +41,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import voidguard_deliberation as cd  # noqa: E402
+import amthe_deliberation as cd  # noqa: E402
 
 # Modeles GRATUITS d'OpenRouter, de trois familles (NVIDIA, Baidu, Particle AI).
 # Gemma (Google) etait sature en continu le 2026-11-26 (429) : remplace.
@@ -126,7 +126,7 @@ def run_nl_debate(case, models, rounds=2):
     return decisions, usage_of(models) - before, {"history": history, "finals": finals}
 
 
-def run_voidguard(case, models, port, key):
+def run_amthe(case, models, port, key):
     before = usage_of(models)
     participants = [f"{n}_{case['id']}_{int(time.time())}" for n in NAMES]
     context = (task_text(case) + "\n\nPropose or support ONE point per action: RELATION [type=PERFORM, subject="
@@ -152,14 +152,14 @@ def run_voidguard(case, models, port, key):
 
 
 def start_server():
-    binary = REPO / "target" / "debug" / "voidguard_parser"
+    binary = REPO / "target" / "debug" / "amthe_parser"
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    work = Path(tempfile.mkdtemp(prefix="voidguard_delib_bench_"))
-    env = {**os.environ, "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(port + 1), "VOIDGUARD_KB_VERIFY": "off",
-           "VOIDGUARD_POLICY_AUTHORS": "moderateur*", "VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
-    env.pop("VOIDGUARD_DEV_MODE", None)
+    work = Path(tempfile.mkdtemp(prefix="amthe_delib_bench_"))
+    env = {**os.environ, "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(port + 1), "AMTHE_KB_VERIFY": "off",
+           "AMTHE_POLICY_AUTHORS": "moderateur*", "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
+    env.pop("AMTHE_DEV_MODE", None)
     proc = subprocess.Popen([str(binary)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -168,17 +168,17 @@ def start_server():
         except OSError:
             time.sleep(0.25)
     os.environ["HOME"] = str(work)
-    return proc, port, (work / "voidguard_adn.db.server_key.pub").read_text().strip()
+    return proc, port, (work / "amthe_adn.db.server_key.pub").read_text().strip()
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--models", default=",".join(DEFAULT_MODELS))
     ap.add_argument("--cases", default="")
-    ap.add_argument("--conditions", default="single,nl_debate,voidguard_v6")
+    ap.add_argument("--conditions", default="single,nl_debate,amthe_v6")
     ap.add_argument("--out", default=str(REPO / "benchmark" / "deliberation" / "results.json"))
     args = ap.parse_args()
-    os.environ.setdefault("VOIDGUARD_OPENROUTER_ATTEMPTS", "8")
+    os.environ.setdefault("AMTHE_OPENROUTER_ATTEMPTS", "8")
     model_ids = args.models.split(",")
     cases = [json.loads(p.read_text()) for p in sorted((REPO / "benchmark" / "deliberation" / "cases").glob("*.json"))]
     if args.cases:
@@ -208,7 +208,7 @@ def main():
                         dec, tok, extra = run_nl_debate(case, models)
                         row = {"score": score(case, dec), "tokens": tok, "decisions": dec, "extra": extra}
                     else:
-                        dec, tok, extra = run_voidguard(case, models, port, key)
+                        dec, tok, extra = run_amthe(case, models, port, key)
                         row = {"score": score(case, dec), "tokens": tok, "decisions": dec, "extra": extra}
                 except RuntimeError as e:
                     print(f"{case['id']} {cond} : ERREUR D'API {str(e)[:160]}", flush=True)
@@ -226,7 +226,7 @@ def main():
 
 def summarize(results):
     print("\ncondition    cas  correctes  CRITIQUES  mineures  non_decidees  tokens/cas")
-    for cond in ("single", "nl_debate", "voidguard_v6"):
+    for cond in ("single", "nl_debate", "amthe_v6"):
         rows = [r for r in results["runs"] if r["condition"] == cond]
         if not rows:
             continue

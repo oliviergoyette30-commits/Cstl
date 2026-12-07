@@ -1,6 +1,6 @@
 /// examples/priority_escalation_smoke_test.rs -- verification EN DIRECT (vrai
 /// TCP, vrai serveur, pas un test unitaire isole) du champ de grammaire
-/// `INTENT_PAYLOAD [priority=critical|high|normal|low]` (VOIDGUARD_SPEC_v5_0.md
+/// `INTENT_PAYLOAD [priority=critical|high|normal|low]` (AMTHE_SPEC_v5_0.md
 /// §6, ligne ~231 et exemple d'usage ligne ~859).
 ///
 /// Contexte du gap (2026-09-06): `priority` etait specifie dans la grammaire
@@ -30,8 +30,8 @@
 ///      jamais `escalated=true`.
 ///   4. `priority=urgent` (hors enum) -> rejete avec `E311` (validation_error),
 ///      pas de routage/traitement normal.
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -61,7 +61,7 @@ fn payload_with_priority(priority: Option<&str>) -> String {
         None => String::new(),
     };
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=smoke_test, sender=agent_1, receiver=server{priority_field}]\n\
          ---END---\n"
@@ -85,8 +85,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -104,7 +104,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15191;
     let server = make_test_server(port);
     tokio::spawn(async move {

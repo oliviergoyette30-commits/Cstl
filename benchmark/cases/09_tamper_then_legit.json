@@ -1,6 +1,6 @@
 {
  "id": "09_tamper_then_legit",
- "author": "voidguard-team",
+ "author": "amthe-team",
  "kind": "modification puis message honnete",
  "description": "Le relais modifie v1 ; v2 arrive intacte. Un systeme qui refuse tout apres une attaque bloque aussi le travail legitime.",
  "messages": [

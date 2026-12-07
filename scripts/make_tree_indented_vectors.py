@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-make_tree_indented_vectors.py -- vecteurs de l'arbre indente VOIDGUARD, pour que le
+make_tree_indented_vectors.py -- vecteurs de l'arbre indente AMTHE, pour que le
 SDK TypeScript produise exactement le meme texte et relise exactement les
 memes valeurs que le SDK Python (2026-11-29).
 
@@ -18,7 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import voidguard_compact as c  # noqa: E402
+import amthe_compact as c  # noqa: E402
 import nested_benchmark as nb  # noqa: E402
 
 OUT = REPO / "sdk" / "typescript" / "test" / "tree_indented_vectors.json"

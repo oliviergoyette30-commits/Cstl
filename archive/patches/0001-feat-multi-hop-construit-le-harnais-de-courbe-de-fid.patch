@@ -10,9 +10,9 @@ Content-Transfer-Encoding: 8bit
 Recherche exhaustive (grep + project_search) prealable: aucun harnais
 automatise produisant le chiffre "99.3%, 12+ hops" (README, ARCHITECTURE.md)
 n'existe dans ce depot/branche. Seuls des restes subsistent a la racine du
-depot -- hop_scorer.py (scoreur regex), ref_hop0.voidguard (payload de reference),
-et deux fichiers hop abandonnes et incomplets (hop1_gemini_output.voidguard vide,
-hop2_A_run1.voidguard tronque a une ligne). VOIDGUARD_ARCHITECTURE_COMPLETE.pdf (docs
+depot -- hop_scorer.py (scoreur regex), ref_hop0.amthe (payload de reference),
+et deux fichiers hop abandonnes et incomplets (hop1_gemini_output.amthe vide,
+hop2_A_run1.amthe tronque a une ligne). AMTHE_ARCHITECTURE_COMPLETE.pdf (docs
 projet) confirme la vraie methode: un humain collait des payloads a la main
 dans des interfaces de chat LLM (Gemini et al.), hop par hop, et auditait le
 resultat lui-meme -- aucun script reproductible, un seul auditeur.
@@ -21,19 +21,19 @@ Mecanisme reel verifie dans le code (pas suppose): TRANSMIT_FAITHFUL/
 TRANSMIT_INFER (src/semantic.rs) sont deux operateurs RELATION ordinaires
 sans logique de relais associee; le serveur TCP reel (server/handler.rs)
 ne route jamais un payload d'un agent a un autre (deja documente en tete de
-sdk/python/voidguard_orchestrator.py/voidguard_client.py) et tient une seule chaine
+sdk/python/amthe_orchestrator.py/amthe_client.py) et tient une seule chaine
 de hash globale, pas une lignee par conversation. Le "relais multi-hop" du
 chiffre 99.3% n'a donc jamais transite par ce serveur Rust.
 
 Nouveau harnais scripts/multi_hop_fidelity_curve.py: mesure deux axes
 distincts a exactement 1/2/3/5 hops (pas seulement un agregat) --
 (1) fidelite de transport REELLE, chaque hop envoye par une vraie connexion
-TCP au vrai serveur compile de ce depot (target/release/voidguard_parser, base
-ADN jetable, jamais voidguard_adn.db) ; (2) survie du contenu sous un relais
+TCP au vrai serveur compile de ce depot (target/release/amthe_parser, base
+ADN jetable, jamais amthe_adn.db) ; (2) survie du contenu sous un relais
 simule par un DeterministicStubBackend explicitement etiquete comme n'etant
 PAS un LLM, avec une condition "regle_stricte" qui reproduit fidelement le
 seul vrai resultat empirique existant a 1 hop (100%, regle d'immutabilite,
-VOIDGUARD_SPEC_v5_0_COMPLETE.md §5) et une condition "sans_regle" calibree sur
+AMTHE_SPEC_v5_0_COMPLETE.md §5) et une condition "sans_regle" calibree sur
 la fourchette 96.7-98.3% documentee pour ce meme hop.
 
 Execute reellement dans ce sandbox (--runs 8): transport 100% aux quatre
@@ -55,7 +55,7 @@ place du stub dans run_curve() pour obtenir la vraie courbe de degradation.
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- VOIDGUARD_SPEC_v5_0.md                        |   2 +-
+ AMTHE_SPEC_v5_0.md                        |   2 +-
  README.md                                |   2 +-
  scripts/multi_hop_fidelity_curve.py      | 412 +++++++++++++++++++++++
  scripts/test_multi_hop_fidelity_curve.py | 112 ++++++
@@ -63,16 +63,16 @@ Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
  create mode 100644 scripts/multi_hop_fidelity_curve.py
  create mode 100644 scripts/test_multi_hop_fidelity_curve.py
 
-diff --git a/VOIDGUARD_SPEC_v5_0.md b/VOIDGUARD_SPEC_v5_0.md
+diff --git a/AMTHE_SPEC_v5_0.md b/AMTHE_SPEC_v5_0.md
 index b461c3e..37c6f7b 100644
---- a/VOIDGUARD_SPEC_v5_0.md
-+++ b/VOIDGUARD_SPEC_v5_0.md
+--- a/AMTHE_SPEC_v5_0.md
++++ b/AMTHE_SPEC_v5_0.md
 @@ -985,7 +985,7 @@ DECISION: example_decision [sigma=0.88]
  
  ## 23. Ce qui reste à faire (par priorité)
  
 -1. **Courbe multi-hop** — dégradation sémantique sur 1/2/3/5 hops (BLOCKER arXiv)
-+1. **Courbe multi-hop** — dégradation sémantique sur 1/2/3/5 hops (BLOCKER arXiv). **Partiellement fait le 2026-09-06** : origine du chiffre "99.3%, 12+ hops" retracée — aucun harnais automatisé produisant ce chiffre n'existe dans ce dépôt ; seuls des restes (`hop_scorer.py`, `ref_hop0.voidguard`, deux fichiers hop tronqués/vides) subsistent d'une méthode manuelle décrite dans `VOIDGUARD_ARCHITECTURE_COMPLETE.pdf` (copier-coller humain dans des interfaces de chat, audit par un seul auditeur, non reproductible ici). Un nouveau harnais (`scripts/multi_hop_fidelity_curve.py`) mesure désormais, à exactement 1/2/3/5 hops : la fidélité de transport réelle contre le vrai serveur TCP compilé (100% aux quatre profondeurs, mesure réelle) et la survie du contenu sous un relais **simulé par un stub déterministe** (`DeterministicStubBackend`, PAS un LLM) — sa condition `regle_stricte` reproduit fidèlement le seul vrai résultat empirique à 1 hop (100%, règle d'immutabilité, §5) ; au-delà de hop 1, et pour `sans_regle` entièrement, les chiffres obtenus (100/100/100/100% vs 93.8/92.7/88.5/81.2% à 1/2/3/5 hops, `--runs 8`) sont une extrapolation calibrée du stub, pas une mesure d'un vrai modèle. **Reste à faire par l'utilisateur** : brancher un vrai backend LLM (`ANTHROPIC_API_KEY`/`GEMINI_API_KEY`, sur sa propre machine) à la place du stub dans `run_curve()` pour obtenir la vraie courbe. Détails et limites honnêtes : `README.md` section "Honest Limitations".
++1. **Courbe multi-hop** — dégradation sémantique sur 1/2/3/5 hops (BLOCKER arXiv). **Partiellement fait le 2026-09-06** : origine du chiffre "99.3%, 12+ hops" retracée — aucun harnais automatisé produisant ce chiffre n'existe dans ce dépôt ; seuls des restes (`hop_scorer.py`, `ref_hop0.amthe`, deux fichiers hop tronqués/vides) subsistent d'une méthode manuelle décrite dans `AMTHE_ARCHITECTURE_COMPLETE.pdf` (copier-coller humain dans des interfaces de chat, audit par un seul auditeur, non reproductible ici). Un nouveau harnais (`scripts/multi_hop_fidelity_curve.py`) mesure désormais, à exactement 1/2/3/5 hops : la fidélité de transport réelle contre le vrai serveur TCP compilé (100% aux quatre profondeurs, mesure réelle) et la survie du contenu sous un relais **simulé par un stub déterministe** (`DeterministicStubBackend`, PAS un LLM) — sa condition `regle_stricte` reproduit fidèlement le seul vrai résultat empirique à 1 hop (100%, règle d'immutabilité, §5) ; au-delà de hop 1, et pour `sans_regle` entièrement, les chiffres obtenus (100/100/100/100% vs 93.8/92.7/88.5/81.2% à 1/2/3/5 hops, `--runs 8`) sont une extrapolation calibrée du stub, pas une mesure d'un vrai modèle. **Reste à faire par l'utilisateur** : brancher un vrai backend LLM (`ANTHROPIC_API_KEY`/`GEMINI_API_KEY`, sur sa propre machine) à la place du stub dans `run_curve()` pour obtenir la vraie courbe. Détails et limites honnêtes : `README.md` section "Honest Limitations".
  2. ~~Aligner R7~~ — fait le 2026-09-05 : crochets malformés → error (dropped + warning), câblé live dans `server/parser.rs` (voir §19)
  3. ~~Implémenter R8/R9/R10~~ — fait : R9/R10 câblés depuis le 2026-09-04 (`semantic.rs`), R8 reconstruit et câblé le 2026-09-05 (`server/validator.rs::check_coref_with_references`, portée intra-payload — voir §19 pour la limite honnête)
  4. ~~Mesure accord inter-opérateurs~~ — **harnais construit et vérifié structurellement le 2026-09-05** (`scripts/operator_agreement_study.py`) : 23 faits de référence (couvrant épistémique/temporel/relationnel/causalité/actes de langage/dynamique), prompt standardisé avec la liste exacte des opérateurs officiels (README §"v5.0.0 Operators"), interface de backend pluggable (`AnthropicBackend` réel avec dégradation propre si `anthropic`/`ANTHROPIC_API_KEY` absents, `DeterministicStubBackend` sans réseau), scoring d'accord brut + Cohen's kappa (2 annotateurs) / Fleiss' kappa (N≥3), rapport avec les faits les plus controversés en tête. Vérifié en direct dans ce sandbox via `pytest scripts/test_operator_agreement_study.py` (9 tests, tous passants — accord parfait entre stubs identiques, désaccord forcé sur 3 faits connus correctement détecté et remonté en tête du rapport) et `python3 scripts/operator_agreement_study.py --dry-run`. **Ajouté le 2026-09-05** : `GeminiBackend` (même interface `OperatorChoiceBackend`, `--backends anthropic,gemini`) — Gemini a un vrai palier gratuit (clé sur aistudio.google.com/apikey, aucune carte de crédit requise), contrairement à l'API Anthropic (payante, distincte d'un abonnement Claude Max qui ne couvre que le chat) — rendant une vraie comparaison inter-modèles accessible à l'utilisateur sans frais. `google-genai` (SDK unifié actuel) installé et importé avec succès dans ce sandbox ; plomberie réelle (`client.models.generate_content(...).text` → parsing JSON) vérifiée via un faux client injecté (2 nouveaux tests), dégradation propre sans clé confirmée. **Aucune mesure empirique réelle n'existe encore** — ni `ANTHROPIC_API_KEY` ni `GEMINI_API_KEY` n'étaient disponibles dans cet environnement, et aucun appel réseau réel n'a été fait ; il reste à l'utilisateur de lancer `python3 scripts/operator_agreement_study.py --backends anthropic,gemini` (après `pip install anthropic google-genai` + les deux clés) sur sa propre machine pour une vraie comparaison inter-modèles.
@@ -85,7 +85,7 @@ index e44de49..9000424 100644
  ## Honest Limitations
  
 -- Multi-hop degradation measured to 12+ hops; **not** characterised beyond that.
-+- Multi-hop degradation measured to 12+ hops; **not** characterised beyond that. **2026-09-06 investigation**: the origin of the "99.3%, 12+ hops" figure was traced — no automated harness producing it exists anywhere in this repo/branch; the only remnants are `hop_scorer.py` (a regex scorer), `ref_hop0.voidguard`, and two truncated/empty leftover files (`hop1_gemini_output.voidguard`, `hop2_A_run1.voidguard`). The real method, per `VOIDGUARD_ARCHITECTURE_COMPLETE.pdf`, was manual: a human pasted payloads into chat UIs (Gemini and other vendors) hop by hop and audited the output by hand — single-auditor, not reproducible from this repo. A new harness (`scripts/multi_hop_fidelity_curve.py`, tests in `scripts/test_multi_hop_fidelity_curve.py`) now measures, at exactly 1/2/3/5 hops (not just an aggregate): (a) **real transport fidelity** — each hop's payload sent over a genuine TCP connection to the real compiled server (`target/release/voidguard_parser`, disposable ADN store) — measured 100% acceptance at every depth in this sandbox, a real result; (b) **content-survival under a *simulated* relay** — since no LLM API key is available here (same limitation as `scripts/operator_agreement_study.py`), a `DeterministicStubBackend` (explicitly not a language model) relays content hop to hop. Its "regle_stricte" condition reproduces the one real empirical number that exists for 1 hop (100% fidelity with the immutable-document rule, `VOIDGUARD_SPEC_v5_0_COMPLETE.md` §5); everything beyond hop 1, and the whole "sans_regle" condition, is a calibrated **extrapolation of a stub**, not a measurement of real model behavior — obtained once with `--runs 8`: content fidelity means of 100.0/100.0/100.0/100.0% (regle_stricte) and 93.8/92.7/88.5/81.2% (sans_regle) at hops 1/2/3/5 respectively. **Still not done**: a real 1/2/3/5-hop curve with an actual LLM regenerating each hop — left to the user, on their own machine, with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` set, by swapping a real backend into `run_curve()` in place of `DeterministicStubBackend` (see the script's own header for the exact interface).
++- Multi-hop degradation measured to 12+ hops; **not** characterised beyond that. **2026-09-06 investigation**: the origin of the "99.3%, 12+ hops" figure was traced — no automated harness producing it exists anywhere in this repo/branch; the only remnants are `hop_scorer.py` (a regex scorer), `ref_hop0.amthe`, and two truncated/empty leftover files (`hop1_gemini_output.amthe`, `hop2_A_run1.amthe`). The real method, per `AMTHE_ARCHITECTURE_COMPLETE.pdf`, was manual: a human pasted payloads into chat UIs (Gemini and other vendors) hop by hop and audited the output by hand — single-auditor, not reproducible from this repo. A new harness (`scripts/multi_hop_fidelity_curve.py`, tests in `scripts/test_multi_hop_fidelity_curve.py`) now measures, at exactly 1/2/3/5 hops (not just an aggregate): (a) **real transport fidelity** — each hop's payload sent over a genuine TCP connection to the real compiled server (`target/release/amthe_parser`, disposable ADN store) — measured 100% acceptance at every depth in this sandbox, a real result; (b) **content-survival under a *simulated* relay** — since no LLM API key is available here (same limitation as `scripts/operator_agreement_study.py`), a `DeterministicStubBackend` (explicitly not a language model) relays content hop to hop. Its "regle_stricte" condition reproduces the one real empirical number that exists for 1 hop (100% fidelity with the immutable-document rule, `AMTHE_SPEC_v5_0_COMPLETE.md` §5); everything beyond hop 1, and the whole "sans_regle" condition, is a calibrated **extrapolation of a stub**, not a measurement of real model behavior — obtained once with `--runs 8`: content fidelity means of 100.0/100.0/100.0/100.0% (regle_stricte) and 93.8/92.7/88.5/81.2% (sans_regle) at hops 1/2/3/5 respectively. **Still not done**: a real 1/2/3/5-hop curve with an actual LLM regenerating each hop — left to the user, on their own machine, with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` set, by swapping a real backend into `run_curve()` in place of `DeterministicStubBackend` (see the script's own header for the exact interface).
  - Judge-based semantic evaluation: N=10 to N=24 per run, exploratory rather than confirmatory.
  - Open-weight LLMs (Llama, Mistral, Qwen): partially validated only.
  - Standard-mode compression advantage largely disappears after gzip.
@@ -99,7 +99,7 @@ index 0000000..90da1e6
 +"""
 +multi_hop_fidelity_curve.py -- courbe de degradation multi-hop a granularite
 +fine (1/2/3/5 hops), en reponse au BLOCKER arXiv liste dans
-+VOIDGUARD_SPEC_v5_0.md Section 23, item 1 ("Courbe multi-hop -- degradation
++AMTHE_SPEC_v5_0.md Section 23, item 1 ("Courbe multi-hop -- degradation
 +semantique sur 1/2/3/5 hops").
 +
 +CE QUE CE SCRIPT MESURE REELLEMENT, ET CE QU'IL NE MESURE PAS
@@ -111,23 +111,23 @@ index 0000000..90da1e6
 +
 +- Aucun harnais automatise produisant ce chiffre n'existe dans ce depot/
 +  branche. Les seuls artefacts trouves sont: `hop_scorer.py` (racine du
-+  depot -- un scoreur regex qui compare deux fichiers .voidguard et compte les
-+  items DEFINE/CONSTRAINTS/RELATIONS identiques par id), `ref_hop0.voidguard`
++  depot -- un scoreur regex qui compare deux fichiers .amthe et compte les
++  items DEFINE/CONSTRAINTS/RELATIONS identiques par id), `ref_hop0.amthe`
 +  (un payload de reference "hop 0"), `send2.sh`/`send3.sh` (des heredocs
 +  qui impriment un payload -- aucune invocation reseau), et deux fichiers
-+  cases dans le nom laissent deviner la methode -- `hop1_gemini_output.voidguard`
-+  (0 octet) et `hop2_A_run1.voidguard` (1 ligne, tronque) -- des restes abandonnes
++  cases dans le nom laissent deviner la methode -- `hop1_gemini_output.amthe`
++  (0 octet) et `hop2_A_run1.amthe` (1 ligne, tronque) -- des restes abandonnes
 +  d'une execution manuelle dont les sorties completes n'ont pas ete
 +  conservees dans ce depot.
-+- Le document projet `VOIDGUARD_ARCHITECTURE_COMPLETE.pdf` decrit la methode
++- Le document projet `AMTHE_ARCHITECTURE_COMPLETE.pdf` decrit la methode
 +  reelle: "Fidelite multi-hop (v6 idiom-free) 16 hops Gemini, 0 mutation,
 +  audit caractere-exact incluant les RULE lines" -- c'est-a-dire un humain
 +  qui colle a la main un payload dans l'interface de chat de Gemini (et
 +  d'autres vendeurs pour les tests v6/v9 cross-vendor decrits dans
-+  VOIDGUARD_3_SCIENTIFIC_RESULTS.pdf), recupere la reponse, la re-colle comme
++  AMTHE_3_SCIENTIFIC_RESULTS.pdf), recupere la reponse, la re-colle comme
 +  payload du tour suivant, et audite le resultat -- un seul auditeur
 +  (l'auteur du projet), aucun script reproductible retrouve.
-+- VOIDGUARD_SPEC_v5_0_COMPLETE.md Section 5 documente le mecanisme causal de
++- AMTHE_SPEC_v5_0_COMPLETE.md Section 5 documente le mecanisme causal de
 +  degradation observe empiriquement a l'epoque: SANS regle de preservation
 +  explicite, un LLM reformule/perd du contenu en "relayant" un payload
 +  (96.7% GPT / 98.3% Gemini sur un seul hop); AVEC la regle
@@ -152,8 +152,8 @@ index 0000000..90da1e6
 +  ce soit.
 +- Le serveur TCP reel (`src/server/handler.rs`, via `src/server/parser.rs`)
 +  NE ROUTE PAS un payload d'un agent vers un autre -- verifie dans le code
-+  et deja documente en tete de `sdk/python/voidguard_orchestrator.py` et
-+  `sdk/python/voidguard_client.py`: chaque connexion TCP est un aller-retour
++  et deja documente en tete de `sdk/python/amthe_orchestrator.py` et
++  `sdk/python/amthe_client.py`: chaque connexion TCP est un aller-retour
 +  requete/reponse avec LE SERVEUR (parse, valide, audite, persiste), jamais
 +  un dispatch vers un "Agent B". La chaine de hash d'audit
 +  (`chain.append()`, handler.rs ~L529) est UNE SEULE sequence globale par
@@ -166,9 +166,9 @@ index 0000000..90da1e6
 +- Le format wire reellement accepte par le serveur pour une RELATION est
 +  la forme simple `RELATION [type=X, subject=Y, object=Z, ...]` (une ligne,
 +  `src/server/parser.rs::parse_payload`) -- PAS la forme riche
-+  `(sujet) OPERATEUR objet [sigma=..., id=...]` utilisee dans les .voidguard de
-+  reference/spec (ref_hop0.voidguard, VOIDGUARD_SPEC_v5_0.md) qui provient d'un autre
-+  parseur (Python, voidguard_parser.py / parser.py) explicitement decrit comme
++  `(sujet) OPERATEUR objet [sigma=..., id=...]` utilisee dans les .amthe de
++  reference/spec (ref_hop0.amthe, AMTHE_SPEC_v5_0.md) qui provient d'un autre
++  parseur (Python, amthe_parser.py / parser.py) explicitement decrit comme
 +  abandonne au profit du serveur Rust (docs/ARCHITECTURE.md). Ce script
 +  utilise donc la forme `RELATION [...]` -- la seule reellement wiree et
 +  vivante sur le vrai serveur TCP -- pour que le test contre le "vrai
@@ -181,9 +181,9 @@ index 0000000..90da1e6
 +
 +1) FIDELITE DE TRANSPORT REELLE (axe "forme"), a chaque profondeur de hop
 +   1/2/3/5: le payload resultant de chaque hop est reellement envoye, par
-+   une vraie connexion TCP, au vrai serveur VOIDGUARD compile de ce depot
-+   (`target/release/voidguard_parser`, demarre en sous-processus, base ADN
-+   SQLite dans un repertoire temporaire jetable -- jamais le voidguard_adn.db
++   une vraie connexion TCP, au vrai serveur AMTHE compile de ce depot
++   (`target/release/amthe_parser`, demarre en sous-processus, base ADN
++   SQLite dans un repertoire temporaire jetable -- jamais le amthe_adn.db
 +   du depot). On mesure le taux reel d'acceptation (status=processed,
 +   audit_hash present) a cette profondeur. C'est une vraie mesure, pas un
 +   stub -- mais elle mesure la robustesse du PARSER/VALIDATOR a de la
@@ -197,7 +197,7 @@ index 0000000..90da1e6
 +   `scripts/operator_agreement_study.py`), ce script substitue un
 +   `DeterministicStubBackend` (meme patron que ce fichier-la) qui simule
 +   un agent relayeur selon DEUX conditions calibrees sur les chiffres
-+   empiriques reellement rapportes dans VOIDGUARD_SPEC_v5_0_COMPLETE.md
++   empiriques reellement rapportes dans AMTHE_SPEC_v5_0_COMPLETE.md
 +   Section 5 (pas invente): "regle_stricte" (taux de mutation/perte par
 +   hop = 0, reproduit la regle
 +   `MUST treat_input_as_immutable_document...`, mesuree a 100%) et
@@ -217,7 +217,7 @@ index 0000000..90da1e6
 +`OperatorChoiceBackend`-like relais reel (meme interface que
 +`scripts/operator_agreement_study.py::AnthropicBackend`/`GeminiBackend`)
 +qui, a chaque hop, envoie le payload courant a un vrai modele avec la
-+consigne de la Section 5 de VOIDGUARD_SPEC_v5_0_COMPLETE.md et recupere sa
++consigne de la Section 5 de AMTHE_SPEC_v5_0_COMPLETE.md et recupere sa
 +reponse comme payload du hop suivant, puis appelle
 +`score_content_fidelity()` de ce fichier sur chaque paire
 +(reference, hop_N) -- brancher ce backend reel a la place de
@@ -244,7 +244,7 @@ index 0000000..90da1e6
 +REPO_ROOT = Path(__file__).resolve().parent.parent
 +sys.path.insert(0, str(REPO_ROOT / "sdk" / "python"))
 +
-+from voidguard_client import VoidguardClient  # noqa: E402
++from amthe_client import AmtheClient  # noqa: E402
 +
 +HOP_DEPTHS = (1, 2, 3, 5)
 +MAX_HOP = max(HOP_DEPTHS)
@@ -282,7 +282,7 @@ index 0000000..90da1e6
 +
 +# Taux de perte/mutation PAR RELATION PAR HOP, calibres pour que la survie
 +# globale attendue en UN SEUL hop (avec ~12 relations) tombe dans la
-+# fourchette 96.7%-98.3% documentee dans VOIDGUARD_SPEC_v5_0_COMPLETE.md §5 pour
++# fourchette 96.7%-98.3% documentee dans AMTHE_SPEC_v5_0_COMPLETE.md §5 pour
 +# la condition "sans regle de preservation". C'est une calibration, pas une
 +# nouvelle mesure empirique.
 +DROP_RATE_SANS_REGLE = 0.03
@@ -357,10 +357,10 @@ index 0000000..90da1e6
 +
 +
 +# ---------------------------------------------------------------------------
-+# Axe 1: envoi reel au vrai serveur TCP VOIDGUARD de ce depot.
++# Axe 1: envoi reel au vrai serveur TCP AMTHE de ce depot.
 +# ---------------------------------------------------------------------------
 +
-+def build_hop_payload(client: VoidguardClient, relations: list[dict], hop_index: int, run_id: int) -> str:
++def build_hop_payload(client: AmtheClient, relations: list[dict], hop_index: int, run_id: int) -> str:
 +    return client.build_payload(
 +        encoder=f"RelayStub_hop{hop_index}", produced_by="DeterministicStubBackend",
 +        purpose="multi_hop_fidelity_probe", sender=f"relay_run{run_id}", receiver="server",
@@ -370,11 +370,11 @@ index 0000000..90da1e6
 +
 +
 +def start_server(port: int) -> tuple[subprocess.Popen, Path]:
-+    binary = REPO_ROOT / "target" / "release" / "voidguard_parser"
++    binary = REPO_ROOT / "target" / "release" / "amthe_parser"
 +    if not binary.exists():
 +        print(f"ERREUR: {binary} introuvable -- lancer d'abord `cargo build --release`.", file=sys.stderr)
 +        sys.exit(1)
-+    tmp_dir = Path(tempfile.mkdtemp(prefix="voidguard_multihop_"))
++    tmp_dir = Path(tempfile.mkdtemp(prefix="amthe_multihop_"))
 +    proc = subprocess.Popen(
 +        [str(binary)], cwd=str(tmp_dir),
 +        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -382,7 +382,7 @@ index 0000000..90da1e6
 +    deadline = time.time() + 10.0
 +    while time.time() < deadline:
 +        try:
-+            probe = VoidguardClient(port=port, timeout=1.0)
++            probe = AmtheClient(port=port, timeout=1.0)
 +            probe.send_raw(probe.build_payload(
 +                encoder="startup_probe", produced_by="harness", purpose="startup_probe",
 +                sender="probe", receiver="server", relations=[{"type": "EQUALS", "subject": "a", "object": "b"}],
@@ -400,7 +400,7 @@ index 0000000..90da1e6
 +# ---------------------------------------------------------------------------
 +
 +def run_curve(host: str, port: int, n_runs: int) -> dict:
-+    client = VoidguardClient(host=host, port=port, timeout=5.0)
++    client = AmtheClient(host=host, port=port, timeout=5.0)
 +    results: dict = {"hops": {d: {} for d in HOP_DEPTHS}, "runs": n_runs}
 +
 +    for condition in ("regle_stricte", "sans_regle"):
@@ -458,13 +458,13 @@ index 0000000..90da1e6
 +    print()
 +    print("LECTURE HONNETE:")
 +    print("- Colonne 'transport reel': mesure REELLE, via une vraie connexion TCP")
-+    print("  contre le vrai serveur compile de ce depot (target/release/voidguard_parser),")
++    print("  contre le vrai serveur compile de ce depot (target/release/amthe_parser),")
 +    print("  base ADN jetable. Le parser/validator du vrai serveur reste correct")
 +    print("  a chaque profondeur testee, y compris sur du contenu mute par le stub.")
 +    print("- Colonnes 'contenu': mesurent la survie structurelle des relations sous")
 +    print("  un RELAIS SIMULE PAR UN STUB DETERMINISTE, PAS UN VRAI LLM. La condition")
 +    print("  'regle_stricte' reproduit la regle documentee empiriquement (100% mesure")
-+    print("  reellement avec GPT-5.5/Gemini-2.5 en juin 2026, VOIDGUARD_SPEC_v5_0_COMPLETE.md")
++    print("  reellement avec GPT-5.5/Gemini-2.5 en juin 2026, AMTHE_SPEC_v5_0_COMPLETE.md")
 +    print("  §5) -- ce chiffre-la EST une reproduction fidele d'un resultat reel a 1 hop.")
 +    print("  Au-dela de hop 1, et pour toute la condition 'sans_regle' au-dela de hop 1,")
 +    print("  il s'agit d'une EXTRAPOLATION du stub, non d'une mesure sur un vrai modele:")
@@ -487,7 +487,7 @@ index 0000000..90da1e6
 +    tmp_dir = None
 +    try:
 +        if not args.no_server:
-+            print(f"Demarrage du vrai serveur VOIDGUARD (target/release/voidguard_parser) sur "
++            print(f"Demarrage du vrai serveur AMTHE (target/release/amthe_parser) sur "
 +                  f"{args.host}:{args.port} avec base ADN jetable...")
 +            proc, tmp_dir = start_server(args.port)
 +            print(f"  OK -- serveur pret (pid={proc.pid}, cwd={tmp_dir})")
@@ -564,7 +564,7 @@ index 0000000..d20411b
 +def test_regle_stricte_never_drops_or_mutates():
 +    """La condition 'regle_stricte' doit reproduire une fidelite de 100% --
 +    c'est la reproduction du chiffre reellement mesure dans
-+    VOIDGUARD_SPEC_v5_0_COMPLETE.md §5, pas une extrapolation. Verifie sur
++    AMTHE_SPEC_v5_0_COMPLETE.md §5, pas une extrapolation. Verifie sur
 +    plusieurs runs/hops pour couvrir l'espace de seed."""
 +    current = [dict(r) for r in REFERENCE_RELATIONS]
 +    for run_id in range(5):

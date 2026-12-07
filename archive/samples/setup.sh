@@ -1,23 +1,23 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# VOIDGUARD Rust — projet complet auto-contenu (verifie 37/37 par Claude)
+# AMTHE Rust — projet complet auto-contenu (verifie 37/37 par Claude)
 # Usage : bash setup.sh  puis  cargo test
 set -e
 mkdir -p src
-cat > Cargo.toml << '__VOIDGUARD_EOF__'
+cat > Cargo.toml << '__AMTHE_EOF__'
 [package]
-name = "voidguard_parser"
+name = "amthe_parser"
 version = "4.9.2"
 edition = "2021"
-description = "VOIDGUARD v4.9.2 — Rust parser (lexer + recursive descent)"
+description = "AMTHE v4.9.2 — Rust parser (lexer + recursive descent)"
 authors = ["Olivier Goyette"]
 
 
 [[bin]]
-name = "voidguard_validate"
+name = "amthe_validate"
 path = "src/main.rs"
 
 [lib]
-name = "voidguard_parser"
+name = "amthe_parser"
 path = "src/lib.rs"
 
 [dependencies]
@@ -30,9 +30,9 @@ path = "src/lib.rs"
 opt-level = 3
 lto = true
 codegen-units = 1
-__VOIDGUARD_EOF__
-cat > src/lib.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Rust Parser
+__AMTHE_EOF__
+cat > src/lib.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Rust Parser
 //! Lexer + Recursive Descent + Security + Validation
 //! Sessions #1-#7 encoded.
 
@@ -43,15 +43,15 @@ pub mod security;
 pub mod validator;
 pub mod canonical;
 
-pub use ast::VoidguardDocument;
+pub use ast::AmtheDocument;
 use token::Lexer;
 use parser::Parser;
 use security::security_scan;
 use validator::validate_meta;
 
-/// Parse a VOIDGUARD payload string into a VoidguardDocument.
+/// Parse a AMTHE payload string into a AmtheDocument.
 /// Full pipeline: security → lex → parse → validate.
-pub fn parse(input: &str) -> VoidguardDocument {
+pub fn parse(input: &str) -> AmtheDocument {
     // Session #6+#7: Security scan first
     let sec = security_scan(input);
     let text = &sec.cleaned;
@@ -86,15 +86,15 @@ pub fn is_valid(input: &str) -> bool {
 }
 
 mod tests;
-__VOIDGUARD_EOF__
-cat > src/parser.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Recursive Descent Parser
+__AMTHE_EOF__
+cat > src/parser.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Recursive Descent Parser
 //! Sessions #1-#7 decisions encoded in validation rules.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use crate::ast::{Block, VoidguardDocument, Field};
+use crate::ast::{Block, AmtheDocument, Field};
 // security handled in lib.rs
 use crate::token::{Token, TokenKind};
 
@@ -358,7 +358,7 @@ impl Parser {
 
     // ── Top-level parse ───────────────────────────────────────────────────────
 
-    pub fn parse(mut self, token_count: usize) -> VoidguardDocument {
+    pub fn parse(mut self, token_count: usize) -> AmtheDocument {
         let t0 = Instant::now();
 
         let mut hashbang     = None;
@@ -486,7 +486,7 @@ impl Parser {
         let parse_time_us = t0.elapsed().as_micros() as u64;
         let is_valid = self.errors.is_empty();
 
-        VoidguardDocument {
+        AmtheDocument {
             hashbang,
             meta_fields,
             blocks,
@@ -498,14 +498,14 @@ impl Parser {
         }
     }
 }
-__VOIDGUARD_EOF__
-cat > src/canonical.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Canonical form + hash (Session #5, Q5)
+__AMTHE_EOF__
+cat > src/canonical.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Canonical form + hash (Session #5, Q5)
 //! Rules ratified tripartite: LF, single space, lexicographic META fields, NFC, no trailing ws.
 //! Session #7 Q5: full SHA-256 (64 hex chars, 256-bit).
 
 
-/// Produce the normative canonical text form of a VOIDGUARD payload.
+/// Produce the normative canonical text form of a AMTHE payload.
 pub fn canonical_form(text: &str) -> String {
     let mut lines: Vec<String> = text
         .replace("\r\n", "\n")
@@ -671,9 +671,9 @@ fn sha256(data: &[u8]) -> [u8; 32] {
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
-__VOIDGUARD_EOF__
-cat > src/validator.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Semantic validation (Sessions #2 + #4)
+__AMTHE_EOF__
+cat > src/validator.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Semantic validation (Sessions #2 + #4)
 //! Typing rules, mandatory fields, produced_by rules
 
 use std::collections::HashMap;
@@ -694,7 +694,7 @@ const MANDATORY: &[(&str, &str)] = &[
 ];
 
 /// Session #2: valid RESPONSE_FORMAT values
-const VALID_RESPONSE_FORMAT: &[&str] = &["VOIDGUARD", "JSON", "MIXED"];
+const VALID_RESPONSE_FORMAT: &[&str] = &["AMTHE", "JSON", "MIXED"];
 
 /// Session #2: valid ACTION values (strict whitelist + EXTENSION: escape)
 const VALID_ACTION: &[&str] = &[
@@ -768,7 +768,7 @@ pub fn validate_meta(
         match val {
             None => {
                 errors.push(format!(
-                    "TYPE: VOIDGUARDTypeError(ERROR) field='{}' expected='{}(mandatory)' got='(absent)'",
+                    "TYPE: AMTHETypeError(ERROR) field='{}' expected='{}(mandatory)' got='(absent)'",
                     field, expected_type
                 ));
             }
@@ -783,7 +783,7 @@ pub fn validate_meta(
                 };
                 if !ok {
                     errors.push(format!(
-                        "TYPE: VOIDGUARDTypeError(ERROR) field='{}' expected='{}[valid]' got='{}'",
+                        "TYPE: AMTHETypeError(ERROR) field='{}' expected='{}[valid]' got='{}'",
                         field, expected_type, v
                     ));
                 }
@@ -795,7 +795,7 @@ pub fn validate_meta(
     if let Some(rf) = meta.get("RESPONSE_FORMAT") {
         if !VALID_RESPONSE_FORMAT.contains(&rf.as_str()) {
             errors.push(format!(
-                "TYPE: VOIDGUARDEnumError field='RESPONSE_FORMAT' valid={:?} got='{}'",
+                "TYPE: AMTHEEnumError field='RESPONSE_FORMAT' valid={:?} got='{}'",
                 VALID_RESPONSE_FORMAT, rf
             ));
         }
@@ -805,7 +805,7 @@ pub fn validate_meta(
     if let Some(action) = meta.get("ACTION") {
         if !action.starts_with("EXTENSION:") && !VALID_ACTION.contains(&action.as_str()) {
             warnings.push(format!(
-                "TYPE: VOIDGUARDEnumError field='ACTION' unknown='{}' — use EXTENSION: prefix",
+                "TYPE: AMTHEEnumError field='ACTION' unknown='{}' — use EXTENSION: prefix",
                 action
             ));
         }
@@ -814,7 +814,7 @@ pub fn validate_meta(
     // TURN must be positive int
     if let Some(turn) = meta.get("TURN") {
         if turn.parse::<u64>().is_err() {
-            errors.push(format!("TYPE: VOIDGUARDTypeError field='TURN' expected='int' got='{}'", turn));
+            errors.push(format!("TYPE: AMTHETypeError field='TURN' expected='int' got='{}'", turn));
         }
     }
 
@@ -822,7 +822,7 @@ pub fn validate_meta(
     if let Some(ts) = meta.get("TIMESTAMP") {
         if !validate_iso8601(ts) {
             warnings.push(format!(
-                "TYPE: VOIDGUARDTypeError field='TIMESTAMP' expected='iso8601' got='{}'", ts
+                "TYPE: AMTHETypeError field='TIMESTAMP' expected='iso8601' got='{}'", ts
             ));
         }
     }
@@ -869,9 +869,9 @@ pub fn validate_meta(
 
     ValidationResult { errors, warnings }
 }
-__VOIDGUARD_EOF__
-cat > src/security.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Security validation (Sessions #6 + #7)
+__AMTHE_EOF__
+cat > src/security.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Security validation (Sessions #6 + #7)
 
 /// Security scan result
 pub struct SecurityReport {
@@ -1005,14 +1005,14 @@ pub fn security_scan(text: &str) -> SecurityReport {
 
     SecurityReport { cleaned, errors, warnings }
 }
-__VOIDGUARD_EOF__
-cat > src/token.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Token types and Lexer
+__AMTHE_EOF__
+cat > src/token.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Token types and Lexer
 //! Zero external dependencies. Character-by-character, no regex.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
-    Hashbang,    // #!VOIDGUARD_v4.9.2_MODE=A
+    Hashbang,    // #!AMTHE_v4.9.2_MODE=A
     Keyword,     // META, DISAGREEMENT_BLOCK, GAP ...
     Ident,       // bare word / value token
     LBracket,    // [
@@ -1041,7 +1041,7 @@ impl Token {
     }
 }
 
-/// All ratified VOIDGUARD v4.9.2 keywords (Sessions #1-#4)
+/// All ratified AMTHE v4.9.2 keywords (Sessions #1-#4)
 pub fn is_keyword(word: &str) -> bool {
     matches!(word,
         // Header
@@ -1054,7 +1054,7 @@ pub fn is_keyword(word: &str) -> bool {
         "AGREEMENT" | "ALTERNATIVE" | "CAUTION" | "CONCERN" |
         "DISPUTE" | "GAP" | "PARTIAL_DISPUTE" | "RECOMMEND" |
         "REJECT" | "SELF_CRITIQUE" | "STRENGTH" | "VETO" |
-        "VOIDGUARDTypeError" |
+        "AMTHETypeError" |
         // Modalities (Session #1 G4)
         "IF" | "IFF" | "MAY" | "MUST" | "MUST_NOT" | "SHOULD" | "UNLESS" |
         "REQUIRE" | "EXPECT" |
@@ -1155,7 +1155,7 @@ impl Lexer {
                     self.read_to_eol();
                 }
 
-                // Hashbang #!VOIDGUARD...
+                // Hashbang #!AMTHE...
                 Some('#') if self.peek(1) == Some('!') => {
                     let val = self.read_to_eol();
                     tokens.push(Token::new(TokenKind::Hashbang, val, line, col));
@@ -1197,9 +1197,9 @@ impl Lexer {
         tokens
     }
 }
-__VOIDGUARD_EOF__
-cat > src/ast.rs << '__VOIDGUARD_EOF__'
-//! src/ast.rs — VOIDGUARD v4.9.2 AST types
+__AMTHE_EOF__
+cat > src/ast.rs << '__AMTHE_EOF__'
+//! src/ast.rs — AMTHE v4.9.2 AST types
 //! RECONSTRUIT par inférence depuis l'usage dans parser.rs / canonical.rs / validator.rs.
 //! Le fichier original ast.rs était absent du projet (jamais uploadé / jamais écrit).
 
@@ -1222,7 +1222,7 @@ pub struct Block {
 }
 
 #[derive(Debug, Clone)]
-pub struct VoidguardDocument {
+pub struct AmtheDocument {
     pub hashbang: Option<String>,
     pub meta_fields: HashMap<String, String>,
     pub blocks: Vec<Block>,
@@ -1233,7 +1233,7 @@ pub struct VoidguardDocument {
     pub token_count: usize,
 }
 
-impl VoidguardDocument {
+impl AmtheDocument {
     /// Valeur d'un champ META par clé.
     pub fn meta(&self, key: &str) -> Option<&str> {
         self.meta_fields.get(key).map(|s| s.as_str())
@@ -1251,10 +1251,10 @@ impl VoidguardDocument {
         self.blocks.iter().filter(|b| b.name.starts_with(name)).collect()
     }
 }
-__VOIDGUARD_EOF__
-cat > src/main.rs << '__VOIDGUARD_EOF__'
+__AMTHE_EOF__
+cat > src/main.rs << '__AMTHE_EOF__'
 use std::io::Read;
-use voidguard_parser::parse;
+use amthe_parser::parse;
 
 fn main() {
     // Lit le payload : 1er argument = chemin de fichier, sinon stdin.
@@ -1270,7 +1270,7 @@ fn main() {
 
     let doc = parse(&input);
 
-    println!("=== VOIDGUARD parse ===");
+    println!("=== AMTHE parse ===");
     println!("valide        : {}", doc.is_valid);
     println!("hashbang      : {:?}", doc.hashbang);
     println!("encoder       : {:?}", doc.encoder());
@@ -1285,16 +1285,16 @@ fn main() {
 
     std::process::exit(if doc.is_valid { 0 } else { 1 });
 }
-__VOIDGUARD_EOF__
-cat > src/tests.rs << '__VOIDGUARD_EOF__'
-//! VOIDGUARD v4.9.2 — Rust parser tests
+__AMTHE_EOF__
+cat > src/tests.rs << '__AMTHE_EOF__'
+//! AMTHE v4.9.2 — Rust parser tests
 
 #[cfg(test)]
 mod tests {
     use crate::parse;
     use crate::canonical::{canonical_form, canonical_hash};
 
-    const BASE: &str = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_TEST,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+    const BASE: &str = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_TEST,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
 
     // ── Basic parsing ─────────────────────────────────────────────────────────
 
@@ -1314,7 +1314,7 @@ mod tests {
 
     #[test]
     fn test_extra_spaces() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [  encoder = Agent_TEST ,  sigma = 0.88 , RESPONSE_FORMAT=VOIDGUARD, NO_PROSE=true, PARENT_HASH=root  ]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [  encoder = Agent_TEST ,  sigma = 0.88 , RESPONSE_FORMAT=AMTHE, NO_PROSE=true, PARENT_HASH=root  ]\n---END---";
         let doc = parse(payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert_eq!(doc.meta("encoder"), Some("Agent_TEST"));
@@ -1322,14 +1322,14 @@ mod tests {
 
     #[test]
     fn test_tabs() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\n\tencoder=Agent_TEST,\n\tsigma=0.88,\n\tRESPONSE_FORMAT=VOIDGUARD,\n\tNO_PROSE=true,\n\tPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\n\tencoder=Agent_TEST,\n\tsigma=0.88,\n\tRESPONSE_FORMAT=AMTHE,\n\tNO_PROSE=true,\n\tPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         assert_eq!(doc.meta("encoder"), Some("Agent_TEST"));
     }
 
     #[test]
     fn test_produced_by_session4() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert_eq!(doc.produced_by(), Some("openai/gpt-4o-2026"));
@@ -1357,7 +1357,7 @@ mod tests {
     #[test]
     fn test_modal_statements() {
         let payload = BASE.replace("---END---",
-            "(RULE) MUST respond_in_voidguard_only\n(MUST) team ADMINISTER aspirin [sigma=0.92]\n---END---");
+            "(RULE) MUST respond_in_amthe_only\n(MUST) team ADMINISTER aspirin [sigma=0.92]\n---END---");
         let doc = parse(&payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert!(doc.blocks_named("(RULE)").len() > 0);
@@ -1385,7 +1385,7 @@ mod tests {
     #[test]
     fn test_cyrillic_homoglyph_flagged() {
         // М = Cyrillic (U+041C), looks like M
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\n\u{041C}ETA [\nencoder=Agent_TEST\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\n\u{041C}ETA [\nencoder=Agent_TEST\n]\n---END---";
         let doc = parse(payload);
         assert!(doc.warnings.iter().any(|w| w.contains("SEC_Q1")));
     }
@@ -1393,7 +1393,7 @@ mod tests {
     #[test]
     fn test_zero_width_stripped() {
         // U+200B zero-width space
-        let payload = "META\u{200B} [\nencoder=Agent_TEST, sigma=0.88, RESPONSE_FORMAT=VOIDGUARD, NO_PROSE=true, PARENT_HASH=root\n]\n---END---";
+        let payload = "META\u{200B} [\nencoder=Agent_TEST, sigma=0.88, RESPONSE_FORMAT=AMTHE, NO_PROSE=true, PARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         assert!(doc.warnings.iter().any(|w| w.contains("SEC_Q2")));
     }
@@ -1423,8 +1423,8 @@ mod tests {
 
     #[test]
     fn test_canonical_hash_field_order_invariant() {
-        let p1 = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nsigma:float=0.88,\nencoder=Agent_TEST,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
-        let p2 = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_TEST,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let p1 = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nsigma:float=0.88,\nencoder=Agent_TEST,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let p2 = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_TEST,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         assert_eq!(canonical_hash(p1), canonical_hash(p2));
     }
 
@@ -1439,7 +1439,7 @@ mod tests {
 
     #[test]
     fn test_gpt_session4_payload() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-5-5-2026,\nsigma:float=0.92,\nACTION=evaluate_produced_by_spec,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nCONVERSATION_ID=voidguard_produced_by_v1,\nPARENT_HASH:hash=sha256:abc123\n]\nEVALUATION_Q1_bytecode_id [\nposition=accept_0x4D,\nrationale=fits_range,\nsigma:float=0.95\n]\nDISAGREEMENT_BLOCK [\nSTRENGTH format [sigma:float=0.92]\nDISPUTE open_weights [sigma:float=0.78, alt=huggingface]\nGAP proxy_handling [sigma:float=0.85]\n]\nDECISION: accept [sigma:float=0.91]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-5-5-2026,\nsigma:float=0.92,\nACTION=evaluate_produced_by_spec,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nCONVERSATION_ID=amthe_produced_by_v1,\nPARENT_HASH:hash=sha256:abc123\n]\nEVALUATION_Q1_bytecode_id [\nposition=accept_0x4D,\nrationale=fits_range,\nsigma:float=0.95\n]\nDISAGREEMENT_BLOCK [\nSTRENGTH format [sigma:float=0.92]\nDISPUTE open_weights [sigma:float=0.78, alt=huggingface]\nGAP proxy_handling [sigma:float=0.85]\n]\nDECISION: accept [sigma:float=0.91]\n---END---";
         let doc = parse(payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert_eq!(doc.encoder(), Some("Agent_GPT"));
@@ -1448,7 +1448,7 @@ mod tests {
 
     #[test]
     fn test_gemini_session7_payload() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GEMINI,\nproduced_by=gemini-2-5-pro,\nsigma:float=0.96,\nACTION=evaluate_attack_surface,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH:hash=sha256:xyz789,\nCONVERSATION_ID=voidguard_attack_v2\n]\nDECISION: advance_to_hash_and_boundary_patch [sigma:float=0.94]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GEMINI,\nproduced_by=gemini-2-5-pro,\nsigma:float=0.96,\nACTION=evaluate_attack_surface,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH:hash=sha256:xyz789,\nCONVERSATION_ID=amthe_attack_v2\n]\nDECISION: advance_to_hash_and_boundary_patch [sigma:float=0.94]\n---END---";
         let doc = parse(payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert_eq!(doc.meta("produced_by"), Some("gemini-2-5-pro"));
@@ -1472,7 +1472,7 @@ mod tests {
     #[test]
     fn test_produced_by_short_form_gemini() {
         // Session practice: "gemini-2-5-pro" without org prefix
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GEMINI,\nproduced_by=gemini-2-5-pro,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GEMINI,\nproduced_by=gemini-2-5-pro,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         // Should be valid — short form is accepted
         let pby_warns: Vec<_> = doc.warnings.iter().filter(|w| w.contains("produced_by") && w.contains("BNF")).collect();
@@ -1481,7 +1481,7 @@ mod tests {
 
     #[test]
     fn test_produced_by_org_slash_form() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         let pby_warns: Vec<_> = doc.warnings.iter().filter(|w| w.contains("BNF")).collect();
         assert!(pby_warns.is_empty(), "org/model-version should not warn: {:?}", pby_warns);
@@ -1489,7 +1489,7 @@ mod tests {
 
     #[test]
     fn test_produced_by_proxy_chain() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=proxy/azure -> openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=proxy/azure -> openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         // Proxy chain is valid but emits proxy warning
         assert!(doc.warnings.iter().any(|w| w.contains("PROXY")));
@@ -1498,7 +1498,7 @@ mod tests {
     #[test]
     fn test_produced_by_identity_mismatch_warn() {
         // encoder contains model name → R1 warning
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nproduced_by=openai/gpt-4o-2026,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         assert!(doc.warnings.iter().any(|w| w.contains("IDENTITY_MISMATCH")));
     }
@@ -1506,7 +1506,7 @@ mod tests {
     #[test]
     fn test_produced_by_absent_model_name_encoder() {
         // R4: no produced_by + encoder looks like model name
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nsigma:float=0.88,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nPARENT_HASH=root\n]\n---END---";
         let doc = parse(payload);
         assert!(doc.warnings.iter().any(|w| w.contains("PATCH_T4") || w.contains("produced_by absent")));
     }
@@ -1526,7 +1526,7 @@ mod tests {
     #[test]
     fn test_final_table_patchset_block() {
         let payload = BASE.replace("---END---",
-            "FINAL_TABLE_PATCHSET [\napply=(0x14=AGREEMENT_BLOCK),\napply=(0x15=DISAGREEMENT_BLOCK),\napply=(0x3C=VOIDGUARDTypeError),\nretain_escape_encoding=fixed_2_byte\n]\n---END---");
+            "FINAL_TABLE_PATCHSET [\napply=(0x14=AGREEMENT_BLOCK),\napply=(0x15=DISAGREEMENT_BLOCK),\napply=(0x3C=AMTHETypeError),\nretain_escape_encoding=fixed_2_byte\n]\n---END---");
         let doc = parse(&payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
     }
@@ -1576,7 +1576,7 @@ mod tests {
 
     #[test]
     fn test_session3_chatgpt_bytecode_payload() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nTIMESTAMP:iso8601=2026-05-21T18:27:00Z,\nsigma:float=0.97,\nACTION=evaluate_bytecode_table_response,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nCONTINUATION_MODE:enum=continue,\nCONVERSATION_ID=voidguard_bytecode_v1,\nPARENT_HASH:hash=sha256:agent_claude_bytecode_init_turn1\n]\nEVALUATION_RANGE_0x01_to_0x0F [\nstatus=accept,\nproposed_changes=none,\nsigma:float=0.97\n]\nEVALUATION_RANGE_0x10_to_0x1F [\nstatus=modify_accept,\nproposed_changes=(0x14=AGREEMENT_BLOCK,0x15=DISAGREEMENT_BLOCK),\nordering_policy=alphabetical_within_semantic_cluster,\nsigma:float=0.93\n]\nDISAGREEMENT_BLOCK [\nSTRENGTH explicit_typing_token_alignment (sigma:float=0.98)\nSTRENGTH deterministic_escape_decoding (sigma:float=0.95)\nDISPUTE freezing_full_operator_space_in_v4_9_2 (sigma:float=0.89, alternative=core_only_freeze)\nGAP missing_native_typing_error_token (sigma:float=0.94, resolution=0x3C_assignment)\n]\nFINAL_TABLE_PATCHSET [\napply=(0x14=AGREEMENT_BLOCK),\napply=(0x15=DISAGREEMENT_BLOCK),\napply=(0x3C=VOIDGUARDTypeError)\n]\nDECISION=ratify_with_patchset (sigma:float=0.96)\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=ChatGPT_GPT5_5,\nTIMESTAMP:iso8601=2026-05-21T18:27:00Z,\nsigma:float=0.97,\nACTION=evaluate_bytecode_table_response,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nCONTINUATION_MODE:enum=continue,\nCONVERSATION_ID=amthe_bytecode_v1,\nPARENT_HASH:hash=sha256:agent_claude_bytecode_init_turn1\n]\nEVALUATION_RANGE_0x01_to_0x0F [\nstatus=accept,\nproposed_changes=none,\nsigma:float=0.97\n]\nEVALUATION_RANGE_0x10_to_0x1F [\nstatus=modify_accept,\nproposed_changes=(0x14=AGREEMENT_BLOCK,0x15=DISAGREEMENT_BLOCK),\nordering_policy=alphabetical_within_semantic_cluster,\nsigma:float=0.93\n]\nDISAGREEMENT_BLOCK [\nSTRENGTH explicit_typing_token_alignment (sigma:float=0.98)\nSTRENGTH deterministic_escape_decoding (sigma:float=0.95)\nDISPUTE freezing_full_operator_space_in_v4_9_2 (sigma:float=0.89, alternative=core_only_freeze)\nGAP missing_native_typing_error_token (sigma:float=0.94, resolution=0x3C_assignment)\n]\nFINAL_TABLE_PATCHSET [\napply=(0x14=AGREEMENT_BLOCK),\napply=(0x15=DISAGREEMENT_BLOCK),\napply=(0x3C=AMTHETypeError)\n]\nDECISION=ratify_with_patchset (sigma:float=0.96)\n---END---";
         let doc = parse(payload);
         // ChatGPT_GPT5_5 will get PATCH_T4 warning but should parse
         assert!(doc.warnings.iter().any(|w| w.contains("PATCH_T4")));
@@ -1586,7 +1586,7 @@ mod tests {
 
     #[test]
     fn test_session7_gpt_full_payload() {
-        let payload = "#!VOIDGUARD_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-5-5-2026,\nRESPONSE_FORMAT:enum=VOIDGUARD,\nNO_PROSE:bool=true,\nsigma:float=0.96,\nACTION=evaluate_advanced_attack_vectors,\nTURN:int=2,\nPARENT_HASH:hash=sha256:session7_turn1,\nCONVERSATION_ID=voidguard_attack_v2\n]\nQ1_bidi_override [\nposition=partial_accept_mitigated_but_incomplete,\nfinding=stripping_controls_at_parse_time_insufficient_for_audit_integrity,\nsigma:float=0.90\n]\nQ5_hash_collision_DoS [\nposition=strong_accept_real_weakness,\nrequired_changes=[minimum_128_bit_identifier, full_sha256_for_security_critical],\nrisk_level=high,\nsigma:float=0.98\n]\nDECISION: session7_confirms_remaining_hardening_required [sigma:float=0.96]\n---END---";
+        let payload = "#!AMTHE_v4.9.2_MODE=A\nMETA [\nencoder=Agent_GPT,\nproduced_by=openai/gpt-5-5-2026,\nRESPONSE_FORMAT:enum=AMTHE,\nNO_PROSE:bool=true,\nsigma:float=0.96,\nACTION=evaluate_advanced_attack_vectors,\nTURN:int=2,\nPARENT_HASH:hash=sha256:session7_turn1,\nCONVERSATION_ID=amthe_attack_v2\n]\nQ1_bidi_override [\nposition=partial_accept_mitigated_but_incomplete,\nfinding=stripping_controls_at_parse_time_insufficient_for_audit_integrity,\nsigma:float=0.90\n]\nQ5_hash_collision_DoS [\nposition=strong_accept_real_weakness,\nrequired_changes=[minimum_128_bit_identifier, full_sha256_for_security_critical],\nrisk_level=high,\nsigma:float=0.98\n]\nDECISION: session7_confirms_remaining_hardening_required [sigma:float=0.96]\n---END---";
         let doc = parse(payload);
         assert!(doc.is_valid, "{:?}", doc.errors);
         assert_eq!(doc.encoder(), Some("Agent_GPT"));
@@ -1629,5 +1629,5 @@ mod tests {
         assert!(elapsed.as_millis() < 50, "Large payload took {}ms (expected < 50ms)", elapsed.as_millis());
     }
 }
-__VOIDGUARD_EOF__
+__AMTHE_EOF__
 echo ">>> Arborescence creee. Lance maintenant : cargo test"

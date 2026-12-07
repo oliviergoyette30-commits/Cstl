@@ -1,6 +1,6 @@
 {
   "summary": {
-    "voidguard": {
+    "amthe": {
       "cases": 36,
       "exact": 9,
       "unreadable": 0,
@@ -35,7 +35,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 12,
@@ -71,7 +71,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 10,
@@ -107,7 +107,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 23,
@@ -143,7 +143,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 15,
@@ -179,7 +179,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -215,7 +215,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -251,7 +251,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 2,
@@ -287,7 +287,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -323,7 +323,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -359,7 +359,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 14,
@@ -395,7 +395,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 12,
@@ -431,7 +431,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -467,7 +467,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 0,
@@ -503,7 +503,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 10,
@@ -539,7 +539,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 23,
@@ -575,7 +575,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 25,
@@ -611,7 +611,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 42,
@@ -647,7 +647,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 39,
@@ -683,7 +683,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 1,
@@ -719,7 +719,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 0,
@@ -755,7 +755,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 8,
@@ -791,7 +791,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 0,
@@ -827,7 +827,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 12,
@@ -863,7 +863,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 1,
       "unreadable": false,
       "missing": 0,
@@ -899,7 +899,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 22,
@@ -935,7 +935,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 10,
@@ -971,7 +971,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 23,
@@ -1007,7 +1007,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 24,
@@ -1043,7 +1043,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 42,
@@ -1079,7 +1079,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 39,
@@ -1115,7 +1115,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 9,
@@ -1151,7 +1151,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 44,
@@ -1187,7 +1187,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 3,
@@ -1223,7 +1223,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 74,
@@ -1259,7 +1259,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 12,
@@ -1295,7 +1295,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 2,
       "unreadable": false,
       "missing": 11,

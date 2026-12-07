@@ -3,9 +3,9 @@
 /// ET de la Couche 3b (RestrictedCouncil, quorum multi-membres reellement
 /// securise, durci le 2026-09-04).
 ///
-/// Demarre deux instances de VoidguardNativeServer EN PROCESS (memes conventions
+/// Demarre deux instances de AmtheNativeServer EN PROCESS (memes conventions
 /// que examples/kb_verify_smoke_test.rs), chacune avec son propre AdnStore
-/// en memoire (":memory:") pour ne jamais toucher a un vrai voidguard_adn.db, et
+/// en memoire (":memory:") pour ne jamais toucher a un vrai amthe_adn.db, et
 /// sans TELEGRAM_BOT_TOKEN/OBSIDIAN_VAULT_PATH dans l'environnement -- donc
 /// telegram/obsidian restent None, aucun appel reseau reel.
 ///
@@ -13,7 +13,7 @@
 /// explicite d'un quorum "reellement securise", pas juste arithmetiquement
 /// correct): avant ce fix, `council_decision` n'etait autorise que par
 /// correspondance de NOM (`RestrictedCouncil::is_authorized`) -- des qu'un
-/// deuxieme membre existe (desormais possible via VOIDGUARD_COUNCIL_MEMBERS,
+/// deuxieme membre existe (desormais possible via AMTHE_COUNCIL_MEMBERS,
 /// restricted_council.rs::from_env()), n'importe qui connectant au TCP
 /// pouvait fabriquer 2 votes non authentifies ("sender=Olivier",
 /// "sender=Alice") et atteindre seul le quorum -- theatre de securite pur.
@@ -50,11 +50,11 @@
 ///    pretendant sender=alice_h -> rejete (public_key_mismatch) -- preuve
 ///    que la protection ajoutee le 2026-09-04 (deuxieme passe) couvre bien
 ///    TOUT le trafic signe, pas seulement council_decision.
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::restricted_council::RestrictedCouncil;
-use voidguard_parser::server::audit::signing_bytes;
-use voidguard_parser::server::parser::parse_payload;
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::audit::signing_bytes;
+use amthe_parser::server::parser::parse_payload;
+use amthe_parser::server::AmtheNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -81,7 +81,7 @@ async fn send(port: u16, payload: &str) -> String {
 
 fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=governance_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -94,7 +94,7 @@ fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
 /// council_decision), scenarios 7/8.
 fn born_in_draft(sender: &str, subject: &str, city: &str, pubkey_hex: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=governance_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -104,7 +104,7 @@ fn born_in_draft(sender: &str, subject: &str, city: &str, pubkey_hex: &str) -> S
 
 fn born_in_signed(sender: &str, subject: &str, city: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=governance_smoke, sender={sender}, receiver=server, signature={sig_hex}]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -123,7 +123,7 @@ fn sign_born_in(sk: &SigningKey, sender: &str, subject: &str, city: &str, pubkey
 /// Brouillon non signe d'un council_decision, avec public_key embarquee.
 fn council_decision_draft(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}]\n\
          ---END---\n"
@@ -133,7 +133,7 @@ fn council_decision_draft(sender: &str, target_hash: &str, decision: &str, pubke
 /// Meme payload, avec une signature ajoutee au bout de INTENT_PAYLOAD.
 fn council_decision_signed(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}, signature={sig_hex}]\n\
          ---END---\n"
@@ -171,15 +171,15 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 /// (nom, cle publique) fourni dans son AgentRegistry -- c'est cette
 /// inscription qui rend un vote de ce nom verifiable contre une cle
 /// specifique (pas seulement "une cle quelconque").
-fn make_test_server(port: u16, council: RestrictedCouncil, council_members: &[(&str, &str)]) -> VoidguardNativeServer {
+fn make_test_server(port: u16, council: RestrictedCouncil, council_members: &[(&str, &str)]) -> AmtheNativeServer {
     // with_data_path(":memory:") plutot que new()+override: depuis que
     // audit_store/chain sont aussi seedes au demarrage (Couche 5, 2026-09-04),
-    // new() ferait un vrai open+load sur le fichier "voidguard_adn.db" reel du
+    // new() ferait un vrai open+load sur le fichier "amthe_adn.db" reel du
     // repertoire courant AVANT que .adn_store soit ecrase plus bas -- ce
     // chargement (contrairement a adn_store avant ce fix) alimenterait .chain
     // avec un historique reel potentiellement present sur disque, rendant ce
     // smoke-test non-deterministe. with_data_path evite ce probleme a la racine.
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_agent".to_string(),
@@ -207,17 +207,17 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
 
     // Cles reelles pour chaque membre de conseil implique dans ce test,
     // + une cle "imposteur" pour le scenario 6.
-    let sk_olivier = voidguard_parser::signing::generate_signing_key();
+    let sk_olivier = amthe_parser::signing::generate_signing_key();
     let pk_olivier = hex::encode(sk_olivier.verifying_key().to_bytes());
-    let sk_alice = voidguard_parser::signing::generate_signing_key();
+    let sk_alice = amthe_parser::signing::generate_signing_key();
     let pk_alice = hex::encode(sk_alice.verifying_key().to_bytes());
-    let sk_bob = voidguard_parser::signing::generate_signing_key();
+    let sk_bob = amthe_parser::signing::generate_signing_key();
     let pk_bob = hex::encode(sk_bob.verifying_key().to_bytes());
-    let sk_impostor = voidguard_parser::signing::generate_signing_key();
+    let sk_impostor = amthe_parser::signing::generate_signing_key();
     let pk_impostor = hex::encode(sk_impostor.verifying_key().to_bytes());
 
     // --- Serveur A: config par defaut (1 membre, "Olivier") -- scenarios 1, 2, 4.
@@ -324,7 +324,7 @@ async fn main() {
     let resp_seed5 = send(port_b, &born_in_payload("agent_gov_5", "governance_smoke_subject_5", "Vienne")).await;
     let target_hash5 = extract_field(&resp_seed5, "AUDIT", "hash").expect("hash pour scenario 5");
     let unsigned_vote = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=council_decision, sender=carol_h, receiver=server, target_hash={target_hash5}, decision=commit]\n\
          ---END---\n"

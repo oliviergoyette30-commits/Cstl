@@ -1,5 +1,5 @@
 {
- "spec": "VOIDGUARD controle v1 (docs/VOIDGUARD_CONTROLE_SPEC_v1.md)",
+ "spec": "AMTHE controle v1 (docs/AMTHE_CONTROLE_SPEC_v1.md)",
  "warning": "cles privees de test, publiques : ne jamais les utiliser ailleurs",
  "agent_private_key": "1111111111111111111111111111111111111111111111111111111111111111",
  "agent_public_key": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
@@ -151,8 +151,8 @@
    "audit_hash": "sha256:abababababababababababababababababababababababababababababababab",
    "amount": "80"
   },
-  "message": "voidguard-authz-v1\nagent=bot\naction=refund_order\nrequest_id=r42\nissued_at=1000\nexpires_at=1060\naudit_hash=sha256:abababababababababababababababababababababababababababababababab\namount=80",
-  "signature": "a42b3b7eb53b090fd20b5ca4f237f56b08a4fe97bae3596602f6758e3c6cf4ebaf0a4b7e0eda1c771caa424f0f2dab624f773ea997525f779863782b6942ce04",
+  "message": "amthe-authz-v1\nagent=bot\naction=refund_order\nrequest_id=r42\nissued_at=1000\nexpires_at=1060\naudit_hash=sha256:abababababababababababababababababababababababababababababababab\namount=80",
+  "signature": "dd4383ce2bc2a4a6b1c44ca4110db608083c7a250e21969e63a4ac7292086bc6d3eb6267662270a7fe8de375bf3a514c5afb71f6abc055e870f06b3996057409",
   "skew": 0,
   "verdicts": [
    {

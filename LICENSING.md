@@ -1,4 +1,4 @@
-# Licences de Voidguard
+# Licences de Amthe
 
 Depuis le 2026-11-29, ce dépôt est sous **deux licences**.
 
@@ -6,11 +6,11 @@ Depuis le 2026-11-29, ce dépôt est sous **deux licences**.
 
 Tout ce qui n'est pas listé plus bas : le serveur Rust (`src/`), ses tests et
 exemples, les bancs, les scripts, et les composants Python qui font le
-travail. Ces composants sont la passerelle `voidguard-gate`, les proxys MCP et
-A2A, les serveurs MCP local et distant, la commande `voidguard`, la délibération,
-`voidguard_shield` (injection, contamination, contraintes), le témoin,
-l'approbation, la démonstration, et le convertisseur Voidguard compact et
-arbre indenté (`voidguard_compact`, `voidguard_formes`).
+travail. Ces composants sont la passerelle `amthe-gate`, les proxys MCP et
+A2A, les serveurs MCP local et distant, la commande `amthe`, la délibération,
+`amthe_shield` (injection, contamination, contraintes), le témoin,
+l'approbation, la démonstration, et le convertisseur Amthe compact et
+arbre indenté (`amthe_compact`, `amthe_formes`).
 
 **Gratuit :**
 - lire, copier, modifier et redistribuer le code ;
@@ -26,25 +26,25 @@ arbre indenté (`voidguard_compact`, `voidguard_formes`).
 
 **Payant** (licence commerciale, à demander à l'auteur) :
 - la production au-delà de 3 agents ;
-- offrir Voidguard, ou un travail dérivé, à des tiers comme produit, service
+- offrir Amthe, ou un travail dérivé, à des tiers comme produit, service
   hébergé ou géré, ou intégré à une offre payante.
 
 **Après 4 ans,** chaque version passe sous Apache 2.0.
 
-Le nom « Voidguard » n'est accordé par aucune des deux licences (voir `NOTICE`).
+Le nom « Amthe » n'est accordé par aucune des deux licences (voir `NOTICE`).
 
 ## Apache License 2.0 (`LICENSE-APACHE`) : de quoi s'intégrer librement
 
 - le SDK TypeScript (`sdk/typescript/`) ;
-- le client Python de base : `voidguard_client`, `voidguard_llm_agent`, `voidguard_signing`,
-  `voidguard_signing_python`, `voidguard_guard` (vérification des jetons),
-  `voidguard_receipt` et `voidguard_connect` (`@guarded`, `A2AGuard`). Chacun porte
+- le client Python de base : `amthe_client`, `amthe_llm_agent`, `amthe_signing`,
+  `amthe_signing_python`, `amthe_guard` (vérification des jetons),
+  `amthe_receipt` et `amthe_connect` (`@guarded`, `A2AGuard`). Chacun porte
   l'en-tête `SPDX-License-Identifier: Apache-2.0` ;
 - les tests de conformité (`conformance/`) et la spécification du contrôle
-  (`docs/VOIDGUARD_CONTROLE_SPEC_v1.md`).
+  (`docs/AMTHE_CONTROLE_SPEC_v1.md`).
 
 Un agent, un outil ou un système qui exécute peut donc parler à un serveur
-Voidguard et vérifier ses jetons sans contrainte de licence.
+Amthe et vérifier ses jetons sans contrainte de licence.
 
 ## Versions antérieures
 

@@ -1,9 +1,9 @@
 /// examples/guardrail_scope_lock_smoke_test.rs -- verification live que
 /// GUARDRAIL_REPORT et SCOPE_LOCK (ajoutes 2026-09-08) produisent bien un
-/// effet observable sur la reponse d'un vrai VoidguardNativeServer, pas seulement
+/// effet observable sur la reponse d'un vrai AmtheNativeServer, pas seulement
 /// en isolation dans server::parser/server::validator.
 ///
-/// Contexte (voir VOIDGUARD_SPEC_v5_0.md, nouvelle section) : les 4 blocs
+/// Contexte (voir AMTHE_SPEC_v5_0.md, nouvelle section) : les 4 blocs
 /// GUARDRAIL_REPORT / SCOPE_LOCK / EXECUTION_TRACE / ERROR_SIGNAL ont ete
 /// valides EMPIRIQUEMENT EN CONVERSATION (Claude+Gemini+ChatGPT, pas du code)
 /// le 22 mai 2026, sans jamais etre portes en Rust. Ce smoke test couvre les
@@ -26,8 +26,8 @@
 ///    (SCOPE_LOCK_ACK) dans la reponse, meme quand aucune derive n'existe.
 /// 4. SCOPE_LOCK STRICT + RELATION hors allowed_ids -> SEMANTIC_WARNING W607
 ///    (avertissement seul, payload quand meme "processed").
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -68,8 +68,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -84,7 +84,7 @@ fn make_test_server(port: u16) -> VoidguardNativeServer {
 
 fn payload(sender: &str, body: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=guardrail_scope_lock_smoke, sender={sender}, receiver=server]\n\
          {body}\n\
@@ -97,7 +97,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15211;
     let server = make_test_server(port);
     tokio::spawn(async move {

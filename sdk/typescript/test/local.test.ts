@@ -1,5 +1,5 @@
 // Mode integre (2026-12-05) : le moteur TypeScript (LocalPolicy) rend EXACTEMENT
-// les decisions du moteur Rust du serveur (`voidguard_parser --decide-bundle`), sur
+// les decisions du moteur Rust du serveur (`amthe_parser --decide-bundle`), sur
 // des paquets et des demandes tires au hasard ; puis, contre le vrai serveur,
 // simulatePolicy, verifyPolicy et policyBundle.
 import { test, before, after } from "node:test";
@@ -11,11 +11,11 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "node:net";
 import { generateKeyPairSync, sign as edSign } from "node:crypto";
-import { VoidguardAgent, ActionDenied, ControlDenied, LocalPolicy, BundleError, BUNDLE_VERSION } from "../src/index.js";
+import { AmtheAgent, ActionDenied, ControlDenied, LocalPolicy, BundleError, BUNDLE_VERSION } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-const binary = join(repo, "target", "debug", "voidguard_parser");
-const skip = !existsSync(binary) && "cargo build --bin voidguard_parser requis";
+const binary = join(repo, "target", "debug", "amthe_parser");
+const skip = !existsSync(binary) && "cargo build --bin amthe_parser requis";
 
 // Generateur deterministe (mulberry32).
 function rng(seed: number) {
@@ -195,19 +195,19 @@ const open = () => new Promise<boolean>((res) => {
 
 before(async () => {
   if (skip) return;
-  work = mkdtempSync(join(tmpdir(), "voidguard_ts_local_"));
+  work = mkdtempSync(join(tmpdir(), "amthe_ts_local_"));
   const env: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("VOIDGUARD_")) env[k] = v;
-  Object.assign(env, { VOIDGUARD_PORT: String(PORT), VOIDGUARD_REST_PORT: "9302", VOIDGUARD_KB_VERIFY: "off", VOIDGUARD_POLICY_AUTHORS: "owner_*",
-                       VOIDGUARD_ACTION_DEFAULT: "deny", VOIDGUARD_APPROVAL_ACTIONS: "wire_*", VOIDGUARD_APPROVERS: "human_*" });
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("AMTHE_")) env[k] = v;
+  Object.assign(env, { AMTHE_PORT: String(PORT), AMTHE_REST_PORT: "9302", AMTHE_KB_VERIFY: "off", AMTHE_POLICY_AUTHORS: "owner_*",
+                       AMTHE_ACTION_DEFAULT: "deny", AMTHE_APPROVAL_ACTIONS: "wire_*", AMTHE_APPROVERS: "human_*" });
   proc = spawn(binary, [], { cwd: work, env, stdio: "ignore" });
   for (let i = 0; i < 120 && !(await open()); i++) await new Promise((r) => setTimeout(r, 250));
-  serverKey = readFileSync(join(work, "voidguard_adn.db.server_key.pub"), "utf8").trim();
+  serverKey = readFileSync(join(work, "amthe_adn.db.server_key.pub"), "utf8").trim();
 });
 after(() => { proc?.kill(); });
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const agent = (name: string) => new VoidguardAgent(name, { port: PORT, keyFile: join(work, ".voidguard", `agent_${name}.key`) });
+const agent = (name: string) => new AmtheAgent(name, { port: PORT, keyFile: join(work, ".amthe", `agent_${name}.key`) });
 
 test("paquet signe du serveur : memes decisions en local ; simulateur et preuve", { skip }, async () => {
   const owner = agent(`owner_${uid()}`), bot = agent(`bot_${uid()}`), intruder = agent(`x_${uid()}`);

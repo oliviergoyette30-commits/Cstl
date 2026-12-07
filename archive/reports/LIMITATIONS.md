@@ -1,4 +1,4 @@
-# Voidguard v5.0.0 — Known Limitations & Future Roadmap
+# Amthe v5.0.0 — Known Limitations & Future Roadmap
 
 **Honest Assessment of Constraints and Mitigation Paths**
 
@@ -20,7 +20,7 @@
 ### Limitation 1: ANS Sequence Length (5-10 Symbols Maximum)
 
 **Category:** Compression / By Design  
-**Severity:** LOW (acceptable for typical Voidguard payloads)  
+**Severity:** LOW (acceptable for typical Amthe payloads)  
 **Discovered:** ANS Stage 5 implementation  
 **Impact Scope:** Feature: ANS Compression
 
@@ -71,7 +71,7 @@ Infrastructure already supports parent_hash chains in audit.rs. Split large payl
 #### Workaround Example (Python SDK)
 
 ```python
-def send_large_payload(agent: VoidguardAgent, content: str, peer: str):
+def send_large_payload(agent: AmtheAgent, content: str, peer: str):
     """Split long message into 5-symbol chunks, chain with parent_hash."""
     chunks = [content[i:i+20] for i in range(0, len(content), 20)]  # ~5 symbols each
     
@@ -169,7 +169,7 @@ Client                                    Server
   |     Encryption: AES-256-GCM           |
   |     Integrity: AEAD HMAC              |
   |
-  |---[Voidguard message in encrypted tunnel]->|
+  |---[Amthe message in encrypted tunnel]->|
 ```
 
 **Timeline:** Q4 2026 (3 months)
@@ -192,7 +192,7 @@ Audit Trail: ✅ Immutable (parent_hash chains)
 Audit Trail Privacy: ❌ NONE (readable by sysadmins)
 
 Risk Profile:
-- Admin with /var/lib/voidguard access can read all historical messages
+- Admin with /var/lib/amthe access can read all historical messages
 - Audit.db file in plaintext on disk
 - No per-message key derivation
 ```
@@ -222,14 +222,14 @@ cipher = Cipher(algorithms.AES(key), modes.CBC(iv))
 encryptor = cipher.encryptor()
 ciphertext = encryptor.update(plaintext.encode()) + encryptor.finalize()
 
-# Embed in Voidguard payload
+# Embed in Amthe payload
 payload = {
     "purpose": "communication",
     "content": hex(ciphertext),  # Send as hex string
     "encryption_iv": hex(iv)
 }
 
-# Send via Voidguard (now double-encrypted: app + v5.1 TLS)
+# Send via Amthe (now double-encrypted: app + v5.1 TLS)
 agent.send_message(payload)
 ```
 
@@ -250,7 +250,7 @@ Audit Trail Encryption:
 - Key rotation: Quarterly (recommended)
 
 Architecture:
-Voidguard Message
+Amthe Message
   ↓
 [Feature A: Sign]
   ↓
@@ -320,7 +320,7 @@ Network
 | **Total per message** | **4-5ms** | **<20ms** | ✅ OK |
 | Network roundtrip (TCP) | ~10ms | - | Baseline |
 
-**Summary:** Pure Voidguard processing is <5% of typical TCP roundtrip latency.
+**Summary:** Pure Amthe processing is <5% of typical TCP roundtrip latency.
 
 ### Memory Usage
 
@@ -343,7 +343,7 @@ Network
 **Current Architecture:** Single-server, Arc<Mutex<>> monolith
 
 ```
-Request → [Single Voidguard Server] → Response
+Request → [Single Amthe Server] → Response
 
 Bottleneck:
 - AgentRegistry lock contention (all mutations serialize)
@@ -386,7 +386,7 @@ Estimated capacity: ~1600 agents (16 shards × 100 agents/shard)
 ```
 alice sends to   → [DNS: bob.internal]
                  → [Load Balancer: port 9000, 9001, 9002]
-                 → [3× Voidguard servers, ~300 agents each]
+                 → [3× Amthe servers, ~300 agents each]
 ```
 
 ---
@@ -399,9 +399,9 @@ alice sends to   → [DNS: bob.internal]
 
 ```bash
 # Impact: Brief downtime (~2 seconds)
-sudo systemctl stop voidguard.service
-sudo cp new_binary /opt/voidguard/target/release/voidguard_server
-sudo systemctl start voidguard.service
+sudo systemctl stop amthe.service
+sudo cp new_binary /opt/amthe/target/release/amthe_server
+sudo systemctl start amthe.service
 ```
 
 **v5.1 Plan:** Graceful rolling restart with zero downtime
@@ -417,14 +417,14 @@ sudo systemctl start voidguard.service
 
 ### No Live Configuration Reload
 
-**Current:** Must restart to change VOIDGUARD_PORT, VOIDGUARD_LOG_LEVEL, etc.
+**Current:** Must restart to change AMTHE_PORT, AMTHE_LOG_LEVEL, etc.
 
 **Workaround:** Sidecar process monitors config file, gracefully restarts server
 
 ```bash
 # inotifywait for file changes
-inotifywait -m -e modify /etc/voidguard/config.toml | while read line; do
-    sudo systemctl restart voidguard.service
+inotifywait -m -e modify /etc/amthe/config.toml | while read line; do
+    sudo systemctl restart amthe.service
 done
 ```
 
@@ -489,8 +489,8 @@ Release Date: 2026-12-15 (estimated)
 **Wire Format Version Bump:**
 
 ```
-v5.0.0: #!VOIDGUARD v5.0.0 MODE=A
-v5.1.0: #!VOIDGUARD v5.1.0 MODE=A (backward compatible)
+v5.0.0: #!AMTHE v5.0.0 MODE=A
+v5.1.0: #!AMTHE v5.1.0 MODE=A (backward compatible)
         + TLS_VERSION field in META
         + ENCRYPTION_ALGORITHM field
         + FSE_VARIANT flag for Stage 5
@@ -512,14 +512,14 @@ v5.1.0: #!VOIDGUARD v5.1.0 MODE=A (backward compatible)
 
 ```bash
 # Backup audit database
-sudo cp /var/lib/voidguard/audit.db /backup/audit.db.pre_v51
+sudo cp /var/lib/amthe/audit.db /backup/audit.db.pre_v51
 
 # Verify all agents are v5.0.0 compatible
 ./verify_agent_versions.sh
 
 # Test v5.1 in staging environment
-docker run -d voidguard:v5.1.0-rc1 -p 9000:9000
-python3 sdk/python/voidguard_llm_agent.py --server-port 9000 --test
+docker run -d amthe:v5.1.0-rc1 -p 9000:9000
+python3 sdk/python/amthe_llm_agent.py --server-port 9000 --test
 ```
 
 #### Phase 2: Server Upgrade (Week 2)
@@ -527,9 +527,9 @@ python3 sdk/python/voidguard_llm_agent.py --server-port 9000 --test
 ```bash
 # Rolling restart (zero downtime)
 for server in server-a server-b server-c; do
-    ssh $server "sudo systemctl stop voidguard.service"
-    ssh $server "sudo cp /opt/voidguard/v5.1.0/voidguard_server /opt/voidguard/bin/"
-    ssh $server "sudo systemctl start voidguard.service"
+    ssh $server "sudo systemctl stop amthe.service"
+    ssh $server "sudo cp /opt/amthe/v5.1.0/amthe_server /opt/amthe/bin/"
+    ssh $server "sudo systemctl start amthe.service"
     sleep 30  # Allow quorum to stabilize
 done
 ```
@@ -539,8 +539,8 @@ done
 ```bash
 # Update Python SDK
 for agent in alice bob charlie; do
-    ssh $agent "pip install --upgrade voidguard>=5.1.0"
-    ssh $agent "python3 sdk/python/voidguard_llm_agent.py --re-register"
+    ssh $agent "pip install --upgrade amthe>=5.1.0"
+    ssh $agent "python3 sdk/python/amthe_llm_agent.py --re-register"
 done
 ```
 
@@ -552,7 +552,7 @@ done
 # Expected: All 300+ messages roundtrip with new encryption
 
 # Audit trail migration
-./audit_migrate_v50_v51.py /var/lib/voidguard/audit.db
+./audit_migrate_v50_v51.py /var/lib/amthe/audit.db
 # Re-encrypt existing messages with new algorithm
 ```
 
@@ -562,16 +562,16 @@ done
 
 ```bash
 # Stop all v5.1 servers
-sudo systemctl stop voidguard.service  # All machines
+sudo systemctl stop amthe.service  # All machines
 
 # Restore v5.0.0 binary
-sudo cp /opt/voidguard/v5.0.0/voidguard_server /opt/voidguard/bin/
+sudo cp /opt/amthe/v5.0.0/amthe_server /opt/amthe/bin/
 
 # Restore audit database
-sudo cp /backup/audit.db.pre_v51 /var/lib/voidguard/audit.db
+sudo cp /backup/audit.db.pre_v51 /var/lib/amthe/audit.db
 
 # Restart v5.0.0
-sudo systemctl start voidguard.service
+sudo systemctl start amthe.service
 
 # RTO: ~5 minutes
 # RPO: 0 (audit log backed up continuously)
@@ -640,7 +640,7 @@ sudo systemctl start voidguard.service
 
 ## Conclusion
 
-Voidguard v5.0.0 is **production-ready for its intended context** (internal, trusted networks, <100 agents). Known limitations are documented, mitigated where possible, and have clear remediation paths in v5.1.
+Amthe v5.0.0 is **production-ready for its intended context** (internal, trusted networks, <100 agents). Known limitations are documented, mitigated where possible, and have clear remediation paths in v5.1.
 
 Deploy confidently for LLM agent orchestration in controlled environments. Plan for v5.1 upgrade if requirements change (public internet, encryption-at-rest, large scale).
 

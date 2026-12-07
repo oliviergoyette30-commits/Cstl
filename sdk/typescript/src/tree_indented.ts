@@ -1,5 +1,5 @@
-// Arbre indente VOIDGUARD (2026-11-29) : portage exact de
-// voidguard_compact.encode_tree_indented / decode_tree_indented (SDK Python).
+// Arbre indente AMTHE (2026-11-29) : portage exact de
+// amthe_compact.encode_tree_indented / decode_tree_indented (SDK Python).
 // Meme texte, meme lecture : verifie par les vecteurs
 // test/tree_indented_vectors.json, produits par le SDK Python.
 //
@@ -302,7 +302,7 @@ function rawTokens(line: string): string[] {
 
 export type Counts = "head" | "end" | "line";
 
-/** Document JSON -> arbre indente VOIDGUARD, sans perte (meme texte que le SDK Python). */
+/** Document JSON -> arbre indente AMTHE, sans perte (meme texte que le SDK Python). */
 export function encodeTreeIndented(data: Json, opts: { counts?: Counts; rootLines?: boolean } = {}): string {
   const counts = opts.counts ?? "head";
   if (!["head", "end", "line"].includes(counts)) throw new TreeIndentedError(`counts : head, end ou line, pas ${counts}`);
@@ -433,7 +433,7 @@ export interface DecodeOptions {
   headers?: string[];
 }
 
-/** Arbre indente VOIDGUARD -> document JSON. Leve TreeIndentedError sans jamais deviner. */
+/** Arbre indente AMTHE -> document JSON. Leve TreeIndentedError sans jamais deviner. */
 export function decodeTreeIndented(text: string, opts: DecodeOptions = {}): Json {
   const lenient = !!opts.lenient;
   const warnings = opts.warnings;

@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "voidguard"
+name = "amthego"
 version = "0.1.0"
-description = "Voidguard — controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur Voidguard)"
+description = "Amthego — controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur Amthe)"
 readme = "README_PAQUET.md"
 requires-python = ">=3.10"
 license = {text = "BUSL-1.1 AND Apache-2.0"}
@@ -19,19 +19,19 @@ langchain = ["langchain-core>=0.3", "langgraph>=0.2"]
 openai-agents = ["openai-agents>=0.2"]
 
 [project.scripts]
-voidguard = "voidguard_cli:cli"
-voidguard-demo = "voidguard_demo:main"
-voidguard-mcp-proxy = "voidguard_mcp_proxy:cli"
-voidguard-mcp-server = "voidguard_mcp_server:cli"
-voidguard-mcp-remote = "voidguard_mcp_remote:cli"
-voidguard-mcp-keys = "voidguard_billing:main"
-voidguard-witness = "voidguard_witness:main"
-voidguard-replica = "voidguard_replica:main"
-voidguard-a2a-proxy = "voidguard_a2a:main"
-voidguard-gate = "voidguard_gate:main"
-voidguard-approve = "voidguard_approve:cli"
-voidguard-deliberate = "voidguard_deliberation:cli"
+amthe = "amthe_cli:cli"
+amthe-demo = "amthe_demo:main"
+amthe-mcp-proxy = "amthe_mcp_proxy:cli"
+amthe-mcp-server = "amthe_mcp_server:cli"
+amthe-mcp-remote = "amthe_mcp_remote:cli"
+amthe-mcp-keys = "amthe_billing:main"
+amthe-witness = "amthe_witness:main"
+amthe-replica = "amthe_replica:main"
+amthe-a2a-proxy = "amthe_a2a:main"
+amthe-gate = "amthe_gate:main"
+amthe-approve = "amthe_approve:cli"
+amthe-deliberate = "amthe_deliberation:cli"
 
 [tool.setuptools]
-py-modules = ["voidguard_approve", "voidguard_cli", "voidguard_connect", "voidguard_mcp_remote", "voidguard_client", "voidguard_deliberation", "voidguard_compact", "voidguard_formes", "voidguard_guard", "voidguard_llm_agent",
-              "voidguard_signing", "voidguard_mcp_proxy", "voidguard_mcp_server", "voidguard_witness", "voidguard_demo", "voidguard_a2a", "voidguard_gate", "voidguard_receipt", "voidguard_shield", "voidguard_doctor", "voidguard_billing", "voidguard_secrets", "voidguard_replica", "voidguard_local", "voidguard_expr", "voidguard_analyze", "voidguard_oauth", "voidguard_frameworks"]
+py-modules = ["amthe_approve", "amthe_cli", "amthe_connect", "amthe_mcp_remote", "amthe_client", "amthe_deliberation", "amthe_compact", "amthe_formes", "amthe_guard", "amthe_llm_agent",
+              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks"]

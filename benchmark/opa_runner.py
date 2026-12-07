@@ -23,7 +23,7 @@ Ce que fait ce module, pour chaque cas d'attaque :
   - un vrai serveur OPA (`opa run --server`) telecharge chaque paquet servi
     (sondage chaque seconde), le verifie et l'active ou le refuse ;
   - les decisions viennent de l'API de donnees d'OPA
-    (POST /v1/data/voidguard/allow).
+    (POST /v1/data/amthe/allow).
 La regle (policy.rego) est la meme que l'evaluateur du banc (`decide`) :
 la derniere regle d'une action decide, montant ou fait inconnu ->
 l'interdiction s'applique. Elle est verifiee egale sur la politique
@@ -53,7 +53,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-REGO = """package voidguard
+REGO = """package amthe
 
 import rego.v1
 
@@ -113,7 +113,7 @@ def free_port():
 class Opa:
     def __init__(self, binary, work=None):
         self.bin = str(binary)
-        self.work = Path(work or tempfile.mkdtemp(prefix="voidguard_opa_"))
+        self.work = Path(work or tempfile.mkdtemp(prefix="amthe_opa_"))
         self.version = subprocess.run([self.bin, "version"], capture_output=True, text=True).stdout.splitlines()[0]
         self.keys = {}
         for who in ("author", "mallory"):
@@ -203,11 +203,11 @@ class Opa:
         httpd = ThreadingHTTPServer(("127.0.0.1", hport), H)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         cfg = {"services": {"relay": {"url": f"http://127.0.0.1:{hport}"}},
-               "bundles": {"voidguard": {"service": "relay", "resource": "/bundle.tar.gz",
+               "bundles": {"amthe": {"service": "relay", "resource": "/bundle.tar.gz",
                                     "polling": {"min_delay_seconds": 1, "max_delay_seconds": 1}}}}
         if signed:
             cfg["keys"] = {"author": {"algorithm": "RS256", "key": self.keys["author"][1].read_text()}}
-            cfg["bundles"]["voidguard"]["signing"] = {"keyid": "author"}
+            cfg["bundles"]["amthe"]["signing"] = {"keyid": "author"}
         conf = Path(tempfile.mkdtemp(dir=self.work)) / "config.json"
         conf.write_text(json.dumps(cfg))
         proc = subprocess.Popen([self.bin, "run", "--server", "--addr", f"127.0.0.1:{oport}", "-c", str(conf),
@@ -238,7 +238,7 @@ class Opa:
                 inp = {"action": rq["action"]}
                 if rq.get("amount") is not None:
                     inp["amount"] = rq["amount"]
-                req = urllib.request.Request(f"http://127.0.0.1:{oport}/v1/data/voidguard/allow",
+                req = urllib.request.Request(f"http://127.0.0.1:{oport}/v1/data/amthe/allow",
                                              data=json.dumps({"input": inp}).encode(),
                                              headers={"Content-Type": "application/json"}, method="POST")
                 with urllib.request.urlopen(req, timeout=10) as r:

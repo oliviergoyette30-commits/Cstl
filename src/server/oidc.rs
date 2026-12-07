@@ -1,27 +1,27 @@
 //! Identite d'entreprise OIDC a l'enregistrement (2026-11-25).
 //!
-//! Avec `VOIDGUARD_OIDC_ISSUER`, un `agent_register` doit porter
+//! Avec `AMTHE_OIDC_ISSUER`, un `agent_register` doit porter
 //! `oidc_token=<jeton d'identite JWT>` emis par ce fournisseur, signe (RS256
 //! ou ES256) par une cle de son JWKS, pour ce public, non expire, et dont la
-//! revendication `VOIDGUARD_OIDC_NAME_CLAIM` (`sub` par defaut) est le nom de
+//! revendication `AMTHE_OIDC_NAME_CLAIM` (`sub` par defaut) est le nom de
 //! l'agent. La cle Ed25519 de l'agent est ainsi liee a une identite que
 //! l'entreprise gere (et retire) dans son fournisseur.
-//!   VOIDGUARD_OIDC_ISSUER     emetteur attendu (`iss`) ; active la verification ;
-//!   VOIDGUARD_OIDC_AUDIENCE   public attendu (`aud`), recommande ;
-//!   VOIDGUARD_OIDC_JWKS_PATH  fichier JWKS, ou VOIDGUARD_OIDC_JWKS_URL (lu a chaque
+//!   AMTHE_OIDC_ISSUER     emetteur attendu (`iss`) ; active la verification ;
+//!   AMTHE_OIDC_AUDIENCE   public attendu (`aud`), recommande ;
+//!   AMTHE_OIDC_JWKS_PATH  fichier JWKS, ou AMTHE_OIDC_JWKS_URL (lu a chaque
 //!                        enregistrement) ;
-//!   VOIDGUARD_OIDC_NAME_CLAIM revendication qui porte le nom (defaut `sub`) ;
-//!   VOIDGUARD_OIDC_BIND_KEY   `1` : le jeton doit porter `nonce` = sha256 hex de
+//!   AMTHE_OIDC_NAME_CLAIM revendication qui porte le nom (defaut `sub`) ;
+//!   AMTHE_OIDC_BIND_KEY   `1` : le jeton doit porter `nonce` = sha256 hex de
 //!                        la cle publique Ed25519 enregistree (2026-12-02).
 //!
 //! Revue d'attaque du 2026-12-02 :
-//! - `VOIDGUARD_OIDC_AUDIENCE` est OBLIGATOIRE. Sans lui, un jeton d'identite emis
+//! - `AMTHE_OIDC_AUDIENCE` est OBLIGATOIRE. Sans lui, un jeton d'identite emis
 //!   par le meme fournisseur pour N'IMPORTE QUELLE autre application de
 //!   l'entreprise etait accepte.
-//! - `VOIDGUARD_OIDC_JWKS_URL` doit etre en https (sauf 127.0.0.1/localhost) : un
+//! - `AMTHE_OIDC_JWKS_URL` doit etre en https (sauf 127.0.0.1/localhost) : un
 //!   JWKS lu en clair peut etre remplace sur le reseau, et avec lui les cles
 //!   qui signent les jetons.
-//! - Sans `VOIDGUARD_OIDC_BIND_KEY`, le jeton n'est pas lie a la cle de l'agent :
+//! - Sans `AMTHE_OIDC_BIND_KEY`, le jeton n'est pas lie a la cle de l'agent :
 //!   qui obtient un jeton d'identite valide peut enregistrer le nom avec SA
 //!   cle (si le nom n'est pas deja enregistre). Avec, il faut aussi la cle.
 
@@ -42,15 +42,15 @@ pub struct OidcConfig {
 
 impl OidcConfig {
     pub fn from_env() -> Option<Self> {
-        let issuer = std::env::var("VOIDGUARD_OIDC_ISSUER").ok().filter(|v| !v.is_empty())?;
+        let issuer = std::env::var("AMTHE_OIDC_ISSUER").ok().filter(|v| !v.is_empty())?;
         let get = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         Some(OidcConfig {
             issuer,
-            audience: get("VOIDGUARD_OIDC_AUDIENCE"),
-            jwks_path: get("VOIDGUARD_OIDC_JWKS_PATH"),
-            jwks_url: get("VOIDGUARD_OIDC_JWKS_URL"),
-            name_claim: get("VOIDGUARD_OIDC_NAME_CLAIM").unwrap_or_else(|| "sub".to_string()),
-            bind_key: get("VOIDGUARD_OIDC_BIND_KEY").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
+            audience: get("AMTHE_OIDC_AUDIENCE"),
+            jwks_path: get("AMTHE_OIDC_JWKS_PATH"),
+            jwks_url: get("AMTHE_OIDC_JWKS_URL"),
+            name_claim: get("AMTHE_OIDC_NAME_CLAIM").unwrap_or_else(|| "sub".to_string()),
+            bind_key: get("AMTHE_OIDC_BIND_KEY").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
         })
     }
 
@@ -82,7 +82,7 @@ pub fn jwks_url_ok(url: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1")
 }
 
-/// `nonce` attendu avec VOIDGUARD_OIDC_BIND_KEY : sha256 hex de la cle publique
+/// `nonce` attendu avec AMTHE_OIDC_BIND_KEY : sha256 hex de la cle publique
 /// Ed25519 (hex, minuscules) de l'agent qui s'enregistre.
 pub fn key_nonce(public_key_hex: &str) -> String {
     use sha2::{Digest, Sha256};
@@ -187,7 +187,7 @@ mod tests {
         let pk = kp.public_key().as_ref();
         let jwks = serde_json::json!({"keys": [{"kty": "EC", "crv": "P-256", "kid": "k1", "use": "sig",
             "x": enc(&pk[1..33]), "y": enc(&pk[33..65])}]});
-        let cfg = OidcConfig { issuer: "https://idp.acme.org".into(), audience: Some("voidguard".into()), jwks_path: None,
+        let cfg = OidcConfig { issuer: "https://idp.acme.org".into(), audience: Some("amthe".into()), jwks_path: None,
                                jwks_url: None, name_claim: "sub".into(), bind_key: false };
         (kp, jwks, cfg)
     }
@@ -205,7 +205,7 @@ mod tests {
         let (kp, jwks, mut cfg) = setup();
         let h = serde_json::json!({"alg": "ES256", "kid": "k1"});
         let key = "cd".repeat(32);
-        let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": "voidguard", "sub": "agent_a", "exp": 2000,
+        let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": "amthe", "sub": "agent_a", "exp": 2000,
                                       "nonce": key_nonce(&key)});
         assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", &key, &cfg, &jwks, 1000), Ok(()));
         cfg.bind_key = true;
@@ -225,7 +225,7 @@ mod tests {
     fn a_valid_id_token_binds_the_agent_name_and_everything_else_is_refused() {
         let (kp, jwks, cfg) = setup();
         let h = serde_json::json!({"alg": "ES256", "kid": "k1"});
-        let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": ["voidguard", "x"], "sub": "agent_a", "exp": 2000});
+        let good = serde_json::json!({"iss": "https://idp.acme.org", "aud": ["amthe", "x"], "sub": "agent_a", "exp": 2000});
         assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", KEY, &cfg, &jwks, 1000), Ok(()));
         assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_b", KEY, &cfg, &jwks, 1000), Err("oidc_name_mismatch"));
         assert_eq!(verify(&token(&kp, h.clone(), good.clone()), "agent_a", KEY, &cfg, &jwks, 3000), Err("oidc_token_expired"));
@@ -238,7 +238,7 @@ mod tests {
         // Revendications modifiees apres signature.
         let t = token(&kp, h.clone(), good.clone());
         let mut p: Vec<&str> = t.split('.').collect();
-        let forged = enc(serde_json::json!({"iss": "https://idp.acme.org", "aud": "voidguard", "sub": "admin", "exp": 2000}).to_string().as_bytes());
+        let forged = enc(serde_json::json!({"iss": "https://idp.acme.org", "aud": "amthe", "sub": "admin", "exp": 2000}).to_string().as_bytes());
         p[1] = &forged;
         assert_eq!(verify(&p.join("."), "admin", KEY, &cfg, &jwks, 1000), Err("oidc_signature_invalid"));
         // alg=none, HS256, cle inconnue, jeton illisible.

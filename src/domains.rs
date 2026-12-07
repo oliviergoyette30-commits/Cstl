@@ -1,4 +1,4 @@
-//! VOIDGUARD v5.0.0 — Ontologies de domaine (port Rust de voidguard_domains.py)
+//! AMTHE v5.0.0 — Ontologies de domaine (port Rust de amthe_domains.py)
 //! 18 domaines avec opérateurs fixes et types d'entités.
 //! Port Rust de la source Python -- mêmes clés, mêmes domaines.
 //! Auteur : Olivier Goyette + Claude Sonnet 5
@@ -24,7 +24,7 @@
 //! n'est appelé nulle part dans le chemin serveur TCP (`grep -rn
 //! with_domain` ne retourne que sa propre définition et son propre test
 //! unitaire) -- donc aucun payload en production, aucun fichier de test
-//! du dépôt (`tests/test_medical.voidguard` notamment, vérifié orphelin,
+//! du dépôt (`tests/test_medical.amthe` notamment, vérifié orphelin,
 //! référencé par aucun test) et aucun autre module ne dépendent des
 //! anciens verbes français. Traduction sans impact fonctionnel connu.
 //! Les clés de domaine (`"médical"`, `"juridique"`, etc.) ne sont PAS

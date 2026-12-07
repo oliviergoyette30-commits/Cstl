@@ -3,10 +3,10 @@
 scripts/nested_benchmark.py -- les formats face a des DONNEES IMBRIQUEES
 (2026-11-22).
 
-Pourquoi : VOIDGUARD est plat (relations type/sujet/objet + attributs). Un arbre
+Pourquoi : AMTHE est plat (relations type/sujet/objet + attributs). Un arbre
 (commande -> lignes -> options) doit etre APLATI : chaque element devient une
 relation qui pointe vers son parent. JSON et TOON representent l'imbrication
-directement. C'etait le point faible attendu de VOIDGUARD, jamais mesure.
+directement. C'etait le point faible attendu de AMTHE, jamais mesure.
 
 TROIS JEUX (2 tailles x 2 graines = 12 jeux de donnees) :
   commandes      commande -> lignes -> options
@@ -17,10 +17,10 @@ Des champs facultatifs rendent les donnees irregulieres, comme en vrai.
 FORMATS :
   json           JSON compact, imbrique
   toon           TOON imbrique (`toon_lite.encode_nested`, specification v4.4)
-  voidguard           VOIDGUARD complet, arbre aplati
-  voidguard_compact   VOIDGUARD compact en lignes, arbre aplati
-  voidguard_tableau   VOIDGUARD compact en tableaux, arbre aplati
-  voidguard_symboles  VOIDGUARD sans mot-cle, arbre aplati
+  amthe           AMTHE complet, arbre aplati
+  amthe_compact   AMTHE compact en lignes, arbre aplati
+  amthe_tableau   AMTHE compact en tableaux, arbre aplati
+  amthe_symboles  AMTHE sans mot-cle, arbre aplati
 
 APLATISSEMENT (sans perte, verifie dans les deux sens) : chaque objet d'une
 liste devient une relation type=<nom de la liste>, subject=<son id> (son champ
@@ -35,15 +35,15 @@ RESULTAT (2026-11-22, 12 jeux, tokens comptes par le tokenizer Gemini) :
                  commandes  organisation  contrats   TOTAL
   json             4 892       2 912       9 773    17 577
   toon             6 145       3 409      11 548    21 102
-  voidguard            11 837       6 546      24 853    43 236
-  voidguard_compact     7 769       4 481      16 849    29 099
-  voidguard_tableau     5 804       3 392      12 513    21 709
-  voidguard_symboles    5 780       3 368      12 489    21 637
-  voidguard_arbre       3 989       2 390       8 145    14 524
-- Aplatir l'arbre en relations (voidguard, compact, tableau, symboles) coute plus
+  amthe            11 837       6 546      24 853    43 236
+  amthe_compact     7 769       4 481      16 849    29 099
+  amthe_tableau     5 804       3 392      12 513    21 709
+  amthe_symboles    5 780       3 368      12 489    21 637
+  amthe_arbre       3 989       2 390       8 145    14 524
+- Aplatir l'arbre en relations (amthe, compact, tableau, symboles) coute plus
   que le JSON (+23 % au mieux) : chaque element repete son id ET celui de son
   parent. C'etait le point faible attendu, et il est confirme.
-- Le mode ARBRE du VOIDGUARD compact (`voidguard_compact.encode_tree`, une section par
+- Le mode ARBRE du AMTHE compact (`amthe_compact.encode_tree`, une section par
   liste, l'id du parent seulement, la position deduite de l'ordre) bat le
   JSON de 17 % et TOON de 31 %.
 - TOON fait 20 % de plus que le JSON sur ces donnees, comme sa propre
@@ -51,10 +51,10 @@ RESULTAT (2026-11-22, 12 jeux, tokens comptes par le tokenizer Gemini) :
 - Allers-retours sans perte pour les 7 formats.
 
 COMPREHENSION (2026-11-22, Gemma 4 31B, 1 passe, 36 questions par format) :
-  json 32/33 (1 erreur d'API), toon 36/36, voidguard_symboles 34/36, voidguard_arbre 32/36
+  json 32/33 (1 erreur d'API), toon 36/36, amthe_symboles 34/36, amthe_arbre 32/36
 - Les erreurs portent surtout sur une question : « contrats avec une clause
   terminate dont amount_above est inferieur a 1000 ». Le modele compte aussi
-  les clauses SANS amount_above (marque « - » en VOIDGUARD). Le JSON y fait aussi
+  les clauses SANS amount_above (marque « - » en AMTHE). Le JSON y fait aussi
   une erreur. Le mode arbre en fait une de plus : un comptage par departement.
 - Le mode arbre est donc le plus court (17 % de moins que le JSON) mais un
   peu moins bien suivi par Gemma (89 % contre 97 %). Serie courte, un seul
@@ -62,7 +62,7 @@ COMPREHENSION (2026-11-22, Gemma 4 31B, 1 passe, 36 questions par format) :
 
 COMPREHENSION, PASSE 2 (2026-11-22, Gemma 4 31B, memes 36 questions, avec
 l'arbre indente ; 3 jeux perdus sur des 503 reposes avec --resume) :
-  voidguard_indent 36/36, json 35/36, toon 35/36, voidguard_arbre 31/36
+  amthe_indent 36/36, json 35/36, toon 35/36, amthe_arbre 31/36
 - L'arbre indente est a la fois le plus court (10 792 tokens, 39 % de moins
   que le JSON) et le seul sans erreur : sans identifiant a relier, et sans
   « - » pour un champ absent (un champ facultatif n'est ecrit que s'il existe).
@@ -87,9 +87,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import relay_tamper_benchmark as rt  # noqa: E402
 import toon_lite  # noqa: E402
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 
-FORMATS = ("json", "toon", "voidguard", "voidguard_compact", "voidguard_tableau", "voidguard_symboles", "voidguard_arbre", "voidguard_indent", "voidguard_indent_fin", "voidguard_indent_ligne", "voidguard_indent_ligne2")
+FORMATS = ("json", "toon", "amthe", "amthe_compact", "amthe_tableau", "amthe_symboles", "amthe_arbre", "amthe_indent", "amthe_indent_fin", "amthe_indent_ligne", "amthe_indent_ligne2")
 KINDS = ("commandes", "organisation", "contrats")
 SIZES = (8, 24)
 SEEDS = (1, 2)
@@ -239,22 +239,22 @@ def render(fmt, data):
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if fmt == "toon":
         return toon_lite.encode_nested(data)
-    if fmt == "voidguard_arbre":
-        return voidguard_compact.encode_tree(data)
-    if fmt == "voidguard_indent":
-        return voidguard_compact.encode_tree_indented(data)
-    if fmt == "voidguard_indent_fin":
-        return voidguard_compact.encode_tree_indented(data, counts="end")
-    if fmt in ("voidguard_indent_ligne", "voidguard_indent_ligne2"):
-        return voidguard_compact.encode_tree_indented(data, counts="line")
+    if fmt == "amthe_arbre":
+        return amthe_compact.encode_tree(data)
+    if fmt == "amthe_indent":
+        return amthe_compact.encode_tree_indented(data)
+    if fmt == "amthe_indent_fin":
+        return amthe_compact.encode_tree_indented(data, counts="end")
+    if fmt in ("amthe_indent_ligne", "amthe_indent_ligne2"):
+        return amthe_compact.encode_tree_indented(data, counts="line")
     rels = flatten(data)
-    if fmt == "voidguard":
+    if fmt == "amthe":
         return rt.render_relations(rels)
-    if fmt == "voidguard_compact":
-        return voidguard_compact.encode(rels)
-    if fmt == "voidguard_tableau":
-        return voidguard_compact.encode(rels, table=True)
-    return voidguard_compact.encode_symbols(rels)
+    if fmt == "amthe_compact":
+        return amthe_compact.encode(rels)
+    if fmt == "amthe_tableau":
+        return amthe_compact.encode(rels, table=True)
+    return amthe_compact.encode_symbols(rels)
 
 
 def decode(fmt, text):
@@ -262,11 +262,11 @@ def decode(fmt, text):
         return json.loads(text)
     if fmt == "toon":
         return toon_lite.decode_nested(text)
-    if fmt == "voidguard_arbre":
-        return voidguard_compact.decode_tree(text)
-    if fmt in ("voidguard_indent", "voidguard_indent_fin", "voidguard_indent_ligne", "voidguard_indent_ligne2"):
-        return voidguard_compact.decode_tree_indented(text)
-    rels = rt.relations_in_text(text) if fmt == "voidguard" else voidguard_compact.decode(text)
+    if fmt == "amthe_arbre":
+        return amthe_compact.decode_tree(text)
+    if fmt in ("amthe_indent", "amthe_indent_fin", "amthe_indent_ligne", "amthe_indent_ligne2"):
+        return amthe_compact.decode_tree_indented(text)
+    rels = rt.relations_in_text(text) if fmt == "amthe" else amthe_compact.decode(text)
     by_subject = {r["subject"]: r for r in rels}
     ordered = [by_subject[r["subject"]] for r in flatten_order(rels)]
     return unflatten(ordered)
@@ -291,27 +291,27 @@ def flatten_order(rels):
 NOTES = {
     "json": "Format : JSON imbrique.",
     "toon": "Format : TOON. Indentation = imbrication ; « cle[N]{champs}: » puis une ligne par element ; « - » = element de liste.",
-    "voidguard": ("Format : VOIDGUARD aplati. Une RELATION par element : type = nom de la liste qui le contient, subject = son id, "
+    "amthe": ("Format : AMTHE aplati. Une RELATION par element : type = nom de la liste qui le contient, subject = son id, "
              "object = id de son parent (« - » a la racine), autres champs en attributs ; has_id=1 si l'id est un vrai "
              "champ id, sinon l'id est <parent>.<position>."),
-    "voidguard_compact": ("Format : VOIDGUARD compact aplati. « REL <type> <subject> <object> cle=valeur... » : type = nom de la "
+    "amthe_compact": ("Format : AMTHE compact aplati. « REL <type> <subject> <object> cle=valeur... » : type = nom de la "
                      "liste, subject = id de l'element, object = id du parent (« - » a la racine)."),
-    "voidguard_tableau": ("Format : VOIDGUARD compact aplati en tableaux. « <type>[N] subject object col... » puis une ligne par "
+    "amthe_tableau": ("Format : AMTHE compact aplati en tableaux. « <type>[N] subject object col... » puis une ligne par "
                      "element : subject = id de l'element, object = id du parent (« - » a la racine) ; « - » = absent."),
-    "voidguard_arbre": ("Format : VOIDGUARD compact en arbre. Une section par liste : « nom[N]flags: colonnes » puis une ligne "
+    "amthe_arbre": ("Format : AMTHE compact en arbre. Une section par liste : « nom[N]flags: colonnes » puis une ligne "
                    "par element. # = la 1re valeur est l'id propre de l'element ; ^ = la valeur suivante est l'id de son "
                    "parent. Un element sans id propre a pour id <id du parent>.<position parmi ses freres, a partir de "
                    "0> ; « - » = champ absent."),
-    "voidguard_indent": ("Format : VOIDGUARD compact en arbre indente. En tete, une ligne par liste : « @nom[N]^parent: "
+    "amthe_indent": ("Format : AMTHE compact en arbre indente. En tete, une ligne par liste : « @nom[N]^parent: "
                     "colonnes » (N elements en tout ; ^parent = liste dont ce sont les enfants). Puis l'arbre : un "
                     "element par ligne, ses enfants en dessous, indentes de 2 espaces. Les valeurs suivent les colonnes ; "
                     "un champ facultatif s'ecrit nom=valeur, et seulement s'il existe."),
-    "voidguard_indent_fin": ("Format : VOIDGUARD compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
+    "amthe_indent_fin": ("Format : AMTHE compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
                         "colonnes » (^parent = liste dont ce sont les enfants). Puis l'arbre : un element par ligne, "
                         "ses enfants en dessous, indentes de 2 espaces. Les colonnes sont les champs presents dans "
                         "TOUS les elements de la liste ; un autre champ s'ecrit nom=valeur, et seulement s'il existe. "
                         "Derniere ligne : « @end nom=N ... », le nombre d'elements ecrits dans chaque liste."),
-    "voidguard_indent_ligne": ("Format : VOIDGUARD compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
+    "amthe_indent_ligne": ("Format : AMTHE compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
                           "colonnes » (^parent = liste dont ce sont les enfants). Puis l'arbre : un element par "
                           "ligne, ses enfants en dessous, indentes de 2 espaces. Les colonnes sont les champs "
                           "presents dans TOUS les elements de la liste ; un autre champ s'ecrit nom=valeur, et "
@@ -320,7 +320,7 @@ NOTES = {
     # 2026-11-24 : meme format, consigne de la regle des colonnes renforcee. Les
     # echecs stricts d'ecriture des modeles faibles venaient d'un champ
     # FACULTATIF mis en colonne (members attend 4 valeurs : « since »).
-    "voidguard_indent_ligne2": ("Format : VOIDGUARD compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
+    "amthe_indent_ligne2": ("Format : AMTHE compact en arbre indente. En tete, une ligne par liste : « @nom^parent: "
                            "colonnes » (^parent = liste dont ce sont les enfants). Puis l'arbre : un element par "
                            "ligne, ses enfants en dessous, indentes de 2 espaces. Un element qui a des enfants finit "
                            "sa ligne par « /N », le nombre de ses enfants directs. Derniere ligne : « @end ». "
@@ -328,7 +328,7 @@ NOTES = {
                            "Un champ ne devient une colonne que s'il existe dans CHACUN d'eux. Un champ qui manque "
                            "dans au moins un element n'est JAMAIS une colonne : ecris-le « nom=valeur » en fin de "
                            "ligne, seulement sur les elements qui l'ont."),
-    "voidguard_symboles": ("Format : VOIDGUARD compact aplati sans mot-cle. « <type>[N]: col... » puis une ligne par element : "
+    "amthe_symboles": ("Format : AMTHE compact aplati sans mot-cle. « <type>[N]: col... » puis une ligne par element : "
                       "id de l'element, id du parent (« - » a la racine), puis les colonnes ; « - » = absent."),
 }
 

@@ -1,13 +1,13 @@
 /// examples/benchmark_master_vs_gzip_sizes.rs -- repond a la question
-/// d'Olivier (2026-10-02): "est-ce que VOIDGUARD est parfait comme ca, ou le
+/// d'Olivier (2026-10-02): "est-ce que AMTHE est parfait comme ca, ou le
 /// gain d'une fenetre glissante est meilleur que la perte de vitesse ?"
 ///
 /// Au lieu de deviner, on mesure le Master Compressor REEL (celui du
 /// depot, pas une simulation) contre gzip (deflate+LZ77, flate2, deja
-/// une dependance du projet) sur PLUSIEURS tailles de payload VOIDGUARD
+/// une dependance du projet) sur PLUSIEURS tailles de payload AMTHE
 /// realistes -- pas seulement le cas 20x20 artificiellement repetitif
 /// deja publie dans le README (benchmark_wire_formats.rs), qui surestime
-/// la redondance d'un message VOIDGUARD typique en production.
+/// la redondance d'un message AMTHE typique en production.
 ///
 /// gzip = deflate = LZ77 + Huffman. Un vrai LZ77 integre au Master
 /// Compressor n'existe pas encore dans ce depot -- gzip sert donc de
@@ -16,7 +16,7 @@
 /// temps de gzip N'EST PAS le temps qu'aurait un LZ77 integre
 /// directement dans Rust sans passer par flate2 -- lecture a faire avec
 /// cette limite en tete, signalee ici plutot que cachee.
-use voidguard_parser::compression::master::master_compress;
+use amthe_parser::compression::master::master_compress;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::collections::HashMap;
@@ -35,11 +35,11 @@ fn gzip_bytes(data: &[u8]) -> Vec<u8> {
 
 type Rows = Vec<HashMap<String, String>>;
 
-/// Construit un payload VOIDGUARD de N relations, avec un taux de reutilisation
+/// Construit un payload AMTHE de N relations, avec un taux de reutilisation
 /// d'entites CONTROLE par `entity_pool` -- plus le pool est petit relatif a
 /// N, plus il y a de redondance (cas favorable a LZ77/gzip) ; plus il est
 /// grand, moins il y a de redondance (cas defavorable, plus proche d'un
-/// message VOIDGUARD reel avec des entites variees, peu repetees).
+/// message AMTHE reel avec des entites variees, peu repetees).
 fn build_payload(n_relations: usize, entity_pool: usize) -> (Rows, Rows, String) {
     let ops = ["PERFORM", "ARR.ACCESS", "MAINTAIN", "TRANSMIT_FAITHFUL", "COMMAND", "ENTAILS", "BEFORE", "OPPOSES"];
     let modalities = ["MUST", "MUST_NOT", "MAY", "SHOULD"];
@@ -85,7 +85,7 @@ fn bench_one(label: &str, n_relations: usize, entity_pool: usize, iters: u32) {
     }
     let master_time = t0.elapsed().as_secs_f64() * 1000.0 / iters as f64;
 
-    // gzip sur le texte VOIDGUARD equivalent (proxy LZ77+entropy mesurable)
+    // gzip sur le texte AMTHE equivalent (proxy LZ77+entropy mesurable)
     let mut gz_out = Vec::new();
     let t0 = Instant::now();
     for _ in 0..iters {
@@ -106,9 +106,9 @@ fn bench_one(label: &str, n_relations: usize, entity_pool: usize, iters: u32) {
 
 fn main() {
     println!("=== Master Compressor (reel) vs gzip (proxy LZ77) -- plusieurs tailles et niveaux de redondance ===");
-    println!("    gzip/master <1.0x = gzip plus RAPIDE malgre le match-finding (VOIDGUARD moins cher que prevu) ; >1.0x = gzip plus LENT (cout du match-finding visible)\n");
+    println!("    gzip/master <1.0x = gzip plus RAPIDE malgre le match-finding (AMTHE moins cher que prevu) ; >1.0x = gzip plus LENT (cout du match-finding visible)\n");
 
-    // Message VOIDGUARD UNIQUE, realiste (1 relation, pas de redondance intra-message -- le cas le plus courant en production, un message = un echange)
+    // Message AMTHE UNIQUE, realiste (1 relation, pas de redondance intra-message -- le cas le plus courant en production, un message = un echange)
     bench_one("1 relation, pool=1 (message unique)", 1, 1, 2000);
     bench_one("3 relations, pool=3 (petit message typique)", 3, 3, 2000);
     bench_one("10 relations, pool=10 (aucune repetition)", 10, 10, 1000);

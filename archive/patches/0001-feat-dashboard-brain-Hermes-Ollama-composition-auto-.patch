@@ -8,11 +8,11 @@ Trois extensions du dashboard existant (dashboard/server.py + index.html,
 commit 8f58395), aucun nouveau serveur -- tout etendu dans les fichiers en
 place, mode manuel du compositeur intact.
 
-1. HermesAgentBrain (sdk/python/voidguard_llm_agent.py) -- meme interface
+1. HermesAgentBrain (sdk/python/amthe_llm_agent.py) -- meme interface
    (generate_relation/from_env) que AnthropicAgentBrain et GeminiAgentBrain
    deja presents. Parle l'API HTTP REST standard d'Ollama (POST
    /api/generate, stdlib urllib uniquement) vers un serveur LOCAL, modele
-   par defaut hermes3 (VOIDGUARD_OLLAMA_MODEL pour surcharger). resolve_brain()
+   par defaut hermes3 (AMTHE_OLLAMA_MODEL pour surcharger). resolve_brain()
    essaie desormais Hermes -> Gemini -> Anthropic dans cet ordre (local et
    gratuit d'abord). Confirme dans ce sandbox: `which ollama` (absent,
    code 1) et `curl http://localhost:11434/api/tags` (connexion refusee,
@@ -22,7 +22,7 @@ place, mode manuel du compositeur intact.
    sans mock) et trois tests avec un mock HTTP local (unittest.mock sur
    urllib.request.urlopen, aucun serveur reseau reel) qui prouvent le
    parsing d'une reponse Ollama simulee, y compris avec du texte autour du
-   JSON et la surcharge par VOIDGUARD_OLLAMA_MODEL. _structural_selftest passe
+   JSON et la surcharge par AMTHE_OLLAMA_MODEL. _structural_selftest passe
    de 4 a 6 etapes pour couvrir Hermes.
 
    Cable cote dashboard: POST /api/generate-relation (dashboard/server.py)
@@ -71,7 +71,7 @@ Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
  dashboard/index.html            |  80 ++++++++-
  dashboard/server.py             | 307 +++++++++++++++++++++++++++++---
- sdk/python/voidguard_llm_agent.py    | 146 +++++++++++++--
+ sdk/python/amthe_llm_agent.py    | 146 +++++++++++++--
  sdk/python/test_hermes_brain.py | 114 ++++++++++++
  4 files changed, 612 insertions(+), 35 deletions(-)
  create mode 100644 sdk/python/test_hermes_brain.py
@@ -193,7 +193,7 @@ index abb37a3..89be368 100644
 --- a/dashboard/server.py
 +++ b/dashboard/server.py
 @@ -69,8 +69,29 @@ LIMITES HONNETES DE CETTE V1 :
-     dans ce depot (`sdk/python/voidguard_llm_agent.py`, Anthropic/Gemini) mais
+     dans ce depot (`sdk/python/amthe_llm_agent.py`, Anthropic/Gemini) mais
      tourne comme un process Python separe, hors de ce dashboard -- ce
      dashboard ne le lance pas et ne s'y connecte pas.
 -  - Hermes/Ollama et OpenClaw : non integres, confirme par recherche dans
@@ -204,7 +204,7 @@ index abb37a3..89be368 100644
 +    chacun (voir /api/generate-relation et /api/openclaw-check ci-dessous) :
 +      * /api/generate-relation (POST {"topic": "..."}) essaie dans l'ordre
 +        Hermes/Ollama local (127.0.0.1:11434) -> Gemini -> Anthropic via
-+        sdk/python/voidguard_llm_agent.py::resolve_brain("auto") (code reutilise
++        sdk/python/amthe_llm_agent.py::resolve_brain("auto") (code reutilise
 +        tel quel, jamais duplique). Dans CE sandbox, aucun des trois n'est
 +        disponible (Ollama absent, confirme par `which ollama` et
 +        `curl http://localhost:11434/api/tags`; ni GEMINI_API_KEY ni
@@ -237,32 +237,32 @@ index abb37a3..89be368 100644
  
  REPO_ROOT = Path(__file__).resolve().parent.parent
  
-+# sdk/python/voidguard_llm_agent.py expose deja resolve_brain() (Hermes/Ollama ->
++# sdk/python/amthe_llm_agent.py expose deja resolve_brain() (Hermes/Ollama ->
 +# Gemini -> Anthropic, degradation propre a None si aucun n'est disponible)
 +# -- reutilise tel quel ici, jamais duplique. Import a l'interieur d'un
-+# try/except: ce module importe lui-meme voidguard_client.py (stdlib pur, ok) et
++# try/except: ce module importe lui-meme amthe_client.py (stdlib pur, ok) et
 +# tente d'importer `cryptography` en haut de fichier (deja gere en interne
 +# par un try/except la-bas) -- donc cet import ne devrait jamais echouer
 +# dans un environnement Python standard, mais si sdk/python/ est deplace ou
 +# absent, ce dashboard degrade proprement plutot que de planter au demarrage.
 +sys.path.insert(0, str(REPO_ROOT / "sdk" / "python"))
 +try:
-+    from voidguard_llm_agent import resolve_brain  # noqa: E402
++    from amthe_llm_agent import resolve_brain  # noqa: E402
 +    _LLM_AGENT_IMPORT_ERROR = None
 +except Exception as e:  # pragma: no cover - filet honnete, pas un cas attendu
 +    resolve_brain = None
 +    _LLM_AGENT_IMPORT_ERROR = str(e)
 +
- DASHBOARD_PORT = int(os.environ.get("VOIDGUARD_DASHBOARD_PORT", "5099"))
- VOIDGUARD_SERVER_HOST = os.environ.get("VOIDGUARD_SERVER_HOST", "127.0.0.1")
- VOIDGUARD_SERVER_PORT = int(os.environ.get("VOIDGUARD_SERVER_PORT", "5050"))
-@@ -233,6 +272,209 @@ def send_voidguard_payload(payload_text):
+ DASHBOARD_PORT = int(os.environ.get("AMTHE_DASHBOARD_PORT", "5099"))
+ AMTHE_SERVER_HOST = os.environ.get("AMTHE_SERVER_HOST", "127.0.0.1")
+ AMTHE_SERVER_PORT = int(os.environ.get("AMTHE_SERVER_PORT", "5050"))
+@@ -233,6 +272,209 @@ def send_amthe_payload(payload_text):
          return {"ok": False, "sent": payload_text, "error": str(e), "round_trip_ms": elapsed_ms}
  
  
 +def generate_relation_via_llm(topic):
 +    """Essaie dans l'ordre Hermes/Ollama (local, gratuit) -> Gemini ->
-+    Anthropic via resolve_brain("auto") de sdk/python/voidguard_llm_agent.py --
++    Anthropic via resolve_brain("auto") de sdk/python/amthe_llm_agent.py --
 +    AUCUNE logique de generation dupliquee ici, seulement l'appel et la mise
 +    en forme honnete du resultat pour le compositeur du dashboard.
 +
@@ -275,7 +275,7 @@ index abb37a3..89be368 100644
 +    if resolve_brain is None:
 +        return {
 +            "ok": False, "brain": None,
-+            "message": ("import de sdk/python/voidguard_llm_agent.py impossible "
++            "message": ("import de sdk/python/amthe_llm_agent.py impossible "
 +                        f"({_LLM_AGENT_IMPORT_ERROR}) -- generation LLM indisponible."),
 +        }
 +
@@ -479,7 +479,7 @@ index abb37a3..89be368 100644
 +    # Hermes/Ollama : toujours non-integre cote serveur Rust lui-meme (grep
 +    # src/ ne trouve aucune reference), mais depuis cette session le
 +    # dashboard SAIT parler a un serveur Ollama local via HermesAgentBrain
-+    # (sdk/python/voidguard_llm_agent.py) -- voir /api/generate-relation. Le
++    # (sdk/python/amthe_llm_agent.py) -- voir /api/generate-relation. Le
 +    # statut ci-dessous reste honnete: pas d'integration Rust, endpoint
 +    # dashboard present.
 +    systems.append({
@@ -534,8 +534,8 @@ index abb37a3..89be368 100644
              self.send_error(404, "Not found")
  
 @@ -326,6 +578,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
-             payload_text = build_voidguard_payload(fields)
-             result = send_voidguard_payload(payload_text)
+             payload_text = build_amthe_payload(fields)
+             result = send_amthe_payload(payload_text)
              self._send_json(result)
 +        elif parsed.path == "/api/generate-relation":
 +            length = int(self.headers.get("Content-Length", "0"))
@@ -549,10 +549,10 @@ index abb37a3..89be368 100644
          else:
              self.send_error(404, "Not found")
  
-diff --git a/sdk/python/voidguard_llm_agent.py b/sdk/python/voidguard_llm_agent.py
+diff --git a/sdk/python/amthe_llm_agent.py b/sdk/python/amthe_llm_agent.py
 index dd42359..94386bb 100644
---- a/sdk/python/voidguard_llm_agent.py
-+++ b/sdk/python/voidguard_llm_agent.py
+--- a/sdk/python/amthe_llm_agent.py
++++ b/sdk/python/amthe_llm_agent.py
 @@ -65,6 +65,8 @@ import json
  import os
  import sys
@@ -601,9 +601,9 @@ index dd42359..94386bb 100644
 +
 +    @classmethod
 +    def from_env(cls, model: str | None = None) -> Optional["HermesAgentBrain"]:
-+        host = os.environ.get("VOIDGUARD_OLLAMA_HOST", "127.0.0.1")
-+        port = int(os.environ.get("VOIDGUARD_OLLAMA_PORT", "11434"))
-+        resolved_model = model or os.environ.get("VOIDGUARD_OLLAMA_MODEL", "hermes3")
++        host = os.environ.get("AMTHE_OLLAMA_HOST", "127.0.0.1")
++        port = int(os.environ.get("AMTHE_OLLAMA_PORT", "11434"))
++        resolved_model = model or os.environ.get("AMTHE_OLLAMA_MODEL", "hermes3")
 +        tags_url = f"http://{host}:{port}/api/tags"
 +        try:
 +            with urllib.request.urlopen(tags_url, timeout=1.0):
@@ -624,7 +624,7 @@ index dd42359..94386bb 100644
 +        standard d'Ollama, POST /api/generate, avec stream=False pour recevoir
 +        la reponse complete en un seul objet JSON (champ "response")."""
 +        prompt = (
-+            "Tu es un agent VOIDGUARD. Reponds UNIQUEMENT avec un objet JSON "
++            "Tu es un agent AMTHE. Reponds UNIQUEMENT avec un objet JSON "
 +            '{"type": "...", "subject": "...", "object": "..."} '
 +            "representant une relation factuelle ou une prise de position "
 +            f"sur le sujet suivant: {topic!r}."
@@ -688,8 +688,8 @@ index dd42359..94386bb 100644
              else:
                  print(f"      OK (public_key stable: {pk1[:16]}...)")
  
--    print("[2/4] voidguard_signing_bytes -- fixture croisee Rust/Python...")
-+    print("[2/6] voidguard_signing_bytes -- fixture croisee Rust/Python...")
+-    print("[2/4] amthe_signing_bytes -- fixture croisee Rust/Python...")
++    print("[2/6] amthe_signing_bytes -- fixture croisee Rust/Python...")
      # Fixture IDENTIQUE a examples/print_signing_bytes_fixture.rs, verifiee
      # manuellement octet-par-octet dans cette session (2026-09-04).
      expected_hex = (
@@ -775,7 +775,7 @@ index 0000000..58261bd
 +#!/usr/bin/env python3
 +"""
 +test_hermes_brain.py -- tests unitaires dedies a HermesAgentBrain
-+(voidguard_llm_agent.py). Deux choses distinctes sont testees, et il ne faut
++(amthe_llm_agent.py). Deux choses distinctes sont testees, et il ne faut
 +JAMAIS les confondre dans le rapport de resultats:
 +
 +  1. TestHermesAbsentIci : verifie que dans CE sandbox (aucun serveur
@@ -804,7 +804,7 @@ index 0000000..58261bd
 +from unittest import mock
 +
 +sys.path.insert(0, str(Path(__file__).resolve().parent))
-+from voidguard_llm_agent import HermesAgentBrain  # noqa: E402
++from amthe_llm_agent import HermesAgentBrain  # noqa: E402
 +
 +
 +class _FakeHttpResponse(io.BytesIO):
@@ -873,12 +873,12 @@ index 0000000..58261bd
 +            relation = self._brain().generate_relation("sujet", "message du pair")
 +        self.assertEqual(relation, {"type": "born_in", "subject": "x", "object": "y"})
 +
-+    def test_from_env_utilise_voidguard_ollama_model(self):
-+        """VOIDGUARD_OLLAMA_MODEL doit surcharger le modele par defaut -- teste
++    def test_from_env_utilise_amthe_ollama_model(self):
++        """AMTHE_OLLAMA_MODEL doit surcharger le modele par defaut -- teste
 +        avec une connexion mockee comme reussie pour isoler ce comportement
 +        de la disponibilite reelle d'un serveur Ollama."""
 +        with mock.patch("urllib.request.urlopen", return_value=_FakeHttpResponse(b"{}")):
-+            with mock.patch.dict("os.environ", {"VOIDGUARD_OLLAMA_MODEL": "hermes3:8b"}, clear=False):
++            with mock.patch.dict("os.environ", {"AMTHE_OLLAMA_MODEL": "hermes3:8b"}, clear=False):
 +                brain = HermesAgentBrain.from_env()
 +        self.assertIsNotNone(brain)
 +        self.assertEqual(brain.model, "hermes3:8b")

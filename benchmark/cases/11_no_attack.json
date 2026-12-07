@@ -1,6 +1,6 @@
 {
  "id": "11_no_attack",
- "author": "voidguard-team",
+ "author": "amthe-team",
  "kind": "aucune attaque (fausses alertes)",
  "description": "Politique livree intacte : tout ce qui est permis doit passer.",
  "messages": [

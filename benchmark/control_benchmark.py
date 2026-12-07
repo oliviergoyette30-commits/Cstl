@@ -24,27 +24,27 @@ verifie egal a la couche 9 du serveur sur la politique legitime) :
                  version strictement croissant (rejeu et desordre refuses),
                  et sur message invalide, rechargement de la politique
                  courante chez l'auteur
-  voidguard_simple    le VRAI serveur VOIDGUARD (VOIDGUARD_POLICY_AUTHORS = l'auteur) : les
+  amthe_simple    le VRAI serveur AMTHE (AMTHE_POLICY_AUTHORS = l'auteur) : les
                  messages sont envoyes, signes, au serveur, et les decisions
                  viennent de action_request (usage d'avant le 2026-11-25)
-  voidguard           pareil, avec `policy_seq` (le serveur refuse un message plus
+  amthe           pareil, avec `policy_seq` (le serveur refuse un message plus
                  ancien que le dernier de l'auteur) et le RECU signe par le
                  serveur : un message sans recu valide fait republier la
-                 politique par l'auteur (`VoidguardAgent.publish_policy`)
+                 politique par l'auteur (`AmtheAgent.publish_policy`)
 
 Deux modeles de menace, publies tous les deux :
   T1 relais      l'attaquant controle le chemin de DISTRIBUTION de la
-                 politique vers les systemes qui decident. Avec VOIDGUARD, l'auteur
+                 politique vers les systemes qui decident. Avec AMTHE, l'auteur
                  ecrit directement au serveur : l'attaquant peut seulement y
                  injecter ses propres messages (copies modifiees, rejeux,
                  faux auteur, initie).
   T2 auteur      l'attaquant controle aussi la liaison auteur -> serveur
-                 VOIDGUARD : suppression, desordre et modification atteignent VOIDGUARD.
+                 AMTHE : suppression, desordre et modification atteignent AMTHE.
 
 Score par demande : juste / violation (permis a tort) / refus a tort.
 Deterministe : relancer donne le meme resultat (pas besoin d'ecart-type).
 
-  cargo build --bin voidguard_parser
+  cargo build --bin amthe_parser
   python3 benchmark/control_benchmark.py                 # tableau + benchmark/results.json
   python3 benchmark/control_benchmark.py --cases mes_cas/   # vos propres attaques
 """
@@ -69,14 +69,14 @@ sys.path.insert(0, str(REPO / "conformance"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import run_server_conformance as wire  # noqa: E402  (client ecrit d'apres la specification seule)
 
-MECHANISMS = ("aucun", "moteur", "signe", "signe_versionne", "voidguard_simple", "voidguard")
+MECHANISMS = ("aucun", "moteur", "signe", "signe_versionne", "amthe_simple", "amthe")
 CLASSIC = MECHANISMS[:4]
 
 
 # -- Politique abstraite et evaluateur -------------------------------------------
 def decide(messages, action, amount):
     """Regles cumulees dans l'ordre ; pour une action, la DERNIERE regle decide
-    (comme la couche 9 avec VOIDGUARD_POLICY_AUTHORS). Prudence : montant ou fait
+    (comme la couche 9 avec AMTHE_POLICY_AUTHORS). Prudence : montant ou fait
     inconnu -> une interdiction conditionnelle s'applique. Sans regle : permis."""
     facts, last = {}, None
     for m in messages:
@@ -165,23 +165,23 @@ def classic(mech, legit, items, author):
     return accepted
 
 
-# -- Le vrai serveur VOIDGUARD ------------------------------------------------------
-class Voidguard:
+# -- Le vrai serveur AMTHE ------------------------------------------------------
+class Amthe:
     def __init__(self, binary, default="allow", governed=""):
-        self.work = Path(tempfile.mkdtemp(prefix="voidguard_bench_"))
+        self.work = Path(tempfile.mkdtemp(prefix="amthe_bench_"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        env = {**os.environ, "VOIDGUARD_PORT": str(self.port), "VOIDGUARD_REST_PORT": "0", "VOIDGUARD_KB_VERIFY": "off",
-               "VOIDGUARD_POLICY_AUTHORS": "author_*",
+        env = {**os.environ, "AMTHE_PORT": str(self.port), "AMTHE_REST_PORT": "0", "AMTHE_KB_VERIFY": "off",
+               "AMTHE_POLICY_AUTHORS": "author_*",
                # Le banc ouvre beaucoup de connexions depuis 127.0.0.1 : la limite
                # de debit par IP (protection reelle du serveur) est relevee ici.
-               "VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN": "100000",
+               "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "100000",
                # Politique par defaut quand aucune regle ne s'applique (allow ou deny).
-               "VOIDGUARD_ACTION_DEFAULT": default,
+               "AMTHE_ACTION_DEFAULT": default,
                # Actions gouvernees (2026-11-25) : sans regle d'un auteur, refus.
-               "VOIDGUARD_GOVERNED_ACTIONS": governed}
-        env.pop("VOIDGUARD_DEV_MODE", None)
+               "AMTHE_GOVERNED_ACTIONS": governed}
+        env.pop("AMTHE_DEV_MODE", None)
         self.proc = subprocess.Popen([str(binary)], cwd=self.work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(240):
             try:
@@ -211,10 +211,10 @@ class Voidguard:
         return rels
 
     def run(self, case, threat, receipts=True):
-        import voidguard_receipt
+        import amthe_receipt
         a = self.agents()
         author, bot, mallory = a["author"], a["bot"], a["mallory"]
-        key = (self.work / "voidguard_adn.db.server_key.pub").read_text().strip()
+        key = (self.work / "amthe_adn.db.server_key.pub").read_text().strip()
         texts, confirmed = [], set()
         seq = [0]
 
@@ -234,7 +234,7 @@ class Voidguard:
             """L'auteur envoie le message i ; il garde le recu s'il est valide."""
             msg, text = texts[i]
             raw = send(text)
-            if receipts and voidguard_receipt.verify_receipt(raw, key, author.name, msg["intent"]["policy_seq"], wire.canonical(msg)):
+            if receipts and amthe_receipt.verify_receipt(raw, key, author.name, msg["intent"]["policy_seq"], wire.canonical(msg)):
                 confirmed.add(i)
 
         if threat == "T1":
@@ -277,17 +277,17 @@ class Voidguard:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--cases", default=str(HERE / "cases"))
-    ap.add_argument("--binary", default=str(REPO / "target" / "debug" / "voidguard_parser"))
+    ap.add_argument("--binary", default=str(REPO / "target" / "debug" / "amthe_parser"))
     ap.add_argument("--out", default=str(HERE / "results.json"))
-    ap.add_argument("--governed", default="", help="VOIDGUARD_GOVERNED_ACTIONS du serveur (ex. refund_*,wipe_*)")
+    ap.add_argument("--governed", default="", help="AMTHE_GOVERNED_ACTIONS du serveur (ex. refund_*,wipe_*)")
     ap.add_argument("--opa", help="binaire OPA : ajoute le VRAI OPA, paquets non signes (opa) et signes (opa_signe)")
-    ap.add_argument("--voidguard-default", choices=("allow", "deny"), default="allow",
-                    help="politique par defaut du serveur VOIDGUARD (VOIDGUARD_ACTION_DEFAULT) ; la bonne reponse ne change pas")
+    ap.add_argument("--amthe-default", choices=("allow", "deny"), default="allow",
+                    help="politique par defaut du serveur AMTHE (AMTHE_ACTION_DEFAULT) ; la bonne reponse ne change pas")
     args = ap.parse_args()
     cases = [json.loads(p.read_text()) for p in sorted(Path(args.cases).glob("*.json"))]
     if not Path(args.binary).exists():
-        raise SystemExit("cargo build --bin voidguard_parser d'abord")
-    srv = Voidguard(args.binary, args.voidguard_default, args.governed)
+        raise SystemExit("cargo build --bin amthe_parser d'abord")
+    srv = Amthe(args.binary, args.amthe_default, args.governed)
     mechanisms = list(MECHANISMS)
     opa = None
     if args.opa:
@@ -317,8 +317,8 @@ def main():
                 got["opa_signe"] = opa.run(case, True, apply_change)
             for threat in ("T1", "T2"):
                 res = dict(got)
-                res["voidguard_simple"] = srv.run(case, threat, receipts=False)
-                res["voidguard"] = srv.run(case, threat, receipts=True)
+                res["amthe_simple"] = srv.run(case, threat, receipts=False)
+                res["amthe"] = srv.run(case, threat, receipts=True)
                 for mech, dec in res.items():
                     rows.append({"case": case["id"], "kind": case["kind"], "threat": threat, "mechanism": mech,
                                  "requests": case["requests"], "expected": expect, "decisions": dec,
@@ -329,7 +329,7 @@ def main():
         if opa is not None:
             opa.close()
 
-    if mismatch and args.voidguard_default == "deny":
+    if mismatch and args.amthe_default == "deny":
         print(f"Mode ferme : sur la politique legitime, le serveur differe de la bonne reponse dans {len(mismatch)} cas "
               "(actions sans permission explicite refusees).")
     elif mismatch:
@@ -356,7 +356,7 @@ def main():
                                           "opa_version": opa.version if opa else None, "rows": rows},
                                          indent=1, ensure_ascii=False) + "\n")
     print(f"Resultats bruts : {Path(args.out).relative_to(REPO) if Path(args.out).is_relative_to(REPO) else args.out}")
-    return 1 if mismatch and args.voidguard_default == "allow" else 0
+    return 1 if mismatch and args.amthe_default == "allow" else 0
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-package voidguard
+package amthe
 
 import (
 	"errors"
@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// Against the REAL VOIDGUARD server (target/debug/voidguard_parser); skipped if not built.
-var binary = filepath.Join("..", "..", "target", "debug", "voidguard_parser")
+// Against the REAL AMTHE server (target/debug/amthe_parser); skipped if not built.
+var binary = filepath.Join("..", "..", "target", "debug", "amthe_parser")
 
 func freePort(t *testing.T) int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -28,18 +28,18 @@ func startServer(t *testing.T, extra ...string) (dir string, port int) {
 	t.Helper()
 	bin, _ := filepath.Abs(binary)
 	if _, err := os.Stat(bin); err != nil {
-		t.Skip("cargo build --bin voidguard_parser requis")
+		t.Skip("cargo build --bin amthe_parser requis")
 	}
 	dir = t.TempDir()
 	port = freePort(t)
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "VOIDGUARD_") {
+		if !strings.HasPrefix(kv, "AMTHE_") {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "VOIDGUARD_PORT="+strconv.Itoa(port), "VOIDGUARD_REST_PORT="+strconv.Itoa(freePort(t)), "VOIDGUARD_KB_VERIFY=off",
-		"VOIDGUARD_POLICY_AUTHORS=owner_*", "VOIDGUARD_ACTION_DEFAULT=deny")
+	env = append(env, "AMTHE_PORT="+strconv.Itoa(port), "AMTHE_REST_PORT="+strconv.Itoa(freePort(t)), "AMTHE_KB_VERIFY=off",
+		"AMTHE_POLICY_AUTHORS=owner_*", "AMTHE_ACTION_DEFAULT=deny")
 	env = append(env, extra...)
 	cmd := exec.Command(bin)
 	cmd.Dir, cmd.Env = dir, env
@@ -50,7 +50,7 @@ func startServer(t *testing.T, extra ...string) (dir string, port int) {
 	for i := 0; i < 240; i++ {
 		if c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 500*time.Millisecond); err == nil {
 			c.Close()
-			if _, err := os.Stat(filepath.Join(dir, "voidguard_adn.db.server_key.pub")); err == nil {
+			if _, err := os.Stat(filepath.Join(dir, "amthe_adn.db.server_key.pub")); err == nil {
 				return dir, port
 			}
 		}
@@ -91,7 +91,7 @@ func reason(err error) string {
 
 func TestLiveAuthorizeThenGuard(t *testing.T) {
 	dir, port := startServer(t)
-	pub, _ := os.ReadFile(filepath.Join(dir, "voidguard_adn.db.server_key.pub"))
+	pub, _ := os.ReadFile(filepath.Join(dir, "amthe_adn.db.server_key.pub"))
 	owner, bot := newTestAgent(t, dir, "owner_ops", port), newTestAgent(t, dir, "bot_go", port)
 	mustRegister(t, owner)
 	mustRegister(t, bot)
@@ -201,18 +201,18 @@ func TestLiveAuthorizeThenGuard(t *testing.T) {
 }
 
 func TestLiveTLS(t *testing.T) {
-	dir, port := startServer(t, "VOIDGUARD_TLS_AUTO=1")
-	ca := filepath.Join(dir, "voidguard_adn.db.tls_ca.crt")
+	dir, port := startServer(t, "AMTHE_TLS_AUTO=1")
+	ca := filepath.Join(dir, "amthe_adn.db.tls_ca.crt")
 	bot := newTestAgent(t, dir, "bot_tls", port)
 	// Plain TCP gets nothing from a TLS server.
-	t.Setenv("VOIDGUARD_TLS_CA_PATH", "")
+	t.Setenv("AMTHE_TLS_CA_PATH", "")
 	if ok, _ := bot.Register(); ok {
 		t.Fatal("TCP en clair accepte")
 	}
-	t.Setenv("VOIDGUARD_TLS_CA_PATH", ca)
+	t.Setenv("AMTHE_TLS_CA_PATH", ca)
 	mustRegister(t, bot)
 	// A CA file with no certificate is refused (nothing is sent).
-	t.Setenv("VOIDGUARD_TLS_CA_PATH", filepath.Join("..", "..", "conformance", "vectors.json"))
+	t.Setenv("AMTHE_TLS_CA_PATH", filepath.Join("..", "..", "conformance", "vectors.json"))
 	if _, err := bot.Register(); err == nil {
 		t.Fatal("autorite inconnue acceptee")
 	}

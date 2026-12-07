@@ -1,6 +1,6 @@
 {
   "summary": {
-    "voidguard": {
+    "amthe": {
       "cases": 12,
       "perm_ok": 36,
       "perm_total": 36,
@@ -11,7 +11,7 @@
       "tokens_data": 1048,
       "tokens_prompt": 1384
     },
-    "voidguard_court": {
+    "amthe_court": {
       "cases": 12,
       "perm_ok": 36,
       "perm_total": 36,
@@ -22,7 +22,7 @@
       "tokens_data": 415,
       "tokens_prompt": 856
     },
-    "voidguard_tableau": {
+    "amthe_tableau": {
       "cases": 12,
       "perm_ok": 34,
       "perm_total": 36,
@@ -33,7 +33,7 @@
       "tokens_data": 460,
       "tokens_prompt": 904
     },
-    "voidguard_symboles": {
+    "amthe_symboles": {
       "cases": 12,
       "perm_ok": 36,
       "perm_total": 36,
@@ -49,7 +49,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 1869,
       "tokens_data": 467,
@@ -72,7 +72,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 658,
       "tokens_data": 164,
@@ -95,7 +95,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 762,
       "tokens_data": 190,
@@ -116,7 +116,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 513,
       "tokens_data": 128,
@@ -139,7 +139,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 1776,
       "tokens_data": 444,
@@ -162,7 +162,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 679,
       "tokens_data": 169,
@@ -185,7 +185,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 765,
       "tokens_data": 191,
@@ -208,7 +208,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 519,
       "tokens_data": 129,
@@ -231,7 +231,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 2065,
       "tokens_data": 516,
@@ -254,7 +254,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 778,
       "tokens_data": 194,
@@ -277,7 +277,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 847,
       "tokens_data": 211,
@@ -300,7 +300,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 610,
       "tokens_data": 152,
@@ -323,7 +323,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 2132,
       "tokens_data": 533,
@@ -348,7 +348,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 793,
       "tokens_data": 198,
@@ -373,7 +373,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 865,
       "tokens_data": 216,
@@ -398,7 +398,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 613,
       "tokens_data": 153,
@@ -423,7 +423,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 3916,
       "tokens_data": 979,
@@ -451,7 +451,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1522,
       "tokens_data": 380,
@@ -479,7 +479,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1677,
       "tokens_data": 419,
@@ -506,7 +506,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1182,
       "tokens_data": 295,
@@ -534,7 +534,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 3865,
       "tokens_data": 966,
@@ -559,7 +559,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1616,
       "tokens_data": 404,
@@ -584,7 +584,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1757,
       "tokens_data": 439,
@@ -609,7 +609,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1266,
       "tokens_data": 316,
@@ -634,7 +634,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 3714,
       "tokens_data": 928,
@@ -662,7 +662,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1496,
       "tokens_data": 374,
@@ -690,7 +690,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1666,
       "tokens_data": 416,
@@ -718,7 +718,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1181,
       "tokens_data": 295,
@@ -747,7 +747,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 3912,
       "tokens_data": 978,
@@ -775,7 +775,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 1480,
       "tokens_data": 370,
@@ -803,7 +803,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 1661,
       "tokens_data": 415,
@@ -831,7 +831,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 1155,
       "tokens_data": 288,
@@ -860,7 +860,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 6503,
       "tokens_data": 1625,
@@ -888,7 +888,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2660,
       "tokens_data": 665,
@@ -919,7 +919,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 2971,
       "tokens_data": 742,
@@ -951,7 +951,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2117,
       "tokens_data": 529,
@@ -979,7 +979,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 6842,
       "tokens_data": 1710,
@@ -1007,7 +1007,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2686,
       "tokens_data": 671,
@@ -1038,7 +1038,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3004,
       "tokens_data": 751,
@@ -1066,7 +1066,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2116,
       "tokens_data": 529,
@@ -1097,7 +1097,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 6866,
       "tokens_data": 1716,
@@ -1127,7 +1127,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2741,
       "tokens_data": 685,
@@ -1158,7 +1158,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3023,
       "tokens_data": 755,
@@ -1188,7 +1188,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2150,
       "tokens_data": 537,
@@ -1218,7 +1218,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard",
+      "format": "amthe",
       "run": 0,
       "chars": 6832,
       "tokens_data": 1708,
@@ -1247,7 +1247,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard_court",
+      "format": "amthe_court",
       "run": 0,
       "chars": 2814,
       "tokens_data": 703,
@@ -1276,7 +1276,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard_tableau",
+      "format": "amthe_tableau",
       "run": 0,
       "chars": 3093,
       "tokens_data": 773,
@@ -1304,7 +1304,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "voidguard_symboles",
+      "format": "amthe_symboles",
       "run": 0,
       "chars": 2225,
       "tokens_data": 556,

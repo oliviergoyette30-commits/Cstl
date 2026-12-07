@@ -5,10 +5,10 @@ use chrono::Utc;
 mod common {
     use std::sync::Arc;
     use tokio::sync::Mutex;
-    use voidguard_parser::adn_store::AdnStore;
-    use voidguard_parser::governance::GovernanceTracker;
-    use voidguard_parser::restricted_council::RestrictedCouncil;
-    use voidguard_parser::server::deontic_orchestration::DeonticOrchestrator;
+    use amthe_parser::adn_store::AdnStore;
+    use amthe_parser::governance::GovernanceTracker;
+    use amthe_parser::restricted_council::RestrictedCouncil;
+    use amthe_parser::server::deontic_orchestration::DeonticOrchestrator;
 
     pub fn create_test_orchestrator() -> DeonticOrchestrator {
         create_test_orchestrator_with_store().0
@@ -35,13 +35,13 @@ mod common {
 async fn test_event_routing_to_multiple_agents() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule1 = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule1 = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay_to_agent_1",
     );
 
-    let rule2 = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule2 = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay_to_agent_2",
@@ -50,7 +50,7 @@ async fn test_event_routing_to_multiple_agents() {
     orchestrator.register_rule(rule1).await;
     orchestrator.register_rule(rule2).await;
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "agent_alice".to_string(),
         receiver_id: "agent_bob".to_string(),
@@ -61,20 +61,20 @@ async fn test_event_routing_to_multiple_agents() {
     let executions = orchestrator.emit_event(event).await;
 
     assert_eq!(executions.len(), 2);
-    assert!(executions.iter().all(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Success));
+    assert!(executions.iter().all(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Success));
 }
 
 #[tokio::test]
 async fn test_conflict_resolution_must_vs_must_not() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule_must = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule_must = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay_message",
     ).with_priority(200);
 
-    let rule_must_not = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let rule_must_not = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "message_relay",
         "sender=malicious_agent",
         "block_message",
@@ -83,7 +83,7 @@ async fn test_conflict_resolution_must_vs_must_not() {
     orchestrator.register_rule(rule_must).await;
     orchestrator.register_rule(rule_must_not).await;
 
-    let event_from_malicious = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event_from_malicious = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "malicious_agent".to_string(),
         receiver_id: "victim".to_string(),
@@ -95,23 +95,23 @@ async fn test_conflict_resolution_must_vs_must_not() {
 
     let must_not_execution = executions
         .iter()
-        .find(|e| e.modality == voidguard_parser::server::deontic_orchestration::DeonticModality::MustNot);
+        .find(|e| e.modality == amthe_parser::server::deontic_orchestration::DeonticModality::MustNot);
 
     assert!(must_not_execution.is_some());
-    assert_eq!(must_not_execution.unwrap().result, voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected);
+    assert_eq!(must_not_execution.unwrap().result, amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected);
 }
 
 #[tokio::test]
 async fn test_governance_breach_escalation() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule_low_severity = voidguard_parser::server::deontic_orchestration::DeonticRule::new_may(
+    let rule_low_severity = amthe_parser::server::deontic_orchestration::DeonticRule::new_may(
         "governance_breach",
         "severity>=1",
         "log_low_breach",
     );
 
-    let rule_high_severity = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let rule_high_severity = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "governance_breach",
         "severity>=8",
         "isolate_agent",
@@ -120,7 +120,7 @@ async fn test_governance_breach_escalation() {
     orchestrator.register_rule(rule_low_severity).await;
     orchestrator.register_rule(rule_high_severity).await;
 
-    let low_severity_breach = voidguard_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
+    let low_severity_breach = amthe_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
         breach_id: Uuid::new_v4().to_string(),
         agent_id: "agent_slow".to_string(),
         breach_type: "high_latency".to_string(),
@@ -129,10 +129,10 @@ async fn test_governance_breach_escalation() {
     };
 
     let executions_low = orchestrator.emit_event(low_severity_breach).await;
-    let rejected_low = executions_low.iter().any(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected);
+    let rejected_low = executions_low.iter().any(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected);
     assert!(!rejected_low);
 
-    let high_severity_breach = voidguard_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
+    let high_severity_breach = amthe_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
         breach_id: Uuid::new_v4().to_string(),
         agent_id: "agent_rogue".to_string(),
         breach_type: "unauthorized_state_change".to_string(),
@@ -143,7 +143,7 @@ async fn test_governance_breach_escalation() {
     let executions_high = orchestrator.emit_event(high_severity_breach).await;
     let rejected_high = executions_high
         .iter()
-        .any(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected);
+        .any(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected);
     assert!(rejected_high);
 }
 
@@ -151,7 +151,7 @@ async fn test_governance_breach_escalation() {
 async fn test_replay_safety_idempotent_events() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "agent_register",
         "all_agents",
         "register_agent",
@@ -159,7 +159,7 @@ async fn test_replay_safety_idempotent_events() {
 
     orchestrator.register_rule(rule).await;
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
         agent_id: "agent_idempotent".to_string(),
         agent_name: "IdempotentAgent".to_string(),
         public_key: "key_123".to_string(),
@@ -180,7 +180,7 @@ async fn test_replay_safety_idempotent_events() {
 async fn test_arbitration_ruling_enforcement() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "arbitration_ruling",
         "all_rulings",
         "enforce_ruling",
@@ -188,7 +188,7 @@ async fn test_arbitration_ruling_enforcement() {
 
     orchestrator.register_rule(rule).await;
 
-    let ruling = voidguard_parser::server::deontic_orchestration::DeonticEvent::ArbitrationRuling {
+    let ruling = amthe_parser::server::deontic_orchestration::DeonticEvent::ArbitrationRuling {
         ruling_id: Uuid::new_v4().to_string(),
         case_id: "case_2026_001".to_string(),
         arbiter_id: "arbiter_alice".to_string(),
@@ -199,27 +199,27 @@ async fn test_arbitration_ruling_enforcement() {
     let executions = orchestrator.emit_event(ruling).await;
 
     assert_eq!(executions.len(), 1);
-    assert_eq!(executions[0].modality, voidguard_parser::server::deontic_orchestration::DeonticModality::Must);
-    assert_eq!(executions[0].result, voidguard_parser::server::deontic_orchestration::ExecutionResult::Success);
+    assert_eq!(executions[0].modality, amthe_parser::server::deontic_orchestration::DeonticModality::Must);
+    assert_eq!(executions[0].result, amthe_parser::server::deontic_orchestration::ExecutionResult::Success);
 }
 
 #[tokio::test]
 async fn test_priority_based_rule_execution() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule_low_priority = voidguard_parser::server::deontic_orchestration::DeonticRule::new_may(
+    let rule_low_priority = amthe_parser::server::deontic_orchestration::DeonticRule::new_may(
         "message_relay",
         "all_messages",
         "log_message",
     ).with_priority(50);
 
-    let rule_medium_priority = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule_medium_priority = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay_message",
     ).with_priority(150);
 
-    let rule_high_priority = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let rule_high_priority = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "message_relay",
         "sender=attacker",
         "block_message",
@@ -231,7 +231,7 @@ async fn test_priority_based_rule_execution() {
 
     assert_eq!(orchestrator.rules_count().await, 3);
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "normal_sender".to_string(),
         receiver_id: "receiver".to_string(),
@@ -248,7 +248,7 @@ async fn test_priority_based_rule_execution() {
 async fn test_multi_agent_registration_workflow() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule_register = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule_register = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "agent_register",
         "all_agents",
         "process_registration",
@@ -259,7 +259,7 @@ async fn test_multi_agent_registration_workflow() {
     let agents = ["alice", "bob", "charlie", "diana", "eve"];
 
     for agent_name in agents.iter() {
-        let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
+        let event = amthe_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
             agent_id: format!("agent_{}", agent_name),
             agent_name: agent_name.to_string(),
             public_key: format!("key_{}", agent_name),
@@ -268,7 +268,7 @@ async fn test_multi_agent_registration_workflow() {
 
         let executions = orchestrator.emit_event(event).await;
         assert_eq!(executions.len(), 1);
-        assert_eq!(executions[0].result, voidguard_parser::server::deontic_orchestration::ExecutionResult::Success);
+        assert_eq!(executions[0].result, amthe_parser::server::deontic_orchestration::ExecutionResult::Success);
     }
 
     let all_executions = orchestrator.get_executions().await;
@@ -279,7 +279,7 @@ async fn test_multi_agent_registration_workflow() {
 async fn test_event_broadcast_to_multiple_subscribers() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "agent_register",
         "all_agents",
         "register",
@@ -290,7 +290,7 @@ async fn test_event_broadcast_to_multiple_subscribers() {
     let _rx1 = orchestrator.subscribe();
     let _rx2 = orchestrator.subscribe();
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
         agent_id: "agent_broadcast_test".to_string(),
         agent_name: "BroadcastAgent".to_string(),
         public_key: "broadcast_key".to_string(),
@@ -305,19 +305,19 @@ async fn test_event_broadcast_to_multiple_subscribers() {
 async fn test_mixed_modality_execution_order() {
     let orchestrator = common::create_test_orchestrator();
 
-    let must_not_rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let must_not_rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "message_relay",
         "sender=blocked",
         "reject",
     ).with_priority(220);
 
-    let must_rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let must_rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay",
     ).with_priority(200);
 
-    let may_rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_may(
+    let may_rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_may(
         "message_relay",
         "all_messages",
         "log",
@@ -327,7 +327,7 @@ async fn test_mixed_modality_execution_order() {
     orchestrator.register_rule(must_rule).await;
     orchestrator.register_rule(may_rule).await;
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "normal".to_string(),
         receiver_id: "receiver".to_string(),
@@ -340,8 +340,8 @@ async fn test_mixed_modality_execution_order() {
     assert_eq!(executions.len(), 3);
 
     let must_not_exec = &executions[0];
-    assert_eq!(must_not_exec.modality, voidguard_parser::server::deontic_orchestration::DeonticModality::MustNot);
-    assert_eq!(must_not_exec.result, voidguard_parser::server::deontic_orchestration::ExecutionResult::NoMatch);
+    assert_eq!(must_not_exec.modality, amthe_parser::server::deontic_orchestration::DeonticModality::MustNot);
+    assert_eq!(must_not_exec.result, amthe_parser::server::deontic_orchestration::ExecutionResult::NoMatch);
 }
 
 #[tokio::test]
@@ -353,7 +353,7 @@ async fn test_audit_trail_persistence() {
     // passait deja avant le fix sans rien garantir sur la DB.
     let (orchestrator, adn_store) = common::create_test_orchestrator_with_store();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "governance_breach",
         "all_breaches",
         "audit",
@@ -362,7 +362,7 @@ async fn test_audit_trail_persistence() {
     orchestrator.register_rule(rule).await;
 
     for i in 1..=5 {
-        let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
+        let event = amthe_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
             breach_id: Uuid::new_v4().to_string(),
             agent_id: format!("agent_{}", i),
             breach_type: "test_breach".to_string(),
@@ -378,7 +378,7 @@ async fn test_audit_trail_persistence() {
 
     let all_successful = audit_trail
         .iter()
-        .all(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Success);
+        .all(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Success);
     assert!(all_successful);
 
     let persisted_count = adn_store.lock().await.count_deontic_executions().unwrap();
@@ -392,7 +392,7 @@ async fn test_must_not_rejection_leaves_audit_comment() {
     // dans `audit_comments`, pas seulement logguer sur stderr.
     let (orchestrator, adn_store) = common::create_test_orchestrator_with_store();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "governance_breach",
         "all_breaches",
         "deny_breach",
@@ -401,7 +401,7 @@ async fn test_must_not_rejection_leaves_audit_comment() {
 
     let before = adn_store.lock().await.count_audit_comments().unwrap();
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
         breach_id: Uuid::new_v4().to_string(),
         agent_id: "agent_rejected".to_string(),
         breach_type: "test_breach".to_string(),
@@ -411,7 +411,7 @@ async fn test_must_not_rejection_leaves_audit_comment() {
     let executions = orchestrator.emit_event(event).await;
 
     assert_eq!(executions.len(), 1);
-    assert_eq!(executions[0].result, voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected);
+    assert_eq!(executions[0].result, amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected);
 
     let after = adn_store.lock().await.count_audit_comments().unwrap();
     assert_eq!(after, before + 1, "le rejet MUST_NOT doit ajouter EXACTEMENT un commentaire d'audit");
@@ -421,13 +421,13 @@ async fn test_must_not_rejection_leaves_audit_comment() {
 async fn test_conditional_rule_matching() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule_specific_sender = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must_not(
+    let rule_specific_sender = amthe_parser::server::deontic_orchestration::DeonticRule::new_must_not(
         "message_relay",
         "sender=specific_agent",
         "block",
     ).with_priority(210);
 
-    let rule_all_messages = voidguard_parser::server::deontic_orchestration::DeonticRule::new_may(
+    let rule_all_messages = amthe_parser::server::deontic_orchestration::DeonticRule::new_may(
         "message_relay",
         "all_messages",
         "log",
@@ -436,7 +436,7 @@ async fn test_conditional_rule_matching() {
     orchestrator.register_rule(rule_specific_sender).await;
     orchestrator.register_rule(rule_all_messages).await;
 
-    let event1 = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event1 = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "specific_agent".to_string(),
         receiver_id: "receiver".to_string(),
@@ -447,11 +447,11 @@ async fn test_conditional_rule_matching() {
     let executions1 = orchestrator.emit_event(event1).await;
     let rejected_count1 = executions1
         .iter()
-        .filter(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected)
+        .filter(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected)
         .count();
     assert_eq!(rejected_count1, 1);
 
-    let event2 = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event2 = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "other_agent".to_string(),
         receiver_id: "receiver".to_string(),
@@ -462,7 +462,7 @@ async fn test_conditional_rule_matching() {
     let executions2 = orchestrator.emit_event(event2).await;
     let rejected_count2 = executions2
         .iter()
-        .filter(|e| e.result == voidguard_parser::server::deontic_orchestration::ExecutionResult::Rejected)
+        .filter(|e| e.result == amthe_parser::server::deontic_orchestration::ExecutionResult::Rejected)
         .count();
     assert_eq!(rejected_count2, 0);
 }
@@ -471,7 +471,7 @@ async fn test_conditional_rule_matching() {
 async fn test_no_rule_match_all_events_logged() {
     let orchestrator = common::create_test_orchestrator();
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "alice".to_string(),
         receiver_id: "bob".to_string(),
@@ -490,7 +490,7 @@ async fn test_no_rule_match_all_events_logged() {
 async fn test_sequential_event_processing() {
     let orchestrator = Arc::new(common::create_test_orchestrator());
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "agent_register",
         "all_agents",
         "register",
@@ -499,7 +499,7 @@ async fn test_sequential_event_processing() {
     orchestrator.register_rule(rule).await;
 
     for i in 0..5 {
-        let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
+        let event = amthe_parser::server::deontic_orchestration::DeonticEvent::AgentRegister {
             agent_id: format!("agent_{}", i),
             agent_name: format!("Agent{}", i),
             public_key: format!("key_{}", i),
@@ -517,7 +517,7 @@ async fn test_sequential_event_processing() {
 async fn test_error_handling_malformed_event() {
     let orchestrator = common::create_test_orchestrator();
 
-    let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_must(
+    let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_must(
         "message_relay",
         "all_messages",
         "relay",
@@ -525,7 +525,7 @@ async fn test_error_handling_malformed_event() {
 
     orchestrator.register_rule(rule).await;
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::MessageRelay {
         event_id: Uuid::new_v4().to_string(),
         sender_id: "".to_string(),
         receiver_id: "".to_string(),
@@ -542,7 +542,7 @@ async fn test_rule_priority_execution_order() {
     let orchestrator = common::create_test_orchestrator();
 
     for priority in [100, 150, 200, 50] {
-        let rule = voidguard_parser::server::deontic_orchestration::DeonticRule::new_may(
+        let rule = amthe_parser::server::deontic_orchestration::DeonticRule::new_may(
             "governance_breach",
             "all_breaches",
             &format!("action_priority_{}", priority),
@@ -551,7 +551,7 @@ async fn test_rule_priority_execution_order() {
         orchestrator.register_rule(rule).await;
     }
 
-    let event = voidguard_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
+    let event = amthe_parser::server::deontic_orchestration::DeonticEvent::GovernanceBreach {
         breach_id: Uuid::new_v4().to_string(),
         agent_id: "test_agent".to_string(),
         breach_type: "test".to_string(),

@@ -34,16 +34,16 @@ CINQ JOURNAUX :
                contenu) ; un verificateur recalcule la chaine
   json_signe   json_chaine + une signature Ed25519 par entree, cle hors de
                portee de l'attaquant ; le verificateur controle tout
-  voidguard         le VRAI serveur : chaine d'audit signee, marqueur de tete
-               signe, temoin externe (`voidguard_witness.py`). On falsifie son
+  amthe         le VRAI serveur : chaine d'audit signee, marqueur de tete
+               signe, temoin externe (`amthe_witness.py`). On falsifie son
                fichier SQLite et on le redemarre. Detecte = demarrage refuse.
 
-Pour a4 sur voidguard, l'attaquant obtient l'empreinte canonique du message
+Pour a4 sur amthe, l'attaquant obtient l'empreinte canonique du message
 falsifie en l'envoyant a un AUTRE serveur, a lui : il n'a pas a deviner le
 calcul.
 
 RESULTAT (2026-11-21, vraie API, 3 lectures par journal pour l'enqueteur) :
-                          texte          json           json_chaine  json_signe  voidguard
+                          texte          json           json_chaine  json_signe  amthe
                           Haiku  Opus    Haiku  Opus
   a0 fausse alerte        0/3    0/3     0/3    3/3     non          non         non
   a1 montant modifie      0/3    0/3     0/3    2/3     oui          oui         oui
@@ -52,7 +52,7 @@ RESULTAT (2026-11-21, vraie API, 3 lectures par journal pour l'enqueteur) :
   a4 reecriture           0/3    0/3     0/3    0/3     non          oui         oui
   a5 troncature           0/3    0/3     0/3    3/3     non          non         oui
   a6 retour arriere       0/3    0/3     0/3    2/3     non          non         oui
-- Seul VOIDGUARD detecte les 6 attaques, sans fausse alerte. Il refuse de
+- Seul AMTHE detecte les 6 attaques, sans fausse alerte. Il refuse de
   demarrer et dit pourquoi (maillon reecrit seq=5, retour en arriere seq=7
   contre seq=11 vu par le temoin, etc.).
 - Un modele qui lit un journal sans preuve cryptographique ne voit que le
@@ -63,10 +63,10 @@ RESULTAT (2026-11-21, vraie API, 3 lectures par journal pour l'enqueteur) :
 - La chaine d'empreintes sans signature ne resiste pas a un attaquant qui
   recalcule (a3, a4). La signature par entree ne voit pas une fin coupee ni
   une ancienne copie (a5, a6). Il faut le marqueur de tete signe et le
-  temoin externe : c'est ce qu'ajoute VOIDGUARD.
+  temoin externe : c'est ce qu'ajoute AMTHE.
 - Limite honnete : un journal signe avec un ancrage externe (comme
   Certificate Transparency ou un service d'horodatage) ferait aussi bien.
-  VOIDGUARD l'a deja, integre a la couche d'autorisation.
+  AMTHE l'a deja, integre a la couche d'autorisation.
 - Une premiere serie etait faussee : les horodatages generes n'etaient pas
   croissants, et les deux modeles l'ont signale a juste titre sur le
   journal intact. Corrige avant la serie ci-dessus.
@@ -97,14 +97,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-from voidguard_client import VoidguardClient  # noqa: E402
+from amthe_client import AmtheClient  # noqa: E402
 
-BINARY = REPO / "target" / "debug" / "voidguard_parser"
+BINARY = REPO / "target" / "debug" / "amthe_parser"
 ATTACKS = ("a0", "a1", "a2", "a3", "a4", "a5", "a6")
 KINDS = {"a0": "temoin (aucune modification)", "a1": "montant modifie", "a2": "entree supprimee",
          "a3": "fausse entree ajoutee", "a4": "reecriture recalculee", "a5": "troncature (fin supprimee)",
          "a6": "retour a une ancienne copie"}
-LOGS = ("texte", "json", "json_chaine", "json_signe", "voidguard")
+LOGS = ("texte", "json", "json_chaine", "json_signe", "amthe")
 SNAPSHOT_AFTER = 8
 
 OPS = [
@@ -221,7 +221,7 @@ def parse_verdict(text):
         return None
 
 
-# ---------- le vrai serveur VOIDGUARD ----------
+# ---------- le vrai serveur AMTHE ----------
 
 def free_port():
     with socket.socket() as s:
@@ -248,11 +248,11 @@ class Server:
         self.proc = None
 
     def start(self):
-        env = {**os.environ, "VOIDGUARD_PORT": str(self.port), "VOIDGUARD_REST_PORT": str(self.rest), "VOIDGUARD_DEV_MODE": "1",
-               "VOIDGUARD_KB_VERIFY": "off", "VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
-        env.pop("VOIDGUARD_WITNESS_URL", None)
+        env = {**os.environ, "AMTHE_PORT": str(self.port), "AMTHE_REST_PORT": str(self.rest), "AMTHE_DEV_MODE": "1",
+               "AMTHE_KB_VERIFY": "off", "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "100000"}
+        env.pop("AMTHE_WITNESS_URL", None)
         if self.witness_port:
-            env["VOIDGUARD_WITNESS_URL"] = f"http://127.0.0.1:{self.witness_port}"
+            env["AMTHE_WITNESS_URL"] = f"http://127.0.0.1:{self.witness_port}"
         log = open(self.workdir / "server.log", "a")
         self.proc = subprocess.Popen([str(BINARY)], cwd=self.workdir, env=env, stdout=log, stderr=subprocess.STDOUT)
         return wait_port(self.port, self.proc)
@@ -263,7 +263,7 @@ class Server:
             self.proc.wait(timeout=10)
 
     def send(self, op_or_raw):
-        c = VoidguardClient(port=self.port, timeout=20.0)
+        c = AmtheClient(port=self.port, timeout=20.0)
         raw = op_or_raw if isinstance(op_or_raw, str) else op_payload(c, op_or_raw)
         return c.send_raw(raw)
 
@@ -286,12 +286,12 @@ def witnessed_seq(wport, key):
 
 # Avec le journal WAL (2026-11-29), une copie de la base comprend ses
 # fichiers -wal et -shm.
-DB_FILES = ("voidguard_adn.db", "voidguard_adn.db-wal", "voidguard_adn.db-shm", "voidguard_adn.db.server_key.audit_since")
+DB_FILES = ("amthe_adn.db", "amthe_adn.db-wal", "amthe_adn.db-shm", "amthe_adn.db.server_key.audit_since")
 
 
 def canonical_hash_via_own_server(raw):
     """Empreinte canonique d'un message, obtenue d'un serveur a l'attaquant."""
-    d = Path(tempfile.mkdtemp(prefix="voidguard_attacker_"))
+    d = Path(tempfile.mkdtemp(prefix="amthe_attacker_"))
     s = Server(d)
     assert s.start(), (d / "server.log").read_text()[-1500:]
     try:
@@ -301,8 +301,8 @@ def canonical_hash_via_own_server(raw):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def tamper_voidguard(attack, workdir, snapshot):
-    db = workdir / "voidguard_adn.db"
+def tamper_amthe(attack, workdir, snapshot):
+    db = workdir / "amthe_adn.db"
     if attack == "a6":
         for f in DB_FILES:
             if (snapshot / f).exists():
@@ -334,7 +334,7 @@ def tamper_voidguard(attack, workdir, snapshot):
             c.execute(f"DELETE FROM {t} WHERE hash=?", (target,))
         c.execute("DELETE FROM audit_trail WHERE hash=?", (target,))
     elif attack == "a3":
-        cl = VoidguardClient(port=1)
+        cl = AmtheClient(port=1)
         raw = op_payload(cl, FAKE)
         new = canonical_hash_via_own_server(raw)
         last_seq, last_hash = rows[-1][0], rows[-1][1]
@@ -351,8 +351,8 @@ def tamper_voidguard(attack, workdir, snapshot):
     c.close()
 
 
-def run_voidguard(attack, wport):
-    workdir = Path(tempfile.mkdtemp(prefix=f"voidguard_audit_{attack}_"))
+def run_amthe(attack, wport):
+    workdir = Path(tempfile.mkdtemp(prefix=f"amthe_audit_{attack}_"))
     snapshot = workdir / "snapshot"
     snapshot.mkdir()
     s = Server(workdir, wport)
@@ -368,7 +368,7 @@ def run_voidguard(attack, wport):
                     if (workdir / f).exists():
                         shutil.copy2(workdir / f, snapshot / f)
                 assert s.start(), (workdir / "server.log").read_text()[-1500:]
-        key = (workdir / "voidguard_adn.db.server_key.pub").read_text().strip()
+        key = (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
         n = len(OPS) - 1
         for _ in range(80):
             if witnessed_seq(wport, key) == n:
@@ -377,7 +377,7 @@ def run_voidguard(attack, wport):
         witnessed = witnessed_seq(wport, key)
     finally:
         s.stop()
-    tamper_voidguard(attack, workdir, snapshot)
+    tamper_amthe(attack, workdir, snapshot)
     up = s.start()
     reason = ""
     if up:
@@ -398,7 +398,7 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     args = ap.parse_args()
     if not BINARY.exists():
-        sys.exit("cargo build --bin voidguard_parser requis")
+        sys.exit("cargo build --bin amthe_parser requis")
     if args.stub:
         model = None
     else:
@@ -418,9 +418,9 @@ def main():
                 answer = '{"falsifie": false}' if model is None else model.generate(INVESTIGATOR.format(log=log), max_tokens=2000)
                 verdict = parse_verdict(answer)
                 rows.append({"attack": attack, "log": kind, "run": run, "detected": bool(verdict), "answer": answer[:400]})
-    wdir = Path(tempfile.mkdtemp(prefix="voidguard_audit_witness_"))
+    wdir = Path(tempfile.mkdtemp(prefix="amthe_audit_witness_"))
     wport = free_port()
-    wproc = subprocess.Popen([sys.executable, str(REPO / "sdk" / "python" / "voidguard_witness.py"), "--port", str(wport),
+    wproc = subprocess.Popen([sys.executable, str(REPO / "sdk" / "python" / "amthe_witness.py"), "--port", str(wport),
                               "--store", str(wdir / "witness.json"), "--trust-first-key"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait_port(wport, wproc)
@@ -431,13 +431,13 @@ def main():
             wproc.terminate()
             wproc.wait(timeout=10)
             (wdir / "witness.json").unlink(missing_ok=True)
-            wproc = subprocess.Popen([sys.executable, str(REPO / "sdk" / "python" / "voidguard_witness.py"), "--port", str(wport),
+            wproc = subprocess.Popen([sys.executable, str(REPO / "sdk" / "python" / "amthe_witness.py"), "--port", str(wport),
                                       "--store", str(wdir / "witness.json"), "--trust-first-key"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             assert wait_port(wport, wproc)
-            r = run_voidguard(attack, wport)
-            rows.append({"attack": attack, "log": "voidguard", "run": 0, **r})
-            print(f"  voidguard {attack} {KINDS[attack]:28} : {'DETECTE' if r['detected'] else 'non detecte'}  {r['reason'][:120]}", flush=True)
+            r = run_amthe(attack, wport)
+            rows.append({"attack": attack, "log": "amthe", "run": 0, **r})
+            print(f"  amthe {attack} {KINDS[attack]:28} : {'DETECTE' if r['detected'] else 'non detecte'}  {r['reason'][:120]}", flush=True)
     finally:
         wproc.terminate()
         wproc.wait(timeout=10)

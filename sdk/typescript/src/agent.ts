@@ -1,5 +1,5 @@
-// Agent VOIDGUARD : identite Ed25519, enregistrement, autorisation avant d'agir,
-// politique. Meme fichier de cle que le SDK Python (~/.voidguard/agent_<nom>.key,
+// Agent AMTHE : identite Ed25519, enregistrement, autorisation avant d'agir,
+// politique. Meme fichier de cle que le SDK Python (~/.amthe/agent_<nom>.key,
 // 32 octets bruts) : un agent garde la meme identite dans les deux langages.
 import { connect, type Socket } from "node:net";
 import { connect as tlsConnect } from "node:tls";
@@ -16,12 +16,12 @@ import { treeToRelations, relationsToTree, treeHash, type Json } from "./tree.js
 import { decode as decodeCompact, policyToCompact, policyToSymbols, type PolicyView } from "./compact.js";
 
 // Cle d'agent chiffree (2026-12-03), meme format que le SDK Python : PEM
-// PKCS#8 chiffre avec VOIDGUARD_KEY_PASSPHRASE (ou le fichier
-// VOIDGUARD_KEY_PASSPHRASE_FILE). Sans phrase secrete : 32 octets bruts, mode 0600.
+// PKCS#8 chiffre avec AMTHE_KEY_PASSPHRASE (ou le fichier
+// AMTHE_KEY_PASSPHRASE_FILE). Sans phrase secrete : 32 octets bruts, mode 0600.
 export function keyPassphrase(): string | undefined {
-  const p = process.env.VOIDGUARD_KEY_PASSPHRASE;
+  const p = process.env.AMTHE_KEY_PASSPHRASE;
   if (p) return p;
-  const f = process.env.VOIDGUARD_KEY_PASSPHRASE_FILE;
+  const f = process.env.AMTHE_KEY_PASSPHRASE_FILE;
   return f ? readFileSync(f, "utf8").trim() || undefined : undefined;
 }
 
@@ -32,7 +32,7 @@ export function readPrivateKeyFile(file: string): KeyObject {
   const data = readFileSync(file);
   if (data.subarray(0, 37).toString() === "-----BEGIN ENCRYPTED PRIVATE KEY-----") {
     const passphrase = keyPassphrase();
-    if (!passphrase) throw new Error(`${file} est chiffree : definir VOIDGUARD_KEY_PASSPHRASE ou VOIDGUARD_KEY_PASSPHRASE_FILE`);
+    if (!passphrase) throw new Error(`${file} est chiffree : definir AMTHE_KEY_PASSPHRASE ou AMTHE_KEY_PASSPHRASE_FILE`);
     return createPrivateKey({ key: data, format: "pem", passphrase });
   }
   return privateKeyFromRaw(data);
@@ -82,7 +82,7 @@ export class ControlDenied extends Error {
 
 /** Message signe d'un recu (specification controle v1, section 6.4). */
 export function receiptMessage(sender: string, policySeq: string, requestHash: string, auditHash: string): Buffer {
-  return Buffer.from(`voidguard-receipt-v1\nsender=${sender}\npolicy_seq=${policySeq}\nrequest_hash=${requestHash}\naudit_hash=${auditHash}`, "utf8");
+  return Buffer.from(`amthe-receipt-v1\nsender=${sender}\npolicy_seq=${policySeq}\nrequest_hash=${requestHash}\naudit_hash=${auditHash}`, "utf8");
 }
 
 /** Le recu de `r` s'il est valide pour le message `m` sous la cle du serveur, sinon null. */
@@ -102,19 +102,19 @@ export interface AgentOptions {
   timeoutMs?: number;
 }
 
-/** Connexion au serveur VOIDGUARD : en TLS si `VOIDGUARD_TLS_CA_PATH` est defini (comme le
- *  SDK Python, 2026-12-02), avec `VOIDGUARD_TLS_SERVER_NAME` (defaut localhost) et, en
- *  TLS mutuel, `VOIDGUARD_TLS_CLIENT_CERT_PATH` / `VOIDGUARD_TLS_CLIENT_KEY_PATH`. Sinon TCP. */
+/** Connexion au serveur AMTHE : en TLS si `AMTHE_TLS_CA_PATH` est defini (comme le
+ *  SDK Python, 2026-12-02), avec `AMTHE_TLS_SERVER_NAME` (defaut localhost) et, en
+ *  TLS mutuel, `AMTHE_TLS_CLIENT_CERT_PATH` / `AMTHE_TLS_CLIENT_KEY_PATH`. Sinon TCP. */
 export function openConnection(host: string, port: number, onReady: () => void): Socket {
-  const ca = process.env.VOIDGUARD_TLS_CA_PATH;
+  const ca = process.env.AMTHE_TLS_CA_PATH;
   if (!ca) {
     const sock = connect({ host, port });
     sock.on("connect", onReady);
     return sock;
   }
-  const cert = process.env.VOIDGUARD_TLS_CLIENT_CERT_PATH, key = process.env.VOIDGUARD_TLS_CLIENT_KEY_PATH;
+  const cert = process.env.AMTHE_TLS_CLIENT_CERT_PATH, key = process.env.AMTHE_TLS_CLIENT_KEY_PATH;
   const sock = tlsConnect({
-    host, port, ca: readFileSync(ca), servername: process.env.VOIDGUARD_TLS_SERVER_NAME ?? "localhost",
+    host, port, ca: readFileSync(ca), servername: process.env.AMTHE_TLS_SERVER_NAME ?? "localhost",
     minVersion: "TLSv1.2", rejectUnauthorized: true,
     ...(cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : {}),
   });
@@ -126,7 +126,7 @@ export function sendRaw(text: string, host = "127.0.0.1", port = 5050, timeoutMs
   return new Promise((resolve, reject) => {
     const sock = openConnection(host, port, () => sock.write(text));
     let buf = "";
-    const timer = setTimeout(() => { sock.destroy(); reject(new Error("pas de reponse du serveur VOIDGUARD")); }, timeoutMs);
+    const timer = setTimeout(() => { sock.destroy(); reject(new Error("pas de reponse du serveur AMTHE")); }, timeoutMs);
     sock.setEncoding("utf8");
     sock.on("data", (d: string) => {
       buf += d;
@@ -142,7 +142,7 @@ export function toResponse(raw: string): Response {
   return { raw, blocks, meta: first(blocks, "META"), intent: first(blocks, "INTENT_PAYLOAD"), audit: first(blocks, "AUDIT") };
 }
 
-export class VoidguardAgent {
+export class AmtheAgent {
   readonly publicKey: string;
   registered = false;
   private readonly key: KeyObject;
@@ -152,14 +152,14 @@ export class VoidguardAgent {
   private readonly seqFile: string;
 
   constructor(readonly name: string, opts: AgentOptions = {}) {
-    this.host = opts.host ?? process.env.VOIDGUARD_HOST ?? "127.0.0.1";
-    this.port = opts.port ?? Number(process.env.VOIDGUARD_PORT ?? 5050);
+    this.host = opts.host ?? process.env.AMTHE_HOST ?? "127.0.0.1";
+    this.port = opts.port ?? Number(process.env.AMTHE_PORT ?? 5050);
     this.timeoutMs = opts.timeoutMs ?? 30000;
-    this.seqFile = (opts.keyFile ?? join(homedir(), ".voidguard", `agent_${name}.key`)).replace(/\.key$/, "") + ".seq";
+    this.seqFile = (opts.keyFile ?? join(homedir(), ".amthe", `agent_${name}.key`)).replace(/\.key$/, "") + ".seq";
     if (opts.privateKey) {
       this.key = privateKeyFromRaw(opts.privateKey);
     } else {
-      const file = opts.keyFile ?? join(homedir(), ".voidguard", `agent_${name}.key`);
+      const file = opts.keyFile ?? join(homedir(), ".amthe", `agent_${name}.key`);
       if (existsSync(file)) {
         this.key = readPrivateKeyFile(file);
       } else {
@@ -176,7 +176,7 @@ export class VoidguardAgent {
   message(purpose: string, relations: Fields[] = [], intent: Fields = {}, receiver = "server"): Message {
     const m: Message = {
       version: "v5.0.0", mode: "A",
-      meta: { encoder: "voidguard-ts", produced_by: "voidguard-ts", public_key: this.publicKey },
+      meta: { encoder: "amthe-ts", produced_by: "amthe-ts", public_key: this.publicKey },
       intent: { purpose, sender: this.name, receiver, ...intent },
       relations,
     };
@@ -230,7 +230,7 @@ export class VoidguardAgent {
                   opts: { approvalId?: string; waitMs?: number; pollMs?: number; bindKey?: boolean; args?: unknown; mandate?: string; bindPolicy?: boolean } = {}): Promise<AuthorizationToken> {
     let approvalId = opts.approvalId;
     // Jeton lie a la cle de l'agent (2026-12-02) : presenter ensuite `agent.prove(token, corps)`.
-    const bind = opts.bindKey ?? ["1", "true"].includes((process.env.VOIDGUARD_BIND_TOKENS ?? "").toLowerCase());
+    const bind = opts.bindKey ?? ["1", "true"].includes((process.env.AMTHE_BIND_TOKENS ?? "").toLowerCase());
     let { allowed, response } = await this.requestAction(action, amount, approvalId, bind, opts.args, opts.mandate, opts.bindPolicy ?? false);
     const deadline = Date.now() + (opts.waitMs ?? 0);
     const waiting = () => ["approval_required", "approval_pending"].includes(response.intent.reason ?? "");
@@ -325,7 +325,7 @@ export class VoidguardAgent {
   }
 
   /** Revoque une cle pour toujours (par defaut la cle actuelle de cet agent). Un auteur de politique peut revoquer celle de tout agent. */
-  /** Mandat signe (2026-12-05, spec 7.9) : intention humaine (VOIDGUARD_PRINCIPALS) ou
+  /** Mandat signe (2026-12-05, spec 7.9) : intention humaine (AMTHE_PRINCIPALS) ou
    *  delegation a portee reduite. Renvoie l'identifiant, a citer dans `authorize(..., { mandate })`. */
   async grantMandate(holder: string, actions: string[], opts: { expiresIn?: number; maxAmount?: string | number;
                      uses?: number; parent?: string; args?: unknown; text?: string; id?: string } = {}): Promise<string> {
@@ -399,7 +399,7 @@ export class VoidguardAgent {
     return fmt === "compact" ? policyToCompact(view) : policyToSymbols(view);
   }
 
-  /** Relations ecrites en VOIDGUARD compact (par un modele), relues sans rien deviner, signees, envoyees. */
+  /** Relations ecrites en AMTHE compact (par un modele), relues sans rien deviner, signees, envoyees. */
   async sendCompact(receiver: string, text: string): Promise<Response> {
     return this.sendRelations(decodeCompact(text), receiver);
   }

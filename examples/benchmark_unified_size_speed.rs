@@ -8,9 +8,9 @@
 /// Compressor et gzip sur 10 tailles mais SANS Protobuf. Repondre "quelle
 /// est la meilleure solution" en combinant les deux serait extrapoler entre
 /// des mesures non comparables -- ce script mesure donc les TROIS
-/// (Master Compressor, gzip-sur-texte-VOIDGUARD, Protobuf brut+gzip) sur LA
+/// (Master Compressor, gzip-sur-texte-AMTHE, Protobuf brut+gzip) sur LA
 /// MEME grille de tailles/redondance, en une seule passe.
-use voidguard_parser::compression::master::master_compress;
+use amthe_parser::compression::master::master_compress;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use prost::Message;
@@ -91,7 +91,7 @@ fn bench(label: &str, n_relations: usize, entity_pool: usize, iters: u32) {
     for _ in 0..iters { master_out = master_compress(&defines, &relations, &uncertainty).unwrap(); }
     let master_time = t0.elapsed().as_secs_f64() * 1000.0 / iters as f64;
 
-    // gzip sur le texte VOIDGUARD
+    // gzip sur le texte AMTHE
     let t0 = Instant::now();
     let mut gz_out = Vec::new();
     for _ in 0..iters { gz_out = gzip_bytes(text.as_bytes()); }
@@ -117,14 +117,14 @@ fn bench(label: &str, n_relations: usize, entity_pool: usize, iters: u32) {
     let score = |size: usize, time: f64| size as f64 * time.max(0.0001);
     let candidates = [
         ("Master Compressor", master_out.len(), master_time),
-        ("gzip (texte VOIDGUARD)", gz_out.len(), gzip_time),
+        ("gzip (texte AMTHE)", gz_out.len(), gzip_time),
         ("Protobuf brut", proto_out.len(), proto_time),
         ("Protobuf + gzip", proto_gz_out.len(), proto_time + proto_gzip_time),
     ];
     let best = candidates.iter().min_by(|a, b| score(a.1, a.2).partial_cmp(&score(b.1, b.2)).unwrap()).unwrap();
 
     println!("{label}");
-    println!("  texte VOIDGUARD brut: {}o", text.len());
+    println!("  texte AMTHE brut: {}o", text.len());
     for (name, size, time) in &candidates {
         let mark = if *name == best.0 { " <= meilleur score taille*temps" } else { "" };
         println!("  {name:22} {size:>6}o  {time:>8.4}ms  score={:.2}{mark}", score(*size, *time));

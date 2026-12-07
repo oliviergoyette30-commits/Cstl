@@ -21,9 +21,9 @@
 //!
 //! Limite assumee et explicite : ce corpus synthetique est un
 //! ECHANTILLON de mon choix (vocabulaire de contrats/protocoles en
-//! anglais), pas une vraie distribution mesuree sur du trafic VOIDGUARD reel.
+//! anglais), pas une vraie distribution mesuree sur du trafic AMTHE reel.
 //! Le gain mesure ci-dessous est donc indicatif, pas une garantie -- un
-//! vrai dictionnaire de production exigerait un corpus de messages VOIDGUARD
+//! vrai dictionnaire de production exigerait un corpus de messages AMTHE
 //! REELS (voir la meme mise en garde deja faite dans
 //! `order1_rans::PretrainedOrder1Table`).
 
@@ -36,7 +36,7 @@ const MODE_RAW_FALLBACK: u8 = 1;
 
 /// Corpus synthetique : vocabulaire typique de contrats/protocoles
 /// (anglais, casse mixte type identifiant de programmation) -- couvre les
-/// paires de lettres qu'on s'attend a voir dans des noms d'entites VOIDGUARD
+/// paires de lettres qu'on s'attend a voir dans des noms d'entites AMTHE
 /// reels, sans pretendre memoriser les mots eux-memes (le modele d'ordre
 /// 1 ne peut de toute facon pas "reconnaitre un mot", seulement ses
 /// statistiques de paires de lettres).

@@ -39,14 +39,14 @@ use super::parser::split_top_level_commas;
 /// les deux formats.
 pub const COMPRESSED_RESPONSE_BLOCK: &str = "COMPRESSED_RESPONSE";
 
-/// Coupe une reponse `"#!VOIDGUARD ...\n<blocs>\n---END---\n"` en
+/// Coupe une reponse `"#!AMTHE ...\n<blocs>\n---END---\n"` en
 /// (en-tete, corps, pied) -- `None` si la forme attendue n'est pas
 /// respectee (ne devrait jamais arriver sur une reponse construite par ce
 /// serveur, mais on ne suppose rien).
 pub(crate) fn split_response(response: &str) -> Option<(&str, &str, &str)> {
     let header_end = response.find('\n')? + 1;
     let header = &response[..header_end];
-    if !header.starts_with("#!VOIDGUARD ") {
+    if !header.starts_with("#!AMTHE ") {
         return None;
     }
     let footer_start = response.rfind("---END---")?;
@@ -147,7 +147,7 @@ fn try_compress(response: &str) -> Option<String> {
 /// `handler.rs`. `want_compressed` vient du `INTENT_PAYLOAD.compress_response`
 /// de la REQUETE du client (voir handler.rs) -- jamais applique par defaut,
 /// retrocompatibilite totale avec tout client existant qui n'envoie pas ce
-/// champ (`voidguard_client.py` ne l'envoie pas encore par defaut non plus).
+/// champ (`amthe_client.py` ne l'envoie pas encore par defaut non plus).
 /// Meme quand demande, ne compresse que si c'est reellement plus petit
 /// (garde de taille dans `try_compress`) -- un client qui demande toujours
 /// `compress_response=true` ne paie donc jamais le surcout mesure sur les
@@ -163,8 +163,8 @@ pub fn maybe_compress_response(response: &str, want_compressed: bool) -> String 
 mod tests {
     use super::*;
 
-    const SAMPLE_RESPONSE: &str = "#!VOIDGUARD v5.0.0 MODE=A\n\
-META [encoder=VoidguardNativeServer, produced_by=Server, status=processed]\n\
+    const SAMPLE_RESPONSE: &str = "#!AMTHE v5.0.0 MODE=A\n\
+META [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
 INTENT_PAYLOAD [purpose=acknowledgement, sender=server, receiver=alice]\n\
 RELATION [type=received, subject=test, status=valid]\n\
 GOVERNANCE [sender=alice, circuit=closed, breaker_trips=0]\n\
@@ -204,7 +204,7 @@ AUDIT [hash=sha256:03d86bf1, parent_hash=root, seq=0]\n\
         for _ in 0..40 {
             body.push_str("SEMANTIC_WARNING [detail=W608: DEFINE non reference par aucune RELATION]\n");
         }
-        let large_response = format!("#!VOIDGUARD v5.0.0 MODE=A\n{body}---END---\n");
+        let large_response = format!("#!AMTHE v5.0.0 MODE=A\n{body}---END---\n");
 
         let out = maybe_compress_response(&large_response, true);
         assert_ne!(out, large_response, "devrait compresser -- vocabulaire tres repete");
@@ -214,7 +214,7 @@ AUDIT [hash=sha256:03d86bf1, parent_hash=root, seq=0]\n\
         // Rejoue le cote reception: extrait le base64, decompresse, confirme
         // qu'on retrouve exactement les memes blocs que l'original.
         let (header, body_out, footer) = split_response(&out).unwrap();
-        assert_eq!(header, "#!VOIDGUARD v5.0.0 MODE=A\n");
+        assert_eq!(header, "#!AMTHE v5.0.0 MODE=A\n");
         assert_eq!(footer, "---END---\n");
         let blocks = parse_plain_blocks(body_out).unwrap();
         assert_eq!(blocks.len(), 1);
@@ -231,7 +231,7 @@ AUDIT [hash=sha256:03d86bf1, parent_hash=root, seq=0]\n\
 
     #[test]
     fn test_empty_body_response_not_compressed() {
-        let empty = "#!VOIDGUARD v5.0.0 MODE=A\n---END---\n";
+        let empty = "#!AMTHE v5.0.0 MODE=A\n---END---\n";
         let out = maybe_compress_response(empty, true);
         assert_eq!(out, empty, "rien a compresser -- doit rester tel quel");
     }
@@ -243,7 +243,7 @@ AUDIT [hash=sha256:03d86bf1, parent_hash=root, seq=0]\n\
         // parse_plain_blocks/render_plain_blocks/compress_response_blocks
         // (pas maybe_compress_response: ce message est trop court pour
         // passer la garde de taille, ce n'est pas ce que ce test verifie).
-        let response = "#!VOIDGUARD v5.0.0 MODE=A\n\
+        let response = "#!AMTHE v5.0.0 MODE=A\n\
 INTENT_PAYLOAD [purpose=validation_error, errors=\"E304: Missing sender, E305: Missing receiver\"]\n\
 ---END---\n";
         let (_, body, _) = split_response(response).unwrap();
@@ -259,7 +259,7 @@ INTENT_PAYLOAD [purpose=validation_error, errors=\"E304: Missing sender, E305: M
     fn test_malformed_body_falls_back_to_plain_text_not_panic() {
         // Corps qui ne respecte pas la forme NOM [cle=valeur] -- doit
         // retomber sur le texte original, jamais paniquer ni corrompre.
-        let weird = "#!VOIDGUARD v5.0.0 MODE=A\nceci n'est pas un bloc valide\n---END---\n";
+        let weird = "#!AMTHE v5.0.0 MODE=A\nceci n'est pas un bloc valide\n---END---\n";
         let out = maybe_compress_response(weird, true);
         assert_eq!(out, weird);
     }

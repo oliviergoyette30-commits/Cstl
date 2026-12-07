@@ -14,10 +14,10 @@
 //! bon type est REFUSEE (le message entier, rien n'est stocke) :
 //! `INTENT_PAYLOAD [purpose=schema_rejected, detail=...]`. Un attribut absent
 //! reste permis ; un attribut non declare aussi. Le schema le plus recent d'un
-//! type remplace les precedents. Avec `VOIDGUARD_POLICY_AUTHORS`, seuls les schemas
+//! type remplace les precedents. Avec `AMTHE_POLICY_AUTHORS`, seuls les schemas
 //! d'un auteur de politique comptent (comme les regles, roles et faits).
 //!
-//! Pourquoi : recommandation tiree d'une evaluation externe du VOIDGUARD compact
+//! Pourquoi : recommandation tiree d'une evaluation externe du AMTHE compact
 //! (« typage strict des relations et des champs ») -- avant, un montant
 //! « abc » ou une date « hier » etaient stockes tels quels, et seule la couche
 //! 9 (conditions des regles) verifiait ses propres montants et dates.

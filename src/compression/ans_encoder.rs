@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn test_encode_single_symbol() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let mut encoder = ANSEncoder::new(table);
         encoder.encode_symbol(0x01);
         let output = encoder.finalize();
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn test_encode_sequence() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let mut encoder = ANSEncoder::new(table);
         let symbols = vec![0x01, 0x02, 0x03];
         encoder.encode_sequence(&symbols);
@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn test_encode_long_sequence() {
         // Test with 50 symbols - FSE should handle arbitrary length
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let mut encoder = ANSEncoder::new(table);
         let symbols: Vec<u8> = (0..50)
             .map(|i| ((i % 10) + 0x01) as u8)
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn test_finalize_formats_correctly() {
-        let table = ANSTable::build_voidguard_default();
+        let table = ANSTable::build_amthe_default();
         let mut encoder = ANSEncoder::new(table);
         encoder.encode_symbol(0x01);
         let output = encoder.finalize();

@@ -1,8 +1,8 @@
-# Couche 5c: FastAPI Server Integration for Voidguard v5.1
+# Couche 5c: FastAPI Server Integration for Amthe v5.1
 
 ## Overview
 
-Layer 5c implements REST API endpoints for accessing Voidguard audit trail data alongside the existing TCP server. This enables:
+Layer 5c implements REST API endpoints for accessing Amthe audit trail data alongside the existing TCP server. This enables:
 
 1. HTTP access to audit trail and case information
 2. Flexible querying of audit entries with filters
@@ -15,11 +15,11 @@ Layer 5c implements REST API endpoints for accessing Voidguard audit trail data 
 
 ```
 ┌─────────────────────────────────────────┐
-│     Voidguard v5.1 Server (main.rs)          │
+│     Amthe v5.1 Server (main.rs)          │
 │                                         │
 │  ┌──────────────────────────────────┐  │
 │  │  TCP Server (port 5050)          │  │
-│  │  - Handles Voidguard payloads         │  │
+│  │  - Handles Amthe payloads         │  │
 │  │  - Processes agent messages      │  │
 │  │  - Maintains audit trail         │  │
 │  └──────────────────────────────────┘  │
@@ -35,7 +35,7 @@ Layer 5c implements REST API endpoints for accessing Voidguard audit trail data 
 │                                         │
 │  Shared State:                          │
 │  - Arc<Mutex<AdnStore>>                 │
-│  - SQLite database (voidguard_adn.db)        │
+│  - SQLite database (amthe_adn.db)        │
 └─────────────────────────────────────────┘
 ```
 
@@ -69,7 +69,7 @@ Both servers run concurrently via `tokio::spawn`:
   - Added `tower-http = "0.5"`
 
 ### Python Implementation
-- **sdk/python/voidguard_adn_server.py** (NEW)
+- **sdk/python/amthe_adn_server.py** (NEW)
   - FastAPI-based REST server
   - Async endpoints for audit trail access
   - Supports filtering by date, entity, action, purpose
@@ -173,7 +173,7 @@ Response:
 
 ### Python Server (port 8000 - optional)
 
-Alternative pure-Python implementation at `sdk/python/voidguard_adn_server.py`
+Alternative pure-Python implementation at `sdk/python/amthe_adn_server.py`
 
 Similar endpoints with additional features:
 - GET / (root endpoint with API documentation)
@@ -181,33 +181,33 @@ Similar endpoints with additional features:
 
 ## Running the Servers
 
-### Start Complete Voidguard v5.1 with Layer 5c (Rust)
+### Start Complete Amthe v5.1 with Layer 5c (Rust)
 
 ```bash
-cd /home/claude/voidguard_work
+cd /home/claude/amthe_work
 cargo build --release
-./target/release/voidguard_parser
+./target/release/amthe_parser
 ```
 
 This starts:
-1. TCP server on port 5050 (for Voidguard payloads)
+1. TCP server on port 5050 (for Amthe payloads)
 2. REST API server on port 8000 (for audit trail access)
 
 ### Optional: Python FastAPI Server
 
 ```bash
-cd /home/claude/voidguard_work/sdk/python
+cd /home/claude/amthe_work/sdk/python
 pip install -r requirements.txt
-python -m uvicorn voidguard_adn_server:app --host 127.0.0.1 --port 8001
+python -m uvicorn amthe_adn_server:app --host 127.0.0.1 --port 8001
 ```
 
-Note: Requires SQLite database at `voidguard_adn.db` in same directory
+Note: Requires SQLite database at `amthe_adn.db` in same directory
 
 ## Testing
 
 ### Unit Tests
 ```bash
-cd /home/claude/voidguard_work/sdk/python
+cd /home/claude/amthe_work/sdk/python
 python3 test_adn_server.py
 ```
 
@@ -273,7 +273,7 @@ Error responses include detailed JSON messages:
 ## Deployment Considerations
 
 - REST API runs on localhost:8000 by default (modify in main.rs to accept CLI args)
-- Both servers share the same SQLite database file (voidguard_adn.db)
+- Both servers share the same SQLite database file (amthe_adn.db)
 - Ensure database file is not corrupted before startup (try_with_data_path handles this)
 - REST API has minimal overhead (<10ms response time for typical queries)
 

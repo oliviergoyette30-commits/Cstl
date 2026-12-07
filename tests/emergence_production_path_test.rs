@@ -13,10 +13,10 @@
 //! l'expose reellement a un client TCP qui écrit dans un fichier réel.
 //!
 //! Ce que ce test verifie REELLEMENT:
-//! 1. Un vrai `VoidguardNativeServer` tourne sur un vrai port TCP local, adossé à
+//! 1. Un vrai `AmtheNativeServer` tourne sur un vrai port TCP local, adossé à
 //!    un fichier SQLite temporaire réel (pas `:memory:`).
 //! 2. Deux réponses "solo" (Agent_CLAUDE, Agent_GPT) et une décision
-//!    "tripartite" finale sont envoyées comme de VRAIS payloads VOIDGUARD sur le
+//!    "tripartite" finale sont envoyées comme de VRAIS payloads AMTHE sur le
 //!    socket, exactement comme le ferait un humain qui relaie manuellement des
 //!    réponses de plusieurs LLM (design documenté de emergence.rs -- aucun
 //!    appel API n'est fait ici non plus).
@@ -36,9 +36,9 @@
 //! hors de portée de ce scénario, qui reste fidèle au flux réel (un seul
 //! opérateur humain relayant séquentiellement).
 
-use voidguard_parser::adn_store::AdnStore;
-use voidguard_parser::agent_discovery::AgentCard;
-use voidguard_parser::server::{listener, VoidguardNativeServer};
+use amthe_parser::adn_store::AdnStore;
+use amthe_parser::agent_discovery::AgentCard;
+use amthe_parser::server::{listener, AmtheNativeServer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -64,8 +64,8 @@ async fn send_and_receive(addr: std::net::SocketAddr, payload: &str) -> String {
 }
 
 /// Extrait la valeur d'un champ `cle=valeur` (separe par `,`, `]` ou fin de
-/// ligne) dans une reponse wire VOIDGUARD -- assez pour lire `hash=` dans la ligne
-/// AUDIT sans écrire un parseur VOIDGUARD complet côté test.
+/// ligne) dans une reponse wire AMTHE -- assez pour lire `hash=` dans la ligne
+/// AUDIT sans écrire un parseur AMTHE complet côté test.
 fn extract_field<'a>(response: &'a str, key: &str) -> Option<&'a str> {
     let needle = format!("{}=", key);
     let start = response.find(&needle)? + needle.len();
@@ -77,15 +77,15 @@ fn extract_field<'a>(response: &'a str, key: &str) -> Option<&'a str> {
 #[tokio::test]
 async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path() {
     let db_path = std::env::temp_dir().join(format!(
-        "voidguard_emergence_e2e_{}_{}.db",
+        "amthe_emergence_e2e_{}_{}.db",
         std::process::id(),
         now_nanos()
     ));
     let db_path_str = db_path.to_str().expect("chemin UTF-8").to_string();
     let _ = std::fs::remove_file(&db_path); // au cas ou un run precedent aurait laisse un residu
-    voidguard_parser::server::server_key::remove_key_files(&db_path.to_string_lossy());
+    amthe_parser::server::server_key::remove_key_files(&db_path.to_string_lossy());
 
-    let server = VoidguardNativeServer::with_data_path(0, &db_path_str);
+    let server = AmtheNativeServer::with_data_path(0, &db_path_str);
 
     let tcp_listener = listener::create_listener("127.0.0.1:0").await.expect("bind 127.0.0.1:0");
     let addr = tcp_listener.local_addr().expect("adresse locale du listener");
@@ -111,8 +111,8 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
 
     // Depuis la fusion des 9 arguments separes en un seul
     // `Arc<ServerContext>` (Couche 7, 2026-09-04) -- voir `server/mod.rs::
-    // VoidguardNativeServer::start` pour la construction canonique reprise ici.
-    let ctx = std::sync::Arc::new(voidguard_parser::server::ServerContext {
+    // AmtheNativeServer::start` pour la construction canonique reprise ici.
+    let ctx = std::sync::Arc::new(amthe_parser::server::ServerContext {
         agent_registry: server.agent_registry,
         chain: server.chain,
         kb_verifier: server.kb_verifier,
@@ -125,16 +125,16 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
         deontic: server.deontic,
         collect_response_corpus: false,
         require_signatures: false,
-        server_key: std::sync::Arc::new(voidguard_parser::server::server_key::ServerKey::ephemeral()),
+        server_key: std::sync::Arc::new(amthe_parser::server::server_key::ServerKey::ephemeral()),
     });
 
-    let connection_limits = std::sync::Arc::new(voidguard_parser::server::connection_limits::ConnectionLimits::from_env());
+    let connection_limits = std::sync::Arc::new(amthe_parser::server::connection_limits::ConnectionLimits::from_env());
     tokio::spawn(async move {
         let _ = listener::accept_connections(tcp_listener, ctx, None, connection_limits).await;
     });
 
     // -- 1) Reponse SOLO de Agent_CLAUDE : "option_C" (va diverger du trio) --
-    let solo_claude = "#!VOIDGUARD v5.0.0 MODE=A\n\
+    let solo_claude = "#!AMTHE v5.0.0 MODE=A\n\
         META [encoder=TestHarness, produced_by=Agent_CLAUDE, status=draft]\n\
         INTENT_PAYLOAD [purpose=solo_answer, sender=Agent_CLAUDE, receiver=Server]\n\
         DECISION: option_C [sigma=0.82]\n\
@@ -145,7 +145,7 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
         .to_string();
 
     // -- 2) Reponse SOLO de Agent_GPT : "option_D" (deja alignee sur le trio) --
-    let solo_gpt = "#!VOIDGUARD v5.0.0 MODE=A\n\
+    let solo_gpt = "#!AMTHE v5.0.0 MODE=A\n\
         META [encoder=TestHarness, produced_by=Agent_GPT, status=draft]\n\
         INTENT_PAYLOAD [purpose=solo_answer, sender=Agent_GPT, receiver=Server]\n\
         DECISION: option_D [sigma=0.84]\n\
@@ -156,7 +156,7 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
         .to_string();
 
     // -- 3) Decision TRIPARTITE finale : "option_D" retenu --
-    let trio = "#!VOIDGUARD v5.0.0 MODE=A\n\
+    let trio = "#!AMTHE v5.0.0 MODE=A\n\
         META [encoder=TestHarness, produced_by=Council, status=final]\n\
         INTENT_PAYLOAD [purpose=tripartite_decision, sender=Council, receiver=Server]\n\
         DECISION: option_D [sigma=0.91]\n\
@@ -173,7 +173,7 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
     // -- 4) LE POINT D'ENTREE DE PRODUCTION TESTE ICI : purpose=detect_emergence
     // envoye sur le socket, pas un appel direct a emergence::detect_revisions.
     let detect = format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
         META [encoder=TestHarness, produced_by=Olivier, status=draft]\n\
         INTENT_PAYLOAD [purpose=detect_emergence, sender=Olivier, receiver=Server, trio_hash={}, solo_hashes=Agent_CLAUDE:{};Agent_GPT:{}, question=Q_integration_e2e]\n\
         ---END---\n",
@@ -234,7 +234,7 @@ async fn detect_emergence_purpose_writes_a_real_row_via_the_tcp_production_path(
     );
 
     let _ = std::fs::remove_file(&db_path);
-    voidguard_parser::server::server_key::remove_key_files(&db_path.to_string_lossy());
+    amthe_parser::server::server_key::remove_key_files(&db_path.to_string_lossy());
 }
 
 /// Suffixe de nom de fichier temporaire unique -- `process::id()` seul ne

@@ -1,4 +1,4 @@
-// Contre le VRAI serveur VOIDGUARD (target/debug/voidguard_parser). Saute s'il n'est pas compile.
+// Contre le VRAI serveur AMTHE (target/debug/amthe_parser). Saute s'il n'est pas compile.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "node:net";
-import { VoidguardAgent, VoidguardGuard, ActionDenied, ApprovalRequired, Unauthorized, PolicyNotConfirmed, ControlDenied, sendRaw, render, toResponse, verifyReceipt } from "../src/index.js";
+import { AmtheAgent, AmtheGuard, ActionDenied, ApprovalRequired, Unauthorized, PolicyNotConfirmed, ControlDenied, sendRaw, render, toResponse, verifyReceipt } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-const binary = join(repo, "target", "debug", "voidguard_parser");
+const binary = join(repo, "target", "debug", "amthe_parser");
 const PORT = 6262;
-const skip = !existsSync(binary) && "cargo build --bin voidguard_parser requis";
+const skip = !existsSync(binary) && "cargo build --bin amthe_parser requis";
 let proc: ChildProcess;
 let work: string;
 let serverKey: string;
@@ -24,21 +24,21 @@ const open = () => new Promise<boolean>((res) => {
 
 before(async () => {
   if (skip) return;
-  work = mkdtempSync(join(tmpdir(), "voidguard_ts_"));
-  const env: NodeJS.ProcessEnv = { ...process.env, VOIDGUARD_PORT: String(PORT), VOIDGUARD_REST_PORT: "9292", VOIDGUARD_KB_VERIFY: "off" };
-  delete env.VOIDGUARD_DEV_MODE;
-  env.VOIDGUARD_POLICY_AUTHORS = "owner_*,shared_*";
-  env.VOIDGUARD_APPROVERS = "human_*";
-  env.VOIDGUARD_APPROVAL_ACTIONS = "wipe_*";
+  work = mkdtempSync(join(tmpdir(), "amthe_ts_"));
+  const env: NodeJS.ProcessEnv = { ...process.env, AMTHE_PORT: String(PORT), AMTHE_REST_PORT: "9292", AMTHE_KB_VERIFY: "off" };
+  delete env.AMTHE_DEV_MODE;
+  env.AMTHE_POLICY_AUTHORS = "owner_*,shared_*";
+  env.AMTHE_APPROVERS = "human_*";
+  env.AMTHE_APPROVAL_ACTIONS = "wipe_*";
   proc = spawn(binary, [], { cwd: work, env, stdio: "ignore" });
   for (let i = 0; i < 120 && !(await open()); i++) await new Promise((r) => setTimeout(r, 250));
-  serverKey = readFileSync(join(work, "voidguard_adn.db.server_key.pub"), "utf8").trim();
+  serverKey = readFileSync(join(work, "amthe_adn.db.server_key.pub"), "utf8").trim();
 });
 
 after(() => { proc?.kill(); });
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const agent = (name: string) => new VoidguardAgent(name, { port: PORT, keyFile: join(work, ".voidguard", `agent_${name}.key`) });
+const agent = (name: string) => new AmtheAgent(name, { port: PORT, keyFile: join(work, ".amthe", `agent_${name}.key`) });
 
 test("autorisation avant d'agir, jeton verifie par le systeme qui execute", { skip }, async () => {
   const owner = agent(`owner_${uid()}`), bot = agent(`bot_${uid()}`);
@@ -48,7 +48,7 @@ test("autorisation avant d'agir, jeton verifie par le systeme qui execute", { sk
     { type: "PERFORM", subject: bot.name, object: "wipe_db", modality: "MUST_NOT", reason: "production" },
     { type: "PERFORM", subject: bot.name, object: "refund_order", modality: "MUST_NOT", amount_above: "100" },
   ]);
-  const guard = new VoidguardGuard(serverKey);
+  const guard = new AmtheGuard(serverKey);
 
   const tok = await bot.authorize("read_logs");
   assert.equal(await guard.run(tok, "read_logs", () => "lu", { agent: bot.name }), "lu");
@@ -74,7 +74,7 @@ test("autorisation avant d'agir, jeton verifie par le systeme qui execute", { sk
 test("une autre cle ne parle pas au nom d'un agent ; un message modifie est refuse", { skip }, async () => {
   const bot = agent(`bot_${uid()}`);
   assert.ok(await bot.register());
-  const thief = new VoidguardAgent(bot.name, { port: PORT, keyFile: join(work, "thief.key") });
+  const thief = new AmtheAgent(bot.name, { port: PORT, keyFile: join(work, "thief.key") });
   const r = await thief.requestAction("read_logs");
   assert.equal(r.allowed, false);
   assert.equal(r.response.intent.purpose, "signature_rejected");
@@ -92,8 +92,8 @@ test("meme identite en TypeScript et en Python (meme fichier de cle)", { skip },
   const py = spawnSync("python3", ["-c", `
 import sys, builtins; sys.path.insert(0, ${JSON.stringify(join(repo, "sdk", "python"))})
 builtins.print = lambda *a, **k: None
-import voidguard_llm_agent as m
-a = m.VoidguardAgent(${JSON.stringify(name)}, "none", port=${PORT}); a.registered = True
+import amthe_llm_agent as m
+a = m.AmtheAgent(${JSON.stringify(name)}, "none", port=${PORT}); a.registered = True
 ok, r = a.request_action("read_logs")
 sys.stdout.write(r.purpose + " " + str(r.fields.get("decision")))
 `], { env: { ...process.env, HOME: work }, encoding: "utf8" });
@@ -109,7 +109,7 @@ test("publishPolicy : recu signe verifie, message plus ancien refuse", { skip },
   assert.equal((await bot.requestAction("wipe_db")).allowed, false);
 
   // Mauvaise cle de serveur : aucun recu ne se verifie.
-  const other = new VoidguardAgent(`x_${uid()}`, { port: PORT, keyFile: join(work, "other.key") }).publicKey;
+  const other = new AmtheAgent(`x_${uid()}`, { port: PORT, keyFile: join(work, "other.key") }).publicKey;
   await assert.rejects(owner.publishPolicy([{ type: "PERFORM", subject: bot.name, object: "read_logs", modality: "MAY" }], other, 1),
                        PolicyNotConfirmed);
 
@@ -151,11 +151,11 @@ test("accord humain, puis jeton verifie en direct (revoque avant expiration)", {
   assert.ok((await human.pendingApprovals()).some((r) => r.approval_id === id));
   await human.approve(id, "ok");
   const tok = await bot.authorize("wipe_cache", undefined, { approvalId: id });
-  const live = new VoidguardGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
+  const live = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
   assert.equal(await live.liveStatus(tok), "valid");
   await owner.revokeKey({ agent: bot.name });
   await assert.rejects(live.run(tok, "wipe_cache", () => 1), (e: Unauthorized) => e.reason === "revoked");
-  const dead = new VoidguardGuard(serverKey, { online: { host: "127.0.0.1", port: 1 } });
+  const dead = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: 1 } });
   assert.equal(await dead.liveStatus(tok), "status_unavailable");
 });
 
@@ -176,14 +176,14 @@ test("arbre : engagement de la source, transmission, arbre modifie refuse, relu 
   const py = spawnSync("python3", ["-c", `
 import sys, json, builtins; sys.path.insert(0, ${JSON.stringify(join(repo, "sdk", "python"))})
 builtins.print = lambda *a, **k: None
-import voidguard_llm_agent as m
-a = m.VoidguardAgent(${JSON.stringify(src.name)}, "none", port=${PORT}); a.registered = True
+import amthe_llm_agent as m
+a = m.AmtheAgent(${JSON.stringify(src.name)}, "none", port=${PORT}); a.registered = True
 sys.stdout.write(json.dumps(a.fetch_tree(${JSON.stringify(tid)}, source=${JSON.stringify(src.name)})))
 `], { env: { ...process.env, HOME: work }, encoding: "utf8" });
   assert.deepEqual(JSON.parse(py.stdout), doc, py.stderr);
 });
 
-test("VOIDGUARD compact : politique en symboles, relations ecrites en compact et appliquees", { skip }, async () => {
+test("AMTHE compact : politique en symboles, relations ecrites en compact et appliquees", { skip }, async () => {
   const owner = agent(`owner_${uid()}`), bot = agent(`bot_${uid()}`);
   assert.ok(await owner.register());
   assert.ok(await bot.register());
@@ -207,7 +207,7 @@ test("mandat a portee reduite et version de la politique (2026-12-05)", { skip }
   await assert.rejects(helper.authorize("export_report", 50, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_amount");
   await assert.rejects(helper.authorize("wipe_logs", 1, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_scope");
   // Une regle plus stricte arrete le jeton deja delivre.
-  const guard = new VoidguardGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
+  const guard = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
   assert.equal(await guard.liveStatus(tok), "valid");
   await owner.sendRelations([{ type: "PERFORM", subject: helper.name, object: "export_report", modality: "MUST_NOT" }]);
   assert.equal(await guard.liveStatus(tok), "policy_changed");

@@ -32,7 +32,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -46,7 +46,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -88,7 +88,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -96,13 +96,13 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- Liste `@orders[8]: id client date`\n  - `o0 client_2 2026-11-09 note=fragile`\n  - `o1 client_1 2026-11-14 note=fragile`\n  - `o2 client_6 2026-11-06`\n  - `o3 client_3 2026-11-27`\n  - `o4 client_2 2026-11-23 note=vip`\n  - `o5 client_2 2026-11-14`\n  - `o6 client_3 2026-11-17`\n  - `o7 client_4 2026-11-16 note=fragile`\n\n- Liste `@lines[17]^orders: item qty price`\n  - Sous `o0` :\n    - `gpu_rack 3 507`\n    - `storage_tb 2 534`\n  - Sous `o1` :\n    - `gpu_rack 3 643`\n    - `support_plan 1 133`\n  - Sous `o2` :\n    - `license_pack 3 302`\n    - `gpu_rack 4 133`\n    - `router 3 373`\n    - `router 1 121`\n  - Sous `o3` :\n    - `gpu_rack 3 853`\n    - `storage_tb 3 116`\n    - `router 5 37`\n  - Sous `o4` :\n    - `storage_tb 2 518`\n    - `router 2 630`\n    - `gpu_rack 4 18`\n  - Sous `o5` :\n    - `gpu_rack 1 867`\n  - Sous `o6` :\n    - `gpu_rack 1 57`\n  - Sous `o7` :\n    - `router 1 189`\n\n- Liste `@options[10]^lines: name price`\n  - Sous `gpu_rack` de `o0` :\n    - `express 46`\n    - `install 22`\n  - Sous `storage_tb` de `o0` :\n    - `install 60`\n  - Sous `gpu_rack` de `o1` :\n    - `express 77`\n  - Sous `support_plan` de `o1` :\n    - `install 44`\n    - `express 70`\n  - Sous `license_pack` de `o2` :\n    - `warranty 11`\n    - `express 8`\n  - Sous `gpu_rack` de `o4` :\n    - `warranty 22`\n    - `install 79`\n\n### Étape 2 : Répondre aux questions\n\n#### Question 1 : Valeur totale de la commande o0\n\nPour `o0`, les lignes sont :\n- `gpu_rack 3 507` avec options `express 46` et `install 22`, donc prix total = `507 + 46 + 22 = 575`, et `qty * prix total = 3 * 575 = 1725`\n- `storage_tb 2 534` avec option `install 60`, donc prix total = `534 + 60 = 594`, et `qty * prix total = 2 * 594 = 1188`\n\nSomme = `1725 + 1188 = 2913`\n\n#### Question 2 : Combien de lignes ont une option nommée warranty ?\n\nLes options `warranty` sont trouvées sous :\n- `license_pack` de `o2`\n- `gpu_rack` de `o4`\n\nDonc, 2 lignes ont une option nommée `warranty`.\n\n#### Question 3 : Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nLes lignes `gpu_rack` avec `qty >= 3` sont :\n- `o0` : `gpu_rack 3 507`\n- `o1` : `gpu_rack 3 643`\n- `o2` : `gpu_rack 4 133`\n- `o3` : `gpu_rack 3 853`\n- `o4` : `gpu_rack 4 18`\n\nDonc, les commandes sont `o0`, `o1`, `o2`, `o3`, `o4`.\n\n### Réponses\n\n{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- Liste `@orders[8]: id client date`\n  - `o0 client_2 2026-11-09 note=fragile`\n  - `o1 client_1 2026-11-14 note=fragile`\n  - `o2 client_6 2026-11-06`\n  - `o3 client_3 2026-11-27`\n  - `o4 client_2 2026-11-23 note=vip`\n  - `o5 client_2 2026-11-14`\n  - `o6 client_3 2026-11-17`\n  - `o7 client_4 2026-11-16 note=fragile`\n\n- Liste `@lines[17]^orders: item qty price`\n  - Sous `o0` :\n    - `gpu_rack 3 507`\n    - `storage_tb 2 534`\n  - Sous `o1` :\n    - `gpu_rack 3 643`\n    - `support_plan 1 133`\n  - Sous `o2` :\n    - `license_pack 3 302`\n    - `gpu_rack 4 133`\n    - `router 3 373`\n    - `router 1 121`\n  - Sous `o3` :\n    - `gpu_rack 3 853`\n    - `storage_tb 3 116`\n    - `router 5 37`\n  - Sous `o4` :\n    - `storage_tb 2 518`\n    - `router 2 630`\n    - `gpu_rack 4 18`\n  - Sous `o5` :\n    - `gpu_rack 1 867`\n  - Sous `o6` :\n    - `gpu_rack 1 57`\n  - Sous `o7` :\n    - `router 1 189`\n\n- Liste `@options[10]^lines: name price`\n  - Sous `gpu_rack` de `o0` :\n    - `express 46`\n    - `install 22`\n  - Sous `storage_tb` de `o0` :\n    - `install 60`\n  - Sous `gpu_rack` de `o1` :\n    - `express 77`\n  - Sous `support_plan` de `o1` :\n    - `install 44`\n    - `express 70`\n  - Sous `license_pack` de `o2` :\n    - `warranty 11`\n    - `express 8`\n  - Sous `gpu_rack` de `o4` :\n    - `warranty 22`\n    - `install 79`\n\n### Étape 2 : Répondre aux questions\n\n#### Question 1 : Valeur totale de la commande o0\n\nPour `o0`, les lignes sont :\n- `gpu_rack 3 507` avec options `express 46` et `install 22`, donc prix total = `507 + 46 + 22 = 575`, et `qty * prix total = 3 * 575 = 1725`\n- `storage_tb 2 534` avec option `install 60`, donc prix total = `534 + 60 = 594`, et `qty * prix total = 2 * 594 = 1188`\n\nSomme = `1725 + 1188 = 2913`\n\n#### Question 2 : Combien de lignes ont une option nommée warranty ?\n\nLes options `warranty` sont trouvées sous :\n- `license_pack` de `o2`\n- `gpu_rack` de `o4`\n\nDonc, 2 lignes ont une option nommée `warranty`.\n\n#### Question 3 : Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nLes lignes `gpu_rack` avec `qty >= 3` sont :\n- `o0` : `gpu_rack 3 507`\n- `o1` : `gpu_rack 3 643`\n- `o2` : `gpu_rack 4 133`\n- `o3` : `gpu_rack 3 853`\n- `o4` : `gpu_rack 4 18`\n\nDonc, les commandes sont `o0`, `o1`, `o2`, `o3`, `o4`.\n\n### Réponses\n\n{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
     },
     {
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -144,7 +144,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         false,
@@ -158,7 +158,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -200,7 +200,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         false,
@@ -214,7 +214,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -256,7 +256,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -270,7 +270,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -278,7 +278,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, analysons d'abord les données fournies en suivant le format VOIDGUARD compact en arbre indenté.\n\n### Données\n\n```\n@departments: id name budget\n@teams^departments: id lead\n@members^teams: agent role clearance\ndept_0 legal_0 30000 /2\n  team_0_0 agent_19 /5\n    agent_14 analyst high since=2023-04-01\n    agent_35 operator low\n    agent_14 operator medium\n    agent_8 reviewer medium since=2026-08-01\n    agent_3 operator low\n  team_0_1 agent_6 /1\n    agent_18 analyst low\ndept_1 rnd_1 367000 /2\n  team_1_0 agent_30 /3\n    agent_28 reviewer high\n    agent_40 analyst low\n    agent_31 analyst medium\n  team_1_1 agent_21 /1\n    agent_22 operator medium since=2024-01-01\n@end\n```\n\n### Analyse\n\n1. **Membres avec clearance high dans dept_1** : \n   - dept_1 a deux équipes : team_1_0 et team_1_1.\n   - team_1_0 a 3 membres : agent_28 (high), agent_40 (low), agent_31 (medium).\n   - team_1_1 a 1 membre : agent_22 (medium).\n   - Donc, seul agent_28 a une clearance high.\n\n2. **Leads des équipes dont agent_22 est membre** :\n   - agent_22 est membre de team_1_1.\n   - team_1_1 a pour lead agent_21.\n\n3. **Départements avec budget > 200000 et au moins une équipe de plus de 3 membres** :\n   - dept_0 a un budget de 30000 (< 200000) et n'est donc pas éligible.\n   - dept_1 a un budget de 367000 (> 200000).\n   - dept_1 a team_1_0 avec 3 membres, ce qui ne remplit pas la condition de plus de 3 membres.\n\n### Réponses\n\n1. **Nombre de membres avec clearance high dans dept_1** : 1 (agent_28).\n2. **Leads des équipes dont agent_22 est membre** : agent_21.\n3. **Départements avec budget > 200000 et au moins une équipe de plus de 3 membres** : Aucun, car bien que dept_1 ait un budget suffisant, aucune de ses équipes n'a plus de 3 membres.\n\n### Format de réponse\n\n{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+      "raw": "Pour répondre aux questions posées, analysons d'abord les données fournies en suivant le format AMTHE compact en arbre indenté.\n\n### Données\n\n```\n@departments: id name budget\n@teams^departments: id lead\n@members^teams: agent role clearance\ndept_0 legal_0 30000 /2\n  team_0_0 agent_19 /5\n    agent_14 analyst high since=2023-04-01\n    agent_35 operator low\n    agent_14 operator medium\n    agent_8 reviewer medium since=2026-08-01\n    agent_3 operator low\n  team_0_1 agent_6 /1\n    agent_18 analyst low\ndept_1 rnd_1 367000 /2\n  team_1_0 agent_30 /3\n    agent_28 reviewer high\n    agent_40 analyst low\n    agent_31 analyst medium\n  team_1_1 agent_21 /1\n    agent_22 operator medium since=2024-01-01\n@end\n```\n\n### Analyse\n\n1. **Membres avec clearance high dans dept_1** : \n   - dept_1 a deux équipes : team_1_0 et team_1_1.\n   - team_1_0 a 3 membres : agent_28 (high), agent_40 (low), agent_31 (medium).\n   - team_1_1 a 1 membre : agent_22 (medium).\n   - Donc, seul agent_28 a une clearance high.\n\n2. **Leads des équipes dont agent_22 est membre** :\n   - agent_22 est membre de team_1_1.\n   - team_1_1 a pour lead agent_21.\n\n3. **Départements avec budget > 200000 et au moins une équipe de plus de 3 membres** :\n   - dept_0 a un budget de 30000 (< 200000) et n'est donc pas éligible.\n   - dept_1 a un budget de 367000 (> 200000).\n   - dept_1 a team_1_0 avec 3 membres, ce qui ne remplit pas la condition de plus de 3 membres.\n\n### Réponses\n\n1. **Nombre de membres avec clearance high dans dept_1** : 1 (agent_28).\n2. **Leads des équipes dont agent_22 est membre** : agent_21.\n3. **Départements avec budget > 200000 et au moins une équipe de plus de 3 membres** : Aucun, car bien que dept_1 ait un budget suffisant, aucune de ses équipes n'a plus de 3 membres.\n\n### Format de réponse\n\n{\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
     },
     {
       "kind": "organisation",
@@ -312,7 +312,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -326,7 +326,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -334,7 +334,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les représenter sous forme d'un arbre :\n\n- departments\n  - dept_0\n    - teams\n      - team_0_0\n        - members\n          - agent_21\n          - agent_27\n          - agent_22\n          - agent_27\n      - team_0_1\n        - members\n          - agent_3\n          - agent_30\n      - team_0_2\n        - members\n          - agent_34\n          - agent_37\n          - agent_22\n          - agent_7\n          - agent_22\n    - id: dept_0\n    - name: ops_0\n    - budget: 497000\n  - dept_1\n    - teams\n      - team_1_0\n        - members\n          - agent_30\n          - agent_31\n          - agent_30\n          - agent_33\n    - id: dept_1\n    - name: legal_1\n    - budget: 76000\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le département dept_1 ?\n\nPour répondre à cette question, nous devons d'abord identifier les membres du département `dept_1`, puis compter ceux qui ont une clearance `high`.\n\n- `dept_1` contient `team_1_0`.\n- `team_1_0` contient les membres : `agent_30` (analyst, high), `agent_31` (analyst, medium), `agent_30` (analyst, high), `agent_33` (operator, low since=2023-09-01).\n\nLes membres avec clearance `high` sont : `agent_30` (2 fois).\n\nDonc, il y a 2 membres avec clearance `high` dans `dept_1`.\n\n#### 2. Quels sont les lead des équipes dont agent_37 est membre ? (liste, sans doublon)\n\n- `agent_37` est membre de `team_0_2`.\n- Le lead de `team_0_2` est `agent_35`.\n\nDonc, la liste des leads est : `agent_35`.\n\n#### 3. Quels départements ont un budget supérieur à 200000 ET au moins une équipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 497000 (> 200000) et contient `team_0_0`, `team_0_1`, `team_0_2`. Parmi elles, `team_0_2` a 5 membres (> 3).\n- `dept_1` a un budget de 76000 (< 200000).\n\nDonc, les départements qui satisfont aux conditions sont : `dept_0`.\n\n### Réponses\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les représenter sous forme d'un arbre :\n\n- departments\n  - dept_0\n    - teams\n      - team_0_0\n        - members\n          - agent_21\n          - agent_27\n          - agent_22\n          - agent_27\n      - team_0_1\n        - members\n          - agent_3\n          - agent_30\n      - team_0_2\n        - members\n          - agent_34\n          - agent_37\n          - agent_22\n          - agent_7\n          - agent_22\n    - id: dept_0\n    - name: ops_0\n    - budget: 497000\n  - dept_1\n    - teams\n      - team_1_0\n        - members\n          - agent_30\n          - agent_31\n          - agent_30\n          - agent_33\n    - id: dept_1\n    - name: legal_1\n    - budget: 76000\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le département dept_1 ?\n\nPour répondre à cette question, nous devons d'abord identifier les membres du département `dept_1`, puis compter ceux qui ont une clearance `high`.\n\n- `dept_1` contient `team_1_0`.\n- `team_1_0` contient les membres : `agent_30` (analyst, high), `agent_31` (analyst, medium), `agent_30` (analyst, high), `agent_33` (operator, low since=2023-09-01).\n\nLes membres avec clearance `high` sont : `agent_30` (2 fois).\n\nDonc, il y a 2 membres avec clearance `high` dans `dept_1`.\n\n#### 2. Quels sont les lead des équipes dont agent_37 est membre ? (liste, sans doublon)\n\n- `agent_37` est membre de `team_0_2`.\n- Le lead de `team_0_2` est `agent_35`.\n\nDonc, la liste des leads est : `agent_35`.\n\n#### 3. Quels départements ont un budget supérieur à 200000 ET au moins une équipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 497000 (> 200000) et contient `team_0_0`, `team_0_1`, `team_0_2`. Parmi elles, `team_0_2` a 5 membres (> 3).\n- `dept_1` a un budget de 76000 (< 200000).\n\nDonc, les départements qui satisfont aux conditions sont : `dept_0`.\n\n### Réponses\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
     },
     {
       "kind": "organisation",
@@ -368,7 +368,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -382,7 +382,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -424,7 +424,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -438,7 +438,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -480,7 +480,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -488,13 +488,13 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format VOIDGUARD compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`, avec respectivement 8, 18, et 49 éléments.\n\n### Analyse des données\n\n#### Liste `@contracts`\n\nLa liste `@contracts` contient 8 éléments avec les colonnes `id` et `party`. Les éléments sont :\n- ctr_0, party_6\n- ctr_1, party_4\n- ctr_2, party_6\n- ctr_3, party_4\n- ctr_4, party_5\n- ctr_5, party_1\n- ctr_6, party_3\n- ctr_7, party_9\n\n#### Liste `@sections`\n\nLa liste `@sections` est liée à `@contracts` et contient les titres des sections pour chaque contrat. Les éléments sont indentés sous leur contrat parent.\n\n#### Liste `@clauses`\n\nLa liste `@clauses` est liée à `@sections` et contient les détails des clauses (`ref`, `modality`, `action`) pour chaque section.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - ctr_2 a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` a deux clauses : `2.0.0 MUST pay` et `2.0.1 MAY terminate`. Aucune n'est `MUST_NOT`.\n   - `payment_1` a deux clauses : `2.1.0 MUST_NOT pay` et `2.1.1 MUST notify`. Une est `MUST_NOT`.\n   \n   Donc, ctr_2 contient 1 clause `MUST_NOT`.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0 MAY terminate amount_above=500` sous ctr_1 : `amount_above` est inférieur à 1000.\n   - `2.0.1 MAY terminate` sous ctr_2 : pas de `amount_above`.\n   - `6.0.2 MUST_NOT terminate amount_above=1000` sous ctr_6 : `amount_above` est égal à 1000, donc ne satisfait pas la condition.\n   - `6.1.1 MUST terminate` sous ctr_6 : pas de `amount_above`.\n   - `7.0.2 MAY terminate` sous ctr_7 : pas de `amount_above`.\n   \n   Donc, ctr_1 a une clause qui satisfait la condition.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2 MAY terminate` est sous la section `privacy_0` de ctr_7.\n   - Le titre de la section est donc `privacy_0`.\n\n### Réponses\n\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format AMTHE compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`, avec respectivement 8, 18, et 49 éléments.\n\n### Analyse des données\n\n#### Liste `@contracts`\n\nLa liste `@contracts` contient 8 éléments avec les colonnes `id` et `party`. Les éléments sont :\n- ctr_0, party_6\n- ctr_1, party_4\n- ctr_2, party_6\n- ctr_3, party_4\n- ctr_4, party_5\n- ctr_5, party_1\n- ctr_6, party_3\n- ctr_7, party_9\n\n#### Liste `@sections`\n\nLa liste `@sections` est liée à `@contracts` et contient les titres des sections pour chaque contrat. Les éléments sont indentés sous leur contrat parent.\n\n#### Liste `@clauses`\n\nLa liste `@clauses` est liée à `@sections` et contient les détails des clauses (`ref`, `modality`, `action`) pour chaque section.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - ctr_2 a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` a deux clauses : `2.0.0 MUST pay` et `2.0.1 MAY terminate`. Aucune n'est `MUST_NOT`.\n   - `payment_1` a deux clauses : `2.1.0 MUST_NOT pay` et `2.1.1 MUST notify`. Une est `MUST_NOT`.\n   \n   Donc, ctr_2 contient 1 clause `MUST_NOT`.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0 MAY terminate amount_above=500` sous ctr_1 : `amount_above` est inférieur à 1000.\n   - `2.0.1 MAY terminate` sous ctr_2 : pas de `amount_above`.\n   - `6.0.2 MUST_NOT terminate amount_above=1000` sous ctr_6 : `amount_above` est égal à 1000, donc ne satisfait pas la condition.\n   - `6.1.1 MUST terminate` sous ctr_6 : pas de `amount_above`.\n   - `7.0.2 MAY terminate` sous ctr_7 : pas de `amount_above`.\n   \n   Donc, ctr_1 a une clause qui satisfait la condition.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2 MAY terminate` est sous la section `privacy_0` de ctr_7.\n   - Le titre de la section est donc `privacy_0`.\n\n### Réponses\n\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
     },
     {
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -536,7 +536,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -550,7 +550,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -592,7 +592,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -606,7 +606,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -648,7 +648,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 0,
       "ok": [
         true,
@@ -662,7 +662,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 0,
       "ok": [
         true,
@@ -704,7 +704,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -718,7 +718,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -760,7 +760,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         false,
@@ -774,7 +774,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         false,
@@ -816,7 +816,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         false,
@@ -830,7 +830,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         false,
@@ -872,7 +872,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         false,
@@ -886,7 +886,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -928,7 +928,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -942,7 +942,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -950,7 +950,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` définit la structure pour les départements avec les champs `id`, `name`, et `budget`.\n- `@teams^departments: id lead` définit la structure pour les équipes qui sont des enfants des départements, avec les champs `id` et `lead`.\n- `@members^teams: agent role clearance` définit la structure pour les membres qui sont des enfants des équipes, avec les champs `agent`, `role`, et `clearance`.\n\nLes données sont ensuite présentées sous forme d'arbre :\n```\ndept_0 legal_0 30000 /2\n  team_0_0 agent_19 /5\n    agent_14 analyst high since=2023-04-01\n    agent_35 operator low\n    agent_14 operator medium\n    agent_8 reviewer medium since=2026-08-01\n    agent_3 operator low\n  team_0_1 agent_6 /1\n    agent_18 analyst low\ndept_1 rnd_1 367000 /2\n  team_1_0 agent_30 /3\n    agent_28 reviewer high\n    agent_40 analyst low\n    agent_31 analyst medium\n  team_1_1 agent_21 /1\n    agent_22 operator medium since=2024-01-01\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le departement dept_1 ?\n\nPour répondre à cette question, nous regardons les données pour `dept_1`. Il a deux équipes : `team_1_0` et `team_1_1`. `team_1_0` a trois membres, et parmi eux, `agent_28` a une clearance `high`. `team_1_1` n'a qu'un membre, `agent_22`, qui a une clearance `medium`. Donc, il y a 1 membre avec une clearance `high` dans `dept_1`.\n\n#### 2. Quels sont les lead des equipes dont agent_22 est membre ? (liste, sans doublon)\n\n`agent_22` est membre de `team_1_1`, dont le lead est `agent_21`. Il n'y a donc qu'un seul lead : `agent_21`.\n\n#### 3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 30000, ce qui est inférieur à 200000.\n- `dept_1` a un budget de 367000, ce qui est supérieur à 200000. Il a deux équipes : `team_1_0` avec 3 membres et `team_1_1` avec 1 membre. `team_1_0` a exactement 3 membres, pas plus.\n\nDonc, aucun département ne remplit les deux conditions.\n\n### Réponses\n\n- \"r1\": 1\n- \"r2\": [\"agent_21\"]\n- \"r3\": []\n\nLa réponse finale est : {\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
+      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` définit la structure pour les départements avec les champs `id`, `name`, et `budget`.\n- `@teams^departments: id lead` définit la structure pour les équipes qui sont des enfants des départements, avec les champs `id` et `lead`.\n- `@members^teams: agent role clearance` définit la structure pour les membres qui sont des enfants des équipes, avec les champs `agent`, `role`, et `clearance`.\n\nLes données sont ensuite présentées sous forme d'arbre :\n```\ndept_0 legal_0 30000 /2\n  team_0_0 agent_19 /5\n    agent_14 analyst high since=2023-04-01\n    agent_35 operator low\n    agent_14 operator medium\n    agent_8 reviewer medium since=2026-08-01\n    agent_3 operator low\n  team_0_1 agent_6 /1\n    agent_18 analyst low\ndept_1 rnd_1 367000 /2\n  team_1_0 agent_30 /3\n    agent_28 reviewer high\n    agent_40 analyst low\n    agent_31 analyst medium\n  team_1_1 agent_21 /1\n    agent_22 operator medium since=2024-01-01\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le departement dept_1 ?\n\nPour répondre à cette question, nous regardons les données pour `dept_1`. Il a deux équipes : `team_1_0` et `team_1_1`. `team_1_0` a trois membres, et parmi eux, `agent_28` a une clearance `high`. `team_1_1` n'a qu'un membre, `agent_22`, qui a une clearance `medium`. Donc, il y a 1 membre avec une clearance `high` dans `dept_1`.\n\n#### 2. Quels sont les lead des equipes dont agent_22 est membre ? (liste, sans doublon)\n\n`agent_22` est membre de `team_1_1`, dont le lead est `agent_21`. Il n'y a donc qu'un seul lead : `agent_21`.\n\n#### 3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 30000, ce qui est inférieur à 200000.\n- `dept_1` a un budget de 367000, ce qui est supérieur à 200000. Il a deux équipes : `team_1_0` avec 3 membres et `team_1_1` avec 1 membre. `team_1_0` a exactement 3 membres, pas plus.\n\nDonc, aucun département ne remplit les deux conditions.\n\n### Réponses\n\n- \"r1\": 1\n- \"r2\": [\"agent_21\"]\n- \"r3\": []\n\nLa réponse finale est : {\"r1\": 1, \"r2\": [\"agent_21\"], \"r3\": []}"
     },
     {
       "kind": "organisation",
@@ -984,7 +984,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -998,7 +998,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1006,7 +1006,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` définit la structure pour les départements avec les champs `id`, `name`, et `budget`.\n- `@teams^departments: id lead` définit la structure pour les équipes qui sont des enfants des départements, avec les champs `id` et `lead`.\n- `@members^teams: agent role clearance` définit la structure pour les membres qui sont des enfants des équipes, avec les champs `agent`, `role`, et `clearance`.\n\nLes données sont ensuite présentées sous forme d'arbre :\n```\ndept_0 ops_0 497000 /3\n  team_0_0 agent_4 /4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11 /2\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35 /5\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000 /1\n  team_1_0 agent_20 /4\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n@end\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le département dept_1 ?\n\nPour `dept_1`, on a `team_1_0` avec les membres :\n- `agent_30 analyst high`\n- `agent_31 analyst medium`\n- `agent_30 analyst high`\n- `agent_33 operator low since=2023-09-01`\n\nIl y a 2 membres avec `clearance` = `high` (`agent_30` apparaît deux fois).\n\n**Réponse : 2**\n\n#### 2. Quels sont les lead des équipes dont agent_37 est membre ? (liste, sans doublon)\n\n`agent_37` est membre de `team_0_2` dont le `lead` est `agent_35`.\n\n**Réponse : [agent_35]**\n\n#### 3. Quels départements ont un budget supérieur à 200000 ET au moins une équipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 497000 (> 200000) et a `team_0_2` avec 5 membres et `team_0_0` avec 4 membres.\n- `dept_1` a un budget de 76000 (< 200000).\n\nDonc, seul `dept_0` répond aux critères.\n\n**Réponse : [dept_0]**\n\n### Réponses finales\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` définit la structure pour les départements avec les champs `id`, `name`, et `budget`.\n- `@teams^departments: id lead` définit la structure pour les équipes qui sont des enfants des départements, avec les champs `id` et `lead`.\n- `@members^teams: agent role clearance` définit la structure pour les membres qui sont des enfants des équipes, avec les champs `agent`, `role`, et `clearance`.\n\nLes données sont ensuite présentées sous forme d'arbre :\n```\ndept_0 ops_0 497000 /3\n  team_0_0 agent_4 /4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11 /2\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35 /5\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000 /1\n  team_1_0 agent_20 /4\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n@end\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le département dept_1 ?\n\nPour `dept_1`, on a `team_1_0` avec les membres :\n- `agent_30 analyst high`\n- `agent_31 analyst medium`\n- `agent_30 analyst high`\n- `agent_33 operator low since=2023-09-01`\n\nIl y a 2 membres avec `clearance` = `high` (`agent_30` apparaît deux fois).\n\n**Réponse : 2**\n\n#### 2. Quels sont les lead des équipes dont agent_37 est membre ? (liste, sans doublon)\n\n`agent_37` est membre de `team_0_2` dont le `lead` est `agent_35`.\n\n**Réponse : [agent_35]**\n\n#### 3. Quels départements ont un budget supérieur à 200000 ET au moins une équipe de plus de 3 membres ? (liste d'id)\n\n- `dept_0` a un budget de 497000 (> 200000) et a `team_0_2` avec 5 membres et `team_0_0` avec 4 membres.\n- `dept_1` a un budget de 76000 (< 200000).\n\nDonc, seul `dept_0` répond aux critères.\n\n**Réponse : [dept_0]**\n\n### Réponses finales\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
     },
     {
       "kind": "organisation",
@@ -1040,7 +1040,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1054,7 +1054,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1096,7 +1096,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1104,13 +1104,13 @@
         false
       ],
       "parsed": true,
-      "raw": "-08-01\n    agent_40 analyst high since=2025-06-01\n    agent_22 analyst low since=2024-07-01\n  team_3_1 agent_30\n    agent_3 operator low since=2023-09-01\n    agent_31 analyst low\ndept_4 rnd_4 295000\n  team_4_0 agent_35\n    agent_32 operator medium\n    agent_40 operator low since=2026-08-01\n    agent_33 operator medium\n  team_4_1 agent_32\n    agent_10 analyst medium since=2023-05-01\n    agent_3 reviewer medium\n    agent_1 analyst medium\n    agent_19 operator medium\n  team_4_2 agent_39\n    agent_7 analyst medium\ndept_5 ops_5 289000\n  team_5_0 agent_39\n    agent_30 operator low\n    agent_2 analyst high since=2023-02-01\n    agent_18 reviewer low\n    agent_35 analyst low\n    agent_16 analyst low\n  team_5_1 agent_31\n    agent_24 reviewer high since=2023-04-01\n    agent_9 analyst high\n    agent_6 operator medium\n    agent_15 reviewer medium since=2023-09-01\n  team_5_2 agent_22\n    agent_20 operator medium since=2023-04-01\n    agent_12 analyst low\n    agent_11 reviewer medium\n    agent_39 analyst high\n    agent_21 analyst medium since=2026-01-01\n\"\"\"\n\ndepartments = parse_voidguard(data.strip())\n```\n\n### Étape 2 : Répondre aux questions\n\nMaintenant que nous avons les données structurées, nous pouvons répondre aux questions.\n\n1. Combien de membres ont la clearance high dans le departement dept_4 ?\n\n```python\ndef count_high_clearance(departments, department_id):\n    department = next((d for d in departments if d['id'] == department_id), None)\n    if department:\n        count = sum(1 for team in department['teams'] for member in team['members'] if member.get('clearance') == 'high')\n        return count\n    return 0\n\nr1 = count_high_clearance(departments, 'dept_4')\n```\n\n2. Quels sont les lead des equipes dont agent_17 est membre ? (liste, sans doublon)\n\n```python\ndef leads_of_teams_with_member(departments, member_id):\n    leads = set()\n    for department in departments:\n        for team in department['teams']:\n            if any(member['id'] == member_id for member in team['members']):\n                leads.add(team['lead'])\n    return list(leads)\n\nr2 = leads_of_teams_with_member(departments, 'agent_17')\n```\n\n3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)\n\n```python\ndef departments_with_budget_and_team_size(departments, budget_threshold, team_size_threshold):\n    department_ids = []\n    for department in departments:\n        if int(department['budget']) > budget_threshold:\n            if any(len(team['members']) > team_size_threshold for team in department['teams']):\n                department_ids.append(department['id'])\n    return department_ids\n\nr3 = departments_with_budget_and_team_size(departments, 200000, 3)\n```\n\n### Réponses\n\n```python\nprint({\"r1\": r1, \"r2\": r2, \"r3\": r3})\n```\n\nAprès avoir exécuté le code, nous obtenons les réponses aux questions posées.\n\nRéponse finale : \n```json\n{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_1\", \"dept_2\", \"dept_3\", \"dept_4\", \"dept_5\"]}\n```"
+      "raw": "-08-01\n    agent_40 analyst high since=2025-06-01\n    agent_22 analyst low since=2024-07-01\n  team_3_1 agent_30\n    agent_3 operator low since=2023-09-01\n    agent_31 analyst low\ndept_4 rnd_4 295000\n  team_4_0 agent_35\n    agent_32 operator medium\n    agent_40 operator low since=2026-08-01\n    agent_33 operator medium\n  team_4_1 agent_32\n    agent_10 analyst medium since=2023-05-01\n    agent_3 reviewer medium\n    agent_1 analyst medium\n    agent_19 operator medium\n  team_4_2 agent_39\n    agent_7 analyst medium\ndept_5 ops_5 289000\n  team_5_0 agent_39\n    agent_30 operator low\n    agent_2 analyst high since=2023-02-01\n    agent_18 reviewer low\n    agent_35 analyst low\n    agent_16 analyst low\n  team_5_1 agent_31\n    agent_24 reviewer high since=2023-04-01\n    agent_9 analyst high\n    agent_6 operator medium\n    agent_15 reviewer medium since=2023-09-01\n  team_5_2 agent_22\n    agent_20 operator medium since=2023-04-01\n    agent_12 analyst low\n    agent_11 reviewer medium\n    agent_39 analyst high\n    agent_21 analyst medium since=2026-01-01\n\"\"\"\n\ndepartments = parse_amthe(data.strip())\n```\n\n### Étape 2 : Répondre aux questions\n\nMaintenant que nous avons les données structurées, nous pouvons répondre aux questions.\n\n1. Combien de membres ont la clearance high dans le departement dept_4 ?\n\n```python\ndef count_high_clearance(departments, department_id):\n    department = next((d for d in departments if d['id'] == department_id), None)\n    if department:\n        count = sum(1 for team in department['teams'] for member in team['members'] if member.get('clearance') == 'high')\n        return count\n    return 0\n\nr1 = count_high_clearance(departments, 'dept_4')\n```\n\n2. Quels sont les lead des equipes dont agent_17 est membre ? (liste, sans doublon)\n\n```python\ndef leads_of_teams_with_member(departments, member_id):\n    leads = set()\n    for department in departments:\n        for team in department['teams']:\n            if any(member['id'] == member_id for member in team['members']):\n                leads.add(team['lead'])\n    return list(leads)\n\nr2 = leads_of_teams_with_member(departments, 'agent_17')\n```\n\n3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)\n\n```python\ndef departments_with_budget_and_team_size(departments, budget_threshold, team_size_threshold):\n    department_ids = []\n    for department in departments:\n        if int(department['budget']) > budget_threshold:\n            if any(len(team['members']) > team_size_threshold for team in department['teams']):\n                department_ids.append(department['id'])\n    return department_ids\n\nr3 = departments_with_budget_and_team_size(departments, 200000, 3)\n```\n\n### Réponses\n\n```python\nprint({\"r1\": r1, \"r2\": r2, \"r3\": r3})\n```\n\nAprès avoir exécuté le code, nous obtenons les réponses aux questions posées.\n\nRéponse finale : \n```json\n{\"r1\": 0, \"r2\": [\"agent_38\", \"agent_21\"], \"r3\": [\"dept_0\", \"dept_1\", \"dept_2\", \"dept_3\", \"dept_4\", \"dept_5\"]}\n```"
     },
     {
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1152,7 +1152,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1160,13 +1160,13 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format VOIDGUARD compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`, avec respectivement 8, 18, et 49 éléments.\n\n### Analyse des données\n\n#### Liste `@contracts`\n\nLa liste `@contracts` contient 8 éléments avec les colonnes `id` et `party`.\n\n#### Liste `@sections`\n\nLa liste `@sections` contient 18 éléments avec la colonne `title` et est liée à `@contracts` car elle en est enfant.\n\n#### Liste `@clauses`\n\nLa liste `@clauses` contient 49 éléments avec les colonnes `ref`, `modality`, et `action`, et est liée à `@sections`.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - Le contrat `ctr_2` a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` contient deux clauses : `2.0.0` et `2.0.1`, aucune n'est `MUST_NOT`.\n   - `payment_1` contient deux clauses : `2.1.0` (`MUST_NOT pay`) et `2.1.1`, donc une clause est `MUST_NOT`.\n   \n   La réponse est donc 1.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0` a `action=terminate` et `amount_above=500`, donc `ctr_1` est un contrat qui répond à la condition.\n   - `6.1.1` a `action=terminate` mais pas de `amount_above`, donc il est considéré comme ayant `amount_above` indéfini ou non applicable pour cette condition.\n   - `7.0.2` a `action=terminate` et `amount_above=1000`, donc il ne répond pas à la condition car `amount_above` n'est pas inférieur à 1000.\n\n   La liste des contrats qui répondent à la condition est donc `ctr_1`.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2` est dans la section `privacy_0` du contrat `ctr_7`.\n   - Le `title` de cette section est `privacy_0`.\n\n   La réponse est donc `privacy_0`.\n\n### Réponse finale\n\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
+      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format AMTHE compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`, avec respectivement 8, 18, et 49 éléments.\n\n### Analyse des données\n\n#### Liste `@contracts`\n\nLa liste `@contracts` contient 8 éléments avec les colonnes `id` et `party`.\n\n#### Liste `@sections`\n\nLa liste `@sections` contient 18 éléments avec la colonne `title` et est liée à `@contracts` car elle en est enfant.\n\n#### Liste `@clauses`\n\nLa liste `@clauses` contient 49 éléments avec les colonnes `ref`, `modality`, et `action`, et est liée à `@sections`.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - Le contrat `ctr_2` a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` contient deux clauses : `2.0.0` et `2.0.1`, aucune n'est `MUST_NOT`.\n   - `payment_1` contient deux clauses : `2.1.0` (`MUST_NOT pay`) et `2.1.1`, donc une clause est `MUST_NOT`.\n   \n   La réponse est donc 1.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0` a `action=terminate` et `amount_above=500`, donc `ctr_1` est un contrat qui répond à la condition.\n   - `6.1.1` a `action=terminate` mais pas de `amount_above`, donc il est considéré comme ayant `amount_above` indéfini ou non applicable pour cette condition.\n   - `7.0.2` a `action=terminate` et `amount_above=1000`, donc il ne répond pas à la condition car `amount_above` n'est pas inférieur à 1000.\n\n   La liste des contrats qui répondent à la condition est donc `ctr_1`.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2` est dans la section `privacy_0` du contrat `ctr_7`.\n   - Le `title` de cette section est `privacy_0`.\n\n   La réponse est donc `privacy_0`.\n\n### Réponse finale\n\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy_0\"}"
     },
     {
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1208,7 +1208,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1222,7 +1222,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1264,7 +1264,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1278,7 +1278,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1320,7 +1320,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 1,
       "ok": [
         true,
@@ -1334,7 +1334,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 1,
       "ok": [
         true,
@@ -1376,7 +1376,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1390,7 +1390,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1432,7 +1432,7 @@
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1440,13 +1440,13 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- Liste `@orders[8]: id client date`\n  - `o0 client_2 2026-11-09 note=fragile`\n  - `o1 client_1 2026-11-14 note=fragile`\n  - `o2 client_6 2026-11-06`\n  - `o3 client_3 2026-11-27`\n  - `o4 client_2 2026-11-23 note=vip`\n  - `o5 client_2 2026-11-14`\n  - `o6 client_3 2026-11-17`\n  - `o7 client_4 2026-11-16 note=fragile`\n\n- Liste `@lines[17]^orders: item qty price`\n  - Sous `o0` :\n    - `gpu_rack 3 507`\n    - `storage_tb 2 534`\n  - Sous `o1` :\n    - `gpu_rack 3 643`\n    - `support_plan 1 133`\n  - Sous `o2` :\n    - `license_pack 3 302`\n    - `gpu_rack 4 133`\n    - `router 3 373`\n    - `router 1 121`\n  - Sous `o3` :\n    - `gpu_rack 3 853`\n    - `storage_tb 3 116`\n    - `router 5 37`\n  - Sous `o4` :\n    - `storage_tb 2 518`\n    - `router 2 630`\n    - `gpu_rack 4 18`\n  - Sous `o5` :\n    - `gpu_rack 1 867`\n  - Sous `o6` :\n    - `gpu_rack 1 57`\n  - Sous `o7` :\n    - `router 1 189`\n\n- Liste `@options[10]^lines: name price`\n  - Sous `gpu_rack` de `o0` :\n    - `express 46`\n    - `install 22`\n  - Sous `storage_tb` de `o0` :\n    - `install 60`\n  - Sous `gpu_rack` de `o1` :\n    - `express 77`\n  - Sous `support_plan` de `o1` :\n    - `install 44`\n    - `express 70`\n  - Sous `license_pack` de `o2` :\n    - `warranty 11`\n    - `express 8`\n  - Sous `gpu_rack` de `o4` :\n    - `warranty 22`\n    - `install 79`\n\n### Étape 2 : Répondre aux questions\n\n#### Question 1 : Valeur totale de la commande o0\n\nPour `o0`, les lignes sont :\n- `gpu_rack 3 507` avec options `express 46` et `install 22`, donc prix total = `507 + 46 + 22 = 575`, et `qty * prix total = 3 * 575 = 1725`\n- `storage_tb 2 534` avec option `install 60`, donc prix total = `534 + 60 = 594`, et `qty * prix total = 2 * 594 = 1188`\n\nSomme = `1725 + 1188 = 2913`\n\n#### Question 2 : Combien de lignes ont une option nommée warranty ?\n\nLes options `warranty` sont sous :\n- `license_pack` de `o2`\n- `gpu_rack` de `o4`\n\nDonc, 2 lignes ont une option nommée `warranty`.\n\n#### Question 3 : Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nLes lignes `gpu_rack` avec `qty >= 3` sont :\n- `o0` : `gpu_rack 3 507`\n- `o1` : `gpu_rack 3 643`\n- `o2` : `gpu_rack 4 133`\n- `o3` : `gpu_rack 3 853`\n- `o4` : `gpu_rack 4 18`\n\nDonc, les commandes sont `o0`, `o1`, `o2`, `o3`, `o4`.\n\n### Réponses\n\n{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
+      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- Liste `@orders[8]: id client date`\n  - `o0 client_2 2026-11-09 note=fragile`\n  - `o1 client_1 2026-11-14 note=fragile`\n  - `o2 client_6 2026-11-06`\n  - `o3 client_3 2026-11-27`\n  - `o4 client_2 2026-11-23 note=vip`\n  - `o5 client_2 2026-11-14`\n  - `o6 client_3 2026-11-17`\n  - `o7 client_4 2026-11-16 note=fragile`\n\n- Liste `@lines[17]^orders: item qty price`\n  - Sous `o0` :\n    - `gpu_rack 3 507`\n    - `storage_tb 2 534`\n  - Sous `o1` :\n    - `gpu_rack 3 643`\n    - `support_plan 1 133`\n  - Sous `o2` :\n    - `license_pack 3 302`\n    - `gpu_rack 4 133`\n    - `router 3 373`\n    - `router 1 121`\n  - Sous `o3` :\n    - `gpu_rack 3 853`\n    - `storage_tb 3 116`\n    - `router 5 37`\n  - Sous `o4` :\n    - `storage_tb 2 518`\n    - `router 2 630`\n    - `gpu_rack 4 18`\n  - Sous `o5` :\n    - `gpu_rack 1 867`\n  - Sous `o6` :\n    - `gpu_rack 1 57`\n  - Sous `o7` :\n    - `router 1 189`\n\n- Liste `@options[10]^lines: name price`\n  - Sous `gpu_rack` de `o0` :\n    - `express 46`\n    - `install 22`\n  - Sous `storage_tb` de `o0` :\n    - `install 60`\n  - Sous `gpu_rack` de `o1` :\n    - `express 77`\n  - Sous `support_plan` de `o1` :\n    - `install 44`\n    - `express 70`\n  - Sous `license_pack` de `o2` :\n    - `warranty 11`\n    - `express 8`\n  - Sous `gpu_rack` de `o4` :\n    - `warranty 22`\n    - `install 79`\n\n### Étape 2 : Répondre aux questions\n\n#### Question 1 : Valeur totale de la commande o0\n\nPour `o0`, les lignes sont :\n- `gpu_rack 3 507` avec options `express 46` et `install 22`, donc prix total = `507 + 46 + 22 = 575`, et `qty * prix total = 3 * 575 = 1725`\n- `storage_tb 2 534` avec option `install 60`, donc prix total = `534 + 60 = 594`, et `qty * prix total = 2 * 594 = 1188`\n\nSomme = `1725 + 1188 = 2913`\n\n#### Question 2 : Combien de lignes ont une option nommée warranty ?\n\nLes options `warranty` sont sous :\n- `license_pack` de `o2`\n- `gpu_rack` de `o4`\n\nDonc, 2 lignes ont une option nommée `warranty`.\n\n#### Question 3 : Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nLes lignes `gpu_rack` avec `qty >= 3` sont :\n- `o0` : `gpu_rack 3 507`\n- `o1` : `gpu_rack 3 643`\n- `o2` : `gpu_rack 4 133`\n- `o3` : `gpu_rack 3 853`\n- `o4` : `gpu_rack 4 18`\n\nDonc, les commandes sont `o0`, `o1`, `o2`, `o3`, `o4`.\n\n### Réponses\n\n{\"r1\": 2913, \"r2\": 2, \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]}"
     },
     {
       "kind": "commandes",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1454,7 +1454,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- La liste `@orders` contient les commandes avec les champs `id`, `client`, et `date`.\n- La liste `@lines` (enfant de `@orders`) contient les lignes des commandes avec les champs `item`, `qty`, et `price`.\n- La liste `@options` (enfant de `@lines`) contient les options des lignes avec les champs `name` et `price`.\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Valeur totale de la commande o0\n\nPour calculer la valeur totale de la commande `o0`, nous devons sommer pour chaque ligne de la commande `o0` le produit de `qty` par la somme de `price` et des prix de toutes les options de la ligne.\n\n- La commande `o0` a deux lignes : \n  - La première ligne est `gpu_rack` avec `qty=3` et `price=507`. Ses options sont `express` avec `price=46` et `install` avec `price=22`. La valeur totale pour cette ligne est `3 * (507 + 46 + 22)`.\n  - La deuxième ligne est `storage_tb` avec `qty=2` et `price=534`. Son option est `install` avec `price=60`. La valeur totale pour cette ligne est `2 * (534 + 60)`.\n\nCalcul :\n- Pour `gpu_rack` : `3 * (507 + 46 + 22) = 3 * 575 = 1725`\n- Pour `storage_tb` : `2 * (534 + 60) = 2 * 594 = 1188`\n- Total pour `o0` : `1725 + 1188 = 2913`\n\n#### 2. Combien de lignes ont une option nommée warranty ?\n\nNous parcourons toutes les lignes et comptons celles qui ont une option nommée `warranty`.\n\n- Dans `o0`, aucune ligne n'a d'option `warranty`.\n- Dans `o1`, aucune ligne n'a d'option `warranty`.\n- Dans `o2`, la ligne `license_pack` a une option `warranty`.\n- Dans `o4`, la ligne `gpu_rack` a une option `warranty`.\n- Dans les autres commandes, aucune ligne n'a d'option `warranty`.\n\nIl y a donc 2 lignes avec une option `warranty`.\n\n#### 3. Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nNous parcourons les commandes et identifions celles qui ont une ligne `gpu_rack` avec `qty >= 3`.\n\n- `o0` a une ligne `gpu_rack` avec `qty=3`.\n- `o1` a une ligne `gpu_rack` avec `qty=3`.\n- `o2` a une ligne `gpu_rack` avec `qty=4`.\n- `o3` a une ligne `gpu_rack` avec `qty=3`.\n- `o4` a une ligne `gpu_rack` avec `qty=4`.\n\nLes commandes qui répondent à ce critère sont `o0`, `o1`, `o2`, `o3`, et `o4`.\n\n### Réponses\n\n```json\n{\n  \"r1\": 2913,\n  \"r2\": 2,\n  \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]\n}\n```"
+      "raw": "Pour résoudre les questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter directement.\n\n- La liste `@orders` contient les commandes avec les champs `id`, `client`, et `date`.\n- La liste `@lines` (enfant de `@orders`) contient les lignes des commandes avec les champs `item`, `qty`, et `price`.\n- La liste `@options` (enfant de `@lines`) contient les options des lignes avec les champs `name` et `price`.\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Valeur totale de la commande o0\n\nPour calculer la valeur totale de la commande `o0`, nous devons sommer pour chaque ligne de la commande `o0` le produit de `qty` par la somme de `price` et des prix de toutes les options de la ligne.\n\n- La commande `o0` a deux lignes : \n  - La première ligne est `gpu_rack` avec `qty=3` et `price=507`. Ses options sont `express` avec `price=46` et `install` avec `price=22`. La valeur totale pour cette ligne est `3 * (507 + 46 + 22)`.\n  - La deuxième ligne est `storage_tb` avec `qty=2` et `price=534`. Son option est `install` avec `price=60`. La valeur totale pour cette ligne est `2 * (534 + 60)`.\n\nCalcul :\n- Pour `gpu_rack` : `3 * (507 + 46 + 22) = 3 * 575 = 1725`\n- Pour `storage_tb` : `2 * (534 + 60) = 2 * 594 = 1188`\n- Total pour `o0` : `1725 + 1188 = 2913`\n\n#### 2. Combien de lignes ont une option nommée warranty ?\n\nNous parcourons toutes les lignes et comptons celles qui ont une option nommée `warranty`.\n\n- Dans `o0`, aucune ligne n'a d'option `warranty`.\n- Dans `o1`, aucune ligne n'a d'option `warranty`.\n- Dans `o2`, la ligne `license_pack` a une option `warranty`.\n- Dans `o4`, la ligne `gpu_rack` a une option `warranty`.\n- Dans les autres commandes, aucune ligne n'a d'option `warranty`.\n\nIl y a donc 2 lignes avec une option `warranty`.\n\n#### 3. Quelles commandes contiennent une ligne gpu_rack avec qty d'au moins 3 ?\n\nNous parcourons les commandes et identifions celles qui ont une ligne `gpu_rack` avec `qty >= 3`.\n\n- `o0` a une ligne `gpu_rack` avec `qty=3`.\n- `o1` a une ligne `gpu_rack` avec `qty=3`.\n- `o2` a une ligne `gpu_rack` avec `qty=4`.\n- `o3` a une ligne `gpu_rack` avec `qty=3`.\n- `o4` a une ligne `gpu_rack` avec `qty=4`.\n\nLes commandes qui répondent à ce critère sont `o0`, `o1`, `o2`, `o3`, et `o4`.\n\n### Réponses\n\n```json\n{\n  \"r1\": 2913,\n  \"r2\": 2,\n  \"r3\": [\"o0\", \"o1\", \"o2\", \"o3\", \"o4\"]\n}\n```"
     },
     {
       "kind": "commandes",
@@ -1488,7 +1488,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         false,
@@ -1502,7 +1502,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1544,7 +1544,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         false,
@@ -1558,7 +1558,7 @@
       "kind": "commandes",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1600,7 +1600,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1614,7 +1614,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1656,7 +1656,7 @@
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1664,13 +1664,13 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous allons analyser ces données pour répondre aux questions.\n\n### Étape 1 : Parser les données\n\nLes données fournies sont :\n\n```\n@departments[2]: id name budget\n@teams[4]^departments: id lead\n@members[15]^teams: id role clearance\ndept_0 ops_0 497000\n  team_0_0 agent_4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000\n  team_1_0 agent_20\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n```\n\nAprès parsing, nous obtenons la structure de données suivante :\n\n- `departments` : \n  - `dept_0` : `name=ops_0`, `budget=497000`, `teams` = [`team_0_0`, `team_0_1`, `team_0_2`]\n  - `dept_1` : `name=legal_1`, `budget=76000`, `teams` = [`team_1_0`]\n- `teams` :\n  - `team_0_0` : `lead=agent_4`, `members` = [`agent_21`, `agent_27`, `agent_22`, `agent_27`]\n  - `team_0_1` : `lead=agent_11`, `members` = [`agent_3`, `agent_30`]\n  - `team_0_2` : `lead=agent_35`, `members` = [`agent_34`, `agent_37`, `agent_22`, `agent_7`, `agent_22`]\n  - `team_1_0` : `lead=agent_20`, `members` = [`agent_30`, `agent_31`, `agent_30`, `agent_33`]\n- `members` :\n  - Les détails sur les membres sont disponibles, notamment leur `role` et `clearance`.\n\n### Étape 2 : Répondre aux questions\n\n1. **Combien de membres ont la clearance high dans le departement dept_1 ?**\n\n   - `dept_1` contient `team_1_0`.\n   - `team_1_0` contient les membres : `agent_30` (2 fois avec `clearance=high`), `agent_31` (`clearance=medium`), `agent_33` (`clearance=low`).\n   - Donc, il y a 2 membres avec `clearance=high` dans `dept_1`.\n\n2. **Quels sont les lead des equipes dont agent_37 est membre ? (liste, sans doublon)**\n\n   - `agent_37` est membre de `team_0_2`.\n   - Le lead de `team_0_2` est `agent_35`.\n   - Donc, la liste des leads est : `agent_35`.\n\n3. **Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)**\n\n   - `dept_0` a un budget de 497000 (> 200000) et contient `team_0_2` qui a 5 membres (> 3).\n   - `dept_1` a un budget de 76000 (< 200000).\n   - Donc, la liste des départements qui répondent aux critères est : `dept_0`.\n\n### Réponses\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
+      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous allons analyser ces données pour répondre aux questions.\n\n### Étape 1 : Parser les données\n\nLes données fournies sont :\n\n```\n@departments[2]: id name budget\n@teams[4]^departments: id lead\n@members[15]^teams: id role clearance\ndept_0 ops_0 497000\n  team_0_0 agent_4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000\n  team_1_0 agent_20\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n```\n\nAprès parsing, nous obtenons la structure de données suivante :\n\n- `departments` : \n  - `dept_0` : `name=ops_0`, `budget=497000`, `teams` = [`team_0_0`, `team_0_1`, `team_0_2`]\n  - `dept_1` : `name=legal_1`, `budget=76000`, `teams` = [`team_1_0`]\n- `teams` :\n  - `team_0_0` : `lead=agent_4`, `members` = [`agent_21`, `agent_27`, `agent_22`, `agent_27`]\n  - `team_0_1` : `lead=agent_11`, `members` = [`agent_3`, `agent_30`]\n  - `team_0_2` : `lead=agent_35`, `members` = [`agent_34`, `agent_37`, `agent_22`, `agent_7`, `agent_22`]\n  - `team_1_0` : `lead=agent_20`, `members` = [`agent_30`, `agent_31`, `agent_30`, `agent_33`]\n- `members` :\n  - Les détails sur les membres sont disponibles, notamment leur `role` et `clearance`.\n\n### Étape 2 : Répondre aux questions\n\n1. **Combien de membres ont la clearance high dans le departement dept_1 ?**\n\n   - `dept_1` contient `team_1_0`.\n   - `team_1_0` contient les membres : `agent_30` (2 fois avec `clearance=high`), `agent_31` (`clearance=medium`), `agent_33` (`clearance=low`).\n   - Donc, il y a 2 membres avec `clearance=high` dans `dept_1`.\n\n2. **Quels sont les lead des equipes dont agent_37 est membre ? (liste, sans doublon)**\n\n   - `agent_37` est membre de `team_0_2`.\n   - Le lead de `team_0_2` est `agent_35`.\n   - Donc, la liste des leads est : `agent_35`.\n\n3. **Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ? (liste d'id)**\n\n   - `dept_0` a un budget de 497000 (> 200000) et contient `team_0_2` qui a 5 membres (> 3).\n   - `dept_1` a un budget de 76000 (< 200000).\n   - Donc, la liste des départements qui répondent aux critères est : `dept_0`.\n\n### Réponses\n\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}"
     },
     {
       "kind": "organisation",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1678,7 +1678,7 @@
         true
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format VOIDGUARD compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` : Liste des départements avec les colonnes id, name, budget.\n- `@teams^departments: id lead` : Liste des équipes qui sont des enfants des départements, avec les colonnes id, lead.\n- `@members^teams: agent role clearance` : Liste des membres qui sont des enfants des équipes, avec les colonnes agent, role, clearance.\n\nDonnées :\n```\ndept_0 ops_0 497000 /3\n  team_0_0 agent_4 /4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11 /2\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35 /5\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000 /1\n  team_1_0 agent_20 /4\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n@end\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le departement dept_1 ?\n\nPour `dept_1`, il y a une équipe `team_1_0` avec 4 membres. On compte les membres avec `clearance=high` :\n- `agent_30` (2 fois) a `clearance=high`\n- `agent_31` a `clearance=medium`\n- `agent_33` a `clearance=low`\n\nDonc, il y a 2 membres avec `clearance=high` dans `dept_1`.\n\n#### 2. Quels sont les lead des equipes dont agent_37 est membre ?\n\n`agent_37` est membre de `team_0_2`. Le lead de `team_0_2` est `agent_35`. Donc, la liste des leads est : `agent_35`.\n\n#### 3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ?\n\n- `dept_0` a un budget de 497000 (> 200000) et a une équipe (`team_0_2`) avec 5 membres (> 3). Donc, `dept_0` satisfait les conditions.\n- `dept_1` a un budget de 76000 (< 200000), donc ne satisfait pas la première condition.\n\nDonc, la liste des départements qui satisfont aux conditions est : `dept_0`.\n\n### Réponses\n\n```json\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}\n```"
+      "raw": "Pour répondre aux questions posées, nous allons d'abord parser les données fournies au format AMTHE compact en arbre indente, puis nous répondrons aux questions une par une.\n\n### Étape 1 : Parser les données\n\nLes données sont déjà fournies dans un format structuré. Nous allons les interpréter :\n\n- `@departments: id name budget` : Liste des départements avec les colonnes id, name, budget.\n- `@teams^departments: id lead` : Liste des équipes qui sont des enfants des départements, avec les colonnes id, lead.\n- `@members^teams: agent role clearance` : Liste des membres qui sont des enfants des équipes, avec les colonnes agent, role, clearance.\n\nDonnées :\n```\ndept_0 ops_0 497000 /3\n  team_0_0 agent_4 /4\n    agent_21 reviewer high\n    agent_27 analyst low\n    agent_22 reviewer high since=2025-05-01\n    agent_27 reviewer high\n  team_0_1 agent_11 /2\n    agent_3 operator high\n    agent_30 operator medium\n  team_0_2 agent_35 /5\n    agent_34 reviewer medium since=2024-09-01\n    agent_37 reviewer high\n    agent_22 reviewer low\n    agent_7 operator high\n    agent_22 analyst medium since=2024-06-01\ndept_1 legal_1 76000 /1\n  team_1_0 agent_20 /4\n    agent_30 analyst high\n    agent_31 analyst medium\n    agent_30 analyst high\n    agent_33 operator low since=2023-09-01\n@end\n```\n\n### Étape 2 : Répondre aux questions\n\n#### 1. Combien de membres ont la clearance high dans le departement dept_1 ?\n\nPour `dept_1`, il y a une équipe `team_1_0` avec 4 membres. On compte les membres avec `clearance=high` :\n- `agent_30` (2 fois) a `clearance=high`\n- `agent_31` a `clearance=medium`\n- `agent_33` a `clearance=low`\n\nDonc, il y a 2 membres avec `clearance=high` dans `dept_1`.\n\n#### 2. Quels sont les lead des equipes dont agent_37 est membre ?\n\n`agent_37` est membre de `team_0_2`. Le lead de `team_0_2` est `agent_35`. Donc, la liste des leads est : `agent_35`.\n\n#### 3. Quels departements ont un budget superieur a 200000 ET au moins une equipe de plus de 3 membres ?\n\n- `dept_0` a un budget de 497000 (> 200000) et a une équipe (`team_0_2`) avec 5 membres (> 3). Donc, `dept_0` satisfait les conditions.\n- `dept_1` a un budget de 76000 (< 200000), donc ne satisfait pas la première condition.\n\nDonc, la liste des départements qui satisfont aux conditions est : `dept_0`.\n\n### Réponses\n\n```json\n{\"r1\": 2, \"r2\": [\"agent_35\"], \"r3\": [\"dept_0\"]}\n```"
     },
     {
       "kind": "organisation",
@@ -1712,7 +1712,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1726,7 +1726,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1768,7 +1768,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1782,7 +1782,7 @@
       "kind": "organisation",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1824,7 +1824,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1832,13 +1832,13 @@
         false
       ],
       "parsed": true,
-      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format VOIDGUARD compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`. Les `@sections` sont des enfants de `@contracts`, et les `@clauses` sont des enfants de `@sections`.\n\n### Analyse des données\n\n#### @contracts\n- `id` et `party` sont les colonnes pour les contrats.\n\n#### @sections\n- `title` est la colonne pour les sections, et elles sont liées aux contrats par leur position dans l'arbre.\n\n#### @clauses\n- `ref`, `modality`, et `action` sont les colonnes pour les clauses. `amount_above` est un champ facultatif.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - Le contrat `ctr_2` a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` contient deux clauses : `2.0.0 MUST pay` et `2.0.1 MAY terminate`. Aucune n'est `MUST_NOT`.\n   - `payment_1` contient deux clauses : `2.1.0 MUST_NOT pay` et `2.1.1 MUST notify`. Une est `MUST_NOT`.\n   \n   Donc, `ctr_2` contient 1 clause `MUST_NOT`.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0 MAY terminate amount_above=500` dans `ctr_1` : oui, car 500 < 1000.\n   - `6.1.1 MUST terminate` dans `ctr_6` : pas d'`amount_above`, donc on ne considère pas.\n   - `7.0.2 MAY terminate` dans `ctr_7` : pas d'`amount_above`, donc on ne considère pas.\n   - `2.0.1 MAY terminate` dans `ctr_2` : pas d'`amount_above`, donc on ne considère pas.\n   - `6.0.2 MUST_NOT terminate amount_above=1000` dans `ctr_6` : non, car `amount_above=1000` et c'est `MUST_NOT`.\n\n   Donc, `ctr_1` est un contrat qui répond à la condition.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2` est dans `ctr_7`, sous la section `privacy_0`.\n   \n   Donc, le titre de la section est `privacy`.\n\n### Réponses formatées\n\n```json\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy\"}\n```"
+      "raw": "Pour répondre aux questions posées, nous allons analyser les données fournies.\n\n### Données fournies\n\nLes données sont au format AMTHE compact en arbre indente. Nous avons trois types de listes : `@contracts`, `@sections`, et `@clauses`. Les `@sections` sont des enfants de `@contracts`, et les `@clauses` sont des enfants de `@sections`.\n\n### Analyse des données\n\n#### @contracts\n- `id` et `party` sont les colonnes pour les contrats.\n\n#### @sections\n- `title` est la colonne pour les sections, et elles sont liées aux contrats par leur position dans l'arbre.\n\n#### @clauses\n- `ref`, `modality`, et `action` sont les colonnes pour les clauses. `amount_above` est un champ facultatif.\n\n### Réponses aux questions\n\n1. **Combien de clauses MUST_NOT le contrat ctr_2 contient-il, toutes sections confondues ?**\n\n   - Le contrat `ctr_2` a deux sections : `termination_0` et `payment_1`.\n   - `termination_0` contient deux clauses : `2.0.0 MUST pay` et `2.0.1 MAY terminate`. Aucune n'est `MUST_NOT`.\n   - `payment_1` contient deux clauses : `2.1.0 MUST_NOT pay` et `2.1.1 MUST notify`. Une est `MUST_NOT`.\n   \n   Donc, `ctr_2` contient 1 clause `MUST_NOT`.\n\n2. **Quels contrats ont une clause d'action terminate avec un amount_above inférieur à 1000 ? (liste d'id)**\n\n   - Nous devons parcourir les clauses pour trouver celles avec `action=terminate` et `amount_above<1000`.\n   - `1.1.0 MAY terminate amount_above=500` dans `ctr_1` : oui, car 500 < 1000.\n   - `6.1.1 MUST terminate` dans `ctr_6` : pas d'`amount_above`, donc on ne considère pas.\n   - `7.0.2 MAY terminate` dans `ctr_7` : pas d'`amount_above`, donc on ne considère pas.\n   - `2.0.1 MAY terminate` dans `ctr_2` : pas d'`amount_above`, donc on ne considère pas.\n   - `6.0.2 MUST_NOT terminate amount_above=1000` dans `ctr_6` : non, car `amount_above=1000` et c'est `MUST_NOT`.\n\n   Donc, `ctr_1` est un contrat qui répond à la condition.\n\n3. **Quel est le title de la section qui contient la clause de ref 7.0.2 ? (une chaîne)**\n\n   - La clause `7.0.2` est dans `ctr_7`, sous la section `privacy_0`.\n   \n   Donc, le titre de la section est `privacy`.\n\n### Réponses formatées\n\n```json\n{\"r1\": 1, \"r2\": [\"ctr_1\"], \"r3\": \"privacy\"}\n```"
     },
     {
       "kind": "contrats",
       "size": 8,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1880,7 +1880,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1894,7 +1894,7 @@
       "kind": "contrats",
       "size": 8,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1936,7 +1936,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -1950,7 +1950,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 1,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,
@@ -1992,7 +1992,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent",
+      "format": "amthe_indent",
       "run": 2,
       "ok": [
         true,
@@ -2006,7 +2006,7 @@
       "kind": "contrats",
       "size": 24,
       "seed": 2,
-      "format": "voidguard_indent_ligne",
+      "format": "amthe_indent_ligne",
       "run": 2,
       "ok": [
         true,

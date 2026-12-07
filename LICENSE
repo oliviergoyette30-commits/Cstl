@@ -3,7 +3,7 @@ Business Source License 1.1
 Parameters
 
 Licensor:             Olivier Goyette
-Licensed Work:        Voidguard (formerly CSTL), every version published on or after 2026-11-29,
+Licensed Work:        Amthego (formerly CSTL), every version published on or after 2026-11-29,
                       except the files listed as Apache-2.0 in LICENSING.md.
                       The Licensed Work is (c) 2026 Olivier Goyette.
 Additional Use Grant: You may make production use of the Licensed Work,
@@ -11,7 +11,7 @@ Additional Use Grant: You may make production use of the Licensed Work,
 
                       (a) your production use, together with that of your
                           affiliates, has no more than three (3) Agents
-                          registered across all VOIDGUARD servers it operates;
+                          registered across all AMTHE servers it operates;
                           and
 
                       (b) you do not offer the Licensed Work, or any work
@@ -19,10 +19,10 @@ Additional Use Grant: You may make production use of the Licensed Work,
                           as a hosted or managed service, or embedded in an
                           offering that is provided on a paid basis.
 
-                      An "Agent" is an identity registered with a VOIDGUARD
+                      An "Agent" is an identity registered with an Amthe
                       server, other than identities used only as policy
-                      authors (VOIDGUARD_POLICY_AUTHORS) or only as human
-                      approvers (VOIDGUARD_APPROVERS).
+                      authors (AMTHE_POLICY_AUTHORS) or only as human
+                      approvers (AMTHE_APPROVERS).
 
                       In addition, whatever the number of Agents, you may
                       make production use of the Licensed Work for:

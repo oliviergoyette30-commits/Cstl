@@ -34,7 +34,7 @@ pub struct Case {
 }
 
 impl Case {
-    /// Forme courte, sans `,` ni `]` ni espace (valeur du fil VOIDGUARD).
+    /// Forme courte, sans `,` ni `]` ni espace (valeur du fil AMTHE).
     pub fn describe(&self) -> String {
         let mut p = vec![match self.amount { Some(a) => format!("amount:{a}"), None => "amount:none".into() }];
         if self.spent > 0.0 {

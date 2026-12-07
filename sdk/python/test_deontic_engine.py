@@ -2,8 +2,8 @@ import pytest
 import json
 import time
 from datetime import datetime, timezone
-from voidguard_deontic_engine import (
-    VoidguardDeonticEngine,
+from amthe_deontic_engine import (
+    AmtheDeonticEngine,
     DeonticEvent,
     DeonticRule,
     EventType,
@@ -70,20 +70,20 @@ class TestDeonticRuleCreation:
         assert rule.priority == 150
 
 
-class TestVoidguardDeonticEngineBasic:
+class TestAmtheDeonticEngineBasic:
     def test_engine_creation(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         assert engine.queue_size == 1000
         assert engine.enable_graceful_degradation is True
 
     def test_register_single_rule(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("test", "condition", "action")
         engine.register_rule(rule)
         assert len(engine.rules) == 1
 
     def test_register_multiple_rules(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rules = [
             DeonticRule.must("test", "cond1", "act1"),
             DeonticRule.must_not("test", "cond2", "act2"),
@@ -93,7 +93,7 @@ class TestVoidguardDeonticEngineBasic:
         assert len(engine.rules) == 3
 
     def test_rule_priority_sorting(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule_low = DeonticRule.may("test", "cond", "action", 50)
         rule_high = DeonticRule.must("test", "cond", "action", 250)
         rule_mid = DeonticRule.must_not("test", "cond", "action", 150)
@@ -108,7 +108,7 @@ class TestVoidguardDeonticEngineBasic:
 
 class TestEventProcessing:
     def test_emit_agent_register_event(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -119,7 +119,7 @@ class TestEventProcessing:
         assert executions[0].result == ExecutionResult.SUCCESS
 
     def test_emit_message_relay_event(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("message_relay", "all_messages", "relay")
         engine.register_rule(rule)
 
@@ -130,14 +130,14 @@ class TestEventProcessing:
         assert executions[0].modality == DeonticModality.MUST
 
     def test_no_matching_rules(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         event = DeonticEvent.message_relay("alice", "bob", "hello")
         executions = engine.emit_event(event)
 
         assert len(executions) == 0
 
     def test_metrics_tracking(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -151,7 +151,7 @@ class TestEventProcessing:
 
 class TestConditionMatching:
     def test_all_agents_condition(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -162,7 +162,7 @@ class TestConditionMatching:
         assert executions[0].result == ExecutionResult.SUCCESS
 
     def test_specific_sender_condition(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must_not("message_relay", "sender=alice", "reject")
         engine.register_rule(rule)
 
@@ -172,7 +172,7 @@ class TestConditionMatching:
         assert executions[0].result == ExecutionResult.REJECTED
 
     def test_severity_threshold_condition(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must_not("governance_breach", "severity>=8", "isolate")
         engine.register_rule(rule)
 
@@ -185,7 +185,7 @@ class TestConditionMatching:
         assert executions_high[0].result == ExecutionResult.REJECTED
 
     def test_wildcard_condition(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.may("message_relay", "*", "log")
         engine.register_rule(rule)
 
@@ -197,7 +197,7 @@ class TestConditionMatching:
 
 class TestDeonticModalities:
     def test_must_execution(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "*", "register")
         engine.register_rule(rule)
 
@@ -208,7 +208,7 @@ class TestDeonticModalities:
         assert executions[0].result == ExecutionResult.SUCCESS
 
     def test_must_not_execution(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must_not("message_relay", "sender=blocked", "reject")
         engine.register_rule(rule)
 
@@ -219,7 +219,7 @@ class TestDeonticModalities:
         assert executions[0].result == ExecutionResult.REJECTED
 
     def test_may_execution(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.may("governance_breach", "all_breaches", "log")
         engine.register_rule(rule)
 
@@ -232,7 +232,7 @@ class TestDeonticModalities:
 
 class TestEventHistory:
     def test_event_history_tracking(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -246,7 +246,7 @@ class TestEventHistory:
         assert len(events) == 2
 
     def test_get_events_by_type(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule1 = DeonticRule.must("agent_register", "all_agents", "register")
         rule2 = DeonticRule.must("message_relay", "all_messages", "relay")
         engine.register_rules([rule1, rule2])
@@ -262,7 +262,7 @@ class TestEventHistory:
         assert len(msg_events) == 1
 
     def test_get_event_by_id(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -276,7 +276,7 @@ class TestEventHistory:
 
 class TestAuditTrail:
     def test_audit_trail_for_event(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule1 = DeonticRule.must("message_relay", "all_messages", "relay")
         rule2 = DeonticRule.may("message_relay", "all_messages", "log")
         engine.register_rules([rule1, rule2])
@@ -288,7 +288,7 @@ class TestAuditTrail:
         assert len(audit) == 2
 
     def test_rejection_count(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must_not("message_relay", "sender=blocked", "reject")
         engine.register_rule(rule)
 
@@ -299,7 +299,7 @@ class TestAuditTrail:
         assert engine.get_rejection_count() == 2
 
     def test_success_count(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -311,7 +311,7 @@ class TestAuditTrail:
 
 class TestExecutionMetrics:
     def test_metrics_collection(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -325,7 +325,7 @@ class TestExecutionMetrics:
         assert metrics["rules_matched"] == 5
 
     def test_average_processing_time(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -344,7 +344,7 @@ class TestEventIntegrity:
         assert hash1 == hash2
 
     def test_verify_event_integrity(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         event = DeonticEvent.agent_register("agent_1", "Alice", "key")
         event_dict = event.to_dict()
 
@@ -352,7 +352,7 @@ class TestEventIntegrity:
         assert is_valid is True
 
     def test_verify_corrupted_event(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         event = DeonticEvent.agent_register("agent_1", "Alice", "key")
         event_dict = event.to_dict()
 
@@ -364,7 +364,7 @@ class TestEventIntegrity:
 
 class TestExportFunctionality:
     def test_export_executions_json(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -377,7 +377,7 @@ class TestExportFunctionality:
         assert len(data) > 0
 
     def test_export_events_json(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -392,7 +392,7 @@ class TestExportFunctionality:
 
 class TestClearHistory:
     def test_clear_history(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -411,7 +411,7 @@ class TestClearHistory:
 
 class TestMultipleRules:
     def test_multiple_rules_matching_same_event(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule1 = DeonticRule.must("message_relay", "all_messages", "relay")
         rule2 = DeonticRule.may("message_relay", "all_messages", "log")
         engine.register_rules([rule1, rule2])
@@ -424,7 +424,7 @@ class TestMultipleRules:
         assert executions[1].modality == DeonticModality.MAY
 
     def test_conflict_resolution(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule_must = DeonticRule.must("message_relay", "all_messages", "relay", 200)
         rule_must_not = DeonticRule.must_not("message_relay", "sender=alice", "block", 210)
         engine.register_rules([rule_must, rule_must_not])
@@ -439,7 +439,7 @@ class TestMultipleRules:
 
 class TestGracefulDegradation:
     def test_graceful_degradation_enabled(self):
-        engine = VoidguardDeonticEngine(queue_size=2, enable_graceful_degradation=True)
+        engine = AmtheDeonticEngine(queue_size=2, enable_graceful_degradation=True)
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 
@@ -450,7 +450,7 @@ class TestGracefulDegradation:
         assert engine.get_metrics()["events_processed"] > 0
 
     def test_subscriber_notification(self):
-        engine = VoidguardDeonticEngine()
+        engine = AmtheDeonticEngine()
         rule = DeonticRule.must("agent_register", "all_agents", "register")
         engine.register_rule(rule)
 

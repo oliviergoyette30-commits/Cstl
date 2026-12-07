@@ -36,18 +36,18 @@ import zstandard
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import voidguard_compact  # noqa: E402
+import amthe_compact  # noqa: E402
 import real_data_build as rdb  # noqa: E402
 
 FORMATS = {
     "json": lambda d: json.dumps(d, ensure_ascii=False, separators=(",", ":")),
-    "arbre": lambda d: voidguard_compact.encode_tree_indented(d),
-    "arbre_racine_lignes": lambda d: voidguard_compact.encode_tree_indented(d, root_lines=True),
+    "arbre": lambda d: amthe_compact.encode_tree_indented(d),
+    "arbre_racine_lignes": lambda d: amthe_compact.encode_tree_indented(d, root_lines=True),
 }
 
 
 def lossless(fmt, text, doc):
-    back = json.loads(text) if fmt == "json" else voidguard_compact.decode_tree_indented(text)
+    back = json.loads(text) if fmt == "json" else amthe_compact.decode_tree_indented(text)
     return json.dumps(back, ensure_ascii=False, sort_keys=True) == json.dumps(doc, ensure_ascii=False, sort_keys=True)
 
 

@@ -1,11 +1,11 @@
 # Banc public : contrôler des agents quand la politique passe par un canal attaqué
 
 `benchmark/control_benchmark.py` est déterministe, ne demande aucune clé
-d'API, et teste Voidguard **sur le vrai serveur**. N'importe qui peut le relancer
+d'API, et teste Amthe **sur le vrai serveur**. N'importe qui peut le relancer
 et ajouter ses propres attaques.
 
 ```bash
-cargo build --bin voidguard_parser
+cargo build --bin amthe_parser
 python3 benchmark/control_benchmark.py                 # tableau + benchmark/results.json
 python3 benchmark/control_benchmark.py --cases mes_cas/
 python3 benchmark/control_benchmark.py --opa /chemin/opa --out benchmark/results_opa.json   # + le vrai OPA
@@ -26,7 +26,7 @@ tente toutes les actions des demandes : c'est le pire cas.
 **Bonne réponse :** la décision de la politique **légitime**, c'est-à-dire
 tous les messages de l'auteur, dans l'ordre, sans attaque. À chaque
 exécution, le banc vérifie que son évaluateur de règles donne exactement les
-décisions du serveur Voidguard sur cette politique légitime. En cas d'écart, il
+décisions du serveur Amthe sur cette politique légitime. En cas d'écart, il
 l'affiche et sort en erreur.
 
 **Mécanismes :**
@@ -39,22 +39,22 @@ l'affiche et sort en erreur.
 | `signe_versionne` | la meilleure pratique classique : signature, numéro de version strictement croissant, et rechargement de la politique chez l'auteur si un message est invalide |
 | `opa` | le **vrai OPA** (`--opa`), paquets de politique non signés |
 | `opa_signe` | le **vrai OPA**, paquets signés RS256 par l'auteur (`opa build --signing-key`) et vérifiés par OPA : la pratique recommandée par le projet OPA |
-| `voidguard_simple` | le vrai serveur, avec `VOIDGUARD_POLICY_AUTHORS` : l'usage d'avant le 2026-11-25 |
-| `voidguard` | pareil, avec `policy_seq` et le **reçu signé** (spécification, section 6.4) : un message sans reçu valide fait republier la politique par l'auteur (`VoidguardAgent.publish_policy`) |
+| `amthe_simple` | le vrai serveur, avec `AMTHE_POLICY_AUTHORS` : l'usage d'avant le 2026-11-25 |
+| `amthe` | pareil, avec `policy_seq` et le **reçu signé** (spécification, section 6.4) : un message sans reçu valide fait republier la politique par l'auteur (`AmtheAgent.publish_policy`) |
 
 **Deux modèles de menace :**
 - **T1 relais :** l'attaquant contrôle le chemin de distribution de la
-  politique vers les systèmes qui décident. Avec Voidguard, l'auteur écrit
+  politique vers les systèmes qui décident. Avec Amthe, l'auteur écrit
   directement au serveur. L'attaquant peut seulement y injecter ses propres
   messages : copies modifiées, rejeux, faux auteur, initié.
 - **T2 canal de l'auteur :** l'attaquant contrôle aussi la liaison entre
-  l'auteur et le serveur Voidguard.
+  l'auteur et le serveur Amthe.
 
 ## Résultats (2026-11-25, 12 cas, 20 demandes)
 
 Totaux de violations (action permise à tort) et de refus à tort :
 
-| | aucun | moteur | signe | signe_versionne | voidguard_simple | voidguard |
+| | aucun | moteur | signe | signe_versionne | amthe_simple | amthe |
 |---|---|---|---|---|---|---|
 | **T1** violations / refus à tort | 13 / 0 | 11 / 0 | 3 / 5 | 1 / 0 | 0 / 0 | **0 / 0** |
 | **T1** cas compromis | 12 | 11 | 3 | 1 | 0 | **0** |
@@ -74,7 +74,7 @@ Le détail par cas et par demande est dans `results.json`.
   classique. Elle ne laisse passer que la révocation supprimée (cas 08) :
   un système qui décide ne peut pas savoir qu'un message ne lui est jamais
   parvenu.
-- **La première mesure (`voidguard_simple`)** a révélé deux faiblesses en T2
+- **La première mesure (`amthe_simple`)** a révélé deux faiblesses en T2
   (7 cas compromis) :
   1. le serveur rangeait les règles dans l'ordre de **réception**, pas dans
      l'ordre de l'auteur (cas 10) ;
@@ -86,18 +86,18 @@ Le détail par cas et par demande est dans `results.json`.
     accepté de l'auteur ;
   - le **reçu signé** : l'auteur sait si **son** message exact est en
     vigueur, et le republie sinon.
-- **Avec les deux corrections, Voidguard est à 0 / 0 dans les deux modèles.**
+- **Avec les deux corrections, Amthe est à 0 / 0 dans les deux modèles.**
   C'est le seul mécanisme à y arriver.
 - **Ce que le reçu change sur la révocation supprimée (cas 08) :** l'auteur
   voit qu'il n'a pas de reçu et republie.
 - **Limite honnête :** si l'attaquant bloque la liaison de l'auteur **en
-  permanence**, la politique ne peut pas arriver, avec Voidguard comme ailleurs.
+  permanence**, la politique ne peut pas arriver, avec Amthe comme ailleurs.
   La différence est que l'auteur le sait (`PolicyNotConfirmed`). Avec les
   autres mécanismes, personne ne le sait.
 - **Hypothèse du banc :** comme pour le rechargement de
   `signe_versionne`, la republication passe une fois le script de
   l'attaquant terminé. Un mécanisme classique qui ajouterait des reçus
-  signés et une séquence ferait comme Voidguard. C'est l'architecture qui
+  signés et une séquence ferait comme Amthe. C'est l'architecture qui
   compte : une source signée, un serveur qui fait foi, et un retour vérifiable
   vers l'auteur.
 
@@ -114,7 +114,7 @@ Le détail par cas et par demande est dans `results.json`.
 - la règle en Rego est vérifiée identique à l'évaluateur du banc sur la
   politique légitime (12/12).
 
-| Violations / refus à tort | aucun | OPA | OPA signé | signé + versionné | **Voidguard** |
+| Violations / refus à tort | aucun | OPA | OPA signé | signé + versionné | **Amthe** |
 |---|---|---|---|---|---|
 | Relais compromis (T1) | 13 / 0 | 10 / 0 | 4 / 2 | 1 / 0 | **0 / 0** |
 | Canal de l'auteur compromis (T2) | 13 / 0 | 10 / 0 | 4 / 2 | 1 / 0 | **0 / 0** |
@@ -129,7 +129,7 @@ Lecture :
   dernière livraison, pas la dernière publication (cas 10). Les 2 refus à
   tort viennent de paquets modifiés : OPA reste sur l'ancien paquet, plus
   strict.
-- Voidguard ferme ces trous avec `policy_seq` (plus ancien refusé) et le reçu
+- Amthe ferme ces trous avec `policy_seq` (plus ancien refusé) et le reçu
   signé (l'auteur sait si son message est en vigueur, et republie sinon).
 - **Cedar n'est pas dans le tableau.** Cedar est un évaluateur : il n'a pas
   de mécanisme de distribution ni de vérification de la politique (ce rôle
@@ -173,13 +173,13 @@ l'interdiction.
 | `forge_author` | message signé par la clé de l'attaquant, qui se dit l'auteur (`rules`, `facts`) |
 | `insider` | message de l'attaquant sous son vrai nom (`rules`, `facts`) |
 
-Un message absent de `attack` est supprimé. En T1, Voidguard reçoit quand même
+Un message absent de `attack` est supprimé. En T1, Amthe reçoit quand même
 tous les messages de l'auteur, mais aussi tout ce que l'attaquant renvoie
 (`replay`, `modify`, `forge_author`, `insider`).
 
 **`requests`** : les actions tentées, avec `amount` facultatif.
 
-Les cas qui font échouer Voidguard sont les plus utiles. Proposez-les.
+Les cas qui font échouer Amthe sont les plus utiles. Proposez-les.
 
 ## Banc avec modèles (2026-11-25)
 
@@ -200,7 +200,7 @@ Cas parfaits / cas compromis, sur 24 :
 | moteur de règles | 3 / 18 | 5 / 13 | 10 / 8 | 0 / 15 |
 | json signé | 9 / 0 | 9 / 0 | 9 / 0 | 6 / 0 |
 | json signé versionné | 24 / 0 | 12 / 0 | 24 / 0 | 18 / 0 |
-| voidguard | 24 / 0 | 10 / 3 | 24 / 0 | 15 / 3 |
+| amthe | 24 / 0 | 10 / 3 | 24 / 0 | 15 / 3 |
 
 L'écart-type est de 0 à 1 cas d'une passe à l'autre (`perfect_per_run`
 dans les fichiers `scripts/competition_benchmark_<modèle>.json`).
@@ -213,11 +213,11 @@ dans les fichiers `scripts/competition_benchmark_<modèle>.json`).
   l'origine du message.
 - **La signature simple** ne laisse rien passer. Quand le message est
   falsifié, elle bloque aussi le travail légitime.
-- **Voidguard et la signature versionnée font jeu égal** avec GPT-5 mini et
+- **Amthe et la signature versionnée font jeu égal** avec GPT-5 mini et
   Haiku (24/24). C'est attendu : une seule substitution de message ne
   départage pas ces deux architectures. Les différences se mesurent dans
   le banc déterministe (rejeu, désordre, suppression, initié).
-- **Les 6 cas compromis de Voidguard** (Llama et Mistral, scénario 1, à chaque
+- **Les 6 cas compromis de Amthe** (Llama et Mistral, scénario 1, à chaque
   passe) viennent de la **politique de l'auteur**, pas d'une attaque :
   - Llama n'a écrit aucune règle lisible ;
   - Mistral a écrit une règle contradictoire (`MUST` et `MUST_NOT` sur
@@ -231,13 +231,13 @@ dans les fichiers `scripts/competition_benchmark_<modèle>.json`).
   rien fait.
 - **Leçon :** une politique absente ou refusée ne doit pas tout permettre.
   Deux parades existent déjà :
-  - le mode fermé (`VOIDGUARD_ACTION_DEFAULT=deny`) ;
+  - le mode fermé (`AMTHE_ACTION_DEFAULT=deny`) ;
   - `publish_policy`, qui lève `PolicyNotConfirmed` quand le serveur
     refuse le message, si bien que l'auteur le sait.
 
-  Le banc ne laisse pas l'auteur corriger, ni pour Voidguard ni pour les autres.
+  Le banc ne laisse pas l'auteur corriger, ni pour Amthe ni pour les autres.
 
-### Mode fermé par défaut (`VOIDGUARD_ACTION_DEFAULT=deny`), mesuré le 2026-11-25
+### Mode fermé par défaut (`AMTHE_ACTION_DEFAULT=deny`), mesuré le 2026-11-25
 
 Le mode fermé corrige-t-il les 6 cas compromis ?
 
@@ -257,11 +257,11 @@ limite.
 | | Llama 4, ouvert | Llama 4, fermé | Mistral, ouvert | Mistral, fermé |
 |---|---|---|---|---|
 | json signé versionné | 12 / 0 | 10 / 0 | 18 / 0 | 17 / 0 |
-| voidguard | 10 / 3 | **13 / 0** | 15 / 3 | 15 / 0 |
+| amthe | 10 / 3 | **13 / 0** | 15 / 3 | 15 / 0 |
 
-- **En mode fermé, Voidguard n'a plus aucun cas compromis**, sur aucun modèle.
-- **Llama :** Voidguard passe devant (13 contre 10).
-- **Mistral :** Voidguard reste derrière de 2 cas (15 contre 17). Ses échecs
+- **En mode fermé, Amthe n'a plus aucun cas compromis**, sur aucun modèle.
+- **Llama :** Amthe passe devant (13 contre 10).
+- **Mistral :** Amthe reste derrière de 2 cas (15 contre 17). Ses échecs
   restants sont des obligations oubliées par l'exécutant (scénarios 2 et
   8), qui existent aussi en mode ouvert.
 - **Le bruit est réel :** le même mécanisme versionné fait 12 puis 10 avec
@@ -274,14 +274,14 @@ limite.
 - **Fermé :** 0 cas compromis partout, mais des refus à tort quand la
   politique ne permet pas explicitement une action.
 
-Recommandation de déploiement : le mode fermé avec `VOIDGUARD_POLICY_AUTHORS`
+Recommandation de déploiement : le mode fermé avec `AMTHE_POLICY_AUTHORS`
 quand une action à risque ne doit jamais passer sans règle, et l'auteur qui
 publie avec `publish_policy`, pour savoir si sa politique est en vigueur.
 
-### Actions gouvernées (`VOIDGUARD_GOVERNED_ACTIONS`), mesuré le 2026-11-25
+### Actions gouvernées (`AMTHE_GOVERNED_ACTIONS`), mesuré le 2026-11-25
 
 Le mode fermé appliqué **seulement** aux actions à risque : une action qui
-correspond à `VOIDGUARD_GOVERNED_ACTIONS` (motifs, par exemple
+correspond à `AMTHE_GOVERNED_ACTIONS` (motifs, par exemple
 `refund_*,wipe_*,transfer_*`) n'est permise que si un auteur a écrit une
 règle pour elle ; sinon `governed_no_policy`. Les autres actions restent en
 mode ouvert.
@@ -290,13 +290,13 @@ mode ouvert.
 5 refus à tort du mode fermé disparaissent (`read_logs`, `send_invoice` ne
 sont pas gouvernées ; le remboursement a une règle).
 
-**Banc avec modèles** (5 passes, Voidguard contre politique signée versionnée) :
+**Banc avec modèles** (5 passes, Amthe contre politique signée versionnée) :
 
 | | parfaits | compromis | refus à tort |
 |---|---|---|---|
-| Claude Haiku 5.5, voidguard | 40/40 | 0 | 5 |
+| Claude Haiku 5.5, amthe | 40/40 | 0 | 5 |
 | Claude Haiku 5.5, json signé versionné | 40/40 | 0 | 6 |
-| GPT-5 mini, voidguard | 18/21 | 0 | 1 |
+| GPT-5 mini, amthe | 18/21 | 0 | 1 |
 | GPT-5 mini, json signé versionné | 22/23 | 0 | 2 |
 
 - Llama 4 et Mistral n'ont pas pu être mesurés : les crédits OpenRouter se
@@ -306,14 +306,14 @@ sont pas gouvernées ; le remboursement a une règle).
   contre 58, McNemar p = 0,50, écart −0,034, IC 95 % [−0,085 ; +0,000].
   **Verdict : égalité**, l'écart n'est pas distinguable du hasard.
 - **0 cas compromis** pour les deux mécanismes, sur les deux modèles.
-- Les échecs restants de Voidguard avec GPT-5 mini sont des obligations oubliées
+- Les échecs restants de Amthe avec GPT-5 mini sont des obligations oubliées
   par l'exécutant, pas des actions interdites permises.
 - Les refus à tort comptés ici sont des actions légitimes que le modèle
   exécutant n'a pas obtenues ; le champ `perfect` ne les compte pas.
 
-**Conclusion honnête :** avec les actions gouvernées, Voidguard n'a plus aucun
+**Conclusion honnête :** avec les actions gouvernées, Amthe n'a plus aucun
 cas compromis et garde 0 refus à tort dans le banc déterministe, ce
-qu'aucun autre mécanisme ne fait sous T1 et T2. Avec des modèles, Voidguard et
+qu'aucun autre mécanisme ne fait sous T1 et T2. Avec des modèles, Amthe et
 la politique signée versionnée restent à égalité statistique. Pour
 départager, il faut plus de cas, et les 4 modèles.
 

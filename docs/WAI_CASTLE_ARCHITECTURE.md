@@ -3,18 +3,18 @@
 > zstd. Voir la section « Compression » du [`README.md`](../README.md).
 
 # WAI/CASTLE Compression Architecture (Layer 10)
-## Voidguard v5.0.0+ Lossless Compression Pipeline
+## Amthe v5.0.0+ Lossless Compression Pipeline
 
 **Status**: Production-ready (2026-09-14)  
 **Implementation**: `src/compression/` (FSE/TANS, pipeline) + `src/server/castle.rs` + `src/server/wai.rs`  
 **Tests**: 292 unit tests passing, smoke test verified, benchmarks included  
-**Performance**: 3.45× high-repetition, 0.70× Voidguard structured, ~2.2 MB/s throughput
+**Performance**: 3.45× high-repetition, 0.70× Amthe structured, ~2.2 MB/s throughput
 
 ---
 
 ## 1. Overview
 
-WAI/CASTLE (Wireless Alphabet Indexing / Compression Architecture Sessional Taxonomy Lossless Encoding) is a 7-stage compression pipeline that reduces wire size for multi-agent Voidguard payloads without sacrificing speed or data integrity.
+WAI/CASTLE (Wireless Alphabet Indexing / Compression Architecture Sessional Taxonomy Lossless Encoding) is a 7-stage compression pipeline that reduces wire size for multi-agent Amthe payloads without sacrificing speed or data integrity.
 
 ### Key Innovation: Session-Amortized Dictionary
 
@@ -104,7 +104,7 @@ Byte values:  [0x00, 0x7F, 0x80, 0x3FFF]
               (small values = 1 byte, large values = 2-3 bytes)
 ```
 
-**Benefit**: Small numbers (very common in Voidguard) compress to 1 byte.
+**Benefit**: Small numbers (very common in Amthe) compress to 1 byte.
 
 ### Stage 6: FSE/TANS Entropy Coding
 
@@ -143,11 +143,11 @@ Bits:    [1 0 1 1 0 1 ...]
 
 ### Dictionary Initialization (Startup)
 
-At session start, CASTLE builds a shared dictionary from Voidguard v5.0.0 standard symbols:
+At session start, CASTLE builds a shared dictionary from Amthe v5.0.0 standard symbols:
 
 ```rust
-let standard_dict = DictionaryVersion::new_standard_voidguard_v5_0_0();
-// 221 pre-compiled symbols: Voidguard, Layer, registry, agent, Ed25519, MUST, ...
+let standard_dict = DictionaryVersion::new_standard_amthe_v5_0_0();
+// 221 pre-compiled symbols: Amthe, Layer, registry, agent, Ed25519, MUST, ...
 ```
 
 This dictionary is stored in `src/server/wai.rs::DictionaryVersion` with:
@@ -261,7 +261,7 @@ This is useful for:
 
 ### Benchmark Setup
 
-- Payload: Voidguard structured messages (META, INTENT_PAYLOAD, RELATION fields)
+- Payload: Amthe structured messages (META, INTENT_PAYLOAD, RELATION fields)
 - Test: 100 iterations of compress/decompress cycle
 - Machine: Linux 6.18.44, Rust 1.80+
 
@@ -270,7 +270,7 @@ This is useful for:
 | Scenario | Original | Compressed | Ratio | Time (ms) |
 |----------|----------|-----------|-------|----------|
 | High-repetition (100 As, 50 Bs, 30 Cs) | 200 B | 58 B | 3.45× | 0.07 |
-| Voidguard structured (real protocols) | 144 B | 288 B | 0.50× | 0.18 |
+| Amthe structured (real protocols) | 144 B | 288 B | 0.50× | 0.18 |
 | Low-entropy random | 200 B | 881 B | 0.23× | 4.50 |
 | Large payload (10KB repeated) | 10 KB | 1.5 KB | 6.7× | 4.45 |
 
@@ -324,7 +324,7 @@ Agents reference dictionary versions by hash in every payload:
 
 ```
 INTENT_PAYLOAD {
-    dict_version_hash: "1b39c0b358...",  // Reference to standard v5.0.0 (hash of symbols sorted by (id, value))
+    dict_version_hash: "af1eebce05...",  // Reference to standard v5.0.0 (hash of symbols sorted by (id, value))
     content: [compressed bytes...]
 }
 ```
@@ -386,10 +386,10 @@ impl FSEEncoder {
 
 `examples/wai_castle_compression_smoke_test.rs` verifies:
 
-1. **Compression pipeline**: Real Voidguard payloads, size reduction, ratio calculation
+1. **Compression pipeline**: Real Amthe payloads, size reduction, ratio calculation
 2. **Roundtrip correctness**: Decompress → compare to original (size and content match)
 3. **Dictionary compression**: Succinct dictionary encoding/decoding
-4. **WAI static dictionary**: 221 symbols from Voidguard v5.0.0 standard
+4. **WAI static dictionary**: 221 symbols from Amthe v5.0.0 standard
 5. **Frequency distribution**: High vs. low repetition scenarios
 6. **Performance benchmark**: Throughput, latency, scaling
 
@@ -426,7 +426,7 @@ cargo run --example wai_castle_compression_smoke_test
 - **Move-To-Front**: Burrows-Wheeler transform preprocessing
 - **Run-Length Encoding**: Classic lossless compression
 - **Varint Encoding**: Protocol Buffers variable-length integer format
-- **Voidguard Specification**: `VOIDGUARD_SPEC_v5_0.md` §7 (Compression modes)
+- **Amthe Specification**: `AMTHE_SPEC_v5_0.md` §7 (Compression modes)
 
 ---
 
@@ -435,7 +435,7 @@ cargo run --example wai_castle_compression_smoke_test
 **Q: When should I use CASTLE compression?**  
 A: Enable it for long sessions (100+ messages) or when transmitting over bandwidth-constrained links (satellite, 4G). Disable for single requests or interactive debugging.
 
-**Q: Can I use CASTLE with existing Voidguard tools?**  
+**Q: Can I use CASTLE with existing Amthe tools?**  
 A: Yes. Compression is transparent — the server handles compression/decompression automatically when enabled. Agents see uncompressed payloads either way.
 
 **Q: Does compression affect security?**  
@@ -451,7 +451,7 @@ A: Layering gzip on top of CASTLE typically yields <1% additional gain (diminish
 
 ## Conclusion
 
-WAI/CASTLE brings a production-grade lossless compression pipeline to Voidguard v5.0+. By combining session-amortized dictionaries, semantic bit-slicing, and entropy coding, it achieves **3.45× compression on high-repetition payloads** while maintaining **sub-millisecond decompression** and **zero data loss**.
+WAI/CASTLE brings a production-grade lossless compression pipeline to Amthe v5.0+. By combining session-amortized dictionaries, semantic bit-slicing, and entropy coding, it achieves **3.45× compression on high-repetition payloads** while maintaining **sub-millisecond decompression** and **zero data loss**.
 
 The implementation is complete, tested, and ready for production use.
 

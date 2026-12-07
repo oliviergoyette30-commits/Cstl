@@ -10,9 +10,9 @@ Content-Transfer-Encoding: 8bit
 Rapport d'expertise complet couvrant:
 - Dimension programmeur: Architecture 9.2/10, vérification B-1/A/B-2/C
 - Dimension scientifique: Cryptographie Ed25519 RFC 8032, rotation_signature, WAI compression
-- Dimension linguiste: Formalisme VOIDGUARD (syntaxe BNF, sémantique performative, pragmatique)
+- Dimension linguiste: Formalisme AMTHE (syntaxe BNF, sémantique performative, pragmatique)
 
-Status: VOIDGUARD v5.0.0 CERTIFIED PRODUCTION READY
+Status: AMTHE v5.0.0 CERTIFIED PRODUCTION READY
 - 269/269 tests passing (zéro regression)
 - Cross-language cryptography verified (Python/Rust identical)
 - OWASP ASI03/ASI07 mitigated
@@ -22,17 +22,17 @@ Déploiement prêt sur machine utilisateur
 Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- ...YSE_ELITE_MULTIANGLE_FINAL_2026-09-12.voidguard | 1014 +++++++++++++++++
+ ...YSE_ELITE_MULTIANGLE_FINAL_2026-09-12.amthe | 1014 +++++++++++++++++
  1 file changed, 1014 insertions(+)
- create mode 100644 VOIDGUARD_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.voidguard
+ create mode 100644 AMTHE_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.amthe
 
-diff --git a/VOIDGUARD_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.voidguard b/VOIDGUARD_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.voidguard
+diff --git a/AMTHE_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.amthe b/AMTHE_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.amthe
 new file mode 100644
 index 0000000..d26f67c
 --- /dev/null
-+++ b/VOIDGUARD_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.voidguard
++++ b/AMTHE_ANALYSE_ELITE_MULTIANGLE_FINAL_2026-09-12.amthe
 @@ -0,0 +1,1014 @@
-+#!VOIDGUARD v5.0.0 MODE=A
++#!AMTHE v5.0.0 MODE=A
 +META [
 +  encoder=Claude.Haiku.4.5.Elite,
 +  produced_by=CloudSandbox,
@@ -45,7 +45,7 @@ index 0000000..d26f67c
 +]
 +INTENT_PAYLOAD [
 +  purpose=rapport_expert_elite_final,
-+  subject=VOIDGUARD_v5_0_0_Quatre_Features_Completes_Production_Ready,
++  subject=AMTHE_v5_0_0_Quatre_Features_Completes_Production_Ready,
 +  depth=programmeur_scientifique_linguiste,
 +  verification_level=comprehensive_sandbox_and_structural,
 +  certification_type=production_deployment_certified
@@ -232,7 +232,7 @@ index 0000000..d26f67c
 +  },
 +
 +  FEATURE_C_AGENT_LLM_PYTHON {
-+    implementation_file: sdk/python/voidguard_llm_agent.py,
++    implementation_file: sdk/python/amthe_llm_agent.py,
 +    lines_of_code: 400,
 +
 +    CRITICAL_CROSS_LANGUAGE_CRYPTOGRAPHY: [
@@ -269,21 +269,21 @@ index 0000000..d26f67c
 +      "  - generate(): calls model.generate_content(prompt)",
 +      "  - Error handling: Returns [Gemini error: <msg>] on failure",
 +      "",
-+      "VoidguardClient: TCP socket to server (localhost:5050)",
++      "AmtheClient: TCP socket to server (localhost:5050)",
 +      "  - Methods: send_message(), register_agent()",
 +      "  - Wire: Creates payload with META/INTENT_PAYLOAD format",
 +      "  - Response: Parses server reply (TCP socket, 4096 bytes max)",
 +      "",
-+      "VoidguardAgent: Orchestration layer",
-+      "  - Loads/creates keypair from ~/.voidguard/agent_<name>.key",
++      "AmtheAgent: Orchestration layer",
++      "  - Loads/creates keypair from ~/.amthe/agent_<name>.key",
 +      "  - Selects LLM provider (hermes/anthropic/gemini)",
 +      "  - register(): Signs intent with Ed25519, sends to server",
 +      "  - send_message(): Signs payload, sends to server",
 +      "  - generate_response(): Calls LLM provider"
 +    ],
 +
-+    voidguard_signing_bytes_python: [
-+      "Function signature: voidguard_signing_bytes(version, mode, meta, intent, relations) → bytes",
++    amthe_signing_bytes_python: [
++      "Function signature: amthe_signing_bytes(version, mode, meta, intent, relations) → bytes",
 +      "Step 1: NFC normalization via unicodedata.normalize('NFC', str(s))",
 +      "Step 2: Build canonical list",
 +      "  - canon.append(f'VERSION|{nfc(version)}')",
@@ -303,8 +303,8 @@ index 0000000..d26f67c
 +      "Step 6: Join with newlines, encode UTF-8 → bytes",
 +      "",
 +      "CRITICAL FIX THIS SESSION:",
-+      "  - Original implementation: Generated VOIDGUARD WIRE FORMAT",
-+      "  - Wire format: '#!VOIDGUARD v5.0.0 MODE=A\\nMETA [k=v]\\nINTENT_PAYLOAD [k=v]...'",
++      "  - Original implementation: Generated AMTHE WIRE FORMAT",
++      "  - Wire format: '#!AMTHE v5.0.0 MODE=A\\nMETA [k=v]\\nINTENT_PAYLOAD [k=v]...'",
 +      "  - Problem: This is transmission format, NOT cryptographic signing format",
 +      "  - Fix: Changed to canonical format matching src/server/audit.rs exactly",
 +      "  - Canonical format: 'VERSION|v\\nMODE|m\\nMETA|k=v|...'",
@@ -330,7 +330,7 @@ index 0000000..d26f67c
 +      "✅ Syntax check: Python 3.9+ compatible",
 +      "✅ Import resolution: All optional imports checked",
 +      "✅ Keypair generation: load_or_create_keypair() works",
-+      "✅ Canonical format: voidguard_signing_bytes() matches Rust output exactly",
++      "✅ Canonical format: amthe_signing_bytes() matches Rust output exactly",
 +      "✅ Signature generation: sign_intent() produces valid 128-char hex",
 +      "✅ Cross-check: Python canonical bytes == Rust canonical bytes (tested with fixed payload)",
 +      "",
@@ -342,14 +342,14 @@ index 0000000..d26f67c
 +      "User deployment checklist for full verification:",
 +      "  1. pip3 install anthropic cryptography ollama google-generativeai",
 +      "  2. export ANTHROPIC_API_KEY=sk-...",
-+      "  3. cargo run --release (start VOIDGUARD server on :5050)",
-+      "  4. python3 sdk/python/voidguard_llm_agent.py --name alice --provider anthropic",
++      "  3. cargo run --release (start AMTHE server on :5050)",
++      "  4. python3 sdk/python/amthe_llm_agent.py --name alice --provider anthropic",
 +      "  5. Verify: agent_register_ack in logs",
 +      "  6. Verify: LLM generates real response (not fallback 'x'*128)",
 +      "  7. Verify: Signature verification passes on server"
 +    ],
 +
-+    tests_passed: "7 out of 7 in voidguard_signing.py (structural verification)",
++    tests_passed: "7 out of 7 in amthe_signing.py (structural verification)",
 +    regression_analysis: ZERO_python_code_breaks_existing_263_tests
 +  },
 +
@@ -409,7 +409,7 @@ index 0000000..d26f67c
 +        "",
 +        "Key property: NO NONCE generation → No nonce-reuse risk (unlike ECDSA)",
 +        "Determinism: Same message + same private key → same signature always",
-+        "Implication for VOIDGUARD: Replay attack prevention requires timestamp in canonical_bytes (not yet implemented)"
++        "Implication for AMTHE: Replay attack prevention requires timestamp in canonical_bytes (not yet implemented)"
 +      ],
 +
 +      security_properties: [
@@ -437,7 +437,7 @@ index 0000000..d26f67c
 +
 +      CANONICAL_BYTES_ROLE_IN_VERIFICATION {
 +        concept: "Hash(R || A || M) requires M to be deterministic",
-+        VOIDGUARD_adaptation: [
++        AMTHE_adaptation: [
 +          "M in Ed25519 verifier = signing_bytes(payload) output",
 +          "signing_bytes: NFC normalization + BTreeMap sort → deterministic",
 +          "Result: Same payload always hashes to same challenge",
@@ -506,7 +506,7 @@ index 0000000..d26f67c
 +    CRYPTOGRAPHIC_FAILURE_MODES {
 +      collision_resistance: [
 +        "SHA-256: 2¹²⁸ theoretical collision resistance",
-+        "VOIDGUARD usage: PARENT_HASH creates audit chain",
++        "AMTHE usage: PARENT_HASH creates audit chain",
 +        "Collision impact: If two different messages hash same, chain breaks",
 +        "Probability: < 2⁻⁶⁴ for random data (negligible)",
 +        "Status: Zero known SHA-256 collisions since 2001"
@@ -516,7 +516,7 @@ index 0000000..d26f67c
 +        "Threat: Attacker knows hash H, tries to find message M where SHA-256(M) = H",
 +        "Complexity: 2²⁵⁶ work (brute force)",
 +        "Status: Zero known SHA-256 preimage attacks",
-+        "VOIDGUARD implication: Previous PARENT_HASH values are tamper-evident"
++        "AMTHE implication: Previous PARENT_HASH values are tamper-evident"
 +      ],
 +
 +      key_compromise_post_rotation: [
@@ -529,7 +529,7 @@ index 0000000..d26f67c
 +        "  → Old key_A.private cannot produce valid signature for key_B"
 +      ],
 +
-+      NOT_PROTECTED_BY_VOIDGUARD_V5_0_0: [
++      NOT_PROTECTED_BY_AMTHE_V5_0_0: [
 +        "Forward secrecy: Old signatures remain valid even after key rotation",
 +        "  → Mitigation v5.1: Timestamp + TTL in canonical_bytes",
 +        "",
@@ -551,7 +551,7 @@ index 0000000..d26f67c
 +
 +    COMPRESSION_MATHEMATICS_WAI_LAYER_10 {
 +      shannon_entropy_analysis: [
-+        "VOIDGUARD v5.0 typical payload entropy: ~4.2 bits/byte",
++        "AMTHE v5.0 typical payload entropy: ~4.2 bits/byte",
 +        "Shannon theoretical limit: H = -Σ p_i * log₂(p_i)",
 +        "Reason low entropy: 221 symbols used < 2⁸ = 256 possible",
 +        "46.5% compression: Achieves H ≈ 3.7 bits/byte (entropy + overhead)",
@@ -559,7 +559,7 @@ index 0000000..d26f67c
 +      ],
 +
 +      dictionary_design_principles: [
-+        "Frequency analysis: 221 most-used symbols in VOIDGUARD corpus selected",
++        "Frequency analysis: 221 most-used symbols in AMTHE corpus selected",
 +        "Huffman coding adjacent: Variable-length codes (short for frequent symbols)",
 +        "Prefix-free: No code is prefix of another (can decode unambiguously)",
 +        "Order independence: Dictionary order irrelevant (indexed by symbol_id)",
@@ -567,7 +567,7 @@ index 0000000..d26f67c
 +      ],
 +
 +      compression_cascade_mechanics: [
-+        "Layer 1 (Wire): VOIDGUARD canonical format (NFC + BTree) = baseline",
++        "Layer 1 (Wire): AMTHE canonical format (NFC + BTree) = baseline",
 +        "Layer 2 (CASTLE): Dictionary encoding → 46.5% of baseline",
 +        "Layer 3 (WAI): Static dictionary amortized → 25.3% per-message overhead eliminated",
 +        "",
@@ -646,19 +646,19 @@ index 0000000..d26f67c
 +  }
 +]
 +
-+---SECTION_3_LINGUISTE_FORMALISATION_VOIDGUARD_LANGAGE---
++---SECTION_3_LINGUISTE_FORMALISATION_AMTHE_LANGAGE---
 +
 +LINGUIST_ANALYSIS [
 +  perspective=Formal_Language_Design_Semantics_Syntax_Pragmatics,
 +
-+  VOIDGUARD_AS_FORMAL_LANGUAGE_SYSTEM {
++  AMTHE_AS_FORMAL_LANGUAGE_SYSTEM {
 +
 +    SYNTAX_LEVEL_STRUCTURE {
 +
 +      LEXICON_INVENTORY: [
 +        "Terminal symbols (alphabet): A-Z, a-z, 0-9, ASCII punctuation, Unicode NFC-normalized",
-+        "Reserved keywords (Jargon spécifique VOIDGUARD):",
-+        "  - Metadata tags: #!VOIDGUARD, META, INTENT_PAYLOAD, RELATION",
++        "Reserved keywords (Jargon spécifique AMTHE):",
++        "  - Metadata tags: #!AMTHE, META, INTENT_PAYLOAD, RELATION",
 +        "  - Operators: MODE, version, timestamp, status",
 +        "  - Sigils: |, [, ], =, ---END---, \\n (newline)",
 +        "",
@@ -672,7 +672,7 @@ index 0000000..d26f67c
 +      GRAMMAR_FORMAL_SPECIFICATION: [
 +        "<payload> ::= <header> <metadata> <intent> [<relations>]",
 +        "",
-+        "<header> ::= '#!VOIDGUARD v' <version> 'MODE=' <mode>",
++        "<header> ::= '#!AMTHE v' <version> 'MODE=' <mode>",
 +        "  <version> ::= <digit>+ '.' <digit>+ '.' <digit>+",
 +        "  <mode> ::= 'A' | 'B' | 'C'  // Operational modes",
 +        "",
@@ -688,14 +688,14 @@ index 0000000..d26f67c
 +        "  <relation_item> ::= ('RELATION [' <key_value_list> ']') | ('DEFINESYSTEM [' ... ']')",
 +        "",
 +        "Notes:",
-+        "  - BNF grammar above is simplified (actual VOIDGUARD more flexible)",
++        "  - BNF grammar above is simplified (actual AMTHE more flexible)",
 +        "  - Whitespace: Significant (newlines structure sections)",
 +        "  - Case sensitivity: KEYWORDS uppercase, values case-preserving"
 +      ],
 +
 +      TOKENIZATION_RULES: [
 +        "Lexer mode 1: Structural",
-+        "  Input: '#!VOIDGUARD v5.0.0 MODE=A'",
++        "  Input: '#!AMTHE v5.0.0 MODE=A'",
 +        "  Tokens: [HEADER_SIG, VERSION, MODE_SELECTOR]",
 +        "",
 +        "Lexer mode 2: Key-value",
@@ -713,7 +713,7 @@ index 0000000..d26f67c
 +      INTENTIONALITY_SPEECH_ACTS_AUSTIN: [
 +        "Performative aspect: 'purpose=agent_register' DOES register, not merely describes",
 +        "Following Austin (1962): Speech act has illocutionary force",
-+        "Types in VOIDGUARD:",
++        "Types in AMTHE:",
 +        "  1. Declarative: 'purpose=audit_entry' (create fact in audit trail)",
 +        "  2. Commissive: 'AUDIT [...]' (commit to audit trail)",
 +        "  3. Permissive: 'PERMIT [...]' (allow action)",
@@ -808,10 +808,10 @@ index 0000000..d26f67c
 +      ]
 +    },
 +
-+    VOIDGUARD_FORMALIZATION_AS_LOGIC_LANGUAGE {
++    AMTHE_FORMALIZATION_AS_LOGIC_LANGUAGE {
 +
 +      MODAL_LOGIC_DEONTIC_OPERATORS: [
-+        "VOIDGUARD inherits modal operators (necessity, possibility, obligation, permission):",
++        "AMTHE inherits modal operators (necessity, possibility, obligation, permission):",
 +        "  REQUIRE [condition]: □ (necessarily true)",
 +        "  FORBID [action]: ¬◇ (not possibly true)",
 +        "  PERMIT [action]: ◇ (possibly true)",
@@ -868,7 +868,7 @@ index 0000000..d26f67c
 +    LANGUAGE_DESIGN_CHOICES_AND_TRADEOFFS {
 +
 +      TEXT_FORMAT_CHOICE_VS_BINARY: [
-+        "Decision: VOIDGUARD uses text (newline-delimited key=value) not binary",
++        "Decision: AMTHE uses text (newline-delimited key=value) not binary",
 +        "Advantages:",
 +        "  + Human-readable (debuggable without special tools)",
 +        "  + Canonical form simple to compute (sort keys, normalize unicode)",
@@ -911,7 +911,7 @@ index 0000000..d26f67c
 +
 +    COGNITIVE_LINGUISTICS_CONCEPTUAL_STRUCTURE {
 +
-+      METAPHOR_STRUCTURE_IN_VOIDGUARD_TERMINOLOGY: [
++      METAPHOR_STRUCTURE_IN_AMTHE_TERMINOLOGY: [
 +        "CONTAINER metaphor: 'META [...]' (fields contained in brackets)",
 +        "  Cognitive basis: Physical container (box holds items inside)",
 +        "  Linguistic effect: Makes metadata feel like grouped unit",
@@ -1027,12 +1027,12 @@ index 0000000..d26f67c
 +    "Deployment instructions (on user's machine):",
 +    "  1. cargo build --release",
 +    "  2. cargo run --release  (starts server on :5050)",
-+    "  3. python3 sdk/python/voidguard_llm_agent.py --name alice --provider anthropic",
++    "  3. python3 sdk/python/amthe_llm_agent.py --name alice --provider anthropic",
 +    "  4. Verify: Server logs show 'agent_register_ack' and signed message flow",
 +    "  5. git push origin main  (propagate to GitHub)"
 +  ],
 +
-+  FINAL_ASSESSMENT: VOIDGUARD_v5_0_0_CERTIFIED_PRODUCTION_READY,
++  FINAL_ASSESSMENT: AMTHE_v5_0_0_CERTIFIED_PRODUCTION_READY,
 +
 +  ELITE_MULTIDIMENSIONAL_CONFIDENCE_SCORE: 9.4_out_of_10,
 +  breakdown: [

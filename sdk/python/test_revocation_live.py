@@ -10,7 +10,7 @@ VRAI serveur (2026-11-25).
     (all, agent:, action:) ; seul un auteur le pose ou le leve ; un vieux
     message rejoue ne le leve pas ;
   - le fichier d'arret de l'operateur arrete tout, et aucun agent ne le leve.
-Saute si target/debug/voidguard_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import os
 import socket
@@ -25,7 +25,7 @@ import pytest
 
 SDK = Path(__file__).resolve().parent
 REPO = SDK.parent.parent
-BINARY = REPO / "target" / "debug" / "voidguard_parser"
+BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT = 6565
 
@@ -33,12 +33,12 @@ PORT = 6565
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="voidguard_revoke_"))
-    env = {**os.environ, "VOIDGUARD_PORT": str(PORT), "VOIDGUARD_REST_PORT": "9595", "VOIDGUARD_KB_VERIFY": "off",
-           "VOIDGUARD_POLICY_AUTHORS": "owner_*"}
-    env.pop("VOIDGUARD_DEV_MODE", None)
-    env.pop("VOIDGUARD_EMERGENCY_STOP_FILE", None)
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_revoke_"))
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9595", "AMTHE_KB_VERIFY": "off",
+           "AMTHE_POLICY_AUTHORS": "owner_*"}
+    env.pop("AMTHE_DEV_MODE", None)
+    env.pop("AMTHE_EMERGENCY_STOP_FILE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -54,12 +54,12 @@ def server():
 @pytest.fixture
 def m(server, monkeypatch):
     monkeypatch.setenv("HOME", str(server))
-    import voidguard_llm_agent
-    return voidguard_llm_agent
+    import amthe_llm_agent
+    return amthe_llm_agent
 
 
 def agent(m, prefix):
-    a = m.VoidguardAgent(f"{prefix}_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    a = m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     assert a.register()
     return a
 
@@ -72,8 +72,8 @@ def allowed(a, action, amount=None):
 def rotate(m, a):
     """agent_register vers une NOUVELLE cle, avec la preuve de rotation signee
     par la cle actuelle de `a` (rotation_signature)."""
-    import voidguard_signing
-    _, new_pub, new_priv = voidguard_signing.generate_keypair()
+    import amthe_signing
+    _, new_pub, new_priv = amthe_signing.generate_keypair()
     meta = {"encoder": m.ENCODER, "produced_by": m.ENCODER, "public_key": new_pub}
     intent = {"purpose": "agent_register", "sender": a.name, "receiver": "server",
               "name": a.name, "capabilities": "communication"}
@@ -93,7 +93,7 @@ def test_rotation_proof_works_when_the_key_is_not_revoked(m):
 
 def test_stolen_key_is_revoked_and_the_agent_comes_back_with_an_enrolled_key(m):
     owner, bot = agent(m, "owner"), agent(m, "bot")
-    thief = m.VoidguardAgent(bot.name, "none", port=PORT)  # meme fichier de cle : la cle est volee
+    thief = m.AmtheAgent(bot.name, "none", port=PORT)  # meme fichier de cle : la cle est volee
     thief.registered = True
     assert thief.pub_key == bot.pub_key and allowed(thief, "read_logs")[0]
 
@@ -111,7 +111,7 @@ def test_stolen_key_is_revoked_and_the_agent_comes_back_with_an_enrolled_key(m):
     # L'agent legitime cree une nouvelle cle ; tant qu'aucun auteur ne l'a
     # inscrite, elle est refusee.
     bot.keyfile.unlink()
-    fresh = m.VoidguardAgent(bot.name, "none", port=PORT)
+    fresh = m.AmtheAgent(bot.name, "none", port=PORT)
     assert fresh.pub_key != bot.pub_key
     assert not fresh.register()
     with pytest.raises(m.ControlDenied) as e:
@@ -195,7 +195,7 @@ def test_old_stop_message_replayed_or_delayed_is_refused(m):
 
 def test_operator_stop_file_stops_everything_and_no_agent_lifts_it(m, server):
     owner, bot = agent(m, "owner"), agent(m, "bot")
-    stop = server / "voidguard_adn.db.emergency_stop"
+    stop = server / "amthe_adn.db.emergency_stop"
     stop.write_text("maintenance\n")
     try:
         ok, r = bot.request_action("read_logs")

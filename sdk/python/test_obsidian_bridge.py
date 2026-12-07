@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test suite for VOIDGUARD Obsidian Bridge (Couche 6)
+Test suite for AMTHE Obsidian Bridge (Couche 6)
 Tests export/import roundtrip and graph synchronization
 """
 
@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Dict, Any
 
-from voidguard_obsidian_bridge import (
+from amthe_obsidian_bridge import (
     AgentCard,
     AgentGraph,
     GraphNode,
@@ -17,7 +17,7 @@ from voidguard_obsidian_bridge import (
     NodeType,
     EdgeType,
     ObsidianBridge,
-    VoidguardGraphifySync,
+    AmtheGraphifySync,
 )
 
 
@@ -174,7 +174,7 @@ def test_obsidian_index_formatting():
         index = bridge._format_graph_index(graph)
 
         # Verify index content
-        assert "VOIDGUARD Agent Graph Index" in index
+        assert "AMTHE Agent Graph Index" in index
         assert "alice" in index
         assert "bob" in index
         assert "charlie" in index
@@ -227,13 +227,13 @@ def test_obsidian_sync():
         assert len(result["errors"]) == 0
 
         # Verify files were created
-        assert (vault_path / "VOIDGUARD_Agents" / "alice.md").exists()
-        assert (vault_path / "VOIDGUARD_Agents" / "bob.md").exists()
-        assert (vault_path / "VOIDGUARD_Agents" / "charlie.md").exists()
-        assert (vault_path / "VOIDGUARD_Graphs" / "INDEX.md").exists()
+        assert (vault_path / "AMTHE_Agents" / "alice.md").exists()
+        assert (vault_path / "AMTHE_Agents" / "bob.md").exists()
+        assert (vault_path / "AMTHE_Agents" / "charlie.md").exists()
+        assert (vault_path / "AMTHE_Graphs" / "INDEX.md").exists()
 
         # Verify content
-        alice_note = (vault_path / "VOIDGUARD_Agents" / "alice.md").read_text()
+        alice_note = (vault_path / "AMTHE_Agents" / "alice.md").read_text()
         assert "alice" in alice_note
         assert "fact_checking" in alice_note
 
@@ -241,14 +241,14 @@ def test_obsidian_sync():
 
 
 # ============================================================================
-# Test: VOIDGUARD Graphify Sync
+# Test: AMTHE Graphify Sync
 # ============================================================================
 
-def test_voidguard_graphify_sync():
-    """Test VOIDGUARD→Graphify sync functionality"""
+def test_amthe_graphify_sync():
+    """Test AMTHE→Graphify sync functionality"""
     with tempfile.TemporaryDirectory() as tmpdir:
         vault_path = Path(tmpdir)
-        sync = VoidguardGraphifySync(vault_path=vault_path)
+        sync = AmtheGraphifySync(vault_path=vault_path)
 
         graph = create_test_graph()
         sync.graph = graph
@@ -272,7 +272,7 @@ def test_voidguard_graphify_sync():
         relay_edges = [e for e in sync.graph.edges if e.type == EdgeType.RELAYS_TO]
         assert any(e.source == "agent_alice" and e.target == "agent_david" for e in relay_edges)
 
-        print("✓ test_voidguard_graphify_sync passed")
+        print("✓ test_amthe_graphify_sync passed")
 
 
 # ============================================================================
@@ -285,7 +285,7 @@ def test_json_file_export_import():
         json_path = Path(tmpdir) / "test_graph.json"
 
         # Create and export
-        sync = VoidguardGraphifySync()
+        sync = AmtheGraphifySync()
         graph = create_test_graph()
         sync.graph = graph
 
@@ -297,7 +297,7 @@ def test_json_file_export_import():
         assert json_path.exists()
 
         # Create new sync and import
-        sync2 = VoidguardGraphifySync()
+        sync2 = AmtheGraphifySync()
         success = sync2.load_graph_from_json(json_path)
         assert success
 
@@ -366,7 +366,7 @@ def test_complete_workflow():
         json_path = Path(tmpdir) / "graph.json"
 
         # Step 1: Create graph
-        sync = VoidguardGraphifySync(vault_path=vault_path)
+        sync = AmtheGraphifySync(vault_path=vault_path)
         graph = create_test_graph()
         sync.graph = graph
 
@@ -382,7 +382,7 @@ def test_complete_workflow():
         assert result["agents_synced"] == 3
 
         # Step 4: Import from JSON (new instance)
-        sync2 = VoidguardGraphifySync(vault_path=vault_path)
+        sync2 = AmtheGraphifySync(vault_path=vault_path)
         assert sync2.load_graph_from_json(json_path)
 
         # Step 5: Verify consistency by node/edge counts
@@ -410,7 +410,7 @@ def run_all_tests():
         test_obsidian_index_formatting,
         test_obsidian_bridge_write_read,
         test_obsidian_sync,
-        test_voidguard_graphify_sync,
+        test_amthe_graphify_sync,
         test_json_file_export_import,
         test_graph_statistics,
         test_agent_card_from_response,
@@ -418,7 +418,7 @@ def run_all_tests():
     ]
 
     print("=" * 70)
-    print("Running VOIDGUARD Obsidian Bridge Test Suite")
+    print("Running AMTHE Obsidian Bridge Test Suite")
     print("=" * 70)
 
     passed = 0

@@ -3,13 +3,13 @@
 test_oauth_live.py -- le pont OAuth dans les deux sens (2026-12-06, spec
 7.12), contre le vrai serveur.
 
-1. VOIDGUARD -> API OAuth : `authorize_oauth` rend un JWT d'acces EdDSA signe par
+1. AMTHE -> API OAuth : `authorize_oauth` rend un JWT d'acces EdDSA signe par
    la cle du serveur, verifiable avec la JWKS publiee sur le port REST
    (`/.well-known/jwks.json`), avec `authorization_details` (RFC 9396).
-2. Serveur d'autorisation -> VOIDGUARD : `voidguard mcp-remote` en serveur de
+2. Serveur d'autorisation -> AMTHE : `amthe mcp-remote` en serveur de
    ressources OAuth 2.1. Un faux serveur d'autorisation (cles RSA et EC
    faites ici) publie sa JWKS ; ses JWT ouvrent une session MCP sous une
-   identite VOIDGUARD PAR utilisateur ; tout le reste est refuse, avec le
+   identite AMTHE PAR utilisateur ; tout le reste est refuse, avec le
    `WWW-Authenticate` de RFC 9728.
 """
 import base64
@@ -37,7 +37,7 @@ SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
 from test_competitor_gaps_live import BINARY, free_port  # noqa: E402
 from test_mcp_remote_live import post, wait  # noqa: E402
-import voidguard_oauth  # noqa: E402
+import amthe_oauth  # noqa: E402
 
 TOKEN = "t" * 8 + uuid.uuid4().hex + uuid.uuid4().hex[:8]
 ISSUER = "https://login.example.test"
@@ -73,14 +73,14 @@ class FakeAS:
 @pytest.fixture(scope="module")
 def stack():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="voidguard_oauth_"))
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_oauth_"))
     (work / "home").mkdir()
     port, rest, mcp = free_port(), free_port(), free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("VOIDGUARD_")}
-    env.update({"HOME": str(work / "home"), "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(rest),
-                "VOIDGUARD_KB_VERIFY": "off", "VOIDGUARD_POLICY_AUTHORS": "owner_*", "VOIDGUARD_ACTION_DEFAULT": "deny",
-                "VOIDGUARD_SERVER_NAME": "acme"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"HOME": str(work / "home"), "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest),
+                "AMTHE_KB_VERIFY": "off", "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_ACTION_DEFAULT": "deny",
+                "AMTHE_SERVER_NAME": "acme"})
     srv = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait(port) and wait(rest)
     fake = FakeAS()
@@ -98,10 +98,10 @@ def stack():
     jw = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Jwks)
     threading.Thread(target=jw.serve_forever, daemon=True).start()
     audience = f"http://127.0.0.1:{mcp}/mcp"
-    menv = {**env, "VOIDGUARD_AGENT": "agent_owner", "VOIDGUARD_MCP_TOKEN": TOKEN, "VOIDGUARD_MCP_OAUTH_ISSUER": ISSUER,
-            "VOIDGUARD_MCP_OAUTH_JWKS_URL": f"http://127.0.0.1:{jw.server_address[1]}/jwks",
-            "VOIDGUARD_MCP_OAUTH_AUDIENCE": audience, "VOIDGUARD_MCP_OAUTH_SCOPES": "voidguard"}
-    p = subprocess.Popen([sys.executable, str(SDK / "voidguard_mcp_remote.py"), "--listen", f"127.0.0.1:{mcp}"],
+    menv = {**env, "AMTHE_AGENT": "agent_owner", "AMTHE_MCP_TOKEN": TOKEN, "AMTHE_MCP_OAUTH_ISSUER": ISSUER,
+            "AMTHE_MCP_OAUTH_JWKS_URL": f"http://127.0.0.1:{jw.server_address[1]}/jwks",
+            "AMTHE_MCP_OAUTH_AUDIENCE": audience, "AMTHE_MCP_OAUTH_SCOPES": "amthe"}
+    p = subprocess.Popen([sys.executable, str(SDK / "amthe_mcp_remote.py"), "--listen", f"127.0.0.1:{mcp}"],
                          env=menv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait(mcp)
     old = os.environ.get("HOME")
@@ -115,12 +115,12 @@ def stack():
     jw.shutdown()
 
 
-def test_voidguard_token_as_an_oauth_access_token(stack):
-    import voidguard_llm_agent as m
-    key = (stack["work"] / "voidguard_adn.db.server_key.pub").read_text().strip()
+def test_amthe_token_as_an_oauth_access_token(stack):
+    import amthe_llm_agent as m
+    key = (stack["work"] / "amthe_adn.db.server_key.pub").read_text().strip()
     with redirect_stdout(io.StringIO()):
-        owner = m.VoidguardAgent("owner_ops", "none", port=stack["port"])
-        bot = m.VoidguardAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=stack["port"])
+        owner = m.AmtheAgent("owner_ops", "none", port=stack["port"])
+        bot = m.AmtheAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=stack["port"])
         assert owner.register() and bot.register()
         owner.send_relations("server", [{"type": "PERFORM", "subject": bot.name, "object": "refund_order", "modality": "MAY"}])
         tok, jwt = bot.authorize_oauth("refund_order", "https://billing.example/api", amount=80, bind_key=True,
@@ -132,41 +132,41 @@ def test_voidguard_token_as_an_oauth_access_token(stack):
     # JWKS publique, sans jeton REST.
     with urllib.request.urlopen(f"http://127.0.0.1:{stack['rest']}/.well-known/jwks.json") as r:
         jwks = json.loads(r.read())
-    assert jwks["keys"] == [voidguard_oauth.server_jwk(key)]
-    claims = voidguard_oauth.verify_jwt(jwt, jwks["keys"], issuer="acme", audience="https://billing.example/api", algs=("EdDSA",))
+    assert jwks["keys"] == [amthe_oauth.server_jwk(key)]
+    claims = amthe_oauth.verify_jwt(jwt, jwks["keys"], issuer="acme", audience="https://billing.example/api", algs=("EdDSA",))
     assert claims["sub"] == bot.name and claims["jti"] == tok.audit_hash and claims["exp"] == tok.expires_at
     d = claims["authorization_details"][0]
-    assert d["type"] == "voidguard_action" and d["actions"] == ["refund_order"] and d["amount"] == "80"
+    assert d["type"] == "amthe_action" and d["actions"] == ["refund_order"] and d["amount"] == "80"
     assert d["args_sha256"] == tok.args_sha256 and d["resource"] == "order:17"
     assert claims["cnf"]["jwk"]["x"] == b64e(bytes.fromhex(bot.pub_key))
-    voidguard_oauth.verify_voidguard_access_token(jwt, key, audience="https://billing.example/api", issuer="acme",
+    amthe_oauth.verify_amthe_access_token(jwt, key, audience="https://billing.example/api", issuer="acme",
                                         action="refund_order", amount=80)
     for kw, why in [({"action": "wipe_db"}, "wrong_action"), ({"amount": 81}, "wrong_amount")]:
-        with pytest.raises(voidguard_oauth.OAuthError, match=why):
-            voidguard_oauth.verify_voidguard_access_token(jwt, key, audience="https://billing.example/api", issuer="acme", **kw)
-    with pytest.raises(voidguard_oauth.OAuthError, match="wrong_audience"):
-        voidguard_oauth.verify_voidguard_access_token(jwt, key, audience="https://other.example", issuer="acme")
+        with pytest.raises(amthe_oauth.OAuthError, match=why):
+            amthe_oauth.verify_amthe_access_token(jwt, key, audience="https://billing.example/api", issuer="acme", **kw)
+    with pytest.raises(amthe_oauth.OAuthError, match="wrong_audience"):
+        amthe_oauth.verify_amthe_access_token(jwt, key, audience="https://other.example", issuer="acme")
     h, c, s = jwt.split(".")
     forged = b64e(json.dumps({**claims, "authorization_details": [{**d, "amount": "8000"}]}).encode())
-    with pytest.raises(voidguard_oauth.OAuthError, match="bad_signature"):
-        voidguard_oauth.verify_voidguard_access_token(f"{h}.{forged}.{s}", key, audience="https://billing.example/api", issuer="acme")
-    with pytest.raises(voidguard_oauth.OAuthError, match="expired"):
-        voidguard_oauth.verify_voidguard_access_token(jwt, key, audience="https://billing.example/api", issuer="acme",
+    with pytest.raises(amthe_oauth.OAuthError, match="bad_signature"):
+        amthe_oauth.verify_amthe_access_token(f"{h}.{forged}.{s}", key, audience="https://billing.example/api", issuer="acme")
+    with pytest.raises(amthe_oauth.OAuthError, match="expired"):
+        amthe_oauth.verify_amthe_access_token(jwt, key, audience="https://billing.example/api", issuer="acme",
                                             now=claims["exp"] + 10)
 
 
 def test_mcp_remote_as_an_oauth_resource_server(stack):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     fake, aud, base = stack["fake"], stack["audience"], f"http://127.0.0.1:{stack['mcp']}"
     with redirect_stdout(io.StringIO()):
-        owner = m.VoidguardAgent("owner_ops", "none", port=stack["port"])
+        owner = m.AmtheAgent("owner_ops", "none", port=stack["port"])
         assert owner.register()
         owner.send_relations("server", [{"type": "PERFORM", "subject": "oauth_alice", "object": "read_issues", "modality": "MAY"}])
     with urllib.request.urlopen(f"{base}/.well-known/oauth-protected-resource") as r:
         meta = json.loads(r.read())
-    assert meta["resource"] == aud and meta["authorization_servers"] == [ISSUER] and meta["scopes_supported"] == ["voidguard"]
+    assert meta["resource"] == aud and meta["authorization_servers"] == [ISSUER] and meta["scopes_supported"] == ["amthe"]
     now = int(time.time())
-    good = {"iss": ISSUER, "aud": aud, "sub": "alice", "exp": now + 300, "iat": now, "scope": "openid voidguard"}
+    good = {"iss": ISSUER, "aud": aud, "sub": "alice", "exp": now + 300, "iat": now, "scope": "openid amthe"}
     hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
              "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
 
@@ -194,7 +194,7 @@ def test_mcp_remote_as_an_oauth_resource_server(stack):
 
     def authorize(hdr, action):
         st, _, r = post(f"{base}/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                                         "params": {"name": "voidguard_authorize", "arguments": {"action": action}}}, hdr)
+                                         "params": {"name": "amthe_authorize", "arguments": {"action": action}}}, hdr)
         assert st == 200, r
         return json.loads(r["result"]["content"][0]["text"])
 

@@ -6,7 +6,7 @@
 ## Files Created
 
 ### Python Components
-- ✅ `sdk/python/voidguard_graphify_bridge.py` — 450-line Graphify exporter
+- ✅ `sdk/python/amthe_graphify_bridge.py` — 450-line Graphify exporter
 - ✅ `sdk/python/test_graphify_integration.py` — 11 integration tests
 - ✅ Both files production-ready (no comments, zero external deps beyond stdlib)
 
@@ -17,7 +17,7 @@
 
 ### Documentation
 - ✅ `LAYER6_GRAPHIFY_DEPLOYMENT.md` — Complete deployment guide
-- ✅ `sdk/obsidian/voidguard-graphify-plugin.md` — Obsidian plugin template
+- ✅ `sdk/obsidian/amthe-graphify-plugin.md` — Obsidian plugin template
 - ✅ `ARCHITECTURE.md` — Updated with Layer 6 completion status
 
 ## Test Results
@@ -84,7 +84,7 @@ assert GraphifyNode(..., {"deontic_type": "MAY"}).to_graphify_format()["color"] 
 ### 4. Graph Export (JSON) ✅
 
 ```python
-exporter = GraphifyExporter("voidguard_adn.db")
+exporter = GraphifyExporter("amthe_adn.db")
 payload = exporter.export_to_json("graph.json")
 assert payload["metadata"]["format"] == "graphify-standard"
 assert len(payload["nodes"]) > 0
@@ -143,8 +143,8 @@ assert len(vault_content) > 0
 ## Architecture Integration
 
 Layer 6 integrates with:
-- **Layer 1 (Transport):** Receives Voidguard payloads from audit trail
-- **Layer 5 (Persistence):** Reads from SQLite `voidguard_adn.db`
+- **Layer 1 (Transport):** Receives Amthe payloads from audit trail
+- **Layer 5 (Persistence):** Reads from SQLite `amthe_adn.db`
 - **Layer 7 (Agent Discovery):** Renders agent registry
 - **Layer 8 (Audit Trail):** Primary data source
 - **Layer 9 (Deontic Orchestration):** Renders modalities
@@ -163,7 +163,7 @@ Layer 6 integrates with:
 
 ## Deployment Checklist
 
-- [x] Python SDK complete (voidguard_graphify_bridge.py)
+- [x] Python SDK complete (amthe_graphify_bridge.py)
 - [x] Python tests pass (11/11)
 - [x] Rust endpoint compiles (graphify_server.rs)
 - [x] Rust unit tests included (5 tests)
@@ -197,7 +197,7 @@ Based on test database (3 agents, 50 audit entries, 10 deontic modalities):
 ## Known Limitations (v1.0)
 
 1. **Real-time sync:** Polling only (configurable interval)
-2. **Import → Voidguard:** Manual workflow (not automatic)
+2. **Import → Amthe:** Manual workflow (not automatic)
 3. **Graph rendering:** Max 1000 nodes for performance
 4. **Node shapes:** Circles only (future: hexagon=agent, diamond=decision)
 5. **Database:** SQLite only (future: PostgreSQL)
@@ -206,7 +206,7 @@ Based on test database (3 agents, 50 audit entries, 10 deontic modalities):
 
 1. Integrate REST API endpoints in rest_api.rs
 2. WebSocket real-time sync instead of polling
-3. Automatic Obsidian → Voidguard import
+3. Automatic Obsidian → Amthe import
 4. Dashboard UI integration
 5. Performance optimization for 10k+ nodes
 6. Custom node shapes per type
@@ -246,9 +246,9 @@ test result: ok. 5 passed; 0 failed
 ```python
 import sys
 sys.path.insert(0, 'sdk/python')
-from voidguard_graphify_bridge import GraphifyExporter
+from amthe_graphify_bridge import GraphifyExporter
 
-exp = GraphifyExporter('voidguard_adn.db')
+exp = GraphifyExporter('amthe_adn.db')
 stats = exp.get_graph_stats()
 print(f"Nodes: {stats['total_nodes']}, Edges: {stats['total_edges']}")
 print(f"Agents: {stats['agents']}")

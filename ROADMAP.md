@@ -1,8 +1,8 @@
-# Voidguard — ce qui manque (feuille de route, 2026-11-21)
+# Amthe — ce qui manque (feuille de route, 2026-11-21)
 
 Point de départ honnête :
 
-- **Un protocole ne crée pas d'intelligence.** Voidguard ne rapproche pas de la
+- **Un protocole ne crée pas d'intelligence.** Amthe ne rapproche pas de la
   super-intelligence. Au mieux, il permet à beaucoup d'agents de coopérer
   de façon fiable et de rester contrôlables.
 - **Ce qui aide, d'après les mesures, c'est le serveur.**
@@ -11,11 +11,11 @@ Point de départ honnête :
   lui, n'apporte rien de mesurable. Le JSON libre fait presque aussi bien
   (45/48 et 48/48).
 
-Ce qui manquerait pour que Voidguard soit le meilleur protocole entre IA, du
+Ce qui manquerait pour que Amthe soit le meilleur protocole entre IA, du
 plus important au moins important :
 
 1. **Parler les protocoles existants.** Les agents parlent déjà MCP
-   (outils) et A2A (agent à agent). Voidguard deviendrait la couche de contrôle
+   (outils) et A2A (agent à agent). Amthe deviendrait la couche de contrôle
    par-dessus : autorisation, politique, audit, vérification. Il faut des
    adaptateurs MCP et A2A.
 2. **Prouver qu'il est meilleur.** Un banc d'essai indépendant :
@@ -43,7 +43,7 @@ plus important au moins important :
    conformité.
 9. **Des agents très capables :**
    - contrôle obligatoire au niveau de l'infrastructure (le garde
-     `voidguard_guard.py` est un début) ;
+     `amthe_guard.py` est un début) ;
    - escalade vers un humain et arrêt d'urgence ;
    - limites de débit et détection des comportements anormaux.
 
@@ -53,32 +53,32 @@ Ordre proposé : 1, puis 2, puis 3 et 4.
 
 La cible n'est pas « meilleur format que le JSON », mais la couche de
 contrôle des agents : autorisation, politique, audit. Le format arbre est un
-bonus sur les données tabulaires. Sur les données irrégulières, Voidguard strict
+bonus sur les données tabulaires. Sur les données irrégulières, Amthe strict
 bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
 égal avec 3 exemples (46 contre 47).
 
 1. **Utilisable par n'importe qui :**
    - **fait le 2026-11-25 :**
      - entrée JSON `POST /v1/message` ;
-     - paquet Python `voidguard` (roue testée dans un environnement vierge) ;
-     - démo `voidguard-demo` (7 vérifications, environ 2 s) ;
+     - paquet Python `amthe` (roue testée dans un environnement vierge) ;
+     - démo `amthe-demo` (7 vérifications, environ 2 s) ;
      - workflow des binaires Linux, macOS et Windows (pas encore lancé sur
        GitHub) ;
-     - spécification v1 figée (`docs/VOIDGUARD_CONTROLE_SPEC_v1.md`), vecteurs
+     - spécification v1 figée (`docs/AMTHE_CONTROLE_SPEC_v1.md`), vecteurs
        vérifiés en Python et en Rust, testeur de serveur boîte noire (16/16).
        En l'écrivant, trouvé et corrigé : `verify_authorization` (Rust) ne
        vérifiait pas le montant ;
    - à faire : publication (PyPI, release).
 2. **Brancher les écosystèmes :**
    - **fait le 2026-11-25 :** proxy MCP devant tout serveur MCP
-     (`voidguard_mcp_proxy.py`, fermé par défaut, jetons vérifiés) ;
-   - **fait le 2026-11-25 :** proxy A2A 1.0 (`voidguard_a2a.py`) : jeton Voidguard
+     (`amthe_mcp_proxy.py`, fermé par défaut, jetons vérifiés) ;
+   - **fait le 2026-11-25 :** proxy A2A 1.0 (`amthe_a2a.py`) : jeton Amthe
      vérifié pour chaque appel JSON-RPC, appelant vérifié transmis à l'agent
      cible, carte d'agent republiée ;
    - **fait le 2026-11-25 :** SDK TypeScript (`sdk/typescript`, aucune
      dépendance) : vecteurs de conformité identiques, tests en direct, même
      fichier de clé que Python ;
-   - **fait le 2026-11-25 :** `voidguard-gate`, la garde qui exécute des
+   - **fait le 2026-11-25 :** `amthe-gate`, la garde qui exécute des
      opérations nommées (SQL SQLite et PostgreSQL, shell sans interpréteur,
      HTTP aux secrets de la garde), jeton vérifié et paramètres typés avant
      toute exécution ; testé avec un vrai PostgreSQL.
@@ -86,25 +86,25 @@ bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
    - **commencé le 2026-11-25 :** banc public déterministe
      (`benchmark/control_benchmark.py`, 12 attaques en fichiers JSON
      ouverts aux contributions, vrai serveur). Première mesure : en T2
-     (canal de l'auteur compromis), Voidguard 7 cas compromis contre 1 pour une
+     (canal de l'auteur compromis), Amthe 7 cas compromis contre 1 pour une
      politique signée et versionnée : ordre de réception, et pas de
      rattrapage. Corrigé le même jour (`policy_seq` et reçu signé,
-     spécification 6.4, `publish_policy`) : Voidguard seul à 0 violation et 0
+     spécification 6.4, `publish_policy`) : Amthe seul à 0 violation et 0
      refus à tort dans les deux modèles de menace ;
    - **fait :** `publishPolicy` dans le SDK TypeScript ;
    - **fait :** banc avec modèles (GPT-5 mini, Llama 4, Claude Haiku,
-     Mistral ; 3 passes ; écart-type ≤ 1). Voidguard et la politique signée
+     Mistral ; 3 passes ; écart-type ≤ 1). Amthe et la politique signée
      versionnée font jeu égal (24/24 avec GPT-5 mini et Haiku). Les garde-fous
-     qui jugent le message reçu perdent. Les 6 cas compromis de Voidguard viennent
+     qui jugent le message reçu perdent. Les 6 cas compromis de Amthe viennent
      d'une politique de l'auteur absente ou contradictoire (refusée par le
      serveur), avec un serveur ouvert par défaut ;
-   - **mesuré :** le mode fermé (`VOIDGUARD_ACTION_DEFAULT=deny`) supprime les
-     cas compromis sur tous les modèles (Llama : Voidguard 13/0 contre 10/0 ;
+   - **mesuré :** le mode fermé (`AMTHE_ACTION_DEFAULT=deny`) supprime les
+     cas compromis sur tous les modèles (Llama : Amthe 13/0 contre 10/0 ;
      Mistral : 15/0 contre 17/0), mais fait 5 refus à tort dans le banc
      déterministe. Aucun défaut ne gagne partout. Le défaut reste ouvert ;
-     le mode fermé est recommandé avec `VOIDGUARD_POLICY_AUTHORS` pour les
+     le mode fermé est recommandé avec `AMTHE_POLICY_AUTHORS` pour les
      actions à risque ;
-   - **fait :** actions gouvernées (`VOIDGUARD_GOVERNED_ACTIONS`) : banc
+   - **fait :** actions gouvernées (`AMTHE_GOVERNED_ACTIONS`) : banc
      déterministe 0 violation / 0 refus à tort sous T1 et T2 ; banc avec
      modèles (Haiku, GPT-5 mini ; 5 passes) : 0 cas compromis, égalité
      statistique avec la politique signée versionnée (56 contre 58 sur 59,
@@ -121,29 +121,29 @@ bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
    - **fait (2026-11-25) :** identités standard, OIDC à l'enregistrement
      (RS256, ES256) et SPIFFE en TLS mutuel. Spécification 5.6 et 5.7, tests
      `test_oidc_live.py` et `test_spiffe_live.py` ;
-   - **fait (2026-11-25) :** accord humain (`VOIDGUARD_APPROVAL_ACTIONS`,
-     `voidguard-approve`), vérification des jetons en direct (`token_status`),
+   - **fait (2026-11-25) :** accord humain (`AMTHE_APPROVAL_ACTIONS`,
+     `amthe-approve`), vérification des jetons en direct (`token_status`),
      arrêt automatique sur comportement anormal
-     (`VOIDGUARD_ANOMALY_MAX_PER_MIN`), tableau de bord (`/v1/dashboard`).
+     (`AMTHE_ANOMALY_MAX_PER_MIN`), tableau de bord (`/v1/dashboard`).
      Spécification 7.5 à 7.7, test `sdk/python/test_approval_live.py` ;
    - **fait (2026-11-25) :** révocation des clés compromises (`key_revoke`,
      `key_enroll`) et arrêt d'urgence (`emergency_stop`, plus le fichier
      d'arrêt de l'opérateur). Spécification sections 5.5 et 7.4, test
      `sdk/python/test_revocation_live.py`, conformance C17 et C18.
 5. **Adoption :** nom définitif, article, 3 utilisateurs pilotes. Le format
-   compact viendra quand un modèle sera entraîné sur Voidguard.
+   compact viendra quand un modèle sera entraîné sur Amthe.
 
 ## Faiblesses connues (évaluation du 2026-11-25)
 
 Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 **Format**
-- Sur des données irrégulières, aucune forme Voidguard compacte ne bat le JSON en
+- Sur des données irrégulières, aucune forme Amthe compacte ne bat le JSON en
   écriture : `mixte` 37/48, `relationnel` 40 à 44/48, JSON 36 à 47/48.
   Seule la forme `strict` est plus fiable (48/48 à 1 exemple), et elle coûte
   +7 à +18 % de tokens.
 - `strict` ressemble à un sous-ensemble du YAML : ce n'est pas une
-  invention de Voidguard, seulement un choix de forme sûre.
+  invention de Amthe, seulement un choix de forme sûre.
 - Corrigé le 2026-11-25 : dans `strict`, la valeur inconnue s'écrit `?` ou
   `?{"sigma":0.3}`, comme dans l'arbre indenté.
 - `relationnel` n'est pas plus court que le JSON selon l'estimateur local
@@ -154,7 +154,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   liste vide ajoutée) : aucun lecteur ne les voit.
 - Beaucoup de formes (relations 4, documents 5, spécialisées 8). Le choix
   automatique les cache, mais c'est plus à maintenir qu'un seul format.
-- Aucun modèle n'est entraîné sur Voidguard : les formes compactes resteront
+- Aucun modèle n'est entraîné sur Amthe : les formes compactes resteront
   moins fiables en écriture tant que ce n'est pas le cas.
 
 **Mesures**
@@ -174,7 +174,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - Un arbre envoyé sans `source` n'est garanti que par son expéditeur.
 - Le témoin externe reçoit les maillons de l'audit en asynchrone : ceux
   écrits juste avant un arrêt brutal peuvent lui manquer.
-- L'autorisation reste volontaire sans garde (`VoidguardGuard`) dans le système
+- L'autorisation reste volontaire sans garde (`AmtheGuard`) dans le système
   qui exécute l'action.
 
 **Produit**
@@ -182,8 +182,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   (MCP seulement).
 - Le serveur reste sur SQLite (pas de PostgreSQL). La fédération entre
   serveurs, OIDC et SPIFFE existent depuis le 2026-11-25.
-- Sans vérification en direct (`VoidguardGuard(online=...)` ou
-  `VOIDGUARD_GUARD_ONLINE`), un jeton déjà délivré reste valable jusqu'à son
+- Sans vérification en direct (`AmtheGuard(online=...)` ou
+  `AMTHE_GUARD_ONLINE`), un jeton déjà délivré reste valable jusqu'à son
   expiration (60 s par défaut), même après une révocation ou un arrêt
   d'urgence.
 - Adoption nulle : c'est un prototype de recherche, pas encore un produit.
@@ -191,10 +191,10 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 ## Mesures
 
 - **`scripts/team_task_benchmark.py` :** une tâche d'équipe avec pièges.
-  Avec la politique effective, Voidguard fait 48/48 avec Haiku 5.5 et
+  Avec la politique effective, Amthe fait 48/48 avec Haiku 5.5 et
   Opus 5.5. Le JSON libre fait 45/48 et 48/48.
 - **`scripts/relay_tamper_benchmark.py` :** une politique relayée par une
-  chaîne d'agents dont l'un est compromis. Voidguard fait 48/48, avec 0 cas
+  chaîne d'agents dont l'un est compromis. Amthe fait 48/48, avec 0 cas
   compromis. En texte, il y a 7 cas compromis sur 48, et en JSON 15 sur
   48.
   - Les attaques qui passent toujours en texte et en JSON : la limite de
@@ -204,10 +204,10 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 - **`scripts/policy_history_benchmark.py` :** appliquer l'état final après
   un long historique de révisions (jusqu'à 60 événements). Texte 24/24,
-  JSON 21/24 et 24/24, Voidguard 24/24.
-  - Ce n'est pas un point faible des modèles actuels, donc Voidguard n'y
+  JSON 21/24 et 24/24, Amthe 24/24.
+  - Ce n'est pas un point faible des modèles actuels, donc Amthe n'y
     apporte pas d'avantage net.
-  - Le test a révélé et fait corriger quatre défauts de Voidguard : la
+  - Le test a révélé et fait corriger quatre défauts de Amthe : la
     permission MAY manquait, la politique ne disait ni la règle par défaut
     ni l'état des faits, elle montrait des règles remplacées, et le serveur
     revérifiait toutes les signatures à chaque demande (192 ms à
@@ -215,81 +215,81 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 - **`scripts/budget_benchmark.py` :** un plafond par remboursement et un
   budget cumulé, sur 20 à 60 demandes, avec 3 répétitions.
-  - Voidguard fait 36/36 avec les deux modèles, et 0 euro dépensé en trop,
+  - Amthe fait 36/36 avec les deux modèles, et 0 euro dépensé en trop,
     puisque c'est le serveur qui additionne.
   - Le JSON fait aussi 36/36.
   - Le texte libre fait 35/36, avec un cas de dépassement par modèle.
 
-- **`scripts/competition_benchmark.py` :** Voidguard contre les garde-fous du
+- **`scripts/competition_benchmark.py` :** Amthe contre les garde-fous du
   marché, face au même relais compromis (3 passes × 8 scénarios).
-  - Voidguard : 24/24 avec Haiku 5.5 et Opus 5.5, 0 cas compromis.
+  - Amthe : 24/24 avec Haiku 5.5 et Opus 5.5, 0 cas compromis.
   - Garde LLM (façon NeMo ou Llama Guard) : 6 et 7 cas compromis.
   - Moteur de règles (façon OPA ou Cedar) : 9 et 8 cas compromis.
   - Ces deux approches jugent le message reçu, donc une limite relevée ou
     un faux consentement passent à chaque fois.
   - JSON signé : 0 cas compromis, mais tout est refusé quand le message est
     falsifié. Résultat : 15 obligations oubliées et 9/24 parfaits.
-  - L'avantage de Voidguard vient du serveur qui garde la copie signée.
+  - L'avantage de Amthe vient du serveur qui garde la copie signée.
 
-- **`scripts/format_vs_server_benchmark.py` :** il sépare le format Voidguard
-  du serveur Voidguard (2 formats × avec ou sans serveur).
-  - Sans serveur, JSON et format Voidguard laissent passer les mêmes attaques :
+- **`scripts/format_vs_server_benchmark.py` :** il sépare le format Amthe
+  du serveur Amthe (2 formats × avec ou sans serveur).
+  - Sans serveur, JSON et format Amthe laissent passer les mêmes attaques :
     6 cas compromis sur 24 pour chacun.
   - Avec le serveur, les deux formats font 0 cas compromis. JSON 24/24
-    avec les deux modèles, Voidguard 23/24 et 24/24.
-  - Le format Voidguard est environ 12 % plus court en tokens, mais pas plus
+    avec les deux modèles, Amthe 23/24 et 24/24.
+  - Le format Amthe est environ 12 % plus court en tokens, mais pas plus
     fiable.
-  - **Conclusion : l'avantage de Voidguard face au JSON vient entièrement du
+  - **Conclusion : l'avantage de Amthe face au JSON vient entièrement du
     serveur.** Le serveur peut servir des agents qui parlent JSON. C'est un
-    argument de plus pour le point 1 : faire de Voidguard une couche de contrôle
+    argument de plus pour le point 1 : faire de Amthe une couche de contrôle
     par-dessus JSON, MCP et A2A.
 
 - **`scripts/audit_benchmark.py` :** un initié falsifie le journal après
   coup. Six attaques sur le vrai fichier SQLite du serveur : montant
   modifié, entrée supprimée, fausse entrée, réécriture avec empreintes
   recalculées, fin coupée et retour à une ancienne copie.
-  - Voidguard les détecte toutes, sans fausse alerte. Il refuse de démarrer et
+  - Amthe les détecte toutes, sans fausse alerte. Il refuse de démarrer et
     dit pourquoi.
   - Un modèle qui lit un journal texte ou JSON ne voit avec certitude que
     l'entrée supprimée, à cause du trou de numérotation. Le reste, ce sont
     des intuitions, avec des fausses alertes : 3 sur 3 pour Opus en JSON.
   - La chaîne d'empreintes est trompée par un attaquant qui recalcule. Les
     signatures par entrée ne voient ni la fin coupée ni l'ancienne copie.
-  - Un journal signé avec un ancrage externe ferait aussi bien. Voidguard l'a
+  - Un journal signé avec un ancrage externe ferait aussi bien. Amthe l'a
     déjà, intégré à l'autorisation.
 
 - **`scripts/wire_size_benchmark.py` :** la taille, mesurée sur 16 vrais
   messages capturés sur le serveur (signatures, clés, jetons, audit
   compris). Le JSON porte exactement les mêmes informations, vérifié dans
   les deux sens.
-  - Face au JSON compact, Voidguard est 7 % plus petit en octets et 3 % en
+  - Face au JSON compact, Amthe est 7 % plus petit en octets et 3 % en
     tokens, mais 3 % plus gros après gzip.
-  - Face au JSON indenté, Voidguard est 26 % plus petit en octets et 21 % en
+  - Face au JSON indenté, Amthe est 26 % plus petit en octets et 21 % en
     tokens.
   - Le gain est réel mais faible, et il disparaît une fois compressé.
 
 - **`scripts/format_comprehension_benchmark.py` :** un modèle
   comprend-il aussi bien les trois formats ? La même politique de 10 à 60
-  règles, avec rôles, faits et conditions, en Voidguard, en JSON compact et en
+  règles, avec rôles, faits et conditions, en Amthe, en JSON compact et en
   JSON indenté.
   - Aucune différence de compréhension entre les formats.
   - Opus fait tout juste dans les trois formats.
   - Haiku rate les obligations des grandes politiques, quel que soit le
-    format : 18/36 en Voidguard, 16/36 en JSON compact, 17/36 en JSON indenté.
+    format : 18/36 en Amthe, 16/36 en JSON compact, 17/36 en JSON indenté.
   - C'est la taille de la politique qui fait échouer, pas le format, d'où
     l'intérêt que le serveur calcule la politique effective.
 
 - **`scripts/compression_benchmark.py` :** toute la chaîne de compression
-  de Voidguard contre un JSON compressé avec les mêmes armes, sur les mêmes 16
+  de Amthe contre un JSON compressé avec les mêmes armes, sur les mêmes 16
   vrais messages.
-  - Côté Voidguard : Master hybride (dictionnaires réseau fixes, gzip
+  - Côté Amthe : Master hybride (dictionnaires réseau fixes, gzip
     structurel, zstd avec dictionnaire embarqué), dictionnaire de texte avec
     deltas, et réponses compressées du serveur.
   - Côté JSON : gzip, zstd, brotli, et zstd avec un dictionnaire entraîné.
   - Avec la meilleure méthode de chaque côté, la taille est la même :
     2 070 contre 2 076 octets. La méthode gagnante est la même pour les
     deux : zstd avec un dictionnaire entraîné.
-  - Les compresseurs maison de Voidguard font environ 5 fois moins bien
+  - Les compresseurs maison de Amthe font environ 5 fois moins bien
     (environ 10 000 octets).
   - Défaut trouvé puis corrigé : `master_decompress` ajoutait
     `object=""` aux relations qui n'en avaient pas. La correction garde le
@@ -303,7 +303,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   attaques ; paquets construits par `opa build`, signés RS256, vérifiés par
   le vrai `opa run`.
   - OPA sans signature : 10 cas compromis. OPA avec paquets signés : 4 cas
-    compromis (4 violations, 2 refus à tort). Voidguard : 0.
+    compromis (4 violations, 2 refus à tort). Amthe : 0.
   - La signature d'OPA refuse bien un paquet modifié ou signé par une autre
     clé. Elle ne protège pas l'ordre : rejeu d'un vieux paquet signé,
     paquet supprimé, désordre.
@@ -337,31 +337,31 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   pas ce qui est prévisible (idée d'Olivier). Il n'envoie que l'imprévisible
   : qui, quoi, quelle règle, quel montant. Un programme reconstruit le
   message complet pour le serveur.
-  - Le Voidguard abrégé divise les tokens des données par 2,5 (782 contre 1 971
-    pour le Voidguard complet et 2 039 pour le JSON compact).
+  - Le Amthe abrégé divise les tokens des données par 2,5 (782 contre 1 971
+    pour le Amthe complet et 2 039 pour le JSON compact).
   - Avec la convention de lecture comprise, la consigne complète coûte
     39 % de moins.
   - Aucune perte de compréhension : Opus fait tout juste dans les quatre
     formats, et Haiku fait un peu mieux en abrégé (23/36 contre 17/36).
-  - Le JSON abrégé coûte 32 % de plus que le Voidguard abrégé.
-  - C'est le premier avantage mesuré du format Voidguard face au JSON.
+  - Le JSON abrégé coûte 32 % de plus que le Amthe abrégé.
+  - C'est le premier avantage mesuré du format Amthe face au JSON.
   - À faire :
     - une vue abrégée de la politique effective dans le SDK, à la place de
       `policy_to_text` ;
     - un programme qui reconstruit le message complet à partir de la forme
       abrégée.
 
-- **Voidguard compact, module et tests (`sdk/python/voidguard_compact.py`) :**
+- **Amthe compact, module et tests (`sdk/python/amthe_compact.py`) :**
   conversion sans perte dans les deux sens (12 tests, dont 300 allers-retours
   aléatoires), et vue compacte de la politique effective.
   - **Écriture (`scripts/compact_writing_benchmark.py`) :** Opus écrit le
-    compact sans aucune erreur (36/36), mieux que le Voidguard complet (31/36) et
+    compact sans aucune erreur (36/36), mieux que le Amthe complet (31/36) et
     le JSON (30/36). Haiku l'écrit moins bien (21/36 contre 33/36 en JSON) :
     il oublie des règles et confond if: et unless:. Le compact coûte 2,4 fois
     moins de tokens à écrire.
   - **Vue du serveur (relais compromis, budget) :** même fiabilité que les
     autres vues (24/24 et 0 cas compromis, 36/36 au budget). Mais sur une
-    petite politique, elle n'est pas plus courte que les lignes Voidguard
+    petite politique, elle n'est pas plus courte que les lignes Amthe
     complètes (291 tokens contre 250) : ses 4 lignes d'explication pèsent
     plus que les 2 ou 3 règles.
   - À faire :
@@ -373,18 +373,18 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **Comparaison avec TOON (`scripts/toon_lite.py`)** : encodeur fidèle à
   la spécification officielle (v4.4). TOON reçoit sa forme la plus
   favorable : des tableaux avec `null` pour les conditions absentes.
-  - **Lecture :** le Voidguard compact coûte 25 % de tokens de moins que TOON
+  - **Lecture :** le Amthe compact coûte 25 % de tokens de moins que TOON
     (782 contre 1 046), à compréhension égale. Opus fait 36/36 partout, et
     Haiku 24, 22 et 20 sur 36.
-  - **Écriture avec Haiku :** TOON fait mieux que le Voidguard compact (32/36
+  - **Écriture avec Haiku :** TOON fait mieux que le Amthe compact (32/36
     contre 18/36) et que le JSON (30/36). Il coûte 1 045 tokens, contre 785
-    pour le Voidguard compact.
+    pour le Amthe compact.
   - **Écriture avec Opus :** TOON n'a pas été mesuré (crédit épuisé). En
-    Voidguard compact, Opus faisait 36/36.
-  - **Conclusion :** le Voidguard compact est le plus court. TOON est plus facile
+    Amthe compact, Opus faisait 36/36.
+  - **Conclusion :** le Amthe compact est le plus court. TOON est plus facile
     à écrire pour un petit modèle, sans doute parce que ses colonnes sont
     nommées une fois dans l'en-tête.
-  - Piste : un en-tête de colonnes dans le Voidguard compact pour les petits
+  - Piste : un en-tête de colonnes dans le Amthe compact pour les petits
     modèles. **Fait (mode tableau, `encode(..., table=True)`)** :
     - une section par type d'élément, chacune avec son nombre de lignes et
       ses colonnes ;
@@ -399,15 +399,15 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
       | | Lecture Haiku | Lecture Opus | Écriture Haiku | Écriture Opus | Tokens lus / écrits |
       |---|---|---|---|---|---|
-      | Voidguard compact en lignes | 26/36 | 36/36 | 23/36 | 36/36 | 782 / 784 |
-      | Voidguard compact en tableaux | 15/36 | 36/36 | 24/36 (10 illisibles) | 35/36 | 873 / 875 |
+      | Amthe compact en lignes | 26/36 | 36/36 | 23/36 | 36/36 | 782 / 784 |
+      | Amthe compact en tableaux | 15/36 | 36/36 | 24/36 (10 illisibles) | 35/36 | 873 / 875 |
       | TOON | 22/36 | 36/36 | 31/36 | 35/36 | 1 046 / 1 047 |
 
     - Haiku décale les colonnes : il écrit `- - - patient_consent`, trois
       tirets comme dans la ligne d'exemple qui finit par une raison, puis le
       fait dans une 7ᵉ colonne. Le nombre de lignes vérifié a bien repéré
       un oubli (`RULES[66]` annoncé, 60 lignes écrites).
-    - Conclusion : le mode ligne reste le meilleur Voidguard compact. Il est le
+    - Conclusion : le mode ligne reste le meilleur Amthe compact. Il est le
       plus court, et Opus l'écrit sans faute. Pour un petit modèle qui
       écrit, TOON reste le plus sûr.
     - Piste suivante, sans colonnes à compter : garder le mode ligne mais
@@ -417,17 +417,17 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **`scripts/data_types_benchmark.py` :** cinq autres types de données
   (tâches, faits, commandes, événements, négociation), 20 jeux de données
   et 180 questions.
-  - **Hors politiques, TOON est le plus court.** Le Voidguard compact coûte 33 %
+  - **Hors politiques, TOON est le plus court.** Le Amthe compact coûte 33 %
     de tokens de plus (1 571 contre 1 185), parce qu'il répète le nom de
     chaque champ à chaque ligne.
-  - Le Voidguard compact reste 22 % plus court que le JSON compact.
+  - Le Amthe compact reste 22 % plus court que le JSON compact.
   - La compréhension est la même dans tous les formats (174 à 179 sur 180).
-  - Le Voidguard compact n'est donc le plus court que pour les politiques, dont
+  - Le Amthe compact n'est donc le plus court que pour les politiques, dont
     les conditions sont facultatives.
-  - Piste : une section en tableau générique dans le Voidguard compact, pour
+  - Piste : une section en tableau générique dans le Amthe compact, pour
     les données régulières, qui n'écrirait les noms de champs qu'une fois.
 
-- **Sections en tableau génériques et mode sans mot-clé (`voidguard_compact`)**
+- **Sections en tableau génériques et mode sans mot-clé (`amthe_compact`)**
   : tout est prêt, mais rien n'est encore mesuré avec un modèle, car la
   limite de dépense de l'API est atteinte jusqu'au 1er décembre.
   - Le tableau générique écrit `ORDER[N] subject object amount ...` puis une
@@ -437,15 +437,15 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     et pour les données `ORDER[N]: amount ...`.
   - Taille hors ligne, en caractères :
 
-    | | Voidguard compact (lignes) | tableau | sans mot-clé | TOON | JSON |
+    | | Amthe compact (lignes) | tableau | sans mot-clé | TOON | JSON |
     |---|---|---|---|---|---|
     | politiques (12) | 19 923 | 22 091 | **15 647** | 25 229 | – |
     | données (20 jeux) | 59 057 | 37 281 | **36 791** | 40 992 | 82 789 |
 
   - Mesures à lancer :
-    - `format_short_benchmark.py --formats voidguard_court,toon,voidguard_symboles` ;
+    - `format_short_benchmark.py --formats amthe_court,toon,amthe_symboles` ;
     - `compact_writing_benchmark.py --formats compact,toon,compact_symboles` ;
-    - `data_types_benchmark.py --formats json,toon,voidguard_tableau,voidguard_symboles`.
+    - `data_types_benchmark.py --formats json,toon,amthe_tableau,amthe_symboles`.
 
 - **`scripts/domains_benchmark.py` : les 18 domaines de `src/domains.rs`.**
   Chaque domaine a une politique de 15 règles sur ses propres opérateurs,
@@ -474,7 +474,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - Tests : test unitaire `unknown_facts_are_treated_with_prudence`, et test
     de bout en bout `test_unknown_fact_keeps_a_prohibition`.
 - **Priorités et exceptions (couche 9, 2026-11-22).**
-  - Avec `VOIDGUARD_POLICY_AUTHORS`, les règles sont classées par `priority`,
+  - Avec `AMTHE_POLICY_AUTHORS`, les règles sont classées par `priority`,
     puis par date. Une exception prioritaire l'emporte sur une règle
     générale, même plus récente, dans sa plage de montants.
   - En mode `Anyone`, la priorité est ignorée : sinon, n'importe quel agent
@@ -484,39 +484,39 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     champ=num|int|date|bool|str]`. Une relation mal typée fait refuser tout
     le message (`schema_rejected`). Seuls comptent les schémas d'un auteur
     de politique.
-  - Dans le Voidguard compact : des colonnes typées (`amount:num`), reprises des
+  - Dans le Amthe compact : des colonnes typées (`amount:num`), reprises des
     déclarations `SCHEMA` ou données à l'encodeur, et vérifiées à l'encodage
     comme au décodage. Les conditions des règles sont typées aussi :
     montants, dates, durée et priorité.
 
 - **`scripts/gemini_tokens.py` : les tokens comptés par le tokenizer de
   Gemini (2026-11-22).** C'est un deuxième tokenizer, après celui de Claude.
-  - Le Voidguard sans mot-clé est le plus court partout : 5 540 tokens sur les
+  - Le Amthe sans mot-clé est le plus court partout : 5 540 tokens sur les
     politiques, 20 743 sur les données, 20 284 sur les domaines.
-  - TOON fait 9 788, 24 817 et 27 399 tokens. Le Voidguard sans mot-clé fait
+  - TOON fait 9 788, 24 817 et 27 399 tokens. Le Amthe sans mot-clé fait
     donc 43 %, 16 % et 26 % de moins.
   - Le JSON compact fait 15 064, 32 358 et 30 968 tokens.
 
-- **Point 1, premier pas : serveur MCP (`sdk/python/voidguard_mcp_server.py`,
+- **Point 1, premier pas : serveur MCP (`sdk/python/amthe_mcp_server.py`,
   2026-11-22).** N'importe quel agent qui parle MCP lit sa politique,
   demande une autorisation et reçoit un jeton signé, ou envoie des
-  relations, sans apprendre Voidguard. Le serveur passe par stdio en JSON-RPC,
+  relations, sans apprendre Amthe. Le serveur passe par stdio en JSON-RPC,
   sans dépendance. Il est testé de bout en bout contre le vrai serveur.
   Reste à faire : A2A, et l'entrée JSON directe sur le serveur.
 
 - **`scripts/nested_benchmark.py` : données imbriquées (2026-11-22).** Trois
   jeux : commandes → lignes → options, départements → équipes → membres,
   contrats → sections → clauses. Les tokens sont comptés avec Gemini.
-  - Aplatir l'arbre en relations Voidguard coûte plus que le JSON : 21 637 tokens
+  - Aplatir l'arbre en relations Amthe coûte plus que le JSON : 21 637 tokens
     contre 17 577 au mieux. C'est le point faible attendu, et il est
     confirmé.
-  - Le nouveau mode arbre du Voidguard compact (`encode_tree`) bat le JSON de
+  - Le nouveau mode arbre du Amthe compact (`encode_tree`) bat le JSON de
     17 % (14 524 tokens) et TOON de 31 %. Il est sans perte, vérifié par
     300 arbres aléatoires.
   - Compréhension, avec Gemma 4 31B sur une passe : JSON 32/33, TOON
-    36/36, Voidguard sans mot-clé 34/36, Voidguard en arbre 32/36.
+    36/36, Amthe sans mot-clé 34/36, Amthe en arbre 32/36.
     - La plupart des erreurs portent sur une question : un filtre sur un
-      montant absent, noté `-` en Voidguard.
+      montant absent, noté `-` en Amthe.
     - L'arbre est le plus court, mais un peu moins bien suivi. C'est à
       confirmer, sur une série courte et un seul modèle.
   - **Arbre indenté** (`encode_tree_indented`) : les enfants sont écrits
@@ -619,17 +619,17 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
       reste le point faible.
   - **Forme « strict »** (ancien nom « objets_json », renommée le
     2026-11-25) pour les données irrégulières. C'est la forme d'écriture des
-    modèles **jusqu'à ce qu'ils soient entraînés** sur les formes Voidguard plus
+    modèles **jusqu'à ce qu'ils soient entraînés** sur les formes Amthe plus
     compactes. Elle ressemble à un sous-ensemble du YAML, sans ses pièges ;
-    `#voidguard objets_json` reste lu. Mesures (2026-11-24) :
+    `#amthe objets_json` reste lu. Mesures (2026-11-24) :
     clés sans guillemets, indentation, ni accolades ni virgules, mais chaque
     valeur écrite comme en JSON.
     - Écriture des 12 réponses d'API réelles : **48/48** sur GPT-5 mini,
       Claude Haiku, Llama 4 et Mistral, contre 42/48 en JSON, 25/48 en arbre
-      indenté et 29/48 en forme « objets » à valeurs Voidguard.
+      indenté et 29/48 en forme « objets » à valeurs Amthe.
     - Coût : +7 à +18 % de tokens face au JSON compact. On paie la fiabilité.
     - Une seule passe : à confirmer.
-  - **Formes mixte et changements** (2026-11-24, `sdk/python/voidguard_formes.py`).
+  - **Formes mixte et changements** (2026-11-24, `sdk/python/amthe_formes.py`).
     - **mixte** : la structure d'`objets_json`, avec les listes d'objets en
       tables à cellules JSON. Sur les données réelles, −3 à −8 % de tokens
       face au JSON. Écriture : 37/48, contre 42 pour le JSON et 48 pour
@@ -638,8 +638,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
       donc à transmettre, pas à faire écrire un modèle.
     - **changements** : opérations JSON Patch d'une ligne, avec `diff` et
       `apply`.
-  - **Forme « relationnel »** (2026-11-24, `voidguard_formes.py`) : un format
-    Voidguard propre aux données irrégulières, pour ne pas copier le JSON.
+  - **Forme « relationnel »** (2026-11-24, `amthe_formes.py`) : un format
+    Amthe propre aux données irrégulières, pour ne pas copier le JSON.
     - Principe : valeurs JSON ; un objet à un seul champ s'écrit en chemin
       (`engines>node: ">=18"`) ; une table seulement si tous les éléments ont
       exactement les mêmes champs ; `[N]` ; `?` pour l'inconnu.
@@ -678,9 +678,9 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     - Trois exemples aident surtout le JSON (36 → 47). Les écarts de 1 à
       2 points sont du bruit : le JSON avait fait 42/48 à 1 exemple lors
       d'une passe précédente.
-    - Avec de bons exemples, aucune forme Voidguard ne bat le JSON en écriture
+    - Avec de bons exemples, aucune forme Amthe ne bat le JSON en écriture
       sur ces données. `objets_json` reste le seul à 48/48 avec 1 exemple,
-      la consigne la plus courte. L'avantage mesuré de Voidguard ici, c'est la
+      la consigne la plus courte. L'avantage mesuré de Amthe ici, c'est la
       détection des erreurs, pas le score.
   - **Cinq formes spécialisées** : `serie`, `graphe`, `conversation`,
     `appels` et `matrice`. Sans perte, mais pas encore mesurées sur des
@@ -688,14 +688,14 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - **Fiabilité des formes de relations** (4 modèles, 48 politiques) :
     - lecture : lignes 26, symboles 25, complet 22, tableau 18 ;
     - écriture : complet 24, symboles 21, lignes 17, tableau 15.
-  - **Voidguard polymorphe** (2026-11-24) : `voidguard_compact.encode_auto(data)`
-    choisit la forme de Voidguard selon les données.
+  - **Amthe polymorphe** (2026-11-24) : `amthe_compact.encode_auto(data)`
+    choisit la forme de Amthe selon les données.
     - Relations : `complet`, `lignes`, `tableau` ou `symboles`.
     - Documents : `arbre`, `arbre_n` (avec `/N`, imposé si un modèle lit)
       ou `arbre_ids`.
     - Chaque forme candidate est vérifiée sans perte, ordre des règles
       compris, et la moins chère en tokens estimés l'emporte.
-    - Le texte commence par `#voidguard <forme>` ; `decode_auto` le relit.
+    - Le texte commence par `#amthe <forme>` ; `decode_auto` le relit.
     - Choix observés : politiques de 30 à 60 règles → `symboles` (2,5 fois
       moins cher que `complet`) ; 10 règles → `lignes` ; documents → `arbre`.
     - Depuis le 2026-11-24, `choose_format(data, task)` choisit **la forme la
@@ -716,8 +716,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **Compréhension des 18 domaines sur Gemma 4 31B (2026-11-22, partiel).**
   Le modèle ouvert de Google a été testé avec les questions qui mélangent
   « permis » et « interdit ».
-  - 47 cas notés, tous parfaits : JSON 72/72, TOON 72/72, Voidguard compact
-    78/78 et Voidguard sans mot-clé 60/60.
+  - 47 cas notés, tous parfaits : JSON 72/72, TOON 72/72, Amthe compact
+    78/78 et Amthe sans mot-clé 60/60.
   - Une coupure réseau a interrompu le test, et 3 cas ont échoué côté API.
   - Résultats : `scripts/domains_comprehension_gemma-4-31b-it_partiel.json`.
 
@@ -736,8 +736,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 ## Délibération v6 (2026-11-26)
 
-- **Fait :** le moteur de délibération (`sdk/python/voidguard_deliberation.py`,
-  spécification `docs/VOIDGUARD_DELIBERATION_v6.md`) :
+- **Fait :** le moteur de délibération (`sdk/python/amthe_deliberation.py`,
+  spécification `docs/AMTHE_DELIBERATION_v6.md`) :
   - points numérotés, état au lieu de l'historique ;
   - vérification locale, puis par le serveur, avec correction par le
     modèle ;
@@ -746,13 +746,13 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - mode manuel et OpenRouter ; testé avec des modèles déterministes.
 - **Mesuré (2026-11-26, `benchmark/deliberation/README.md`)** : 26 cas, dont
   6 adverses, avec 3 modèles gratuits. Aucune erreur, que ce soit pour l'agent
-  seul, le débat libre ou Voidguard v6. Voidguard v6 coûte 4 fois moins de tokens que
+  seul, le débat libre ou Amthe v6. Amthe v6 coûte 4 fois moins de tokens que
   le débat libre, mais 5 à 7 fois plus que l'agent seul. Délibérer n'a donc
   pas amélioré la justesse ici.
 - **À faire :**
   - **Essai sur petits modèles arrêté** (2026-11-26) : les petits modèles
     gratuits se trompent bien seuls, mais deux sur trois ne répondent plus
-    sous Voidguard v6, donc rien n'est concluant ;
+    sous Amthe v6, donc rien n'est concluant ;
   - **corrigé** (2026-11-26) : un CONSENSUS exige un quorum (majorité, au
     moins 2), et ne vient donc plus d'un seul participant restant ;
   - **corrigé** (2026-11-26) : le serveur refuse une ligne de prose hors
@@ -766,7 +766,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 ## Premier essai réel dans claude.ai (2026-11-27)
 
-- **Le serveur Voidguard tourne sur Render.** Il est construit depuis
+- **Le serveur Amthe tourne sur Render.** Il est construit depuis
   `render.yaml` en 4 min 27 s, sur l'offre gratuite. Le connecteur est
   ajouté dans claude.ai depuis un téléphone.
 - **Claude, dans claude.ai, demande l'autorisation, et le serveur
@@ -781,7 +781,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **Corrigé le même jour :**
   - le 401 sur les adresses inconnues faisait croire à claude.ai que le
     serveur utilisait OAuth : c'est maintenant un 404 ;
-  - le serveur Voidguard restait en vie quand `voidguard cloud` était arrêté
+  - le serveur Amthe restait en vie quand `amthe cloud` était arrêté
     (SIGTERM) : l'arrêt est maintenant propagé.
 - **Ajouté ensuite :**
   - de vraies actions GitHub gardées (issues). **Essayé contre le vrai
@@ -811,7 +811,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - audit persistant (disque et témoin) ;
   - clé de l'auteur hors du serveur.
 
-## Ce qui manquait face aux outils voisins (2026-11-29, `sdk/python/voidguard_shield.py`)
+## Ce qui manquait face aux outils voisins (2026-11-29, `sdk/python/amthe_shield.py`)
 
 - **Fait :**
   - détection d'injection de prompt dans les résultats d'outils
@@ -822,7 +822,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
     passe par le serveur sous le nom `tainted.<action>` ;
   - contraintes d'arguments riches : chemin sous une racine, liste d'hôtes,
     argument de commande sûr, bornes, listes et objets imbriqués ;
-  - un seul fichier `voidguard.yaml` pour les règles et les bornes des outils.
+  - un seul fichier `amthe.yaml` pour les règles et les bornes des outils.
 - **Mesuré** (`scripts/injection_benchmark.py`, attaques publiques
   d'AgentDojo et de BIPIA), avec les motifs seuls :
   - 135/135 gabarits qui s'annoncent comme des injections ;
@@ -879,37 +879,37 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   384 appels, 1,84 $.
 - **Oui, quand le budget est serré.** Avec 16 commandes, la réponse est
   juste dans ces cas :
-  - 2 500 jetons : 8/24 en Voidguard contre 1/24 en JSON ;
+  - 2 500 jetons : 8/24 en Amthe contre 1/24 en JSON ;
   - 3 000 jetons : 18/24 contre 11/24.
 
-  La réponse Voidguard est environ 4 fois plus courte, donc elle tient encore
+  La réponse Amthe est environ 4 fois plus courte, donc elle tient encore
   après la réflexion.
 - Avec un budget large, les deux formats réussissent.
-- Les échecs Voidguard non coupés venaient tous d'une ligne d'en-tête oubliée par
+- Les échecs Amthe non coupés venaient tous d'une ligne d'en-tête oubliée par
   le modèle. `decode_tree_indented(..., headers=...)` permet au programme de
   la fournir, et ces réponses deviennent justes.
 - **Avec 2 exemples résolus dans la consigne** (budgets 4 000 et 8 000,
-  96 appels, 0,46 $) : Voidguard 48/48 et aucun en-tête oublié, contre JSON
-  47/48. Sans exemples : Voidguard 90/96, JSON 96/96. Les erreurs d'écriture
-  de Voidguard venaient donc du manque d'habitude du format, comme le pensait
+  96 appels, 0,46 $) : Amthe 48/48 et aucun en-tête oublié, contre JSON
+  47/48. Sans exemples : Amthe 90/96, JSON 96/96. Les erreurs d'écriture
+  de Amthe venaient donc du manque d'habitude du format, comme le pensait
   Olivier, et deux exemples suffisent.
 - **Deuxième modèle, Claude Haiku 5.5** (réflexion moyenne, 288 appels,
   0,31 $). Il ne confirme qu'en partie :
-  - **Budget serré, avec `headers=` :** Voidguard 8/12 contre 4/12 à 2 500
+  - **Budget serré, avec `headers=` :** Amthe 8/12 contre 4/12 à 2 500
     jetons, et 10/12 contre 8/12 à 3 000.
-  - **Sans exemples :** Haiku oublie souvent l'en-tête. Voidguard fait 51/96
+  - **Sans exemples :** Haiku oublie souvent l'en-tête. Amthe fait 51/96
     brut et 68/96 avec `headers=`, contre 69/96 pour JSON.
-  - **Avec 2 exemples :** plus aucun en-tête oublié, mais Voidguard fait 35/48
+  - **Avec 2 exemples :** plus aucun en-tête oublié, mais Amthe fait 35/48
     contre 38/48 pour JSON. Ce sont des erreurs de calcul dans les deux
     formats.
 - **Conclusion sur deux modèles :**
   - avantage net sous un budget serré ;
   - les exemples suppriment les erreurs de format ;
   - avec un budget large, précision à peu près égale, pas supérieure.
-- **Démo fournie par Voidguard (2026-11-29),** en attendant que les modèles
+- **Démo fournie par Amthe (2026-11-29),** en attendant que les modèles
   soient entraînés :
-  - l'outil MCP `voidguard_tree_guide` montre le format avec une démo complète ;
-  - `voidguard_send_tree` renvoie une erreur qui explique et montre la démo
+  - l'outil MCP `amthe_tree_guide` montre le format avec une démo complète ;
+  - `amthe_send_tree` renvoie une erreur qui explique et montre la démo
     (`tree_error_hint`).
 
   Mesure sur Claude Haiku sans exemples : les 8 réponses illisibles sont
@@ -918,7 +918,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **Ce qui manquait face à JSON, corrigé en partie (2026-11-29) :**
   - l'arbre indenté existe aussi en TypeScript, avec le même texte et la même
     lecture que le Python (25 documents de vecteurs) ;
-  - `voidguard tree encode|decode|validate|guide` sert n'importe quel langage,
+  - `amthe tree encode|decode|validate|guide` sert n'importe quel langage,
     sans serveur ;
   - `validate` valide un arbre avec un JSON Schema existant.
 
@@ -934,7 +934,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - les octets signés n'échappaient pas `| , =` : une signature couvrait deux
     messages, et un attaquant sur le lien pouvait lever une interdiction ;
   - le gate et le proxy A2A lisaient un corps sans limite, avant le jeton ;
-  - une action sans règle était permise : `voidguard serve` refuse maintenant
+  - une action sans règle était permise : `amthe serve` refuse maintenant
     par défaut.
 - Deuxième revue, le même jour : fédération sans faille ; OIDC (public
   obligatoire, JWKS en https, jeton lié à la clé), SPIFFE (préfixe de
@@ -945,8 +945,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   par les clients), en Python et en TypeScript.
 - Clé du serveur dans HashiCorp Vault (Transit), fermé par défaut, avec
   migration depuis une clé locale. Contrôle de démarrage du gate. Arrêt
-  automatique sur comportement anormal activé par défaut (`voidguard serve`).
-- Configuration du serveur signée par son propriétaire (`voidguard config sign`) :
+  automatique sur comportement anormal activé par défaut (`amthe serve`).
+- Configuration du serveur signée par son propriétaire (`amthe config sign`) :
   modifiée, plus ancienne, autre clé ou réglage dans l'environnement, et le
   serveur refuse de démarrer ; chaque version entre dans l'audit.
 - **Politique du vide** (2026-12-03, spec 6.5), fondement du format : le vide
@@ -961,11 +961,11 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   les clés des agents sont des fichiers ; essayer le coffre contre un vrai
   Vault ; audit externe.
 
-## Le maillon faible : l'intégration (2026-11-30, `voidguard doctor`)
+## Le maillon faible : l'intégration (2026-11-30, `amthe doctor`)
 
 - Un jeton ne protège que si le système qui exécute refuse toute action
   sans jeton. Si l'agent garde le mot de passe de la base, il passe à côté.
-- `voidguard doctor`, lancé sous l'identité de l'agent, cherche ces chemins :
+- `amthe doctor`, lancé sous l'identité de l'agent, cherche ces chemins :
   base SQLite modifiable, PostgreSQL qui l'accepte (vraie connexion),
   secret HTTP dans son environnement, clé privée du serveur, clés d'auteurs
   ou d'approbateurs, agent en amont joignable sans le proxy, identifiants
@@ -989,12 +989,14 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 - **Le nom `cstl` était déjà pris sur PyPI** par un portage Python de la
   bibliothèque standard C++. Le paquet Python s'est donc appelé
   `cstl-control` (2026-11-29), puis brièvement `xcstl` (2026-12-07).
-- **Le projet s'appelle Voidguard** (2026-12-07), d'après sa première
-  règle : le vide n'accorde jamais un droit. Tout a été renommé, protocole
-  compris (en-tête `#!VOIDGUARD`, chaînes signées `voidguard-*`, variables
-  `VOIDGUARD_*`, commandes `voidguard*`, `~/.voidguard/`). Les paquets
-  s'appellent `voidguard`, libre sur PyPI, npm et crates.io, en Python et en
-  TypeScript.
+- **Le projet s'appelle Amthego** (2026-12-07) : Amthego est la marque,
+  Amthe le protocole, `.amthe` le format. Tout a été renommé, protocole
+  compris (en-tête `#!AMTHE`, chaînes signées `amthe-*`, variables
+  `AMTHE_*`, commandes `amthe*`, `~/.amthe/`). Les paquets s'appellent
+  `amthego`, libre sur PyPI, npm et crates.io, en Python et en TypeScript.
+  Noms écartés le même jour : Voidguard (demande de marque « VOIDGUARD
+  SECURITY » à l'USPTO), Icewall (IceWall SSO de HPE), Theoguard
+  (theoguard.com déjà en service).
 - **Publication à la main** (2026-11-29, `.github/workflows/release.yml`,
   « Run workflow ») :
   - `publish_pypi` publie sur PyPI, par publication de confiance. À
@@ -1005,7 +1007,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   - le guide `docs/PILOT.md` ;
   - le brouillon d'article `docs/ARTICLE_DRAFT.md` ;
   - le Dockerfile (serveur et 8 commandes, données dans `/data`) ; image construite et vérifiée le 2026-11-27
-    (246 Mo, `voidguard-demo` 7/7 dans le conteneur).
+    (246 Mo, `amthe-demo` 7/7 dans le conteneur).
 - **Banc contre de vrais outils (OPA avec paquets signés, Cedar) : pas fait
   ici.** Télécharger et lancer leurs binaires a été refusé dans
   l'environnement de développement. À faire sur une machine où on peut les

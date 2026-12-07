@@ -11,7 +11,7 @@ le vide ne donne jamais de droit. Contre le VRAI serveur.
 - redeclarer un fait a l'identique d'une ancienne declaration est applique
   (chaque message porte `msg_id`), et un vrai renvoi est signale
   (`replay=true, stored=false`) au lieu d'un accuse silencieux.
-Saute si target/debug/voidguard_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import contextlib
 import io
@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -39,13 +39,13 @@ def free_port():
 @pytest.fixture()
 def srv(tmp_path, monkeypatch):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
+        pytest.skip("cargo build --bin amthe_parser requis")
     (tmp_path / "home").mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     port = free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("VOIDGUARD_")}
-    env.update({"VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(free_port()), "VOIDGUARD_KB_VERIFY": "off",
-                "VOIDGUARD_POLICY_AUTHORS": "owner_ops", "VOIDGUARD_ACTION_DEFAULT": "deny", "HOME": str(tmp_path / "home")})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
+    env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(free_port()), "AMTHE_KB_VERIFY": "off",
+                "AMTHE_POLICY_AUTHORS": "owner_ops", "AMTHE_ACTION_DEFAULT": "deny", "HOME": str(tmp_path / "home")})
     p = subprocess.Popen([str(BINARY)], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(150):
         try:
@@ -53,10 +53,10 @@ def srv(tmp_path, monkeypatch):
             break
         except OSError:
             time.sleep(0.2)
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
-        owner = m.VoidguardAgent("owner_ops", "none", port=port)
-        bot = m.VoidguardAgent("bot", "none", port=port)
+        owner = m.AmtheAgent("owner_ops", "none", port=port)
+        bot = m.AmtheAgent("bot", "none", port=port)
         assert owner.register() and bot.register()
     yield owner, bot
     p.kill()
@@ -116,13 +116,13 @@ def test_empty_values_and_rules_on_the_unknown_are_refused(srv):
             continue
         assert r.purpose in ("void_rejected", "validation_error"), (rel, r.purpose)
     # Sans le SDK (autre client) : le serveur refuse lui-meme la valeur vide.
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     meta = {"encoder": m.ENCODER, "produced_by": m.ENCODER, "public_key": owner.pub_key}
     intent = {"purpose": "inform", "sender": "owner_ops", "receiver": "server", "msg_id": "brut1"}
     rels = [{"type": "PERFORM", "subject": "", "object": "wipe", "modality": "MAY"}]
     sig = m.sign_intent(owner.priv_bytes, owner.pub_key, version="v5.0.0", mode="A", meta=meta, intent=intent,
                         relations=rels)
-    raw = ("#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=%s, produced_by=%s, public_key=%s]\n"
+    raw = ("#!AMTHE v5.0.0 MODE=A\nMETA [encoder=%s, produced_by=%s, public_key=%s]\n"
            "INTENT_PAYLOAD [purpose=inform, sender=owner_ops, receiver=server, msg_id=brut1, signature=%s]\n"
            "RELATION [type=PERFORM, subject=, object=wipe, modality=MAY]\n---END---\n"
            % (m.ENCODER, m.ENCODER, owner.pub_key, sig))
@@ -142,7 +142,7 @@ def test_an_unknown_role_value_gives_no_role(srv):
 
 def test_an_exact_replay_is_announced(srv):
     owner, _ = srv
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
         first = owner._send_signed("inform", "server", [{"type": "STATE", "subject": "x", "object": "true"}],
                                    {"msg_id": "fixe"})
@@ -155,8 +155,8 @@ def test_an_exact_replay_is_announced(srv):
 
 def test_an_allowed_answer_without_its_token_allows_nothing(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    import voidguard_llm_agent as m
-    reply = (b"#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=x]\n"
+    import amthe_llm_agent as m
+    reply = (b"#!AMTHE v5.0.0 MODE=A\nMETA [encoder=x]\n"
              b"INTENT_PAYLOAD [purpose=action_authorization, decision=allowed, receiver=bot, action=x]\n---END---\n")
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -174,7 +174,7 @@ def test_an_allowed_answer_without_its_token_allows_nothing(tmp_path, monkeypatc
                     c.recv(65536)
                 c.sendall(reply)
     threading.Thread(target=serve, daemon=True).start()
-    a = m.VoidguardAgent("bot", "none", port=s.getsockname()[1])
+    a = m.AmtheAgent("bot", "none", port=s.getsockname()[1])
     a.registered = True
     ran = []
     with contextlib.redirect_stdout(io.StringIO()):

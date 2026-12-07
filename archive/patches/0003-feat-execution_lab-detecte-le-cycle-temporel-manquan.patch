@@ -30,17 +30,17 @@ cycles (code E702 documente, contrairement au cycle part_of/located_in
 qui n'en a pas).
 
 Nouveau code E702 choisi (espace E7xx libre depuis E701, voir
-VOIDGUARD_SPEC_v5_0.md #16.4) -- jamais bloquant, meme politique purement
+AMTHE_SPEC_v5_0.md #16.4) -- jamais bloquant, meme politique purement
 informative que le reste d'ExecutionLab.
 
 Tests: 5 nouveaux tests unitaires (cycle a 3 noeuds, chaine non-cyclique
 avec AFTER, cycle mixte BEFORE/AFTER, cycle ferme via l'historique,
 cycle d'historique deja rapporte non re-signale). Nouveau smoke-test TCP
 live (examples/temporal_cycle_smoke_test.rs, 4 scenarios) verifie contre
-un vrai VoidguardNativeServer, y compris le cas cross-payload via l'ADN
+un vrai AmtheNativeServer, y compris le cas cross-payload via l'ADN
 store -- tous verts.
 
-README.md et VOIDGUARD_SPEC_v5_0.md #16.4 mis a jour pour refleter le nouveau
+README.md et AMTHE_SPEC_v5_0.md #16.4 mis a jour pour refleter le nouveau
 check une fois verifie en direct (retire la mention "no temporal-cycle
 detection"); au passage, corrige aussi la description perimee "2-node
 cycle" du check transitif existant (le backtracking gere deja n'importe
@@ -52,7 +52,7 @@ cargo clippy --all-targets: 0 warning.
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- VOIDGUARD_SPEC_v5_0.md                     |   1 +
+ AMTHE_SPEC_v5_0.md                     |   1 +
  README.md                             |   4 +-
  examples/temporal_cycle_smoke_test.rs | 179 +++++++++++++++++++++++
  src/execution_lab.rs                  | 198 ++++++++++++++++++++++++--
@@ -60,10 +60,10 @@ Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
  5 files changed, 397 insertions(+), 16 deletions(-)
  create mode 100644 examples/temporal_cycle_smoke_test.rs
 
-diff --git a/VOIDGUARD_SPEC_v5_0.md b/VOIDGUARD_SPEC_v5_0.md
+diff --git a/AMTHE_SPEC_v5_0.md b/AMTHE_SPEC_v5_0.md
 index b55bcf8..7619278 100644
---- a/VOIDGUARD_SPEC_v5_0.md
-+++ b/VOIDGUARD_SPEC_v5_0.md
+--- a/AMTHE_SPEC_v5_0.md
++++ b/AMTHE_SPEC_v5_0.md
 @@ -628,6 +628,7 @@ bloquant — seul code de ce tableau qui rejette le payload).
  | W603 | warning | Fermeture transitive `ENTAILS` incomplète |
  | W604 | warning | `KNOWS` avec σ < 0.8 |
@@ -79,19 +79,19 @@ index ba61ebf..e3d4a9b 100644
 @@ -116,7 +116,7 @@ Level 4 is defined as: *several LLMs coordinate a real task without semantic los
  | Component | Role | Status |
  |---|---|---|
- | **Hypothesis engine** | Entanglement detection over a bounded knowledge graph (Wikidata subgraph): find node pairs with high common-neighbour overlap and no direct edge, then propose a speculative VOIDGUARD relation at deliberately low σ (`ASSUMES` / `DOUBTS`, never `KNOWS`) | 🟡 **Generative step built 2026-09-04** (`src/hypothesis_engine.rs`, wired into `src/kb_verify.rs::KbVerifier::detect_entanglement`): overlap-coefficient computation (not Jaccard — a high-degree node would tank Jaccard even at full overlap on the small side, drowning the signal), sigma formula capped at 0.35 (never reaches the 0.8 `KNOWS` threshold — see `semantic.rs::check_knows_calibration`), and VOIDGUARD relation formatting are unit-tested here (10 tests, no network). `examples/hypothesis_engine_demo.rs` verifies the pipeline end-to-end offline. **Honest limit**: the network orchestration (`query_generic_neighbors`/`resolve_label`/`detect_entanglement` against real Wikidata) could not be verified live in this environment — wikidata.org returns 403 on this sandbox's outbound proxy (confirmed with a direct `curl` before writing the code) — needs verification on a machine with real network access |
+ | **Hypothesis engine** | Entanglement detection over a bounded knowledge graph (Wikidata subgraph): find node pairs with high common-neighbour overlap and no direct edge, then propose a speculative AMTHE relation at deliberately low σ (`ASSUMES` / `DOUBTS`, never `KNOWS`) | 🟡 **Generative step built 2026-09-04** (`src/hypothesis_engine.rs`, wired into `src/kb_verify.rs::KbVerifier::detect_entanglement`): overlap-coefficient computation (not Jaccard — a high-degree node would tank Jaccard even at full overlap on the small side, drowning the signal), sigma formula capped at 0.35 (never reaches the 0.8 `KNOWS` threshold — see `semantic.rs::check_knows_calibration`), and AMTHE relation formatting are unit-tested here (10 tests, no network). `examples/hypothesis_engine_demo.rs` verifies the pipeline end-to-end offline. **Honest limit**: the network orchestration (`query_generic_neighbors`/`resolve_label`/`detect_entanglement` against real Wikidata) could not be verified live in this environment — wikidata.org returns 403 on this sandbox's outbound proxy (confirmed with a direct `curl` before writing the code) — needs verification on a machine with real network access |
 -| **Simulation / validation lab** | `ExecutionLab` for computationally checkable hypotheses (internal consistency, contradiction, temporal cycle detection). Empirical world-facts stay permanently low-σ until independently corroborated — by design, not as a gap | 🟡 Contradiction + 2-node cycle detection implemented and wired live (`src/execution_lab.rs`, tested); `check_consistency_with_history` cross-references each new payload against the full ADN store history (`adn_relations` table), not just relations within the same payload; only re-flags a contradiction/cycle when the NEW payload is what triggers it (pre-existing history-vs-history issues are not re-reported on every unrelated future request); longer cycles, temporal-cycle detection and domain simulators not built |
 +| **Simulation / validation lab** | `ExecutionLab` for computationally checkable hypotheses (internal consistency, contradiction, transitive-cycle and temporal-cycle detection). Empirical world-facts stay permanently low-σ until independently corroborated — by design, not as a gap | 🟡 Contradiction + transitive cycle detection (any length, backtracking DFS, not limited to 2 nodes) implemented and wired live (`src/execution_lab.rs`, tested); temporal-cycle detection (code E702, 2026-09-05) added on top — a chain of `BEFORE`/`AFTER` relations across multiple subject pairs that loops back on itself, `BEFORE`/`AFTER` normalized to a single direction before building the graph; `check_consistency_with_history` cross-references each new payload against the full ADN store history (`adn_relations` table), not just relations within the same payload, for all three checks; only re-flags a contradiction/cycle when the NEW payload is what triggers it (pre-existing history-vs-history issues are not re-reported on every unrelated future request); domain simulators not built |
  | **Human council** | `RestrictedCouncil`, 2/3 quorum — plausibility and harm filter before storage, not a truth oracle | 🟡 Designed, matches published precedent (Wikidata Primary Sources Tool pattern) |
  
- **What VOIDGUARD contributes specifically.** Discovery is graph mathematics; validation is sandbox logic — both would work in any format. VOIDGUARD's contribution is the **auditable epistemic transport between them**:
+ **What AMTHE contributes specifically.** Discovery is graph mathematics; validation is sandbox logic — both would work in any format. AMTHE's contribution is the **auditable epistemic transport between them**:
 @@ -279,7 +279,7 @@ cargo test --lib
  - Two Rust audit/memory systems (hash chain, ADN store) — both real and wired live, but linked only by a shared hash, not unified into one schema.
  - Layer 2 governance state (circuit breaker + operator drift, `src/governance.rs`) is now persisted (2026-09-05, `governance_events`/`governance_alerts` in the same SQLite file/`Connection` as `adn_store`/`audit_trail`) and reloaded at startup — no longer the in-memory-only limitation stated in earlier revisions of this file; verified with a real restart (`examples/governance_persistence_smoke_test.rs`). Still observation-only by design: neither the breaker nor the drift ratio ever rejects a payload.
- - `emergence_proofs` table: real, tested CRUD (`AdnStore::put_emergence_proof`/`get_emergence_proofs`), now reachable live via `purpose=detect_emergence` on `INTENT_PAYLOAD` (`src/emergence.rs`, a Rust port of the Python `RevisionOrchestrator` that existed nowhere in this repo before). Design matches how the project's own multi-LLM sessions actually happened (`VOIDGUARD_v4_9_1_REFERENCE_DEMO`: a human relays the same question to several LLMs and forwards their responses) — no API keys, no automated cross-vendor calling; the server only compares payloads its agents already submitted. Decision matching is a naive textual comparison (trim + lowercase), not semantic. Still zero production data — nobody has run a real tripartite session through this path yet. `adn_council_log` now has real entries: `commit()`/`revoke()` are reachable (`RestrictedCouncil` → `AdnStore`, optionally via a Telegram button), and have actually been exercised.
+ - `emergence_proofs` table: real, tested CRUD (`AdnStore::put_emergence_proof`/`get_emergence_proofs`), now reachable live via `purpose=detect_emergence` on `INTENT_PAYLOAD` (`src/emergence.rs`, a Rust port of the Python `RevisionOrchestrator` that existed nowhere in this repo before). Design matches how the project's own multi-LLM sessions actually happened (`AMTHE_v4_9_1_REFERENCE_DEMO`: a human relays the same question to several LLMs and forwards their responses) — no API keys, no automated cross-vendor calling; the server only compares payloads its agents already submitted. Decision matching is a naive textual comparison (trim + lowercase), not semantic. Still zero production data — nobody has run a real tripartite session through this path yet. `adn_council_log` now has real entries: `commit()`/`revoke()` are reachable (`RestrictedCouncil` → `AdnStore`, optionally via a Telegram button), and have actually been exercised.
 -- `ExecutionLab` consistency check now cross-references each new payload against the full ADN store history (`src/execution_lab.rs::check_consistency_with_history`, wired live in `handler.rs`), not just relations within the same payload. Still scoped to functional-predicate contradictions and 2-node cycles — no temporal-cycle detection, no cross-domain simulators.
 +- `ExecutionLab` consistency check now cross-references each new payload against the full ADN store history (`src/execution_lab.rs::check_consistency_with_history`, wired live in `handler.rs`), not just relations within the same payload. Covers functional-predicate contradictions, transitive cycles (`part_of`/`located_in`, any length via backtracking DFS) and, since 2026-09-05, temporal cycles (`BEFORE`/`AFTER`, code E702 — a chain across multiple subject pairs that loops back on itself, not the same thing as the pairwise E701 check in `semantic.rs`). No cross-domain simulators.
- - Level 4 hypothesis engine: generative step now built (`src/hypothesis_engine.rs`, 2026-09-04) and unit-tested offline (overlap coefficient, sigma formula, VOIDGUARD formatting) — the network orchestration against real Wikidata is unverified in this environment (network blocked), needs confirmation on a machine with real access.
+ - Level 4 hypothesis engine: generative step now built (`src/hypothesis_engine.rs`, 2026-09-04) and unit-tested offline (overlap coefficient, sigma formula, AMTHE formatting) — the network orchestration against real Wikidata is unverified in this environment (network blocked), needs confirmation on a machine with real access.
  - Simulation lab: consistency checking prototyped; domain-specific simulators not built.
  - Zero external adopters.
 diff --git a/examples/temporal_cycle_smoke_test.rs b/examples/temporal_cycle_smoke_test.rs
@@ -102,7 +102,7 @@ index 0000000..5bcf7b9
 @@ -0,0 +1,179 @@
 +/// examples/temporal_cycle_smoke_test.rs -- verification live que la detection
 +/// de cycle temporel (code E702, ExecutionLab, 2026-09-05) fonctionne sur un
-+/// vrai `VoidguardNativeServer`, pas seulement en isolation dans
++/// vrai `AmtheNativeServer`, pas seulement en isolation dans
 +/// `execution_lab.rs`.
 +///
 +/// Rappel de la difference avec E701 (semantic.rs::check_temporal_pair_
@@ -123,8 +123,8 @@ index 0000000..5bcf7b9
 +/// 3. Chaine BEFORE/AFTER non-cyclique (avec un AFTER, verifie la
 +///    normalisation d'inverse) -> AUCUN E702 (pas de faux positif).
 +/// 4. Payload propre (aucune relation temporelle) -> AUCUN E702.
-+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-+use voidguard_parser::server::VoidguardNativeServer;
++use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
++use amthe_parser::server::AmtheNativeServer;
 +use std::sync::Arc;
 +use tokio::io::{AsyncReadExt, AsyncWriteExt};
 +use tokio::net::TcpStream;
@@ -165,8 +165,8 @@ index 0000000..5bcf7b9
 +    None
 +}
 +
-+fn make_test_server(port: u16) -> VoidguardNativeServer {
-+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
++fn make_test_server(port: u16) -> AmtheNativeServer {
++    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
 +    let mut registry = AgentRegistry::new();
 +    registry.register(AgentCard {
 +        name: "smoke_router".to_string(),
@@ -181,7 +181,7 @@ index 0000000..5bcf7b9
 +
 +fn payload(sender: &str, purpose: &str, relation_lines: &str) -> String {
 +    format!(
-+        "#!VOIDGUARD v5.0.0 MODE=A\n\
++        "#!AMTHE v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest]\n\
 +         INTENT_PAYLOAD [purpose={purpose}, sender={sender}, receiver=server]\n\
 +         {relation_lines}\n\
@@ -290,7 +290,7 @@ index bc81138..083c607 100644
 -//! PAS encore fait (honnête, pas caché): détection de cycle temporel. Le quorum humain
 -//! (`RestrictedCouncil`, portée réduite v1 — un seul membre par défaut) est implémenté
 -//! ailleurs, voir src/restricted_council.rs, pas dans ce module.
-+//! Un troisième check (2026-09-05, code E702, voir §16.4 de VOIDGUARD_SPEC_v5_0.md) a été
++//! Un troisième check (2026-09-05, code E702, voir §16.4 de AMTHE_SPEC_v5_0.md) a été
 +//! ajouté depuis: cycle temporel — une CHAÎNE de relations `BEFORE`/`AFTER` sur
 +//! PLUSIEURS paires de sujets qui revient sur son point de départ (A BEFORE B,
 +//! B BEFORE C, C BEFORE A). À ne pas confondre avec `semantic.rs::
@@ -582,7 +582,7 @@ index 2c69e00..22cfe79 100644
 +                    // temporel (E702, 2026-09-05) -- absente quand aucun cycle temporel
 +                    // n'est detecte, pas de bruit sur le trafic normal. Code separe de
 +                    // la ligne CONSISTENCY generique ci-dessus parce qu'un cycle
-+                    // temporel a un code d'erreur documente (voir VOIDGUARD_SPEC_v5_0.md
++                    // temporel a un code d'erreur documente (voir AMTHE_SPEC_v5_0.md
 +                    // §16.4) que les cycles part_of/located_in n'ont pas.
 +                    let temporal_cycle_line = if consistency.temporal_cycles.is_empty() {
 +                        String::new()

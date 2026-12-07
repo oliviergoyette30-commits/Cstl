@@ -1,13 +1,13 @@
 /// examples/coref_r8_r7_smoke_test.rs -- verification live que R8 (coref_with
 /// valide contre les DEFINE du meme payload) et R7 (DEFINE mal forme -> dropped
 /// plus warning) sont bel et bien appliques sur un vrai payload envoye a un
-/// vrai serveur VoidguardNativeServer, pas seulement testes en isolation dans les
+/// vrai serveur AmtheNativeServer, pas seulement testes en isolation dans les
 /// modules server::parser et server::validator.
 ///
-/// Contexte (voir VOIDGUARD_SPEC_v5_0.md §19) : R8 avait ete completement retire le
+/// Contexte (voir AMTHE_SPEC_v5_0.md §19) : R8 avait ete completement retire le
 /// 2026-09-04 -- son unique implementation dependait de `ast::Block`, un arbre
 /// que ni le tokenizer ni le parser reel n'ont jamais construit hors tests.
-/// Reconstruit le 2026-09-05 sur le vrai `VoidguardPayload` (HashMap plat) : il a
+/// Reconstruit le 2026-09-05 sur le vrai `AmthePayload` (HashMap plat) : il a
 /// d'abord fallu apprendre a `server::parser::parse_payload` a reconnaitre les
 /// blocs DEFINE (spec §9), qui n'existaient meme pas cote serveur avant ca.
 ///
@@ -17,8 +17,8 @@
 /// 3. DEFINE avec en-tete malforme (pas de "AS") -> avertissement R7 remonte
 ///    au client, bloc absent des DEFINE retenus (verifie indirectement: le
 ///    coref_with qui le visait devient lui-meme orphelin -> R8 en plus du R7).
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::server::VoidguardNativeServer;
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::server::AmtheNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -59,8 +59,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -75,7 +75,7 @@ fn make_test_server(port: u16) -> VoidguardNativeServer {
 
 fn payload(sender: &str, body: &str) -> String {
     format!(
-        "#!VOIDGUARD v5.0.0 MODE=A\n\
+        "#!AMTHE v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=coref_r8_r7_smoke, sender={sender}, receiver=server]\n\
          {body}\n\
@@ -88,7 +88,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15210;
     let server = make_test_server(port);
     tokio::spawn(async move {

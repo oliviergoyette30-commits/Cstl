@@ -107,7 +107,7 @@ impl GraphifyExporter {
     /// Rust des que l'indice tombe au milieu d'un caractere multi-octets
     /// (`byte index N is not a char boundary`). `purpose` vient directement
     /// de `INTENT_PAYLOAD.purpose`, un champ texte totalement controle par
-    /// l'expediteur du payload VOIDGUARD (voir `audit.rs::HashChain::append`) --
+    /// l'expediteur du payload AMTHE (voir `audit.rs::HashChain::append`) --
     /// n'importe quel client pouvait donc faire planter cette route HTTP
     /// simplement en envoyant un payload dont `purpose` place un caractere
     /// accentue/emoji/etc. pile au 20e octet. `entry.hash` n'a pas ce
@@ -654,7 +654,7 @@ mod tests {
     fn test_build_with_content_shows_entities_relations_conflicts_and_real_dates() {
         let mut chain = audit::HashChain::new();
         let p = crate::server::parser::parse_payload(
-            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\nINTENT_PAYLOAD [purpose=inform, sender=alice, receiver=bob]\n---END---\n",
+            "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\nINTENT_PAYLOAD [purpose=inform, sender=alice, receiver=bob]\n---END---\n",
         ).unwrap();
         let entry = chain.append(&p);
         let exporter = GraphifyExporter::new(chain);

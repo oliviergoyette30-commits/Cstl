@@ -1,5 +1,5 @@
 //! src/compression/response.rs — compression GENERIQUE pour des listes de
-//! blocs VOIDGUARD arbitraires (2026-10-01), distincte du Master Compresseur
+//! blocs AMTHE arbitraires (2026-10-01), distincte du Master Compresseur
 //! (`master.rs`) qui est SPECIFIQUEMENT scope a `defines`/`relations`/
 //! `uncertainty` (schema connu, champs nommes).
 //!
@@ -13,7 +13,7 @@
 //! portee; ce module traite plutot un bloc comme une paire (nom, liste
 //! ordonnee de (cle, valeur)) totalement generique -- moins specialise que
 //! `structural.rs` (pas de fast-path ID, pas de flux `ids` dedie), mais
-//! applicable a N'IMPORTE QUEL type de bloc VOIDGUARD, present ou futur.
+//! applicable a N'IMPORTE QUEL type de bloc AMTHE, present ou futur.
 //!
 //! Reutilise les DEUX memes briques deja eprouvees que `master.rs`:
 //! `text_dictionary` (dictionnaire pre-entraine, vocabulaire ouvert, avec
@@ -228,7 +228,7 @@ mod tests {
         // Reponse realiste: plusieurs blocs, vocabulaire de cles partage
         // (status apparait 2x, devrait n'etre interne qu'une fois).
         let blocks = vec![
-            b("META", &[("encoder", "VoidguardNativeServer"), ("produced_by", "Server"), ("status", "processed")]),
+            b("META", &[("encoder", "AmtheNativeServer"), ("produced_by", "Server"), ("status", "processed")]),
             b("INTENT_PAYLOAD", &[("purpose", "acknowledgement"), ("sender", "server"), ("receiver", "alice")]),
             b("RELATION", &[("type", "received"), ("subject", "test"), ("status", "valid")]),
             b("GOVERNANCE", &[("sender", "alice"), ("circuit", "closed"), ("breaker_trips", "0")]),

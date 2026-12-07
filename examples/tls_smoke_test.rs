@@ -11,7 +11,7 @@
 /// Scenarios verifies:
 /// 1. Client TLS correctement configure (cert client signe par la bonne CA,
 ///    verifie le certificat serveur contre la meme CA) -> handshake reussi,
-///    paylaod VOIDGUARD envoye/recu en clair A L'INTERIEUR du tunnel TLS, flux
+///    paylaod AMTHE envoye/recu en clair A L'INTERIEUR du tunnel TLS, flux
 ///    normal (status=processed).
 /// 2. Client SANS certificat alors que require_mutual_auth=true -> le
 ///    handshake TLS lui-meme echoue (rejet au niveau transport, avant tout
@@ -21,11 +21,11 @@
 ///    juste "non vide").
 /// 4. Client qui parle TCP brut (pas TLS du tout) vers un port TLS -> la
 ///    tentative de handshake echoue cote client (le serveur n'envoie jamais
-///    de reponse VOIDGUARD en clair).
-use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
-use voidguard_parser::restricted_council::RestrictedCouncil;
-use voidguard_parser::server::tls::{generate_test_pki, TlsConfig, TlsServer};
-use voidguard_parser::server::VoidguardNativeServer;
+///    de reponse AMTHE en clair).
+use amthe_parser::agent_discovery::{AgentCard, AgentRegistry};
+use amthe_parser::restricted_council::RestrictedCouncil;
+use amthe_parser::server::tls::{generate_test_pki, TlsConfig, TlsServer};
+use amthe_parser::server::AmtheNativeServer;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, RootCertStore};
 use std::sync::Arc;
@@ -43,8 +43,8 @@ fn parse_private_key(pem: &[u8]) -> PrivateKeyDer<'static> {
     rustls_pemfile::private_key(&mut reader).expect("parsing cle").expect("cle presente")
 }
 
-fn make_test_server(port: u16, tls: TlsServer) -> VoidguardNativeServer {
-    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16, tls: TlsServer) -> AmtheNativeServer {
+    let mut server = AmtheNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     // Agent bootstrap "communication" legacy (public_key: None) -- necessaire
     // pour que STEP 4 (routage) trouve une destination, independamment du
@@ -71,7 +71,7 @@ fn root_store_with(ca_pem: &[u8]) -> RootCertStore {
     roots
 }
 
-const VOIDGUARD_PING: &str = "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=TlsSmokeTest, produced_by=TlsSmokeTest]\nINTENT_PAYLOAD [purpose=tls_smoke, sender=tls_client, receiver=server]\n---END---\n";
+const AMTHE_PING: &str = "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=TlsSmokeTest, produced_by=TlsSmokeTest]\nINTENT_PAYLOAD [purpose=tls_smoke, sender=tls_client, receiver=server]\n---END---\n";
 
 async fn read_response(stream: &mut (impl tokio::io::AsyncRead + Unpin)) -> String {
     let mut buf = Vec::new();
@@ -111,7 +111,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
+    std::env::set_var("AMTHE_DEV_MODE", "1");
     let port: u16 = 15180;
 
     // Deux chaines de confiance DISTINCTES -- la deuxieme (`other_pki`) sert
@@ -152,12 +152,12 @@ async fn main() {
         match TcpStream::connect(("127.0.0.1", port)).await {
             Ok(tcp) => match connector.connect(server_name.clone(), tcp).await {
                 Ok(mut tls_stream) => {
-                    tls_stream.write_all(VOIDGUARD_PING.as_bytes()).await.expect("ecriture TLS");
+                    tls_stream.write_all(AMTHE_PING.as_bytes()).await.expect("ecriture TLS");
                     let resp = read_response(&mut tls_stream).await;
                     let status = extract_field(&resp, "META", "status");
                     println!("      handshake reussi, status={:?}", status);
                     if status.as_deref() != Some("processed") {
-                        failures.push("scenario 1: un payload VOIDGUARD valide a travers un tunnel TLS correctement authentifie doit etre traite normalement".to_string());
+                        failures.push("scenario 1: un payload AMTHE valide a travers un tunnel TLS correctement authentifie doit etre traite normalement".to_string());
                     }
                 }
                 Err(e) => failures.push(format!("scenario 1: le handshake TLS aurait du reussir avec un client correctement configure: {e}")),
@@ -183,7 +183,7 @@ async fn main() {
         match connector.connect(server_name.clone(), tcp).await {
             Ok(mut tls_stream) => {
                 let io_result = async {
-                    tls_stream.write_all(VOIDGUARD_PING.as_bytes()).await?;
+                    tls_stream.write_all(AMTHE_PING.as_bytes()).await?;
                     let mut buf = [0u8; 256];
                     tls_stream.read(&mut buf).await
                 }.await;
@@ -211,7 +211,7 @@ async fn main() {
         match connector.connect(server_name.clone(), tcp).await {
             Ok(mut tls_stream) => {
                 let io_result = async {
-                    tls_stream.write_all(VOIDGUARD_PING.as_bytes()).await?;
+                    tls_stream.write_all(AMTHE_PING.as_bytes()).await?;
                     let mut buf = [0u8; 256];
                     tls_stream.read(&mut buf).await
                 }.await;
@@ -228,8 +228,8 @@ async fn main() {
     println!("[4/4] Client TCP brut (sans TLS) contre un port TLS...");
     {
         let mut tcp = TcpStream::connect(("127.0.0.1", port)).await.expect("connexion TCP");
-        tcp.write_all(VOIDGUARD_PING.as_bytes()).await.expect("ecriture TCP brute");
-        // Le serveur attend un ClientHello TLS, pas du texte VOIDGUARD en clair --
+        tcp.write_all(AMTHE_PING.as_bytes()).await.expect("ecriture TCP brute");
+        // Le serveur attend un ClientHello TLS, pas du texte AMTHE en clair --
         // soit la connexion se ferme sans reponse, soit read() renvoie 0.
         // Timeout court: si le serveur repondait en clair (ce qu'il ne doit
         // JAMAIS faire sur un port TLS), ce test le detecterait comme un
@@ -242,15 +242,15 @@ async fn main() {
                 // Le serveur peut repondre par une alerte TLS BINAIRE (ex. un
                 // enregistrement "unexpected_message"/"decode_error" de 7
                 // octets: 1 type + 2 version + 2 longueur + 2 alerte) avant
-                // de couper -- ce n'est PAS une reponse VOIDGUARD en clair.
-                // L'echec reel a detecter: un texte VOIDGUARD lisible
-                // ("#!VOIDGUARD"/"META") renvoye a un client qui n'a jamais
+                // de couper -- ce n'est PAS une reponse AMTHE en clair.
+                // L'echec reel a detecter: un texte AMTHE lisible
+                // ("#!AMTHE"/"META") renvoye a un client qui n'a jamais
                 // complete de handshake TLS.
-                let looks_like_plain_voidguard = buf[..n].starts_with(b"#!VOIDGUARD") || buf[..n].windows(4).any(|w| w == b"META");
-                if looks_like_plain_voidguard {
-                    failures.push(format!("scenario 4: le serveur a renvoye du texte VOIDGUARD en clair sur un port TLS -- {} octets: {:?}", n, String::from_utf8_lossy(&buf[..n])));
+                let looks_like_plain_amthe = buf[..n].starts_with(b"#!AMTHE") || buf[..n].windows(4).any(|w| w == b"META");
+                if looks_like_plain_amthe {
+                    failures.push(format!("scenario 4: le serveur a renvoye du texte AMTHE en clair sur un port TLS -- {} octets: {:?}", n, String::from_utf8_lossy(&buf[..n])));
                 } else {
-                    println!("      {} octets recus mais non-VOIDGUARD (alerte TLS binaire attendue a ce point), comme attendu: {:02x?}", n, &buf[..n]);
+                    println!("      {} octets recus mais non-AMTHE (alerte TLS binaire attendue a ce point), comme attendu: {:02x?}", n, &buf[..n]);
                 }
             }
             Ok(Err(e)) => println!("      connexion rompue comme attendu: {e}"),

@@ -26,7 +26,7 @@ Tableau récapitulatif:
   - Response codes: agent_register_ack, agent_register_rejected
 
 - C: Agent LLM Python (Hermes/Anthropic/Gemini)
-  - Files: sdk/python/voidguard_llm_agent.py + voidguard_signing.py
+  - Files: sdk/python/amthe_llm_agent.py + amthe_signing.py
   - Cryptography: Exact port of Rust signing_bytes()
   - Graceful degradation: Fallback if dependencies absent
 
@@ -50,14 +50,14 @@ index 0000000..ec14ac0
 --- /dev/null
 +++ b/THREE_FEATURES_IMPLEMENTATION.md
 @@ -0,0 +1,450 @@
-+# VOIDGUARD v5.0.0: Trois Features Majeures
++# AMTHE v5.0.0: Trois Features Majeures
 +## Implémentation Complète & Vérifiée (2026-09-12)
 +
 +---
 +
 +## Vue d'Ensemble
 +
-+Trois améliorations majeures de sécurité et enregistrement dynamique, intégrées dans VOIDGUARD v5.0.0:
++Trois améliorations majeures de sécurité et enregistrement dynamique, intégrées dans AMTHE v5.0.0:
 +
 +1. **B-1: Registre Mutable** — `Arc<Mutex<AgentRegistry>>` permet l'enregistrement dynamique sans recompilation
 +2. **A: Ed25519 Signatures** — Chaque message signé de manière déterministe, protection contre usurpation d'identité
@@ -99,7 +99,7 @@ index 0000000..ec14ac0
 +
 +### Integration in server/mod.rs
 +```rust
-+pub struct VoidguardNativeServer {
++pub struct AmtheNativeServer {
 +    pub agent_registry: Arc<Mutex<AgentRegistry>>,  // ← Mutable now
 +    // ...
 +}
@@ -130,13 +130,13 @@ index 0000000..ec14ac0
 +    Invalid(String),      // Raison: invalid_hex, bad_public_key_length, verification_failed, etc.
 +}
 +
-+pub fn check_signature(payload: &VoidguardPayload) -> SignatureCheck { ... }
-+pub fn check_rotation_signature(payload: &VoidguardPayload, old_public_key_hex: &str) -> SignatureCheck { ... }
++pub fn check_signature(payload: &AmthePayload) -> SignatureCheck { ... }
++pub fn check_rotation_signature(payload: &AmthePayload, old_public_key_hex: &str) -> SignatureCheck { ... }
 +```
 +
 +### Wire Format
 +```
-+#!VOIDGUARD v5.0.0 MODE=A
++#!AMTHE v5.0.0 MODE=A
 +META [encoder=Agent, public_key=<hex 64 chars>, ...]
 +INTENT_PAYLOAD [purpose=communication, sender=alice, signature=<hex 128 chars>, ...]
 +---END---
@@ -144,7 +144,7 @@ index 0000000..ec14ac0
 +
 +### Canonicalisation (NFC + BTreeMap Sort)
 +```rust
-+fn signing_bytes(payload: &VoidguardPayload) -> Vec<u8> {
++fn signing_bytes(payload: &AmthePayload) -> Vec<u8> {
 +    // 1. Unicode NFC normalization on all strings
 +    // 2. Alphabetical sort of all keys
 +    // 3. EXCLUDE: PARENT_HASH, signature, rotation_signature
@@ -251,8 +251,8 @@ index 0000000..ec14ac0
 +## Feature C: LLM Agent Python
 +
 +### Files
-+- `sdk/python/voidguard_llm_agent.py` (400+ lines)
-+- `sdk/python/voidguard_signing.py` (300+ lines, port Python exact de signing.rs)
++- `sdk/python/amthe_llm_agent.py` (400+ lines)
++- `sdk/python/amthe_signing.py` (300+ lines, port Python exact de signing.rs)
 +
 +### Cryptography: Exact Port of Rust
 +
@@ -269,7 +269,7 @@ index 0000000..ec14ac0
 +
 +### Verification
 +- ✅ Cross-check Rust/Python: Both produce identical bytes for test payloads
-+- ✅ Test suite in voidguard_signing.py: 7/7 tests passing
++- ✅ Test suite in amthe_signing.py: 7/7 tests passing
 +
 +### LLM Providers
 +
@@ -330,20 +330,20 @@ index 0000000..ec14ac0
 +### Usage
 +```bash
 +# Autonomous dialogue (3 turns)
-+python3 sdk/python/voidguard_llm_agent.py --name alice --provider anthropic --turns 3
++python3 sdk/python/amthe_llm_agent.py --name alice --provider anthropic --turns 3
 +
 +# With different providers
-+python3 sdk/python/voidguard_llm_agent.py --name bob --provider hermes --turns 5
-+python3 sdk/python/voidguard_llm_agent.py --name charlie --provider gemini --turns 3
++python3 sdk/python/amthe_llm_agent.py --name bob --provider hermes --turns 5
++python3 sdk/python/amthe_llm_agent.py --name charlie --provider gemini --turns 3
 +
 +# Connect to non-default server
-+python3 sdk/python/voidguard_llm_agent.py --name alice --host 192.168.1.100 --port 5050
++python3 sdk/python/amthe_llm_agent.py --name alice --host 192.168.1.100 --port 5050
 +```
 +
 +### Verification Status
 +- ✅ Syntax check: Python 3.9+ compatible
 +- ✅ Import verification: All modules importable
-+- ✅ Cryptography check: voidguard_signing.py reproduces Rust bytes
++- ✅ Cryptography check: amthe_signing.py reproduces Rust bytes
 +- ⚠️ Live test: Requires ANTHROPIC_API_KEY (not available in sandbox)
 +
 +---
@@ -351,7 +351,7 @@ index 0000000..ec14ac0
 +## WAI Layer 10: Static Dictionary
 +
 +### Implementation
-+- `src/server/wai.rs` — DictionaryVersion::new_standard_voidguard_v5_0_0()
++- `src/server/wai.rs` — DictionaryVersion::new_standard_amthe_v5_0_0()
 +- `src/adn_store.rs` — Persistence layer (SQLite wai_dictionaries table)
 +- `src/server/mod.rs` — Automatic loading at startup
 +
@@ -382,7 +382,7 @@ index 0000000..ec14ac0
 +
 +### Compression Metrics
 +- Message raw: 946 bytes
-+- After VOIDGUARD (NFC+BTree): 920 bytes (97.3%)
++- After AMTHE (NFC+BTree): 920 bytes (97.3%)
 +- After CASTLE (dictionary): 457 bytes (49.7%)
 +- WAI overhead eliminated: 2233 bytes → 0
 +- Final network: 549 bytes (41.9% of original)
@@ -399,7 +399,7 @@ index 0000000..ec14ac0
 +
 +### Compilation
 +```bash
-+cd /home/claude/Voidguard
++cd /home/claude/Amthe
 +cargo build       # ✅ SUCCESS (13 warnings, non-blocking)
 +cargo test --lib  # ✅ 263/263 PASSING
 +```
@@ -453,13 +453,13 @@ index 0000000..ec14ac0
 +
 +1. **Deploy Server**
 +   ```bash
-+   cd /home/claude/Voidguard
++   cd /home/claude/Amthe
 +   cargo run --release  # Starts on port 5050
 +   ```
 +
 +2. **Test Dynamic Registration**
 +   ```bash
-+   python3 sdk/python/voidguard_llm_agent.py --name charlie --provider hermes
++   python3 sdk/python/amthe_llm_agent.py --name charlie --provider hermes
 +   # Should register agent with Ed25519 signature
 +   # Verify response: agent_register_ack
 +   ```
@@ -484,7 +484,7 @@ index 0000000..ec14ac0
 +  - ASI03: Identity & Privilege Abuse → Mitigated by Ed25519 + registry
 +  - ASI07: Insecure Inter-Agent Communication → Mitigated by signatures
 +
-+- **VOIDGUARD Design** 
++- **AMTHE Design** 
 +  - Layer 2: Governance & Resilience
 +  - Layer 7: Agent Discovery & Routing
 +  - Layer 9: Compression (CASTLE session dictionary)
@@ -494,7 +494,7 @@ index 0000000..ec14ac0
 +  - src/agent_discovery.rs (B-1)
 +  - src/signing.rs (A)
 +  - src/server/handler.rs (B-2)
-+  - sdk/python/voidguard_llm_agent.py + voidguard_signing.py (C)
++  - sdk/python/amthe_llm_agent.py + amthe_signing.py (C)
 +  - src/server/wai.rs (WAI)
 +
 +---

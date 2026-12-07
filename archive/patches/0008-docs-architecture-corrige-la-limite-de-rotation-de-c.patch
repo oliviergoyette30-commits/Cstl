@@ -29,7 +29,7 @@ Trouvailles de l'audit multi-angle du repo (2026-09-04):
   ajoutee expliquant que les differents comptes de tests cites dans ce
   document (148, 166, 181...) sont des instantanes historiques dates, pas
   le compte actuel -- 6 chiffres differents coexistaient deja entre ce
-  fichier, README.md et VOIDGUARD_SPEC_v5_0.md avant cette correction (voir les
+  fichier, README.md et AMTHE_SPEC_v5_0.md avant cette correction (voir les
   deux autres commits de cette meme serie).
 
 Documentation seulement -- aucun changement de code, cargo build/test
@@ -46,7 +46,7 @@ index d73c7fe..28a1007 100644
 --- a/docs/ARCHITECTURE.md
 +++ b/docs/ARCHITECTURE.md
 @@ -1,6 +1,6 @@
- # VOIDGUARD OS Kernel Architecture Complète
+ # AMTHE OS Kernel Architecture Complète
  
 -**Date de dernière vérification:** 3 Septembre 2026
 +**Date de dernière vérification:** 4 Septembre 2026 (audit multi-angle du repo)
@@ -87,7 +87,7 @@ index d73c7fe..28a1007 100644
  ### Couche 3a: Vérification Faits Publics
  **État:** ✅ IMPLÉMENTÉE, câblée live (`src/kb_verify.rs`)
 @@ -189,11 +202,15 @@ continue correctement à `seq=2` (au lieu de repartir à `seq=0`/`parent=root`)
- (`examples/audit_persistence_smoke_test.rs`, 2 instances `VoidguardNativeServer`
+ (`examples/audit_persistence_smoke_test.rs`, 2 instances `AmtheNativeServer`
  séquentielles pointées sur le même fichier réel).
  
 -Limite assumée, pas encore faite: ceci reste DEUX connexions SQLite

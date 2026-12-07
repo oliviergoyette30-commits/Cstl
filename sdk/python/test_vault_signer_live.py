@@ -15,7 +15,7 @@ Prouve :
   au lieu d'emettre un jeton (ferme par defaut) ;
 - passage d'une cle locale au coffre avec --rotate-server-key : l'ancienne
   cle locale est effacee, l'historique reste verifiable.
-Saute si target/debug/voidguard_parser n'est pas compile.
+Saute si target/debug/amthe_parser n'est pas compile.
 """
 import base64
 import contextlib
@@ -35,7 +35,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 TOKEN = "vault-test-token"
 
@@ -47,7 +47,7 @@ def free_port():
 
 
 class FakeTransit:
-    """Coffre de test : une cle ed25519 nommee `voidguard`, version 1."""
+    """Coffre de test : une cle ed25519 nommee `amthe`, version 1."""
 
     def __init__(self):
         self.key = Ed25519PrivateKey.generate()
@@ -71,16 +71,16 @@ class FakeTransit:
             def do_GET(self):
                 if self.headers.get("X-Vault-Token") != TOKEN:
                     return self._send(403, {"errors": ["permission denied"]})
-                if self.path != "/v1/transit/keys/voidguard":
+                if self.path != "/v1/transit/keys/amthe":
                     return self._send(404, {"errors": []})
-                self._send(200, {"data": {"type": "ed25519", "latest_version": 1, "name": "voidguard",
+                self._send(200, {"data": {"type": "ed25519", "latest_version": 1, "name": "amthe",
                                           "keys": {"1": {"public_key": base64.b64encode(outer.public).decode(),
                                                          "name": "ed25519"}}}})
 
             def do_POST(self):
                 if self.headers.get("X-Vault-Token") != TOKEN:
                     return self._send(403, {"errors": ["permission denied"]})
-                if self.path != "/v1/transit/sign/voidguard":
+                if self.path != "/v1/transit/sign/amthe":
                     return self._send(404, {"errors": []})
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 msg = base64.b64decode(body["input"])
@@ -107,9 +107,9 @@ def vault():
 
 def start(work, extra, wait=True):
     port = free_port()
-    env = {**os.environ, "HOME": str(work / "home"), "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(free_port()),
-           "VOIDGUARD_KB_VERIFY": "off", "VOIDGUARD_POLICY_AUTHORS": "owner_ops", **extra}
-    for k in ("VOIDGUARD_DEV_MODE", "VOIDGUARD_SERVER_KEY_PATH", "VOIDGUARD_BIND_HOST"):
+    env = {**os.environ, "HOME": str(work / "home"), "AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(free_port()),
+           "AMTHE_KB_VERIFY": "off", "AMTHE_POLICY_AUTHORS": "owner_ops", **extra}
+    for k in ("AMTHE_DEV_MODE", "AMTHE_SERVER_KEY_PATH", "AMTHE_BIND_HOST"):
         env.pop(k, None)
     p = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if not wait:
@@ -127,13 +127,13 @@ def start(work, extra, wait=True):
 
 
 def vault_env(v):
-    return {"VOIDGUARD_VAULT_ADDR": f"http://127.0.0.1:{v.port}", "VOIDGUARD_VAULT_TOKEN": TOKEN, "VOIDGUARD_VAULT_TRANSIT_KEY": "voidguard"}
+    return {"AMTHE_VAULT_ADDR": f"http://127.0.0.1:{v.port}", "AMTHE_VAULT_TOKEN": TOKEN, "AMTHE_VAULT_TRANSIT_KEY": "amthe"}
 
 
 def agent(port, name):
-    import voidguard_llm_agent as m
+    import amthe_llm_agent as m
     with contextlib.redirect_stdout(io.StringIO()):
-        a = m.VoidguardAgent(name, "none", port=port)
+        a = m.AmtheAgent(name, "none", port=port)
         assert a.register()
     return a
 
@@ -141,24 +141,24 @@ def agent(port, name):
 @pytest.fixture()
 def work(tmp_path, monkeypatch):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin voidguard_parser requis")
+        pytest.skip("cargo build --bin amthe_parser requis")
     (tmp_path / "home").mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     return tmp_path
 
 
 def test_the_server_key_stays_in_the_vault(vault, work):
-    import voidguard_guard
+    import amthe_guard
     p, port, up = start(work, vault_env(vault))
     try:
         assert up, p.stderr.read() if p.poll() is not None else ""
-        assert not (work / "voidguard_adn.db.server_key").exists(), "aucune cle privee locale"
-        assert (work / "voidguard_adn.db.server_key.pub").read_text().strip() == vault.public.hex()
+        assert not (work / "amthe_adn.db.server_key").exists(), "aucune cle privee locale"
+        assert (work / "amthe_adn.db.server_key.pub").read_text().strip() == vault.public.hex()
         with contextlib.redirect_stdout(io.StringIO()):
             owner, bot = agent(port, "owner_ops"), agent(port, "bot")
             owner.send_relations("server", [{"type": "PERFORM", "subject": "bot", "object": "read_logs", "modality": "MAY"}])
             token = bot.authorize("read_logs")
-        voidguard_guard.VoidguardGuard(vault.public.hex()).run(token, "read_logs", lambda: None)   # signe par le coffre
+        amthe_guard.AmtheGuard(vault.public.hex()).run(token, "read_logs", lambda: None)   # signe par le coffre
         assert vault.signed > 0
     finally:
         p.kill()
@@ -170,7 +170,7 @@ def test_the_server_key_stays_in_the_vault(vault, work):
 
 
 def test_a_wrong_vault_token_stops_the_start(vault, work):
-    p, _, up = start(work, {**vault_env(vault), "VOIDGUARD_VAULT_TOKEN": "mauvais"})
+    p, _, up = start(work, {**vault_env(vault), "AMTHE_VAULT_TOKEN": "mauvais"})
     p.wait(timeout=20)
     assert not up and "403" in p.stderr.read()
 
@@ -207,13 +207,13 @@ def test_a_lying_or_lost_vault_stops_the_server_instead_of_signing(vault, work):
 
 
 def test_moving_a_local_key_into_the_vault(vault, work):
-    import voidguard_guard
+    import amthe_guard
     p, port, up = start(work, {})
     try:
         assert up
         with contextlib.redirect_stdout(io.StringIO()):
             agent(port, "owner_ops").send_relations("server", [{"type": "STATE", "subject": "s", "object": "o"}])
-        old_pub = (work / "voidguard_adn.db.server_key.pub").read_text().strip()
+        old_pub = (work / "amthe_adn.db.server_key.pub").read_text().strip()
     finally:
         p.kill()
         p.wait()
@@ -221,11 +221,11 @@ def test_moving_a_local_key_into_the_vault(vault, work):
     p, _, up = start(work, vault_env(vault))
     p.wait(timeout=20)
     assert not up and "--rotate-server-key" in p.stderr.read()
-    env = {**os.environ, **vault_env(vault), "HOME": str(work / "home"), "VOIDGUARD_KB_VERIFY": "off"}
+    env = {**os.environ, **vault_env(vault), "HOME": str(work / "home"), "AMTHE_KB_VERIFY": "off"}
     r = subprocess.run([str(BINARY), "--rotate-server-key"], cwd=work, env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-800:]
-    assert not (work / "voidguard_adn.db.server_key").exists(), "l'ancienne cle privee locale est effacee"
-    assert old_pub in (work / "voidguard_adn.db.server_key.rotations").read_text()
+    assert not (work / "amthe_adn.db.server_key").exists(), "l'ancienne cle privee locale est effacee"
+    assert old_pub in (work / "amthe_adn.db.server_key.rotations").read_text()
     p, port, up = start(work, vault_env(vault))
     try:
         assert up, "les anciens maillons restent verifiables avec l'ancienne cle"
@@ -233,7 +233,7 @@ def test_moving_a_local_key_into_the_vault(vault, work):
             owner = agent(port, "owner_ops")
             owner.send_relations("server", [{"type": "PERFORM", "subject": "owner_ops", "object": "x", "modality": "MAY"}])
             token = owner.authorize("x")
-        voidguard_guard.VoidguardGuard(vault.public.hex()).check(token, "x")
+        amthe_guard.AmtheGuard(vault.public.hex()).check(token, "x")
     finally:
         p.kill()
         p.wait()
