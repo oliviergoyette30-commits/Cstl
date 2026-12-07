@@ -986,9 +986,9 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
 
 ## Publication (2026-11-26)
 
-- **Le nom `cstl` était déjà pris sur PyPI** par un portage Python de la
-  bibliothèque standard C++. Le paquet Python s'est donc appelé
-  `cstl-control` (2026-11-29), puis brièvement `xcstl` (2026-12-07).
+- **Le premier nom du projet était déjà pris sur PyPI** par un portage
+  Python de la bibliothèque standard C++. Le paquet Python a donc changé de
+  nom deux fois avant le renommage complet du 2026-12-07.
 - **Le projet s'appelle Amthego** (2026-12-07) : Amthego est la marque,
   Amthe le protocole, `.amthe` le format. Tout a été renommé, protocole
   compris (en-tête `#!AMTHE`, chaînes signées `amthe-*`, variables

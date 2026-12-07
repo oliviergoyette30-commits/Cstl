@@ -2,11 +2,11 @@
 > It is kept for its history and its audit notes; many statements here are out of date.
 > The current description is in [`README.md`](../README.md).
 
-> Note (2026-12-07) : le projet s'appelait alors CSTL ; il s'appelle
-> Amthe depuis le 2026-12-07. Ce document a été renommé avec le reste,
-> sauf ce titre.
+> Note (2026-12-07) : le projet portait alors un autre nom ; il s'appelle
+> Amthego (protocole Amthe) depuis le 2026-12-07. Ce document a été renommé
+> avec le reste.
 
-# CSTL v5.1 — Compressed Semantic Transfer Language with Ed25519 Identity & Dynamic Agent Registration
+# Amthe v5.1 — semantic transfer language with Ed25519 Identity & Dynamic Agent Registration
 
 > The first wire format designed natively for LLM-to-LLM communication.
 >

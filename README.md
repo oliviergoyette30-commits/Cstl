@@ -17,13 +17,12 @@ It covers four things:
 - **Transport:** the signed wire between agents and servers;
 - **Language:** the format itself, readable by people and by models.
 
-**Formerly CSTL.** Until 2026-12-07 the project was called CSTL (first
-*Compressed Semantic Transfer Language*, `docs/HISTORIQUE_README_v5_1.md`).
-Everything was renamed that day, the protocol included: commands
+**Renamed on 2026-12-07.** The project had an earlier name until then
+(`docs/HISTORIQUE_README_v5_1.md`). Everything was renamed that day, the protocol included: commands
 (`amthe`, `amthe-gate`...), modules, classes, `AMTHE_*`
 variables, files (`amthe_adn.db`, `~/.amthe/`), the wire header
 `#!AMTHE` and the signed strings (`amthe-authz-v1`...). A client or a
-database made for CSTL is therefore not compatible. The packages are called
+database made before that date is therefore not compatible. The packages are called
 `amthego`, in Python and in TypeScript; the commands and modules keep the
 protocol's name (`amthe`, `import amthe_guard`). The GitHub repository keeps its
 address (`oliviergoyette30-commits/Cstl`).

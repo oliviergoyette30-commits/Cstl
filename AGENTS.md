@@ -1,10 +1,10 @@
 # Trying Amthego — for an AI agent reading this repo
 
 Amthego is the product; Amthe is its protocol, and `.amthe` its file
-format. The project was called CSTL until 2026-12-07. Everything was renamed that day,
-the protocol included (`#!AMTHE`, `amthe-authz-v1`, `AMTHE_*`,
-`~/.amthe/`), so CSTL clients and databases are not compatible. Dates
-and measurements below were taken under the old name.
+format. The project took these names on 2026-12-07, the protocol included
+(`#!AMTHE`, `amthe-authz-v1`, `AMTHE_*`, `~/.amthe/`), so clients and
+databases made before that date are not compatible. Dates and measurements
+below were taken under the earlier name.
 
 You're an AI (or an agent acting on behalf of one) with shell access to this
 repo. This file is for you specifically: the fastest real path to seeing
