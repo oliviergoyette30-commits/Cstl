@@ -168,7 +168,7 @@ mod tests {
         // digits almost everywhere, which the literal-detection heuristic in
         // castle.rs's tokenizer (inherited from the original JSON-oriented
         // design) fragments into small Literal tokens that are never
-        // dictionary-compressed. With the old name (CSTL / CstlNativeServer)
+        // dictionary-compressed. With the server's earlier name
         // even 80 identical META lines never dropped below a ~1.17x ratio,
         // so they always stayed plain text. Since the rename (2026-12-07),
         // "AmtheNativeServer" fragments less: 1 and 10 repeats still stay

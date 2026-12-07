@@ -1,9 +1,9 @@
 # Amthe contrôle — spécification v1 (figée le 2026-11-25)
 
-> Amthe s'appelait CSTL jusqu'au 2026-12-07. Le renommage touche aussi le
-> fil : l'en-tête `#!AMTHE` et les chaînes signées (`amthe-authz-v1`,
-> `amthe-audit-v2`...) remplacent `#!CSTL` et `cstl-...`. Une
-> implémentation CSTL v1 n'est donc pas compatible ; les vecteurs de
+> Le protocole a pris le nom Amthe le 2026-12-07. Le renommage touche aussi
+> le fil : l'en-tête `#!AMTHE` et les chaînes signées (`amthe-authz-v1`,
+> `amthe-audit-v2`...) remplacent celles de l'ancien nom. Une implémentation
+> antérieure n'est donc pas compatible ; les vecteurs de
 > `conformance/vectors.json` ont été régénérés.
 
 > Licence de ce document : Apache License 2.0 (voir `LICENSING.md`), pour qu'on puisse écrire librement un client ou un serveur compatible.

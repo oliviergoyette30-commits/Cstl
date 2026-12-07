@@ -1,4 +1,4 @@
-module github.com/oliviergoyette30-commits/Cstl/sdk/go
+module github.com/oliviergoyette30-commits/amthego/sdk/go
 
 go 1.22
 

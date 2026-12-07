@@ -1,0 +1,15 @@
+name: Feature
+description: Something Amthego should control, check or connect to.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: Which agent, which action, what should be allowed or refused, and why the current rules cannot say it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea (optional)

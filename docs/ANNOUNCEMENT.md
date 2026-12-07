@@ -48,7 +48,7 @@ What it is not:
   repo (`docs/RED_TEAM_2026-11-27.md`).
 
 Try it: `docker compose up -d && docker compose exec amthe amthe demo`.
-Repo: https://github.com/oliviergoyette30-commits/Cstl
+Repo: https://github.com/oliviergoyette30-commits/amthego
 
 Feedback, attacks and a pilot team are all welcome.
 
@@ -86,6 +86,6 @@ Limites :
 - pas encore d'audit de sécurité externe.
 
 Essayer : `docker compose up -d && docker compose exec amthe amthe demo`
-Dépôt : https://github.com/oliviergoyette30-commits/Cstl
+Dépôt : https://github.com/oliviergoyette30-commits/amthego
 
 Les retours, les attaques et les équipes pilotes sont bienvenus.

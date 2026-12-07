@@ -90,7 +90,7 @@
 
 ### Code Quality Verification
 
-- [ ] Clone repo: `git clone https://github.com/oliviergoyette30-commits/Cstl.git`
+- [ ] Clone repo: `git clone https://github.com/oliviergoyette30-commits/amthego.git`
 - [ ] Build: `cargo build --release`
 - [ ] All tests pass: `cargo test --lib` (285/285) ✅
 - [ ] No compilation errors (only 18 non-blocking warnings)
@@ -132,7 +132,7 @@
 ### Step 1: Clone Repository
 
 ```bash
-git clone https://github.com/oliviergoyette30-commits/Cstl.git
+git clone https://github.com/oliviergoyette30-commits/amthego.git
 cd Amthe
 git checkout main
 ```
@@ -355,7 +355,7 @@ echo $! > /var/run/amthe.pid
 [Unit]
 Description=Amthe Server v5.0.0
 After=network.target
-Documentation=https://github.com/oliviergoyette30-commits/Cstl
+Documentation=https://github.com/oliviergoyette30-commits/amthego
 
 [Service]
 Type=simple

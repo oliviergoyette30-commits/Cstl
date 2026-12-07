@@ -1,8 +1,8 @@
 # Amthe control — specification v1 (frozen 2026-11-25)
 
-> Amthe was called CSTL until 2026-12-07. The rename also changed the
-> wire: the header `#!AMTHE` and the signed strings (`amthe-authz-v1`,
-> `amthe-audit-v2`...) replace `#!CSTL` and `cstl-...`. A CSTL v1
+> The protocol took the name Amthe on 2026-12-07. The rename also changed
+> the wire: the header `#!AMTHE` and the signed strings (`amthe-authz-v1`,
+> `amthe-audit-v2`...) replace those of the earlier name. An earlier
 > implementation is therefore not compatible; the vectors in
 > `conformance/vectors.json` were regenerated.
 

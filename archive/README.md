@@ -14,6 +14,11 @@ the tests or the server.
 
 The git history keeps every file at its original place.
 
+On 2026-12-07, the two delivery archives (`*.tar.gz`) and the four git
+bundles (`work_round6*.bundle`) were removed: they held the code under the
+project's earlier name. They stay in the git history, before commit
+`1d1003d`.
+
 Earlier note (2026-11-20):
 
 > # Archive
