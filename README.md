@@ -24,8 +24,8 @@ variables, files (`amthe_adn.db`, `~/.amthe/`), the wire header
 `#!AMTHE` and the signed strings (`amthe-authz-v1`...). A client or a
 database made before that date is therefore not compatible. The packages are called
 `amthego`, in Python and in TypeScript; the commands and modules keep the
-protocol's name (`amthe`, `import amthe_guard`). The GitHub repository keeps its
-address (`oliviergoyette30-commits/Cstl`).
+protocol's name (`amthe`, `import amthe_guard`). The GitHub repository is
+`oliviergoyette30-commits/amthego`.
 
 Amthego decides what an AI agent may **do**, proves who asked, and keeps a
 record nobody can quietly rewrite.
