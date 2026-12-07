@@ -1,7 +1,7 @@
 {
-  "name": "cstl",
+  "name": "xcstl",
   "version": "0.1.0",
-  "description": "CSTL (Control, Security, Transport, Language) : controle des agents IA (client du serveur CSTL) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
+  "description": "CSTL (Control, Security, Transport, Language) — controle des agents IA (client du serveur CSTL) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/src/index.js",

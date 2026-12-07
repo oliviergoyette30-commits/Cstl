@@ -10,6 +10,10 @@ The name first meant *Compressed Semantic Transfer Language*
 (`docs/HISTORIQUE_README_v5_1.md`); it changed on 2026-12-07, when the
 project had become much more than a compressed format.
 
+The packages are called **`xcstl`**, in Python and in TypeScript (`cstl`
+is taken on PyPI by an unrelated project). The protocol, the commands and the
+modules keep the name `cstl`.
+
 CSTL decides what an AI agent may **do**, proves who asked, and keeps a
 record nobody can quietly rewrite.
 
@@ -681,7 +685,7 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - With models, CSTL is not yet proven better than a signed, versioned policy
   (see above).
 - Nothing is published yet (PyPI, npm, binaries). The release workflow can
-  publish the Python package `cstl-control` to PyPI and the Docker image to
+  publish the Python package `xcstl` to PyPI and the Docker image to
   ghcr.io, but only when run by hand; it has never run.
 - There are no external users yet.
 

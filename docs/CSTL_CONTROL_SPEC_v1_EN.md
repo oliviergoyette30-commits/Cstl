@@ -1156,7 +1156,7 @@ another copy. These rules therefore always give `server_required`.
 
 ### 8.4 Symbolic analysis of a policy (added 2026-12-06)
 
-`cstl_analyze` (Python SDK, `pip install 'cstl-control[analyze]'`, Z3)
+`cstl_analyze` (Python SDK, `pip install 'xcstl[analyze]'`, Z3)
 translates the rules of an (agent, action) into formulas over a symbolic
 request: amount, date, facts, roles, groups, history, resource and agent
 with their attributes and ancestors. It answers **for every request**, not

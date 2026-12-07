@@ -227,7 +227,7 @@ def read_policy(path):
         try:
             import yaml
         except ImportError:
-            raise CliError(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl-control[yaml]')") from None
+            raise CliError(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'xcstl[yaml]')") from None
         try:
             doc = yaml.safe_load(text)
         except yaml.YAMLError as e:
@@ -391,7 +391,7 @@ def _read_doc(path):
         try:
             import yaml
         except ImportError:
-            raise CliError("PyYAML requis pour un fichier YAML : pip install 'cstl-control[yaml]'") from None
+            raise CliError("PyYAML requis pour un fichier YAML : pip install 'xcstl[yaml]'") from None
         return yaml.safe_load(text)
     return json.loads(text)
 
@@ -538,7 +538,7 @@ def cmd_policy_analyze(args):
     try:
         import cstl_analyze as an
     except ImportError:
-        raise CliError("l'analyse demande z3 : pip install 'cstl-control[analyze]' (ou z3-solver)") from None
+        raise CliError("l'analyse demande z3 : pip install 'xcstl[analyze]' (ou z3-solver)") from None
     rels = [r for r in read_policy(args.file) if r.get("modality")]
     if not rels:
         raise CliError(f"{args.file} : aucune regle (relation avec modality)")

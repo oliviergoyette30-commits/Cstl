@@ -729,7 +729,7 @@ the reason and the rule.
     receipt).
   - `cstl mcp-proxy --config cstl.yaml` uses the `tools:` section.
   - An unknown key stops everything. This needs PyYAML
-    (`pip install 'cstl-control[yaml]'`).
+    (`pip install 'xcstl[yaml]'`).
 - **Prompt injection and taint** (2026-11-29):
   - `--injection mark` adds a warning in front of a tool result that
     contains an injection, and strips invisible characters;
@@ -1926,7 +1926,7 @@ nothing stored): a key that looks like a condition but is not
 attribute missing from the entity schema, and malformed entities. Before,
 such a rule was stored and silently never applied.
 
-**Symbolic analysis (Z3).** `pip install 'cstl-control[analyze]'`:
+**Symbolic analysis (Z3).** `pip install 'xcstl[analyze]'`:
 
 ```bash
 cstl policy analyze new.json --agent bot --action refund_order --against old.json --fail-on-widen
@@ -2081,8 +2081,8 @@ agent = Agent(name="support", tools=[guard_openai_tool(refund_order, c, amount_a
 - Live test: `sdk/python/test_frameworks_live.py`, with the real
   `langchain-core`, `langgraph` (a `StateGraph` with `ToolNode`) and
   `openai-agents` (a `Runner` with a scripted model). Real executions are
-  counted. Extras: `pip install 'cstl-control[langchain]'`,
-  `'cstl-control[openai-agents]'`.
+  counted. Extras: `pip install 'xcstl[langchain]'`,
+  `'xcstl[openai-agents]'`.
 
 **Which MCP piece blocks?** The MCP connector (`cstl_mcp_server`,
 `cstl mcp-remote`) **exposes** CSTL to an agent; it blocks nothing by

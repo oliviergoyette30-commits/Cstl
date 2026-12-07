@@ -990,6 +990,9 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   bibliothèque standard C++. Le paquet Python s'appelle donc
   **`cstl-control`** (2026-11-29, libre sur PyPI et npm). Les commandes et
   les modules gardent le nom `cstl`.
+- **Renommé `xcstl`** (2026-12-07), libre sur PyPI, npm et crates.io : le
+  même nom pour Python et TypeScript (`cstl` est libre sur npm mais pas sur
+  PyPI). Le protocole, les commandes et les modules gardent le nom `cstl`.
 - **Publication à la main** (2026-11-29, `.github/workflows/release.yml`,
   « Run workflow ») :
   - `publish_pypi` publie sur PyPI, par publication de confiance. À

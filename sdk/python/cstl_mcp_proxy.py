@@ -149,14 +149,14 @@ class Gate:
 
 
 def read_config_file(path):
-    """Un fichier JSON ou YAML (.yaml / .yml, PyYAML requis : pip install 'cstl-control[yaml]')."""
+    """Un fichier JSON ou YAML (.yaml / .yml, PyYAML requis : pip install 'xcstl[yaml]')."""
     path = str(path)
     text = Path(path).read_text()
     if path.endswith((".yaml", ".yml")):
         try:
             import yaml
         except ImportError:
-            raise SystemExit(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'cstl-control[yaml]')") from None
+            raise SystemExit(f"{path} : PyYAML manque (pip install pyyaml, ou pip install 'xcstl[yaml]')") from None
         try:
             return yaml.safe_load(text)
         except yaml.YAMLError as e:
