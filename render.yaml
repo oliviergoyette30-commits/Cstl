@@ -26,6 +26,13 @@ services:
       # (Environment) une fois le webhook declare dans Stripe.
       - key: AMTHE_STRIPE_WEBHOOK_SECRET
         sync: false
+      # Les liens de paiement Stripe, montres sur la page publique /offres :
+      # {"solo": "https://buy.stripe.com/...", "pro": "...", "master": "..."}
+      - key: AMTHE_STRIPE_PAYMENT_LINKS
+        sync: false
+      # Comment vous joindre (courriel ou adresse), montre sur /offres.
+      - key: AMTHE_CONTACT
+        sync: false
       - key: AMTHE_MCP_TOKEN
         generateValue: true
       - key: AMTHE_MCP_AGENT

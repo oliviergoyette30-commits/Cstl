@@ -8,6 +8,11 @@
 # - publish_pypi : le paquet `amthego` sur PyPI, par publication de
 #   confiance (aucun mot de passe dans le depot). A configurer une fois sur
 #   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
+# - publish_npm : le SDK TypeScript `amthego` sur npm. Premiere fois : un jeton
+#   npm (secret NPM_TOKEN, environnement `npm`) ; ensuite, de preference, la
+#   publication de confiance de npmjs.com (Settings du paquet > Trusted
+#   publisher : ce depot, workflow `release.yml`, environnement `npm`) et le
+#   secret supprime.
 # - publish_image : l'image Docker sur ghcr.io/<proprietaire>/amthego, avec le
 #   jeton GITHUB_TOKEN du workflow.
 name: release
@@ -23,6 +28,10 @@ on:
         default: false
       publish_image:
         description: "Publier l'image Docker sur ghcr.io"
+        type: boolean
+        default: false
+      publish_npm:
+        description: "Publier amthego (TypeScript) sur npm"
         type: boolean
         default: false
 
@@ -102,3 +111,29 @@ jobs:
           context: .
           push: true
           tags: ${{ env.IMAGE }}:latest,${{ env.IMAGE }}:${{ github.sha }}
+
+  publish-npm:
+    name: Publication npm (a la main)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_npm
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: sdk/typescript
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: npm assez recent pour la publication de confiance
+        run: npm install -g npm@latest
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Publie
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

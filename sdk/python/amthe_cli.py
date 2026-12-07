@@ -470,6 +470,9 @@ def cmd_cloud(args):
     os.environ["AMTHE_AGENT"] = os.environ.get("AMTHE_MCP_AGENT") or os.environ.get("AMTHE_AGENT") or "agent_claude"
     os.environ["AMTHE_HOST"], os.environ["AMTHE_PORT"] = cfg["host"], str(cfg["port"])
     os.environ.setdefault("AMTHE_SERVER_PUBLIC_KEY", server_key(cfg))   # pour les outils @guarded (demo)
+    # Les clients payants ecrivent les regles de LEURS agents ; le proprietaire
+    # (auteur de la politique) les signe : amthe_mcp_remote.CustomerRules.
+    os.environ.setdefault("AMTHE_MCP_RULES_AUTHOR", cfg["owner"])
     listen = f"0.0.0.0:{os.environ.get('PORT', '8765')}"
     print(f"connecteur MCP de {os.environ['AMTHE_AGENT']} sur {listen} : https://<votre-adresse>/mcp/<AMTHE_MCP_TOKEN>",
           flush=True)

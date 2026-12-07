@@ -91,6 +91,8 @@ below).
 
 Tests: `cd sdk/typescript && npm install && npm test` (vectors, then live
 tests against `target/debug/amthe_parser`).
+Publication on npm as `amthego`: `release.yml`, input `publish_npm`
+(2026-12-07; steps in `docs/ABONNEMENTS.md`).
 
 ## From Go or Java (2026-12-05)
 
@@ -1101,6 +1103,39 @@ Tests: `sdk/python/test_billing.py` (signature forged, too old, tampered or
 replayed; quota; plan changes) and `sdk/python/test_mcp_billing_live.py`
 (the real server and bridge: 402 before payment, activation by a signed
 webhook, quota, cancellation).
+
+**Customers write their own rules (2026-12-07).** Only a policy author can
+publish rules, so a paying customer used to get nothing but refusals (no
+rule means denied). With `AMTHE_MCP_RULES_AUTHOR` (the owner; `amthe cloud`
+sets it) and `AMTHE_SERVER_PUBLIC_KEY`, a customer key gets one more tool,
+`amthe_set_rules`:
+
+```
+principal MAY refund_order <=50 "small refunds"
+principal MUST_NOT wipe_db "never"
+bot-ventes MAY send_quote
+```
+
+- `principal` is the customer's main agent; any other short name is one of
+  its agents (`client_<id>_<name>`). A short name always stays under that
+  customer's identity; another customer's full name is refused.
+- Only action rules (`MAY`, `MUST`, `MUST_NOT`) with amounts, dates, counts,
+  totals and sequences. No fact, role, group, entity, priority or stop. All
+  or nothing, 50 rules per call at most.
+- The bridge checks them, then the owner signs and publishes them, with a
+  signed receipt. The most recent rule decides, so a customer can take back
+  what it gave. An owner rule with `priority` > 0 stays above.
+- The owner token does not get this tool; it writes rules with `AMTHE_POLICY`
+  or `amthe policy apply`.
+
+**Public offers page.** `GET /offres` lists the plans, with the Stripe
+payment link of each (`AMTHE_STRIPE_PAYMENT_LINKS`, https only; otherwise
+"on request") and `AMTHE_CONTACT`. Same strict page headers as `/merci`.
+Step by step, from a Render card to the first sale: `docs/ABONNEMENTS.md`.
+
+Live test: `sdk/python/test_customer_rules_live.py` (rules that apply,
+refused writes for another customer, a priority, a fact or a non-action
+rule, the owner's priority rule winning, the offers page).
 
 **Conditions the server enforces.** A rule can carry extra attributes,
 which layer 9 checks itself (not just their text):
