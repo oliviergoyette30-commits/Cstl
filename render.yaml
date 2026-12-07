@@ -2,9 +2,10 @@
 # claude.ai et GENERE le jeton secret. Pas a pas : docs/CLAUDE_AI.md.
 services:
   - type: web
-    # Nom du service deja deploye sur Render : le changer ferait creer un
-    # NOUVEAU service (nouveau jeton, disque vide) au prochain Blueprint.
-    name: cstl
+    # Nom du service tel qu'il s'affiche chez Render : le Blueprint reconnait le
+    # service par ce nom. Un autre nom ferait creer un NOUVEAU service (nouveau
+    # jeton, disque vide) au prochain Sync.
+    name: Amthego
     runtime: docker
     dockerfilePath: ./Dockerfile.cloud
     # Offre payante « starter » (environ 7 $ US/mois) : elle seule garde un
@@ -14,7 +15,7 @@ services:
     plan: starter
     healthCheckPath: /healthz
     disk:
-      name: cstl-data   # le disque deja cree (clients, audit) ; ne pas renommer
+      name: amthego-data
       mountPath: /data
       sizeGB: 1
     envVars:

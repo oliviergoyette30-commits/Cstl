@@ -358,7 +358,7 @@ class Remote:
             return None
         import amthe_billing
         key, agent = given, None
-        if given.startswith(amthe_billing.ALL_KEY_PREFIXES) and "/" in given:
+        if given.startswith(amthe_billing.KEY_PREFIX) and "/" in given:
             key, agent = given.split("/", 1)
         who = self.billing.lookup(key)
         if who is None:

@@ -5,10 +5,10 @@
 #
 # Publication (2026-11-29) : seulement a la main (Actions > release > Run
 # workflow), en cochant ce qu'on publie :
-# - publish_pypi : le paquet `amthe` sur PyPI, par publication de
+# - publish_pypi : le paquet `amthego` sur PyPI, par publication de
 #   confiance (aucun mot de passe dans le depot). A configurer une fois sur
 #   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
-# - publish_image : l'image Docker sur ghcr.io/<proprietaire>/amthe, avec le
+# - publish_image : l'image Docker sur ghcr.io/<proprietaire>/amthego, avec le
 #   jeton GITHUB_TOKEN du workflow.
 name: release
 
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_pypi:
-        description: "Publier amthe sur PyPI"
+        description: "Publier amthego sur PyPI"
         type: boolean
         default: false
       publish_image:
@@ -96,7 +96,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Nom de l'image en minuscules
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/amthe" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/amthego" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
         with:
           context: .
