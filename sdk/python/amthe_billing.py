@@ -83,6 +83,11 @@ CLAIM_WINDOW = 7 * 24 * 3600          # la cle se recupere dans les 7 jours suiv
 MAIN_AGENT = "principal"
 AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 KEY_PREFIX = "amthek_"
+# Cles emises avant le renommage du 2026-12-07 : elles restent valables (seule
+# leur empreinte est stockee, la recherche est la meme). Les nouvelles cles
+# prennent KEY_PREFIX.
+LEGACY_KEY_PREFIXES = ("cstlk_",)
+ALL_KEY_PREFIXES = (KEY_PREFIX, *LEGACY_KEY_PREFIXES)
 STRIPE_TOLERANCE = 300
 ACTIVE_STRIPE = {"active", "trialing", "past_due"}     # past_due : delai de grace de Stripe
 
@@ -148,7 +153,7 @@ class Billing:
 
     def lookup(self, key):
         """Le client de cette cle, ou None. La recherche se fait par empreinte."""
-        if not key or not key.startswith(KEY_PREFIX):
+        if not key or not key.startswith(ALL_KEY_PREFIXES):
             return None
         with self.lock:
             row = self.db.execute("SELECT id, plan, status FROM subscribers WHERE key_hash=?",

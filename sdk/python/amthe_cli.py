@@ -426,11 +426,39 @@ def cmd_serve(args):
     os.execve(str(binary), [str(binary)], env)
 
 
+LEGACY_ENV_PREFIX = "CSTL_"
+LEGACY_WINS = ("AMTHE_MCP_TOKEN",)
+
+
+def legacy_env(environ=None):
+    """Un service deja deploye (Render...) garde les variables d'avant le
+    renommage du 2026-12-07 (CSTL_MCP_TOKEN...). Chacune sert de valeur a
+    AMTHE_<meme nom> quand celle-ci manque, pour que le connecteur redemarre
+    avec le meme jeton, donc la meme adresse dans claude.ai. Une variable AMTHE_
+    presente gagne, sauf le jeton (LEGACY_WINS). Renvoie les noms repris."""
+    env = os.environ if environ is None else environ
+    taken = []
+    for k in sorted(env):
+        if k.startswith(LEGACY_ENV_PREFIX):
+            new = "AMTHE_" + k[len(LEGACY_ENV_PREFIX):]
+            # Le jeton est l'adresse du connecteur dans claude.ai. Un Blueprint
+            # resynchronise ajoute un AMTHE_MCP_TOKEN neuf (generateValue) a cote
+            # de l'ancien : garder l'ancien, sinon l'adresse change sans bruit.
+            if new not in env or new in LEGACY_WINS:
+                env[new] = env[k]
+                taken.append(new)
+    if taken:
+        print(f"ATTENTION : {len(taken)} variable(s) {LEGACY_ENV_PREFIX}* reprise(s) sous AMTHE_* "
+              f"({', '.join(taken)}). Renommez-les chez l'hebergeur.", file=sys.stderr, flush=True)
+    return taken
+
+
 def cmd_cloud(args):
     """Un seul conteneur chez un hebergeur (Render, Fly...) : serveur AMTHE en
     local, politique publiee depuis AMTHE_POLICY, puis le connecteur MCP
     distant sur le port public (PORT). Pour claude.ai : docs/CLAUDE_AI.md."""
     import time
+    legacy_env()
     cfg = load_config(args)
     token = os.environ.get("AMTHE_MCP_TOKEN", "")
     if len(token) < 32:
