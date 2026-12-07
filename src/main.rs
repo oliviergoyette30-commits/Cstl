@@ -25,6 +25,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.iter().any(|a| a == "--decide-bundle") {
         std::process::exit(cstl_parser::server::embedded::cli());
     }
+    if args.iter().any(|a| a == "--decider-check") {
+        std::process::exit(cstl_parser::server::external_decider::cli());
+    }
     if args.iter().any(|a| a == "--verify-replica") {
         std::process::exit(cstl_parser::server::replica::cli(&args));
     }
@@ -50,6 +53,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         == cstl_parser::server::action_authorization::DefaultPolicy::Allow
     {
         eprintln!("⚠️  Action sans regle : PERMISE. Pour la refuser (recommande) : CSTL_ACTION_DEFAULT=deny");
+    }
+    // Decideur externe (2026-12-06) : une configuration illisible arrete tout.
+    match cstl_parser::server::external_decider::init() {
+        Ok(Some(d)) => eprintln!("⚖️  Decideur externe : {} pour {}", d.name(), d.actions.join(",")),
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("❌ Demarrage impossible (decideur externe) : {e}");
+            std::process::exit(1);
+        }
     }
     let spiffe = cstl_parser::server::workload_identity::SpiffePolicy::from_env();
     if spiffe.trust_domain.is_some() && spiffe.path_prefix.is_none() {

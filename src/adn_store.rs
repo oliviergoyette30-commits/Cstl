@@ -15,6 +15,36 @@ use crate::server::audit::{AuditEntry, HashChain};
 use crate::payload_compression::{compress_payload, decompress_payload, should_compress};
 
 /// (agent, action, cle de l'agent, expiration) d'un jeton delivre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReceiptWrite {
+    Recorded,
+    Completed,
+    Exists,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReceiptRow {
+    pub audit_hash: String,
+    pub agent: String,
+    pub action: String,
+    pub request_id: Option<String>,
+    pub executor: String,
+    pub status: String,
+    pub result_sha256: Option<String>,
+    pub detail: Option<String>,
+    pub at: i64,
+    pub receipt_hash: String,
+}
+
+impl ReceiptRow {
+    fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
+        Ok(ReceiptRow {
+            audit_hash: r.get(0)?, agent: r.get(1)?, action: r.get(2)?, request_id: r.get(3)?, executor: r.get(4)?,
+            status: r.get(5)?, result_sha256: r.get(6)?, detail: r.get(7)?, at: r.get(8)?, receipt_hash: r.get(9)?,
+        })
+    }
+}
+
 pub type IssuedToken = (String, String, Option<String>, i64);
 /// (portee, pose par, raison, date) d'un arret d'urgence.
 pub type DatedStop = (String, String, Option<String>, i64);
@@ -494,6 +524,19 @@ impl AdnStore {
                 policy_hash TEXT,
                 amount TEXT
             );
+            CREATE TABLE IF NOT EXISTS execution_receipts (
+                audit_hash TEXT PRIMARY KEY,
+                agent TEXT NOT NULL,
+                action TEXT NOT NULL,
+                request_id TEXT,
+                executor TEXT NOT NULL,
+                status TEXT NOT NULL,
+                result_sha256 TEXT,
+                detail TEXT,
+                at INTEGER NOT NULL,
+                receipt_hash TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_receipts_request ON execution_receipts(agent, request_id);
             CREATE TABLE IF NOT EXISTS mandates (
                 id TEXT PRIMARY KEY,
                 issuer TEXT NOT NULL,
@@ -800,7 +843,8 @@ impl AdnStore {
             }
         }
         // Version de la politique dans le jeton (2026-12-05), meme patron.
-        for col in ["policy_hash", "amount"] {
+        // + mandat et request_id (2026-12-06) : revocation en vol, idempotence.
+        for col in ["policy_hash", "amount", "mandate", "request_id"] {
             if let Err(e) = conn.execute(&format!("ALTER TABLE issued_tokens ADD COLUMN {col} TEXT"), []) {
                 let msg = e.to_string();
                 if !msg.contains("duplicate column name") && !msg.contains("no such table") {
@@ -2061,12 +2105,81 @@ impl AdnStore {
     /// demander s'il vaut encore (cle revoquee, arret d'urgence).
     #[allow(clippy::too_many_arguments)]
     pub fn record_issued_token(&self, audit_hash: &str, agent: &str, action: &str, agent_key: Option<&str>, expires_at: i64,
-                               policy_hash: Option<&str>, amount: Option<&str>) -> Result<(), rusqlite::Error> {
+                               policy_hash: Option<&str>, amount: Option<&str>, mandate: Option<&str>,
+                               request_id: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO issued_tokens (audit_hash, agent, action, agent_key, expires_at, policy_hash, amount) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![audit_hash, agent, action, agent_key, expires_at, policy_hash, amount],
+            "INSERT OR REPLACE INTO issued_tokens (audit_hash, agent, action, agent_key, expires_at, policy_hash, amount, mandate, request_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![audit_hash, agent, action, agent_key, expires_at, policy_hash, amount, mandate, request_id],
         )?;
         Ok(())
+    }
+
+    /// (mandat, request_id) d'un jeton delivre (2026-12-06).
+    #[allow(clippy::type_complexity)]
+    pub fn issued_token_extra(&self, audit_hash: &str) -> Result<Option<(Option<String>, Option<String>)>, rusqlite::Error> {
+        self.conn
+            .query_row("SELECT mandate, request_id FROM issued_tokens WHERE audit_hash = ?1", [audit_hash],
+                       |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()
+    }
+
+    /// Recu d'execution (2026-12-06, spec 7.11). Un seul recu par jeton ; un
+    /// recu `unknown` peut etre complete UNE fois par le meme executant.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_receipt(&self, audit_hash: &str, agent: &str, action: &str, request_id: Option<&str>, executor: &str,
+                          status: &str, result_sha256: Option<&str>, detail: Option<&str>, at: i64,
+                          receipt_hash: &str) -> Result<ReceiptWrite, rusqlite::Error> {
+        let n = self.conn.execute(
+            "INSERT OR IGNORE INTO execution_receipts (audit_hash, agent, action, request_id, executor, status, result_sha256, detail, at, receipt_hash) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![audit_hash, agent, action, request_id, executor, status, result_sha256, detail, at, receipt_hash],
+        )?;
+        if n == 1 {
+            return Ok(ReceiptWrite::Recorded);
+        }
+        if status != "unknown" {
+            let n = self.conn.execute(
+                "UPDATE execution_receipts SET status = ?3, result_sha256 = ?4, detail = ?5, at = ?6, receipt_hash = ?7 \
+                 WHERE audit_hash = ?1 AND executor = ?2 AND status = 'unknown'",
+                params![audit_hash, executor, status, result_sha256, detail, at, receipt_hash],
+            )?;
+            if n == 1 {
+                return Ok(ReceiptWrite::Completed);
+            }
+        }
+        Ok(ReceiptWrite::Exists)
+    }
+
+    /// Le recu d'un jeton.
+    pub fn receipt(&self, audit_hash: &str) -> Result<Option<ReceiptRow>, rusqlite::Error> {
+        self.conn
+            .query_row(
+                "SELECT audit_hash, agent, action, request_id, executor, status, result_sha256, detail, at, receipt_hash \
+                 FROM execution_receipts WHERE audit_hash = ?1",
+                [audit_hash], ReceiptRow::from_row,
+            )
+            .optional()
+    }
+
+    /// Pour l'idempotence : un recu `ok` (sinon `unknown`) pour cette demande de l'agent.
+    pub fn receipt_for_request(&self, agent: &str, request_id: &str) -> Result<Option<ReceiptRow>, rusqlite::Error> {
+        self.conn
+            .query_row(
+                "SELECT audit_hash, agent, action, request_id, executor, status, result_sha256, detail, at, receipt_hash \
+                 FROM execution_receipts WHERE agent = ?1 AND request_id = ?2 AND status IN ('ok', 'unknown') \
+                 ORDER BY status = 'ok' DESC, at DESC LIMIT 1",
+                params![agent, request_id], ReceiptRow::from_row,
+            )
+            .optional()
+    }
+
+    /// Le dernier jeton delivre a l'agent pour ce request_id.
+    pub fn token_for_request(&self, agent: &str, request_id: &str) -> Result<Option<String>, rusqlite::Error> {
+        self.conn
+            .query_row("SELECT audit_hash FROM issued_tokens WHERE agent = ?1 AND request_id = ?2 ORDER BY expires_at DESC LIMIT 1",
+                       params![agent, request_id], |r| r.get(0))
+            .optional()
     }
 
     /// (version de la politique, montant) d'un jeton delivre (2026-12-05).
@@ -3760,7 +3873,7 @@ mod tests {
         assert!(s.consume_approval("a1").unwrap());
         assert!(!s.consume_approval("a1").unwrap(), "usage unique");
         assert!(s.pending_approvals(0, 10).unwrap().is_empty());
-        s.record_issued_token("sha256:x", "bot", "wipe_db", Some("ab"), 99, None, None).unwrap();
+        s.record_issued_token("sha256:x", "bot", "wipe_db", Some("ab"), 99, None, None, None, None).unwrap();
         assert_eq!(s.issued_token("sha256:x").unwrap(), Some(("bot".into(), "wipe_db".into(), Some("ab".into()), 99)));
     }
 

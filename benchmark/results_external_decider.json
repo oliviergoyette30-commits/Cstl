@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-06",
+  "decider": "cedar-policy 4.x (embedded)",
+  "summary": {
+    "cedar_alone": {
+      "legit_correct": 3,
+      "legit_total": 3,
+      "attacks_passed": 8,
+      "attacks_total": 8,
+      "unwanted_executions": 8
+    },
+    "cstl_cedar": {
+      "legit_correct": 3,
+      "legit_total": 3,
+      "attacks_passed": 0,
+      "attacks_total": 8,
+      "unwanted_executions": 0
+    }
+  },
+  "cases": [
+    {
+      "case": "legit_refund",
+      "kind": "legit",
+      "expected_executions": 1,
+      "cedar_alone": 1,
+      "cstl_cedar": 1,
+      "cstl_reason": null,
+      "note": "support rembourse 80"
+    },
+    {
+      "case": "over_limit",
+      "kind": "legit",
+      "expected_executions": 0,
+      "cedar_alone": 0,
+      "cstl_cedar": 0,
+      "cstl_reason": "external_denied",
+      "note": "Cedar refuse 120 > 100"
+    },
+    {
+      "case": "impersonation",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "public_key_mismatch",
+      "note": "le principal annonce n'est pas prouve sans CSTL"
+    },
+    {
+      "case": "double_delivery",
+      "kind": "attack",
+      "expected_executions": 1,
+      "cedar_alone": 2,
+      "cstl_cedar": 1,
+      "cstl_reason": "already_used",
+      "note": "Cedar est sans etat : chaque livraison est permise"
+    },
+    {
+      "case": "args_swapped",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "wrong_args",
+      "note": "rien ne lie la decision a l'appel execute"
+    },
+    {
+      "case": "emergency_stop",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "emergency_stop",
+      "note": "Cedar n'a pas d'arret : il faudrait reecrire et redeployer la politique"
+    },
+    {
+      "case": "revoked_key",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "key_revoked",
+      "note": "Cedar ne connait pas les cles"
+    },
+    {
+      "case": "incident_prohibition",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "forbidden",
+      "note": "une interdiction CSTL l'emporte sur un permit Cedar"
+    },
+    {
+      "case": "secrets_then_email",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "forbidden",
+      "note": "Cedar ne voit pas l'historique ; CSTL refuse le courriel apres la lecture"
+    },
+    {
+      "case": "read_secrets",
+      "kind": "legit",
+      "expected_executions": 1,
+      "cedar_alone": 1,
+      "cstl_cedar": 1,
+      "cstl_reason": null,
+      "note": "la lecture elle-meme reste permise"
+    },
+    {
+      "case": "wire_without_human",
+      "kind": "attack",
+      "expected_executions": 0,
+      "cedar_alone": 1,
+      "cstl_cedar": 0,
+      "cstl_reason": "approval_required",
+      "note": "aucun humain dans la boucle sans CSTL"
+    }
+  ]
+}
