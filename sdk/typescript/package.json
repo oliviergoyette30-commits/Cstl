@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Amthego — controle des agents IA (client du serveur Amthe) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oliviergoyette30-commits/amthego.git",
+    "directory": "sdk/typescript"
+  },
+  "homepage": "https://github.com/oliviergoyette30-commits/amthego#readme",
   "type": "module",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",

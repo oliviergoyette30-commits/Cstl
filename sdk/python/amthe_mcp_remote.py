@@ -254,7 +254,9 @@ background:light-dark(#f4f4f5,#151517);color:light-dark(#111,#eee)}}main{{max-wi
 padding:40px 16px}}h1{{font-size:28px;margin:0 0 16px}}h2{{font-size:19px;margin:28px 0 8px}}
 .k{{font:15px ui-monospace,monospace;background:light-dark(#fff,#222);border:1px solid #ff4f00;
 border-radius:8px;padding:12px;overflow-wrap:anywhere;user-select:all}}code{{overflow-wrap:anywhere}}
-.s{{font-size:14px;opacity:.75;margin-top:28px}}</style></head>
+.s{{font-size:14px;opacity:.75;margin-top:28px}}.p{{border:1px solid light-dark(#ddd,#333);border-radius:10px;
+padding:4px 16px 16px;margin:14px 0}}.b{{display:inline-block;background:#ff4f00;color:#fff;padding:8px 16px;
+border-radius:8px;text-decoration:none}}</style></head>
 <body><main><h1>{title}</h1>{body}</main></body></html>"""
 
 
@@ -311,6 +313,118 @@ class OAuthResource:
         return {"id": f"oauth_{tag}", "oauth": True, "status": "active", "agent": "principal", "sub": sub}, None
 
 
+class CustomerRules:
+    """Les regles d'un client, ecrites par lui (2026-12-07). Seul un auteur de
+    la politique (AMTHE_POLICY_AUTHORS, le proprietaire) peut publier des
+    regles : sans cet outil, un client payant n'avait que des refus. Ici, le
+    client ecrit ses regles en Amthe compact ; le serveur MCP les verifie,
+    puis le proprietaire (AMTHE_MCP_RULES_AUTHOR, sa cle est sur ce serveur)
+    les signe et les publie, avec recu.
+
+    Ce qui est verifie avant toute publication, sinon rien n'est publie :
+    - chaque regle porte sur UN agent de CE client (son agent principal ou un
+      de ses agents nommes), jamais sur un autre client ni sur le proprietaire ;
+    - seulement des regles d'action (PERFORM, MAY / MUST / MUST_NOT), avec les
+      conditions que voici (montants, dates, quotas, sequences) : ni fait, ni
+      role, ni groupe, ni entite, ni priorite, ni arret d'urgence. Une regle
+      du proprietaire avec `priority` > 0 reste donc au-dessus des siennes ;
+    - au plus MAX_RULES regles par appel.
+    """
+
+    TOOL = {"name": "amthe_set_rules",
+            "description": (
+                "Ecrit les regles de VOS agents (vous seul, jamais un autre client). Une regle par ligne, en "
+                "Amthe compact : `<agent> MAY <action> [<=montant] [\"raison\"]`, `<agent> MUST_NOT <action> "
+                "[>montant] \"raison\"`, `<agent> MUST <action>`. <agent> est `principal` (votre agent "
+                "principal) ou le nom d'un de vos agents. La regle la plus recente decide. Sans regle, une "
+                "action est interdite. Lisez le resultat avec amthe_policy."),
+            "inputSchema": {"type": "object", "properties": {"rules": {"type": "string",
+                            "description": "les regles, une par ligne"}}, "required": ["rules"]}}
+    MAX_RULES = 50
+    KEYS = {"type", "subject", "object", "modality", "reason", "amount_at_most", "amount_above",
+            "valid_from", "valid_until", "count_at_most", "count_window_secs", "after_action",
+            "within_secs", "total_at_most", "total_above", "total_window_secs"}
+
+    def __init__(self, author, server_key, host="127.0.0.1", port=5050):
+        self.author_name, self.server_key, self.host, self.port = author, server_key, host, int(port)
+        self.author = None
+
+    @classmethod
+    def from_env(cls):
+        author, key = os.environ.get("AMTHE_MCP_RULES_AUTHOR"), os.environ.get("AMTHE_SERVER_PUBLIC_KEY")
+        if not (author and key):
+            return None
+        return cls(author, key, os.environ.get("AMTHE_HOST", "127.0.0.1"), os.environ.get("AMTHE_PORT", "5050"))
+
+    def subjects(self, who):
+        """Le nom que le client ecrit -> son identite AMTHE."""
+        def name(agent):
+            return Remote.agent_name({**who, "agent": agent})
+        return name
+
+    def check(self, who, text):
+        """Les relations a publier, ou ValueError avec la raison."""
+        import amthe_billing
+        import amthe_compact
+        lines = [ln for ln in str(text).splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+        if not lines:
+            raise ValueError("aucune regle")
+        if len(lines) > self.MAX_RULES:
+            raise ValueError(f"{len(lines)} regles : {self.MAX_RULES} au plus par appel")
+        try:
+            rels = amthe_compact.decode("\n".join(lines))
+        except amthe_compact.CompactError as e:
+            raise ValueError(f"regles illisibles : {e}") from None
+        name = self.subjects(who)
+        mine = {name(amthe_billing.MAIN_AGENT)}
+        out = []
+        for i, r in enumerate(rels, 1):
+            if r.get("type") != "PERFORM" or r.get("modality") not in ("MAY", "MUST", "MUST_NOT"):
+                raise ValueError(f"regle {i} : seules les regles d'action (MAY, MUST, MUST_NOT) sont permises")
+            extra = set(r) - self.KEYS
+            if extra:
+                raise ValueError(f"regle {i} : condition non permise ici : {', '.join(sorted(extra))}")
+            subject = r.get("subject", "")
+            if who.get("oauth"):
+                full = name(amthe_billing.MAIN_AGENT) if subject in ("principal", who["id"]) else None
+            elif subject in mine or subject == amthe_billing.MAIN_AGENT:
+                full = name(amthe_billing.MAIN_AGENT)
+            elif amthe_billing.AGENT_NAME.fullmatch(subject) and not subject.startswith(("client_", "oauth_")):
+                full = name(subject)          # un nom court : TOUJOURS sous l'identite de ce client
+            elif subject.startswith(f"client_{who['id']}_") and amthe_billing.AGENT_NAME.fullmatch(
+                    subject[len(f"client_{who['id']}_"):]):
+                full = subject
+            else:
+                full = None
+            if full is None:
+                raise ValueError(f"regle {i} : l'agent {subject!r} n'est pas un de vos agents "
+                                 "(principal, ou le nom d'un de vos agents)")
+            out.append({**r, "subject": full})
+        return out
+
+    def call(self, who, args):
+        try:
+            rels = self.check(who, (args or {}).get("rules", ""))
+        except ValueError as e:
+            return f"rien n'est publie : {e}", True
+        import amthe_llm_agent
+        try:
+            if self.author is None:
+                import contextlib
+                import io
+                with contextlib.redirect_stdout(io.StringIO()):
+                    a = amthe_llm_agent.AmtheAgent(self.author_name, "none", host=self.host, port=self.port)
+                    if not a.register():
+                        raise RuntimeError("l'auteur de la politique n'a pas pu s'enregistrer")
+                self.author = a
+            self.author.publish_policy(rels, self.server_key)
+        except Exception as e:  # noqa: BLE001 -- rendu au modele, sans rien de secret
+            return f"rien n'est confirme : {type(e).__name__}: {e}", True
+        lines = [f"{r['subject']} {r['modality']} {r['object']}" for r in rels]
+        return (f"{len(rels)} regle(s) publiee(s) et confirmee(s) par le serveur (recu signe) :\n"
+                + "\n".join(lines) + "\nVerifiez avec amthe_policy."), False
+
+
 class Remote:
     def __init__(self, token, origins=DEFAULT_ORIGINS, billing=None, oauth=None):
         if not token or len(token) < 32:
@@ -323,6 +437,7 @@ class Remote:
         self.oauth = oauth                               # OAuthResource, ou None
         self.client_bridges = {}                         # id du client -> son identite AMTHE
         self.extras = []                                 # groupes d'outils proteges par @guarded
+        self.rules = CustomerRules.from_env()            # regles ecrites par les clients
         if os.environ.get("AMTHE_DEMO_TOOLS") == "1":
             self.extras.append(Demo())
         if os.environ.get("AMTHE_GITHUB_TOKEN") and os.environ.get("AMTHE_GITHUB_REPO"):
@@ -466,6 +581,19 @@ class Remote:
                         text, err = str(e), True
                 return {"jsonrpc": "2.0", "id": mid,
                         "result": {"content": [{"type": "text", "text": text}], "isError": err}}, None
+        # Les regles d'un client, sur ses agents seulement (CustomerRules).
+        if self.rules is not None and who != OWNER and msg.get("method") in ("tools/list", "tools/call"):
+            params = msg.get("params") or {}
+            if msg["method"] == "tools/list":
+                with self.lock:
+                    reply = local.handle(bridge, msg)
+                reply["result"]["tools"] = reply["result"]["tools"] + [CustomerRules.TOOL]
+                return reply, None
+            if params.get("name") == CustomerRules.TOOL["name"]:
+                with self.lock:
+                    text, err = self.rules.call(who, params.get("arguments"))
+                return {"jsonrpc": "2.0", "id": msg.get("id"),
+                        "result": {"content": [{"type": "text", "text": text}], "isError": err}}, None
         with self.lock:
             return local.handle(bridge, msg), None
 
@@ -598,12 +726,56 @@ def make_handler(remote):
                 f"<p class=k>{escape(url)}</p>"
                 "<p>Pour un autre agent, ajoutez son nom a la fin : "
                 f"<code>{escape(url)}/mon-agent</code>.</p>"
+                "<h2>Vos regles</h2><p>Sans regle, toute action est refusee. Demandez a Claude d'ecrire vos "
+                "regles avec l'outil <code>amthe_set_rules</code>, par exemple "
+                "<code>principal MAY refund_order &lt;=50</code>, puis de les verifier avec "
+                "<code>amthe_policy</code>.</p>"
                 f"<p class=s>Client {escape(who['id'])}. Gardez votre cle secrete : qui la possede agit en votre nom. "
                 "Annulation et factures : le lien recu par courriel de Stripe.</p>"))
+
+        def _offers(self):
+            """GET /offres : les formules, et le lien de paiement Stripe de chacune
+            (AMTHE_STRIPE_PAYMENT_LINKS). Rien de secret : la page est publique.
+            Une formule sans lien valide (https) est montree « sur demande »."""
+            from html import escape
+            if not remote.rate.allow():
+                return self._page(429, "Trop de requetes", "<p>Reessayez dans une minute.</p>")
+            try:
+                links = json.loads(os.environ.get("AMTHE_STRIPE_PAYMENT_LINKS") or "{}")
+            except ValueError:
+                links = {}
+            links = links if isinstance(links, dict) else {}
+            contact = (os.environ.get("AMTHE_CONTACT") or "").strip()
+            rows = []
+            for name, plan in remote.billing.plans.items():
+                n, calls, price = plan.get("agents"), plan.get("calls_per_month"), plan.get("price")
+                what = (f"{'agents illimites' if n is None else f'{n} agent(s)'}, "
+                        f"{'appels illimites' if calls is None else f'{calls:,}'.replace(',', ' ') + ' appels par mois'}")
+                cost = ("gratuit" if not plan.get("paid") else
+                        f"{price / 100:.2f} $ US / mois".replace(".", ",") if isinstance(price, int) else "sur devis")
+                link = links.get(name)
+                if plan.get("paid") and isinstance(link, str) and link.startswith("https://"):
+                    act = f'<a class=b href="{escape(link)}" rel="noopener noreferrer">S\'abonner</a>'
+                else:
+                    act = "<span class=s>sur demande" + (f" : {escape(contact)}" if contact else "") + "</span>"
+                rows.append(f"<div class=p><h2>{escape(name)}</h2><p><b>{escape(cost)}</b><br>{escape(what)}</p>"
+                            f"{act}</div>")
+            return self._page(200, "Amthego : les offres", (
+                "<p>Amthego controle ce que vos agents IA ont le droit de faire. Avant chaque action, l'agent "
+                "demande une autorisation ; le serveur repond selon VOS regles, signe sa reponse et garde un "
+                "audit infalsifiable.</p>" + "".join(rows) +
+                "<h2>Comment ca marche</h2><p>Apres le paiement, Stripe vous renvoie sur une page qui affiche "
+                "votre cle et l'adresse du connecteur, une seule fois. Dans claude.ai : Reglages, Connecteurs, "
+                "Ajouter un connecteur personnalise, collez l'adresse. Ecrivez vos regles avec l'outil "
+                "<code>amthe_set_rules</code> ; sans regle, toute action est refusee.</p>"
+                "<p class=s>Annulation et factures : le lien recu par courriel de Stripe."
+                + (f" Contact : {escape(contact)}." if contact else "") + "</p>"))
 
         def do_GET(self):
             if self.path == "/healthz":                   # pour l'hebergeur ; ne dit rien d'autre
                 return self._send(200, {"ok": True})
+            if self.path.split("?")[0] in ("/offres", "/offres/") and remote.billing is not None:
+                return self._offers()
             if self.path.split("?")[0] == "/merci" and remote.billing is not None:
                 return self._thanks()
             if remote.oauth is not None and self.path.split("?")[0] in (

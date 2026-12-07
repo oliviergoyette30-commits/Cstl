@@ -723,8 +723,9 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - With models, Amthe is not yet proven better than a signed, versioned policy
   (see above).
 - Nothing is published yet (PyPI, npm, binaries). The release workflow can
-  publish the Python package `amthego` to PyPI and the Docker image to
-  ghcr.io, but only when run by hand; it has never run.
+  publish `amthego` to PyPI and npm, and the Docker image to ghcr.io, but
+  only when run by hand; it has never run. Steps: `docs/ABONNEMENTS.md`.
+- Paid access has not been tried against a real Stripe account yet.
 - There are no external users yet.
 
 ## Older modules (still in the code, secondary)
