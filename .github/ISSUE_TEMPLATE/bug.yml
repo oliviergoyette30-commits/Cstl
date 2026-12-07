@@ -1,0 +1,24 @@
+name: Bug
+description: Something does not do what the code, the README or AGENTS.md says.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, what you got. Paste the real output.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or version
+      placeholder: git rev-parse --short HEAD
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options: [Server (Rust), Python SDK / amthe command, TypeScript SDK, Go SDK, Java SDK, MCP / A2A proxy, Gate, Docs, Other]
+  - type: markdown
+    attributes:
+      value: "A security flaw? Do not file it here: see SECURITY.md."

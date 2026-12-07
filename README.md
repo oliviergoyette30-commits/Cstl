@@ -1,45 +1,70 @@
-# Amthego — the control layer for AI agents
+# Amthego
 
-**Amthego** is the server, the guards, the gate and the proxies that decide
-what an AI agent may do, and refuse everything else. It speaks **Amthe**,
-an open, signed protocol, whose messages and files use the **`.amthe`**
-format. Three names, one rule each:
-- **Amthego** is the brand and the product (packages `amthego`);
-- **Amthe** is the protocol (`#!AMTHE`, `amthe-authz-v1`...);
-- **`.amthe`** is the file format (`policy.amthe`).
+[![CI](https://github.com/oliviergoyette30-commits/amthego/actions/workflows/ci.yml/badge.svg)](https://github.com/oliviergoyette30-commits/amthego/actions/workflows/ci.yml)
+[![Formal](https://github.com/oliviergoyette30-commits/amthego/actions/workflows/formal.yml/badge.svg)](https://github.com/oliviergoyette30-commits/amthego/actions/workflows/formal.yml)
+[![Server: BUSL-1.1](https://img.shields.io/badge/server-BUSL--1.1-blue)](LICENSING.md)
+[![SDKs and spec: Apache-2.0](https://img.shields.io/badge/SDKs%20%26%20spec-Apache--2.0-green)](LICENSING.md)
 
-Its first rule: **the void never grants a right**. A value that is absent,
-empty or unknown (`?`) never allows anything.
+**The control layer for AI agents.** Your agent asks before it acts. The
+server decides from signed rules and answers with a signed, single-use
+token. The system that runs the action (a database gate, an MCP or A2A
+proxy, your own code) checks that token itself and refuses anything else.
+Every decision lands in a signed, hash-chained audit nobody can quietly
+rewrite.
 
-It covers four things:
-- **Control:** what an agent may do, decided before it acts;
-- **Security:** signed identities, signed tokens and a signed audit;
-- **Transport:** the signed wire between agents and servers;
-- **Language:** the format itself, readable by people and by models.
+```mermaid
+flowchart LR
+    A[AI agent] -- "1. signed request:<br/>refund_order, 80, args" --> S[Amthe server]
+    S -- "2. signed token<br/>(or refusal + rule)" --> A
+    A -- "3. call + token" --> G[Gate / proxy / your code]
+    G -- "4. checks signature, action,<br/>amount, args, single use" --> X[(Database, API, tool)]
+    S -. "every decision" .-> L[(Signed audit chain)]
+```
 
-**Renamed on 2026-12-07.** The project had an earlier name until then
-(`docs/HISTORIQUE_README_v5_1.md`). Everything was renamed that day, the protocol included: commands
-(`amthe`, `amthe-gate`...), modules, classes, `AMTHE_*`
-variables, files (`amthe_adn.db`, `~/.amthe/`), the wire header
-`#!AMTHE` and the signed strings (`amthe-authz-v1`...). A client or a
-database made before that date is therefore not compatible. The packages are called
-`amthego`, in Python and in TypeScript; the commands and modules keep the
-protocol's name (`amthe`, `import amthe_guard`). The GitHub repository is
-`oliviergoyette30-commits/amthego`.
+**Why.** An agent hijacked by a prompt injection has the same rights as the
+healthy one. Amthego moves the decision out of the model: rules only
+designated authors may write, tokens bound to the exact arguments, human
+mandates and approvals for risky actions, an emergency stop, and a token
+the executing system verifies on its own.
 
-Amthego decides what an AI agent may **do**, proves who asked, and keeps a
-record nobody can quietly rewrite.
+**What has been measured** (all reproducible from this repository):
 
-- An agent asks the Amthe server **before** it acts.
-- The server decides from rules that only designated authors may write.
-- If the action is allowed, the server returns a **token signed with its own
-  key**.
-- The system that runs the action (a database gate, an MCP or A2A proxy, your
-  own code) checks that token itself and refuses anything else.
-- Every decision goes into a hash-chained audit log, signed by the server.
+| Test | Result |
+|---|---|
+| [AgentDojo](benchmark/results_agentdojo.json) suites, fully compromised agent, each planned call mandated with exact arguments | 609/609 attacks blocked, 97/97 tasks still done (upper bound: the plan is known in advance) |
+| Same, with a mandate on the request's tools only | 524/609 blocked (86 %) |
+| [Cedar behind Amthego](benchmark/results_external_decider.json) vs. Cedar alone, real executions | 0/8 attacks executed vs. 8/8 |
+| [Attacked policy channel](benchmark/README.md), 12 cases, vs. OPA with signed bundles | 0 violations, 0 false refusals vs. 4 compromised cases |
+| [Load](benchmark/results_load.json), one server, 4 vCPU, every token checked | about 560 signed decisions/s; 0 wrong decisions in the 80,000 of the 2026-12-05 runs |
+
+**Works with:** MCP (a proxy in front of any server, or `@guarded` inside
+yours), A2A, LangChain / LangGraph, the OpenAI Agents SDK, OPA and Cedar
+(they decide, Amthego keeps identity, tokens and audit), OAuth (RFC 9396
+access tokens), OpenTelemetry. SDKs in Python, TypeScript, Go, Java and
+Rust.
+
+**Names.** **Amthego** is the product (packages `amthego`); **Amthe** is
+its open protocol (`#!AMTHE`, spec in
+[`docs/AMTHE_CONTROL_SPEC_v1_EN.md`](docs/AMTHE_CONTROL_SPEC_v1_EN.md));
+**`.amthe`** is its file format (`policy.amthe`). Its first rule: **the void
+never grants a right**. A value that is absent, empty or unknown (`?`)
+never allows anything.
 
 > **Are you an AI agent reading this repo?** [`AGENTS.md`](AGENTS.md) is
 > written for you: commands you can run right now, with real outputs.
+
+<details>
+<summary>Renamed on 2026-12-07</summary>
+
+The project had an earlier name until then
+(`docs/HISTORIQUE_README_v5_1.md`). Everything was renamed that day, the
+protocol included: commands (`amthe`, `amthe-gate`...), modules, classes,
+`AMTHE_*` variables, files (`amthe_adn.db`, `~/.amthe/`), the wire header
+`#!AMTHE` and the signed strings (`amthe-authz-v1`...). A client or a
+database made before that date is therefore not compatible. The packages
+are called `amthego`, in Python and in TypeScript; the commands and modules
+keep the protocol's name (`amthe`, `import amthe_guard`).
+</details>
 
 > *Les relations sont plus importantes que l'information.* —
 > [Principes fondateurs](docs/PRINCIPES.md)
