@@ -5,7 +5,7 @@ prevalence extreme (Gwet's AC1, PABAK multi-juges) sur le meme vote brut.
 Motif (2026-10-06, demande explicite d'Olivier) : Fleiss' kappa seul
 mentirait par defaut pres du plafond de preservation (paradoxe de
 prevalence, Feinstein & Cicchetti 1990, deja cite dans
-CSTL_SPEC_v5_0.md). La pratique professionnelle standard face a ce
+VOIDGUARD_SPEC_v5_0.md). La pratique professionnelle standard face a ce
 probleme est de rapporter plusieurs metriques en parallele, pas d'en
 choisir une seule. Ce script prend le meme tableau de votes bruts
 (PRESERVED/NOT_PRESERVED, N juges) et calcule les trois cote a cote.

@@ -1,5 +1,5 @@
 // Mode integre (2026-12-05) : le moteur TypeScript (LocalPolicy) rend EXACTEMENT
-// les decisions du moteur Rust du serveur (`cstl_parser --decide-bundle`), sur
+// les decisions du moteur Rust du serveur (`voidguard_parser --decide-bundle`), sur
 // des paquets et des demandes tires au hasard ; puis, contre le vrai serveur,
 // simulatePolicy, verifyPolicy et policyBundle.
 import { test, before, after } from "node:test";
@@ -11,11 +11,11 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "node:net";
 import { generateKeyPairSync, sign as edSign } from "node:crypto";
-import { CstlAgent, ActionDenied, ControlDenied, LocalPolicy, BundleError, BUNDLE_VERSION } from "../src/index.js";
+import { VoidguardAgent, ActionDenied, ControlDenied, LocalPolicy, BundleError, BUNDLE_VERSION } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-const binary = join(repo, "target", "debug", "cstl_parser");
-const skip = !existsSync(binary) && "cargo build --bin cstl_parser requis";
+const binary = join(repo, "target", "debug", "voidguard_parser");
+const skip = !existsSync(binary) && "cargo build --bin voidguard_parser requis";
 
 // Generateur deterministe (mulberry32).
 function rng(seed: number) {
@@ -195,19 +195,19 @@ const open = () => new Promise<boolean>((res) => {
 
 before(async () => {
   if (skip) return;
-  work = mkdtempSync(join(tmpdir(), "cstl_ts_local_"));
+  work = mkdtempSync(join(tmpdir(), "voidguard_ts_local_"));
   const env: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("CSTL_")) env[k] = v;
-  Object.assign(env, { CSTL_PORT: String(PORT), CSTL_REST_PORT: "9302", CSTL_KB_VERIFY: "off", CSTL_POLICY_AUTHORS: "owner_*",
-                       CSTL_ACTION_DEFAULT: "deny", CSTL_APPROVAL_ACTIONS: "wire_*", CSTL_APPROVERS: "human_*" });
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("VOIDGUARD_")) env[k] = v;
+  Object.assign(env, { VOIDGUARD_PORT: String(PORT), VOIDGUARD_REST_PORT: "9302", VOIDGUARD_KB_VERIFY: "off", VOIDGUARD_POLICY_AUTHORS: "owner_*",
+                       VOIDGUARD_ACTION_DEFAULT: "deny", VOIDGUARD_APPROVAL_ACTIONS: "wire_*", VOIDGUARD_APPROVERS: "human_*" });
   proc = spawn(binary, [], { cwd: work, env, stdio: "ignore" });
   for (let i = 0; i < 120 && !(await open()); i++) await new Promise((r) => setTimeout(r, 250));
-  serverKey = readFileSync(join(work, "cstl_adn.db.server_key.pub"), "utf8").trim();
+  serverKey = readFileSync(join(work, "voidguard_adn.db.server_key.pub"), "utf8").trim();
 });
 after(() => { proc?.kill(); });
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const agent = (name: string) => new CstlAgent(name, { port: PORT, keyFile: join(work, ".cstl", `agent_${name}.key`) });
+const agent = (name: string) => new VoidguardAgent(name, { port: PORT, keyFile: join(work, ".voidguard", `agent_${name}.key`) });
 
 test("paquet signe du serveur : memes decisions en local ; simulateur et preuve", { skip }, async () => {
   const owner = agent(`owner_${uid()}`), bot = agent(`bot_${uid()}`), intruder = agent(`x_${uid()}`);

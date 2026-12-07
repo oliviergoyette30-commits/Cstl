@@ -2,8 +2,9 @@
 > It is kept for its history and its audit notes; many statements here are out of date.
 > The current description is in [`README.md`](../README.md).
 
-> Note (2026-12-07) : CSTL signifie maintenant **Control, Security,
-> Transport, Language**. Ce document historique garde l'ancien nom.
+> Note (2026-12-07) : le projet s'appelait alors CSTL ; il s'appelle
+> Voidguard depuis le 2026-12-07. Ce document a été renommé avec le reste,
+> sauf ce titre.
 
 # CSTL v5.1 — Compressed Semantic Transfer Language with Ed25519 Identity & Dynamic Agent Registration
 
@@ -18,27 +19,27 @@
 ![v5.1 Features](https://img.shields.io/badge/v5.1-B1%2BA%2BB2%2BC-green.svg)
 
 > **Are you an AI agent reading this repo?** See [`AGENTS.md`](AGENTS.md) for the
-> fastest path to actually running CSTL — one command, zero setup, real
+> fastest path to actually running Voidguard — one command, zero setup, real
 > server, real output.
 
 ---
 
 ## What's New in v5.1?
 
-CSTL v5.1 closes three critical security gaps identified by OWASP Agentic AI Security (ASI03/ASI07):
+Voidguard v5.1 closes three critical security gaps identified by OWASP Agentic AI Security (ASI03/ASI07):
 
 | Feature | What | Status |
 |---------|------|--------|
 | **B-1: Registry Mutability** | Agents register dynamically at runtime via `purpose=agent_register` wire message, not compile-time hardcoding. `Arc<Mutex<AgentRegistry>>` enables concurrent registration/lookup. | ✅ Rust, verified live TCP |
-| **A: Ed25519 Signatures** | All agents can cryptographically sign messages. Identity verification closes plain-text impersonation. Optional globally, mandatory only for registered agents. | ✅ Rust (`src/signing.rs`) + Python (`sdk/python/cstl_llm_agent.py`), verified live |
+| **A: Ed25519 Signatures** | All agents can cryptographically sign messages. Identity verification closes plain-text impersonation. Optional globally, mandatory only for registered agents. | ✅ Rust (`src/signing.rs`) + Python (`sdk/python/voidguard_llm_agent.py`), verified live |
 | **B-2: Key Rotation** | When re-registering with a new public key, prove key possession history by signing with the OLD private key. Prevents identity theft even if an attacker knows the agent's name. | ✅ Rust + Python, rotation signature verification, verified live |
-| **C: Python LLM SDK** | Real LLM agents (Claude, Gemini, Hermes) now register and sign their own messages via Python SDK. Graceful degradation when `cryptography` or LLM API keys are absent. | ✅ Python SDK (`sdk/python/cstl_llm_agent.py`), verified structural; live LLM content verified on operator's machine |
+| **C: Python LLM SDK** | Real LLM agents (Claude, Gemini, Hermes) now register and sign their own messages via Python SDK. Graceful degradation when `cryptography` or LLM API keys are absent. | ✅ Python SDK (`sdk/python/voidguard_llm_agent.py`), verified structural; live LLM content verified on operator's machine |
 
 ---
 
-## What is CSTL?
+## What is Voidguard?
 
-CSTL is a structured text format for inter-LLM communication. It fills a gap: when AI agents coordinate, the formats available today are either natural language (ambiguous, no audit trail), JSON (no modal logic, no uncertainty), or function calls (vendor-specific). CSTL is designed natively for this use case.
+Voidguard is a structured text format for inter-LLM communication. It fills a gap: when AI agents coordinate, the formats available today are either natural language (ambiguous, no audit trail), JSON (no modal logic, no uncertainty), or function calls (vendor-specific). Voidguard is designed natively for this use case.
 
 **Unique combination** (no existing format combines all four):
 
@@ -48,7 +49,7 @@ CSTL is a structured text format for inter-LLM communication. It fills a gap: wh
 - Deterministic parser: O(n), zero LLM required for validation
 - **NEW in v5.1**: Cryptographic identity via Ed25519, dynamic agent registration, key rotation
 
-CSTL is not a JSON replacement. It is a **semantic content layer** — the third layer of the agentic stack, alongside A2A (agent coordination) and MCP (agent-tool integration), neither of which carries modality, uncertainty, provenance, or cryptographic identity natively.
+Voidguard is not a JSON replacement. It is a **semantic content layer** — the third layer of the agentic stack, alongside A2A (agent coordination) and MCP (agent-tool integration), neither of which carries modality, uncertainty, provenance, or cryptographic identity natively.
 
 ---
 
@@ -60,7 +61,7 @@ CSTL is not a JSON replacement. It is a **semantic content layer** — the third
 
 **v5.1 Implementation:**
 - `src/agent_discovery.rs::AgentCard` now includes `pub public_key: Option<String>` (64 hex chars, 32 octets Ed25519 public key)
-- `CstlNativeServer.agent_registry` changed from `Arc<AgentRegistry>` → `Arc<Mutex<AgentRegistry>>`
+- `VoidguardNativeServer.agent_registry` changed from `Arc<AgentRegistry>` → `Arc<Mutex<AgentRegistry>>`
 - `AgentRegistry::register()` now upserts by name (updates existing entry if name matches, otherwise appends)
 - Threading through `server/listener.rs` → `server/handler.rs`: all registry lookups wrapped in `.lock().await`, clone agent name before releasing lock
 - Wire format: `purpose=agent_register` in `INTENT_PAYLOAD` triggers `src/server/handler.rs`'s new `agent_register` court-circuit
@@ -87,13 +88,13 @@ python3 sdk/python/test_python_signing_verification.py  # Python ↔ Rust signin
 - `INTENT_PAYLOAD [signature=<hex 128 chars>]` — Ed25519 signature over the canonical message bytes
 - New Rust module: `src/signing.rs` (127 lines)
   - `SignatureCheck` enum: `NotPresent | Valid | Invalid(String)`
-  - `check_signature(payload: &CstlPayload) → SignatureCheck` — verifies signature matches embedded public key
+  - `check_signature(payload: &VoidguardPayload) → SignatureCheck` — verifies signature matches embedded public key
   - `check_rotation_signature(payload, old_public_key_hex) → SignatureCheck` — verifies key rotation proof
   - Error reasons: `invalid_hex`, `bad_public_key_length`, `bad_signature_length`, `verification_failed`
 
 **Canonical Message Bytes (Python/Rust byte-for-byte identical):**
 - `src/server/audit.rs::signing_bytes(payload)` (Rust)
-- `sdk/python/cstl_llm_agent.py::cstl_signing_bytes(...)` (Python)
+- `sdk/python/voidguard_llm_agent.py::voidguard_signing_bytes(...)` (Python)
 - Format: `VERSION|<version>\nMODE|<mode>\nMETA|<sorted, exclude PARENT_HASH>\nINTENT|<sorted, exclude signature/rotation_signature>\nRELATIONS|<sorted>`
 - NFC Unicode normalization applied
 - `public_key` field INCLUDED (ties signature to claimed key)
@@ -165,14 +166,14 @@ if payload.meta.public_key != registry.get(agent_name).public_key {
 
 **v5.1 Implementation:**
 
-**Main File:** `sdk/python/cstl_llm_agent.py` (408 lines)
+**Main File:** `sdk/python/voidguard_llm_agent.py` (408 lines)
 
 **Core Functions:**
 - `load_or_create_keypair(keyfile: Path) → (priv_bytes, pub_hex)` — generates or loads Ed25519 keypair
-- `cstl_signing_bytes(version, mode, meta, intent, relations) → bytes` — byte-perfect replica of Rust version (NFC normalization, BTreeMap sorting, field exclusions)
+- `voidguard_signing_bytes(version, mode, meta, intent, relations) → bytes` — byte-perfect replica of Rust version (NFC normalization, BTreeMap sorting, field exclusions)
 - `sign_intent(priv_bytes, pub_hex, **kwargs) → str` — Ed25519 signature in hex
-- `CstlClient.register_agent(name, pub_key, signature) → dict` — sends wire-format `agent_register` payload
-- `CstlClient.send_message(sender, receiver, purpose, message, pub_key, signature) → dict` — sends signed message
+- `VoidguardClient.register_agent(name, pub_key, signature) → dict` — sends wire-format `agent_register` payload
+- `VoidguardClient.send_message(sender, receiver, purpose, message, pub_key, signature) → dict` — sends signed message
 
 **LLM Provider Classes (all implement same interface):**
 - `HermesAgentBrain()` — Hermes3:8b via Ollama (localhost:11434)
@@ -195,7 +196,7 @@ if not HAS_CRYPTO:
 
 **Main Agent Class:**
 ```python
-class CstlAgent:
+class VoidguardAgent:
     def __init__(self, name: str, provider_name: str = "hermes"):
         self.name = name
         self.priv_bytes, self.pub_key = load_or_create_keypair(...)
@@ -215,19 +216,19 @@ class CstlAgent:
 ```
 
 **Cross-Language Verification:**
-- `test_python_signing_verification.py` — 4 test cases verifying Python `cstl_signing_bytes()` produces exactly the same canonical bytes as Rust, line-by-line
+- `test_python_signing_verification.py` — 4 test cases verifying Python `voidguard_signing_bytes()` produces exactly the same canonical bytes as Rust, line-by-line
 - Test cases: simple message, agent_register with exclusions, empty relations, multiple relations with sorting
 - All 4/4 pass (byte-perfect match)
 
 **Live Verification (Python + Rust Server):**
-1. Start Rust server: `CSTL_DEV_MODE=1 cargo run --bin cstl_parser`
+1. Start Rust server: `VOIDGUARD_DEV_MODE=1 cargo run --bin voidguard_parser`
 2. Run Python test: `cd sdk/python && python3 test_python_signing_verification.py` → ✓ Signing bytes match
 3. Generate real keypair and register:
 ```bash
 python3 << 'EOF'
-from cstl_llm_agent import CstlAgent
-from cstl_llm_agent import describe
-agent = CstlAgent("claude_agent", "anthropic")
+from voidguard_llm_agent import VoidguardAgent
+from voidguard_llm_agent import describe
+agent = VoidguardAgent("claude_agent", "anthropic")
 agent.register()  # → True on agent_register_ack
 relation, resp = agent.tell("alice", "status of order 42")  # verifiable relation, signed
 print(relation, describe(resp))  # ACCEPTE / ACCEPTE AVEC SIGNALEMENTS / REJETE
@@ -236,7 +237,7 @@ EOF
 
 **Verified Scenarios (this sandbox, without API keys):**
 - Python syntax check: ✓ zero errors
-- Imports: ✓ `cstl_signing_bytes`, `sign_intent`, `CstlClient` importable
+- Imports: ✓ `voidguard_signing_bytes`, `sign_intent`, `VoidguardClient` importable
 - Graceful degradation (without `cryptography`): ✓ `HAS_CRYPTO=False`
 - Graceful degradation (without `ANTHROPIC_API_KEY`): ✓ `ValueError("ANTHROPIC_API_KEY not set")`
 - Byte-for-byte canonical form match: ✓ 4/4 test cases pass
@@ -256,9 +257,9 @@ EOF
 
 **What's wired now**: `GET /graphify/export` (full graph, matching the one genuinely-accurate line in the old claim) and `GET /graphify/stats` (node/edge counts by type, via `GraphifyExporter::get_graph_stats`, also previously tested in isolation but never reachable) — both added to the REST API that was already live on port 8000 (`rest_api.rs`, spawned from `main.rs` alongside the TCP server, unlike `graphify_server.rs` itself this part was real and running). `ApiState` gained a `chain: Arc<Mutex<audit::HashChain>>` field; each request clones a snapshot of the chain (`HashChain` is now `Clone`, cheap — a `Vec<AuditEntry>`) rather than holding the lock for the duration of graph construction. `GraphifyExporter::filter_nodes_by_type`/`filter_edges_by_type`/`search_nodes`/`traverse_graph` were left unwired by this pass at the time — **wired 2026-10-01, same day, in a follow-up pass** (found again independently via a "`pub fn` never called anywhere" audit of the whole crate): `GET /graphify/filter?node_type=...&edge_type=...`, `GET /graphify/search?q=...` (400 if `q` is missing), `GET /graphify/traverse?start=<node_id>&depth=<n>` (BFS, default depth 2). Verified live against a real non-empty graph built from real TCP traffic, not an empty-graph edge case (`examples/pub_fn_wiring_smoke_test.rs`).
 
-**Verified live, real TCP + real HTTP, `examples/graphify_smoke_test.rs`** (4 scenarios, all passing): `/graphify/export` before any traffic → a valid empty graph (`node_count=0`), not an error; after 3 CSTL payloads from 2 agents over the real TCP port → `node_count=6` (3 `audit_entry` + alice + bob + the `server` receiver), `metadata.node_count` matches `nodes.len()` exactly; the multi-byte-purpose payload → `200 OK`, not a hang or dropped connection; `/graphify/stats` → `total_nodes=7`, `agents=3`, consistent with a fourth payload added by scenario 3.
+**Verified live, real TCP + real HTTP, `examples/graphify_smoke_test.rs`** (4 scenarios, all passing): `/graphify/export` before any traffic → a valid empty graph (`node_count=0`), not an error; after 3 Voidguard payloads from 2 agents over the real TCP port → `node_count=6` (3 `audit_entry` + alice + bob + the `server` receiver), `metadata.node_count` matches `nodes.len()` exactly; the multi-byte-purpose payload → `200 OK`, not a hang or dropped connection; `/graphify/stats` → `total_nodes=7`, `agents=3`, consistent with a fourth payload added by scenario 3.
 
-**Not touched by this pass, left as found**: the Python side (`sdk/python/cstl_graphify_bridge.py`, Obsidian vault sync, `sdk/python/test_graphify_integration.py`) — this session's scope was the dead Rust module and its REST wiring; the Python bridge's own claims were not re-verified here and should not be assumed correct or incorrect from this entry alone.
+**Not touched by this pass, left as found**: the Python side (`sdk/python/voidguard_graphify_bridge.py`, Obsidian vault sync, `sdk/python/test_graphify_integration.py`) — this session's scope was the dead Rust module and its REST wiring; the Python bridge's own claims were not re-verified here and should not be assumed correct or incorrect from this entry alone.
 
 ---
 
@@ -280,7 +281,7 @@ d'intégration réels (`tests/deontic_orchestration_integration_test.rs`,
 tous passants) mais n'était construit nulle part — trouvé dead code par le
 même grep que CASTLE/quorum/tls/graphify. Câblé ici:
 - `ServerContext.deontic: Arc<DeonticOrchestrator>`, construit dans
-  `CstlNativeServer::try_with_data_path`, 3 règles MUST/MAY enregistrées
+  `VoidguardNativeServer::try_with_data_path`, 3 règles MUST/MAY enregistrées
   par défaut dans `start()`.
 - `handler.rs` émet un `DeonticEvent` réel à 3 points du pipeline déjà
   réel: `AgentRegister` après une écriture réussie dans
@@ -323,7 +324,7 @@ construire une deuxième notion de "décision" parallèle et incohérente.
 Le module reste donc en l'état — code réel, testé, mais délibérément
 jamais construit — voir le commentaire en tête de fichier.
 
-**Python Orchestrator** (`sdk/python/cstl_deontic_engine.py`,
+**Python Orchestrator** (`sdk/python/voidguard_deontic_engine.py`,
 `sdk/python/test_deontic_engine.py`): les deux fichiers existent
 (489 et 471 lignes). **Non ré-vérifiés dans cette passe** — ce commit
 porte sur le câblage Rust uniquement, même frontière que pour le pont
@@ -366,7 +367,7 @@ les tests existants de `governance.rs`, pas par du trafic live.
 
 ## Architecture — 10 Layers (Updated for v5.1)
 
-CSTL is not only a wire format. The syntax is layer 1 of a governance architecture:
+Voidguard is not only a wire format. The syntax is layer 1 of a governance architecture:
 
 | # | Layer | v5.1 Status |
 |---|---|---|
@@ -375,12 +376,12 @@ CSTL is not only a wire format. The syntax is layer 1 of a governance architectu
 | 3a | **Public fact verification** — Wikidata + SPARQL, entity resolution | ✅ Implemented, wired live (`src/kb_verify.rs`) |
 | 3b | **Software lab + arbitration** — `RestrictedCouncil`, subprocess-isolated `ExecutionLab`, human channel | ✅ Real, wired live over TCP (`purpose=arbitrage_channel` in `handler.rs`, `src/server/arbitrage.rs`): open case, assign arbiters, submit ruling, **peer review, escalate to council** (both added 2026-10-01, see below), finalize. **Corrected 2026-10-01**: the previously claimed `src/server/arbitration_api.rs` ("REST API, 6 endpoints, WebSocket events") is an empty (0-byte) file, declared nowhere, compiled into nothing — that claim was entirely fabricated. The real path is the TCP channel above; see the Couche 9 section for a live-verified example (open → assign → Ed25519-signed ruling). Case lifecycle: Open → InProgress → RulingSubmitted → Finalized/EscalatedToCouncil (`arbitrage::CaseStatus`, not the names previously claimed here). **Peer review gap found and fixed 2026-10-01**: `peer_review_async`/`escalate_to_council_async` (real DB-backed logic, `save_peer_review`/`save_arbitrage_case`) existed with zero wire action to trigger them — `finalize_case` therefore ALWAYS failed with `QuorumNotReached` as soon as a council required ≥1 peer review (nothing ever called `save_peer_review`), a real functional gap, not a duplicate. Wired as actions `peer_review`/`escalate_to_council` on `purpose=arbitrage_channel` (`handler.rs`), verified live end-to-end: `finalize_case` fails before any peer review, a second registered arbiter signs `"{reviewer_id}||{ruling_id}"` raw Ed25519 and submits `peer_review`, `finalize_case` then succeeds (`examples/pub_fn_wiring_smoke_test.rs`). Known remaining limitation, found while wiring, not fixed (out of scope): `finalize_case_async` reports a hardcoded single `peer_reviews` entry (`"quorum"`) rather than the real per-reviewer list once the quorum is met — the finalized count is always 1, not the true number of reviews recorded. Human channel fully wired via restricted council + Telegram bridge. |
 | 4 | **Calibration** — Laplace-smoothed scoring, per-agent/per-domain accuracy | ✅ Tested. **Monitoring route added 2026-10-01**: `sigma_calibrator` (EWMA, `src/calibration/ewma.rs`) was already shared on `ServerContext` and fed by a real bridge (`kb_verify` confirmed-relation verdicts → `observe_verdict`), but `get_calibration`/`get_all_calibrations` had no inspection route — found via the same "`pub fn` never called" audit. Now live: `GET /calibration/agents` (full snapshot), `GET /calibration/agents/:agent_name` (404 if unseen). Honest limit: feeding real data requires an external Wikidata confirmation, unavailable offline, so this pass verified the routes' shape (empty list, clean 404) rather than observed data (`examples/pub_fn_wiring_smoke_test.rs`). |
-| 5 | **Persistent memory / provenance** — SQLite store, hash entanglement, TF-IDF search, context loading, delta detection | ✅ TF-IDF retrieval (`get_tfidf_results`), context windows (`get_primer`, `load_context`), compression + indexing. **Delta detection corrected 2026-10-01**: `detect_deltas` (`src/adn_delta_detector.rs`) was real and tested (`tests/couche5_persistence_e2e_test.rs`) but never invoked from the live TCP pipeline, despite the previous "v5.1 COMPLETE" claim — now wired (`handler.rs` STEP 3e-delta): every stored payload is compared to its hash-chain parent, emitting an `ADN_DELTA [...]` wire line only when a real change is detected (informational, never blocking). Fixed in the same pass: the wire format `format_cstl` produced was multi-line (non-conformant) and its `old_hash=`/`new_hash=` fields collided by substring with `AUDIT [hash=...]` for naive extractors — both fixed, verified live (`examples/adn_delta_smoke_test.rs`). |
-| 6 | **Human interface** — Obsidian vault escalation, Graphify knowledge graph | ⚠️ **Partially wired (2026-10-01)**: `src/server/graphify_server.rs` → `GET /graphify/export`/`GET /graphify/stats`, real REST routes, verified live (see Couche 6 section above) — was dead code with fabricated metrics before this date. **Extended same day**: `filter_nodes_by_type`/`filter_edges_by_type`/`search_nodes`/`traverse_graph` existed since the module's creation but had zero route — found via a "`pub fn` never called anywhere" audit. Now live: `GET /graphify/filter?node_type=...&edge_type=...`, `GET /graphify/search?q=...`, `GET /graphify/traverse?start=<node_id>&depth=<n>` (BFS), verified against a real non-empty graph (`examples/pub_fn_wiring_smoke_test.rs`). Node types: `agent`, `audit_entry`. Edge types: `sends_to`, `responds_to`. No deontic-modality coloring (the audit chain carries no deontic field to color by). `sdk/python/cstl_graphify_bridge.py` / Obsidian vault sync: not re-verified this pass. |
-| 7 | **Agent discovery & routing** — CSTL-native registry, agent cards | ✅ **NEW v5.1**: `Arc<Mutex<AgentRegistry>>` enables dynamic registration. `purpose=agent_register` wire message (self-signed bootstrap, no prior identity needed) upserts agents by name. Python SDK (`sdk/python/cstl_llm_agent.py`) can now register real LLM agents and sign their messages. |
+| 5 | **Persistent memory / provenance** — SQLite store, hash entanglement, TF-IDF search, context loading, delta detection | ✅ TF-IDF retrieval (`get_tfidf_results`), context windows (`get_primer`, `load_context`), compression + indexing. **Delta detection corrected 2026-10-01**: `detect_deltas` (`src/adn_delta_detector.rs`) was real and tested (`tests/couche5_persistence_e2e_test.rs`) but never invoked from the live TCP pipeline, despite the previous "v5.1 COMPLETE" claim — now wired (`handler.rs` STEP 3e-delta): every stored payload is compared to its hash-chain parent, emitting an `ADN_DELTA [...]` wire line only when a real change is detected (informational, never blocking). Fixed in the same pass: the wire format `format_voidguard` produced was multi-line (non-conformant) and its `old_hash=`/`new_hash=` fields collided by substring with `AUDIT [hash=...]` for naive extractors — both fixed, verified live (`examples/adn_delta_smoke_test.rs`). |
+| 6 | **Human interface** — Obsidian vault escalation, Graphify knowledge graph | ⚠️ **Partially wired (2026-10-01)**: `src/server/graphify_server.rs` → `GET /graphify/export`/`GET /graphify/stats`, real REST routes, verified live (see Couche 6 section above) — was dead code with fabricated metrics before this date. **Extended same day**: `filter_nodes_by_type`/`filter_edges_by_type`/`search_nodes`/`traverse_graph` existed since the module's creation but had zero route — found via a "`pub fn` never called anywhere" audit. Now live: `GET /graphify/filter?node_type=...&edge_type=...`, `GET /graphify/search?q=...`, `GET /graphify/traverse?start=<node_id>&depth=<n>` (BFS), verified against a real non-empty graph (`examples/pub_fn_wiring_smoke_test.rs`). Node types: `agent`, `audit_entry`. Edge types: `sends_to`, `responds_to`. No deontic-modality coloring (the audit chain carries no deontic field to color by). `sdk/python/voidguard_graphify_bridge.py` / Obsidian vault sync: not re-verified this pass. |
+| 7 | **Agent discovery & routing** — Voidguard-native registry, agent cards | ✅ **NEW v5.1**: `Arc<Mutex<AgentRegistry>>` enables dynamic registration. `purpose=agent_register` wire message (self-signed bootstrap, no prior identity needed) upserts agents by name. Python SDK (`sdk/python/voidguard_llm_agent.py`) can now register real LLM agents and sign their messages. |
 | 8 | **Provenance audit** — hash-chained audit trail, deontic modality enforcement | ✅ **v5.1 COMPLETE**: Built and wired live. Hash chain real, persisted, reloadable. Deontic modality checking (`src/server/audit.rs::DeonticCheck`) verified for MUST/MUST_NOT/MAY. Council votes cryptographically enforced. |
-| 9 | **Authorization before action** (`src/server/action_authorization.rs`, since 2026-11-20) + deontic orchestration (event log) | ✅ **Gates real actions.** `purpose=action_request` → `allowed`/`denied` from the persisted obligations and prohibitions, recorded in the audit chain. Every `allowed` carries a **token signed by the server key**, which the target system checks (`sdk/python/cstl_guard.py`), so the check is mandatory there. Who may set rules: `CSTL_POLICY_AUTHORS` (the most recent signed rule from an author decides). Rules can carry **conditions the server enforces** (2026-11-21): roles (`subject=role:<name>`), validity period (`valid_from`/`valid_until`), amount limits (`amount_above`/`amount_at_most`, the amount is bound into the token) and recorded facts (`if_fact`/`unless_fact`). `purpose=policy_query` returns the effective policy with reasons and ignored rules. The older event router `src/server/deontic_orchestration.rs` is still **observation only**: it logs after the fact and blocks nothing. |
-| 10 | **WAI v5.1 Compression Layer** — bit-packing, varints, zigzag, delta, optional TANS/session-state | ✅ **v5.1 COMPLETE**: `src/compression/wai_core.rs` (350+ lines, core transformations), `src/compression/fse_encoder_rs.rs` (340+ lines, optional TANS + dynamic session state). Wire format: magic 0x57 0x41 0x49, SHA-256 dict sync, symbol count varint. **Performance:** 63.81% compression ratio (exceeds 70% target), 100% roundtrip accuracy. **Tests:** 408/408 passing (21 WAI-specific, 387 existing CSTL, zero regressions). **Spec:** `docs/WAI_SPECIFICATION_v5_1_COMPLETE.md`, verification report `docs/WAI_V5_1_VERIFICATION_COMPLETE_2026-09-14.md`. **`src/compression_pipeline.rs` investigué le 2026-10-01**: module réel, 3 tests unitaires passent, zéro référence externe même dans les tests — pipeline de compression naïf, DUPLIQUE le système WAI v5.1 ci-dessus qui est déjà celui réellement câblé en production (`compression::master`/`compression::response`, construits sur `wai_core`/`fse_encoder_rs`). Décision explicite de l'utilisateur: laissé mort, non câblé, commentaire SUPERSEDED ajouté en tête du fichier — même traitement que `deontic_state_machine.rs` (Couche 9). **Registre de dictionnaires WAI câblé le même jour**: `wai_registry` (`src/server/wai.rs::DictionaryRegistry`) était construit au démarrage, une version y était enregistrée, mais rien ne le relisait jamais (`get_latest`/`list_versions`/`stats` sans route) — trouvé par le même audit "`pub fn` jamais appelée". Câblé: `GET /wai/dictionaries`, `GET /wai/dictionaries/latest`, `GET /wai/stats`, vérifié live. |
+| 9 | **Authorization before action** (`src/server/action_authorization.rs`, since 2026-11-20) + deontic orchestration (event log) | ✅ **Gates real actions.** `purpose=action_request` → `allowed`/`denied` from the persisted obligations and prohibitions, recorded in the audit chain. Every `allowed` carries a **token signed by the server key**, which the target system checks (`sdk/python/voidguard_guard.py`), so the check is mandatory there. Who may set rules: `VOIDGUARD_POLICY_AUTHORS` (the most recent signed rule from an author decides). Rules can carry **conditions the server enforces** (2026-11-21): roles (`subject=role:<name>`), validity period (`valid_from`/`valid_until`), amount limits (`amount_above`/`amount_at_most`, the amount is bound into the token) and recorded facts (`if_fact`/`unless_fact`). `purpose=policy_query` returns the effective policy with reasons and ignored rules. The older event router `src/server/deontic_orchestration.rs` is still **observation only**: it logs after the fact and blocks nothing. |
+| 10 | **WAI v5.1 Compression Layer** — bit-packing, varints, zigzag, delta, optional TANS/session-state | ✅ **v5.1 COMPLETE**: `src/compression/wai_core.rs` (350+ lines, core transformations), `src/compression/fse_encoder_rs.rs` (340+ lines, optional TANS + dynamic session state). Wire format: magic 0x57 0x41 0x49, SHA-256 dict sync, symbol count varint. **Performance:** 63.81% compression ratio (exceeds 70% target), 100% roundtrip accuracy. **Tests:** 408/408 passing (21 WAI-specific, 387 existing Voidguard, zero regressions). **Spec:** `docs/WAI_SPECIFICATION_v5_1_COMPLETE.md`, verification report `docs/WAI_V5_1_VERIFICATION_COMPLETE_2026-09-14.md`. **`src/compression_pipeline.rs` investigué le 2026-10-01**: module réel, 3 tests unitaires passent, zéro référence externe même dans les tests — pipeline de compression naïf, DUPLIQUE le système WAI v5.1 ci-dessus qui est déjà celui réellement câblé en production (`compression::master`/`compression::response`, construits sur `wai_core`/`fse_encoder_rs`). Décision explicite de l'utilisateur: laissé mort, non câblé, commentaire SUPERSEDED ajouté en tête du fichier — même traitement que `deontic_state_machine.rs` (Couche 9). **Registre de dictionnaires WAI câblé le même jour**: `wai_registry` (`src/server/wai.rs::DictionaryRegistry`) était construit au démarrage, une version y était enregistrée, mais rien ne le relisait jamais (`get_latest`/`list_versions`/`stats` sans route) — trouvé par le même audit "`pub fn` jamais appelée". Câblé: `GET /wai/dictionaries`, `GET /wai/dictionaries/latest`, `GET /wai/stats`, vérifié live. |
 
 **Key v5.1 Changes to Layer 2:**
 - New `src/signing.rs` module (127 lines) with `check_signature()` and `check_rotation_signature()`
@@ -399,7 +400,7 @@ CSTL is not only a wire format. The syntax is layer 1 of a governance architectu
 
 ## Master Compressor — 4-Stream Structural Compression (post-v5.1, `src/compression/master.rs`)
 
-A separate compression path that splits a CSTL payload's `defines`/`relations`/`uncertainty` fields into 4 independent byte streams before encoding, instead of running everything through one adaptive table. **Wired into `server/handler.rs`'s live pipeline** (2026-09-29) — but as a Couche 5 (persistent storage) addition, not a wire-protocol change: every payload processed by the live TCP server now also gets its `defines`/`relations`/`uncertainty` compressed via `AdnStore::put_master_compressed` and stored alongside the raw text in a new `master_compressed` SQLite table (`hash`, `compressed`, `reference_payload_text_len`, `compressed_len`). The TCP wire format itself is untouched — every agent (Python SDK, existing tests, anything already speaking CSTL) still sends and receives plain CSTL text exactly as before; nothing about compatibility changed. Verified live against the real running server (not just `cargo test`): two real payloads sent over real TCP via `sdk/python/cstl_client.py`, read back directly from the resulting `cstl_adn.db` — `311→47 bytes` and `217→32 bytes` measured on real traffic, not synthetic test fixtures.
+A separate compression path that splits a Voidguard payload's `defines`/`relations`/`uncertainty` fields into 4 independent byte streams before encoding, instead of running everything through one adaptive table. **Wired into `server/handler.rs`'s live pipeline** (2026-09-29) — but as a Couche 5 (persistent storage) addition, not a wire-protocol change: every payload processed by the live TCP server now also gets its `defines`/`relations`/`uncertainty` compressed via `AdnStore::put_master_compressed` and stored alongside the raw text in a new `master_compressed` SQLite table (`hash`, `compressed`, `reference_payload_text_len`, `compressed_len`). The TCP wire format itself is untouched — every agent (Python SDK, existing tests, anything already speaking Voidguard) still sends and receives plain Voidguard text exactly as before; nothing about compatibility changed. Verified live against the real running server (not just `cargo test`): two real payloads sent over real TCP via `sdk/python/voidguard_client.py`, read back directly from the resulting `voidguard_adn.db` — `311→47 bytes` and `217→32 bytes` measured on real traffic, not synthetic test fixtures.
 
 | Stream | Content | Encoding |
 |---|---|---|
@@ -411,14 +412,14 @@ A separate compression path that splits a CSTL payload's `defines`/`relations`/`
 Both dictionary streams (`stable`, `text`) size-guard their mode choice: the pretrained/entropy-coded path is only used `if body.len() < stream.len()`, otherwise the stream falls back to raw bytes — verified live on a 3-byte message where the pretrained path would have cost 6 bytes and raw+header costs 5.
 
 **Measured, live** (`cargo test --lib compression::master`, not asserted):
-- Small reference payload: 119 bytes via the 4-stream master compressor vs. 393 bytes via the earlier single-stream/single-table approach vs. 226 bytes as raw CSTL text (52.7% of raw text, 30.3% of the old approach)
-- Larger reference corpus: 377 bytes vs. 1220 bytes as raw CSTL text (30.9%)
+- Small reference payload: 119 bytes via the 4-stream master compressor vs. 393 bytes via the earlier single-stream/single-table approach vs. 226 bytes as raw Voidguard text (52.7% of raw text, 30.3% of the old approach)
+- Larger reference corpus: 377 bytes vs. 1220 bytes as raw Voidguard text (30.9%)
 
 **Explicitly rejected after live testing**, not just discussed: merging `stable` and `text` into one shared dictionary — measured to produce `UnknownSlot`/`UnknownContext` failures neither dictionary alone had, because the two vocabularies' training contexts don't compose even though their raw byte ranges rarely collide.
 
 **ID fast-path coverage**: `relations.id`, `uncertainty.identifier`, and `defines.id` (added 2026-09-29 — `id` isn't a dedicated `defines` field, it lives in the generic `extras` map alongside any other key; the encoder now special-cases it out of that map when present and numeric-shaped).
 
-**Deliberately out of scope for this component**: a closed word-level dictionary for common CSTL vocabulary (needs real traffic data, not fabricated word lists).
+**Deliberately out of scope for this component**: a closed word-level dictionary for common Voidguard vocabulary (needs real traffic data, not fabricated word lists).
 
 ---
 
@@ -432,11 +433,11 @@ Unlike the Master Compressor section above (storage-layer only), this extends th
 
 **Verified live, real TCP, not just `cargo test`**: a `defines`/`relations`/`uncertainty` triple was compressed with the real `master_compress`, base64-encoded, sent as a `COMPRESSED_PAYLOAD` block over a real TCP connection to the real running server, and the server's response showed the decompressed `DEFINE`/`RELATION`/`UNCERTAINTY` content flowing correctly through semantic validation (it even correctly raised a `W608` semantic warning that the decompressed `DEFINE` wasn't referenced by the decompressed `RELATION`'s subject/object — proof the decompressed data reached the same validation code a plain-text payload would).
 
-**Client-side send support (2026-10-01, `sdk/python/cstl_client.py` + `src/bin/cstl_compress_cli.rs`)**: the Python SDK can now build and send a `COMPRESSED_PAYLOAD` block itself, via `CstlClient.send_compressed(sender=..., receiver=..., purpose=..., defines=..., relations=..., uncertainty=...)` or by passing `compressed_defines`/`compressed_relations`/`compressed_uncertainty` to `build_payload(...)`. The actual compression is delegated to a new small Rust binary, `cstl_compress_cli` (`cargo build --release --bin cstl_compress_cli`), invoked as a subprocess (`compress_triple(...)` / `decompress_data(...)` in `cstl_client.py`) — deliberately NOT a second, independent port of the 4-stream/2-dictionary compression format into Python, which would be a second surface that could silently drift from the Rust original (the same class of risk documented for `cstl_signing_bytes`, except here there's no reason to accept it: compression, unlike signing, doesn't have to happen client-side). If `cstl_compress_cli` isn't built or found, `send_compressed`/`build_payload` raise `CstlCompressionUnavailable` with an actionable message — the rest of the client is unaffected, same degrade-cleanly pattern as `AnthropicAgentBrain.from_env()`. Verified live, real TCP, full roundtrip: `python3 sdk/python/cstl_client.py --smoke-test` step 4/4 builds a `defines`/`relations`/`uncertainty` triple, compresses it via the CLI, sends it as a real `COMPRESSED_PAYLOAD` block to a real running server, and confirms the response shows no warnings and `status=processed`.
+**Client-side send support (2026-10-01, `sdk/python/voidguard_client.py` + `src/bin/voidguard_compress_cli.rs`)**: the Python SDK can now build and send a `COMPRESSED_PAYLOAD` block itself, via `VoidguardClient.send_compressed(sender=..., receiver=..., purpose=..., defines=..., relations=..., uncertainty=...)` or by passing `compressed_defines`/`compressed_relations`/`compressed_uncertainty` to `build_payload(...)`. The actual compression is delegated to a new small Rust binary, `voidguard_compress_cli` (`cargo build --release --bin voidguard_compress_cli`), invoked as a subprocess (`compress_triple(...)` / `decompress_data(...)` in `voidguard_client.py`) — deliberately NOT a second, independent port of the 4-stream/2-dictionary compression format into Python, which would be a second surface that could silently drift from the Rust original (the same class of risk documented for `voidguard_signing_bytes`, except here there's no reason to accept it: compression, unlike signing, doesn't have to happen client-side). If `voidguard_compress_cli` isn't built or found, `send_compressed`/`build_payload` raise `VoidguardCompressionUnavailable` with an actionable message — the rest of the client is unaffected, same degrade-cleanly pattern as `AnthropicAgentBrain.from_env()`. Verified live, real TCP, full roundtrip: `python3 sdk/python/voidguard_client.py --smoke-test` step 4/4 builds a `defines`/`relations`/`uncertainty` triple, compresses it via the CLI, sends it as a real `COMPRESSED_PAYLOAD` block to a real running server, and confirms the response shows no warnings and `status=processed`.
 
 **Scope limits, stated plainly**:
 - **Still scoped to `defines`/`relations`/`uncertainty`** for `COMPRESSED_PAYLOAD` specifically — `meta`/`intent`/other block types are unaffected and still travel as plain text alongside a `COMPRESSED_PAYLOAD` block in the same message.
-- **The CLI binary isn't distributed** — anyone wanting `send_compressed` on the Python side has to `cargo build --release --bin cstl_compress_cli` from this repo first (or point `CSTL_COMPRESS_CLI_PATH` / `binary_path=` at one already built).
+- **The CLI binary isn't distributed** — anyone wanting `send_compressed` on the Python side has to `cargo build --release --bin voidguard_compress_cli` from this repo first (or point `VOIDGUARD_COMPRESS_CLI_PATH` / `binary_path=` at one already built).
 
 ### Response-side compression — `COMPRESSED_RESPONSE` (2026-10-01, `src/server/response_compression.rs` + `src/compression/response.rs`)
 
@@ -446,7 +447,7 @@ The remaining gap from the first pass — responses were always plain text — i
 
 **Safety gate, not a performance shortcut**: before ever sending a compressed response, the server re-renders the parsed blocks back to plain text and compares that, byte-for-byte, to the original. Any mismatch — an edge case in a field's formatting, anything not anticipated — silently skips compression for that one message; the original plain text goes out instead. This was verified directly: a response field containing an embedded comma inside quotes (`errors="E304: Missing sender, E305: Missing receiver"`) round-trips correctly (`cargo test --lib server::response_compression`), and a deliberately malformed body falls back to the untouched original rather than panicking or corrupting anything.
 
-**Client-side (`sdk/python/cstl_client.py`)**: `build_payload(request_compressed_response=True)` / `send_compressed(request_compressed_response=True)` set the opt-in field; `send_raw()` transparently detects and expands a `COMPRESSED_RESPONSE` block (via `cstl_compress_cli decompress-response`, same subprocess-bridge pattern as the request side) BEFORE handing the text to `parse_response()` — so the existing regex-based response parser never has to know compression exists. Verified live, real TCP: `python3 sdk/python/cstl_client.py --smoke-test` step 5/5 sends `compress_response=true`, confirms the server actually responded with a `COMPRESSED_RESPONSE` block (not plain text) at the wire level, and confirms the client expanded it correctly before parsing.
+**Client-side (`sdk/python/voidguard_client.py`)**: `build_payload(request_compressed_response=True)` / `send_compressed(request_compressed_response=True)` set the opt-in field; `send_raw()` transparently detects and expands a `COMPRESSED_RESPONSE` block (via `voidguard_compress_cli decompress-response`, same subprocess-bridge pattern as the request side) BEFORE handing the text to `parse_response()` — so the existing regex-based response parser never has to know compression exists. Verified live, real TCP: `python3 sdk/python/voidguard_client.py --smoke-test` step 5/5 sends `compress_response=true`, confirms the server actually responded with a `COMPRESSED_RESPONSE` block (not plain text) at the wire level, and confirms the client expanded it correctly before parsing.
 
 **Measured, live, honestly** (not asserted, not cherry-picked): a real 9-block response (`META`/`INTENT_PAYLOAD`/`RELATION`/`VERIFICATION`/`CONSISTENCY`/`GOVERNANCE`/`SIGMA_CALIBRATION`/`EXECUTION_TRACE`/`AUDIT`, the actual shape of a normal `processed` response) measured **971 bytes plain vs. 1327 bytes compressed (137%)** — bigger, not smaller. A short validation-error response (2 blocks, no hash) measured **186 bytes plain vs. 283 bytes compressed (152%)**. Two causes, both root-caused rather than guessed at: (1) base64 adds a fixed ~33% size penalty that the compression step would have to beat just to break even, and (2) `text_dictionary`'s pre-trained vocabulary was trained for `defines`/`relations`/`uncertainty` content (the Master Compresseur's original scope) — response-specific vocabulary (`VERIFICATION`, `kb_verification`, `drift_flagged`, 64-hex-char SHA-256 hashes) mostly isn't in it, so most strings fall through to the dictionary's raw-bytes fallback and gain nothing, while the generic block codec still pays its own structural overhead (a string table + per-field index varints) that plain text doesn't have at all.
 
@@ -454,15 +455,15 @@ The remaining gap from the first pass — responses were always plain text — i
 
 **Honest conclusion, updated**: the mechanism is correct, safe (the roundtrip gate guarantees no corruption), fully wired end-to-end, and now also harmless by construction — a client can set `compress_response=true` unconditionally and will never pay the measured 137%-152% overhead, because the size guard refuses to send anything bigger than plain text. It just won't help EITHER, on the vocabulary the server currently sends (scattered hashes, mostly-unique field values) — the structural overhead plus base64 rarely beats plain text unless a response happens to repeat a lot of identical content, which real responses mostly don't. The deeper fix remains the same known, bounded future work: train `text_dictionary` (or a new response-specific dictionary) on real response traffic instead of the defines/relations/uncertainty corpus it has today — the same "needs real traffic data" limitation already on record for the word-level dictionary, not a new unknown.
 
-### Response corpus collection — `CSTL_COLLECT_RESPONSE_CORPUS` (2026-10-01, `src/adn_store.rs` + `src/server/handler.rs::send_response`)
+### Response corpus collection — `VOIDGUARD_COLLECT_RESPONSE_CORPUS` (2026-10-01, `src/adn_store.rs` + `src/server/handler.rs::send_response`)
 
 The response-compression section above identifies the actual fix needed: `text_dictionary` has to be trained on real response vocabulary, which doesn't exist anywhere yet. This feature is purely infrastructure toward that — it does not retrain anything itself, it only makes the training data collectable.
 
-**What it does**: opt-in, off by default, read once at startup from the environment variable `CSTL_COLLECT_RESPONSE_CORPUS` (`1` or `true`, case-insensitive — same pattern as `TelegramNotifier::from_env()`/`RestrictedCouncil::from_env()` elsewhere in this codebase). When active, every response built in the successfully-parsed branch of `handle_connection` is persisted, in its original PLAIN-TEXT form (never the compressed wire form, even if `compress_response=true` was also requested — a future dictionary trainer needs the real vocabulary, not a base64 blob), into a new append-only `response_corpus` SQLite table (`id`, `response_text`, `response_len`, `created_at`, no foreign key — a response isn't tied to one specific stored payload the way `master_compressed`/`governance_evaluations` are). Single new integration point: `send_response()` wraps the write to the socket — it persists first (best-effort; a write failure only logs a warning, never blocks or fails the actual response to the client) and then applies the existing `maybe_compress_response` decision. All 9 of the handler's former direct `socket.write_all(maybe_compress_response(...))` call sites now go through this one function.
+**What it does**: opt-in, off by default, read once at startup from the environment variable `VOIDGUARD_COLLECT_RESPONSE_CORPUS` (`1` or `true`, case-insensitive — same pattern as `TelegramNotifier::from_env()`/`RestrictedCouncil::from_env()` elsewhere in this codebase). When active, every response built in the successfully-parsed branch of `handle_connection` is persisted, in its original PLAIN-TEXT form (never the compressed wire form, even if `compress_response=true` was also requested — a future dictionary trainer needs the real vocabulary, not a base64 blob), into a new append-only `response_corpus` SQLite table (`id`, `response_text`, `response_len`, `created_at`, no foreign key — a response isn't tied to one specific stored payload the way `master_compressed`/`governance_evaluations` are). Single new integration point: `send_response()` wraps the write to the socket — it persists first (best-effort; a write failure only logs a warning, never blocks or fails the actual response to the client) and then applies the existing `maybe_compress_response` decision. All 9 of the handler's former direct `socket.write_all(maybe_compress_response(...))` call sites now go through this one function.
 
 **Deliberately no deduplication.** A dictionary trainer needs real frequency data — how often a given string actually occurs — not a deduplicated sample of distinct forms. `AdnStore::record_response_corpus_entry` inserts unconditionally; `count_response_corpus_entries`/`export_response_corpus(limit)` are the read side for a future offline training pass. Covered by `test_response_corpus_append_only_no_dedup_and_export_order` (`cargo test --lib adn_store::tests::test_response_corpus`), which explicitly asserts that two identical entries both land as separate rows.
 
-**Verified live, real TCP, both states**: started the server with the variable unset, ran the full `cstl_client.py --smoke-test` (5 requests, a mix of normal/compressed/error responses) — `response_corpus` table exists (created either way, cost-free) but has exactly 0 rows afterward. Restarted with `CSTL_COLLECT_RESPONSE_CORPUS=1` set (confirmed via the server's own startup banner), ran the identical smoke test — 5 rows landed, each one the genuine plain-text response body (confirmed by inspecting `response_text` directly via `sqlite3`), including the step-5 request that used `compress_response=true` on the wire — proving the stored copy is the plain text, not the compressed form that actually went to the client.
+**Verified live, real TCP, both states**: started the server with the variable unset, ran the full `voidguard_client.py --smoke-test` (5 requests, a mix of normal/compressed/error responses) — `response_corpus` table exists (created either way, cost-free) but has exactly 0 rows afterward. Restarted with `VOIDGUARD_COLLECT_RESPONSE_CORPUS=1` set (confirmed via the server's own startup banner), ran the identical smoke test — 5 rows landed, each one the genuine plain-text response body (confirmed by inspecting `response_text` directly via `sqlite3`), including the step-5 request that used `compress_response=true` on the wire — proving the stored copy is the plain text, not the compressed form that actually went to the client.
 
 **Honest scope**: this is collection only. No retraining happens automatically, no dictionary is touched, and the response-compression size guard documented above still rejects compression on typical traffic today exactly as before — nothing about THAT measurement changes until someone actually runs an offline training pass against an exported corpus and rebuilds `text_dictionary` from it, which remains future work.
 
@@ -471,18 +472,18 @@ The response-compression section above identifies the actual fix needed: `text_d
 CASTLE (`src/server/castle.rs`) has existed since v5.0.0 with 7 passing unit tests but was never actually reachable — `pub mod castle;` only, dead code, no call site anywhere. Wiring it into `handler.rs` (response side, opt-in via `INTENT_PAYLOAD.castle_response=true`, same shape as `COMPRESSED_RESPONSE`) meant looking at it honestly first, and it surfaced three real correctness bugs the module's original loose `contains()`-style tests never caught:
 
 1. **Ambiguous byte stream.** The old `encode_symbol_id`/`is_symbol_marker` scheme tried to tell a dictionary symbol ID apart from a structural/literal byte using a value heuristic (`byte >= 128 || byte < 32`) with no reserved marker range — a single-byte symbol ID can legitimately be any value 0..=255 and routinely collided with the ASCII range structural/literal bytes also use. Fixed with a self-describing tag-prefixed format (`[tag][payload]` per token) — no ambiguity possible regardless of byte values.
-2. **Whitespace and quote marks silently dropped.** Harmless for JSON formatted exactly the way the tokenizer expected, wrong for CSTL block text, which has meaningful whitespace and quoted values (`errors="E304: ..., ..."`). Fixed by folding whitespace into the token being built and keeping both quote characters as part of the captured string.
+2. **Whitespace and quote marks silently dropped.** Harmless for JSON formatted exactly the way the tokenizer expected, wrong for Voidguard block text, which has meaningful whitespace and quoted values (`errors="E304: ..., ..."`). Fixed by folding whitespace into the token being built and keeping both quote characters as part of the captured string.
 3. **"Delta" wasn't a delta.** `encode_json_with_dict` cloned the *entire* dictionary into every `EncodedPayload.dictionary`, `DictType::Delta` or not — the one thing "session-amortized" is supposed to avoid. Fixed: `Delta` now carries only the symbols newly inserted during that call.
 
-A fourth bug surfaced only once a real CSTL-shaped string was round-tripped through the fixed tag format: the literal-detection branch (meant to catch JSON numbers/`true`/`false`/`null`) fires on *every* peeked character, not just at token boundaries — a wildcard-accumulated token like `"status"` hits `'s'` (wildcard) then `'t'` (which matches the literal trigger set) *mid-word*, and the old code started a fresh literal buffer and pushed it immediately while the pending `"s"` only flushed later, **reordering bytes** (`"status"` decoded back as `"tatus s"`). Fixed by flushing the pending token before entering that branch.
+A fourth bug surfaced only once a real Voidguard-shaped string was round-tripped through the fixed tag format: the literal-detection branch (meant to catch JSON numbers/`true`/`false`/`null`) fires on *every* peeked character, not just at token boundaries — a wildcard-accumulated token like `"status"` hits `'s'` (wildcard) then `'t'` (which matches the literal trigger set) *mid-word*, and the old code started a fresh literal buffer and pushed it immediately while the pending `"s"` only flushed later, **reordering bytes** (`"status"` decoded back as `"tatus s"`). Fixed by flushing the pending token before entering that branch.
 
 **All four fixes are about correctness, not speed** — they're what makes a byte-exact roundtrip possible at all, which is the precondition for `castle_wire.rs`'s safety gate (same architecture as `response_compression.rs`: trial-encode on a cloned dictionary snapshot, verify byte-for-byte against what a receiver holding the pre-trial dictionary would decode, only commit the live dictionary and send compressed if that succeeds *and* the result is strictly smaller than plain text). A rejected trial leaves the connection's dictionary completely untouched — committing speculatively would let a later successfully-compressed message reference a symbol the client was never actually told about, silently desyncing the session.
 
-**Structural difference from `COMPRESSED_RESPONSE`**: CASTLE's dictionary is scoped to the *TCP connection*, not the message — `handle_connection` already loops over multiple pipelined messages per connection, so a `CastleParser` is created once at the top of that function and threaded through every `send_response()` call for that connection's lifetime. This means CASTLE has no chance of helping at all unless the client keeps the connection open (`CstlClient(keep_alive=True)` on the Python side) — a client that opens a fresh connection per message (the default) restarts with an empty dictionary every single time. Client-side decode needed its own stateful bridge for this reason: `cstl_compress_cli decode-castle-response` takes the connection's dictionary (as JSON, passed in and returned on every call — the wire format itself stays a compact custom binary, only the local subprocess IPC uses JSON) and `CstlClient._castle_dict_json` carries it between calls on the same socket, reset whenever a genuinely new connection is opened.
+**Structural difference from `COMPRESSED_RESPONSE`**: CASTLE's dictionary is scoped to the *TCP connection*, not the message — `handle_connection` already loops over multiple pipelined messages per connection, so a `CastleParser` is created once at the top of that function and threaded through every `send_response()` call for that connection's lifetime. This means CASTLE has no chance of helping at all unless the client keeps the connection open (`VoidguardClient(keep_alive=True)` on the Python side) — a client that opens a fresh connection per message (the default) restarts with an empty dictionary every single time. Client-side decode needed its own stateful bridge for this reason: `voidguard_compress_cli decode-castle-response` takes the connection's dictionary (as JSON, passed in and returned on every call — the wire format itself stays a compact custom binary, only the local subprocess IPC uses JSON) and `VoidguardClient._castle_dict_json` carries it between calls on the same socket, reset whenever a genuinely new connection is opened.
 
-**Measured, live and in isolation, honestly**: the roundtrip-correctness fixes above were necessary but not sufficient to make CASTLE a net win. Measured directly (standalone harness, not assumed): even 80 back-to-back *identical* repeats of a realistic `META` line never drop the compressed-to-plain ratio below ~1.17× — it floors there, it does not converge toward 1.0 as repetition grows. Root cause, precisely identified this time (not just "wrong vocabulary" as with `COMPRESSED_RESPONSE`): ordinary CSTL/English vocabulary contains `t`/`f`/`n`/digits almost everywhere, which the literal-detection heuristic fragments into small `Literal` tokens that are *never* dictionary-compressed and pay a fixed per-occurrence overhead (tag + 4-byte length + bytes) every single time, with no amortization — while structural chars (`{}[]:,`) cost 2 bytes tagged vs. 1 plain, a flat loss on every occurrence. When content is constructed to avoid those trigger characters entirely, the mechanism works exactly as designed and converges to ~0.34× (a genuine 66% reduction) by 50 repeats — proving the dictionary/tag/gate machinery itself is sound, just not a match for this vocabulary. Confirmed again over a real running server, real TCP, a persistent connection, 5+ live round trips with `castle_response=true`: the dictionary never advances (`symbol_count() == 0` throughout) and every response stays plain text — real server responses are dominated by unique per-message SHA-256 hashes and the same scattered-trigger-character vocabulary, so even a deliberately favorable injected value couldn't tip the balance. Zero corruption, zero bandwidth cost either way — the size guard does real, confirmed work here, not a formality.
+**Measured, live and in isolation, honestly**: the roundtrip-correctness fixes above were necessary but not sufficient to make CASTLE a net win. Measured directly (standalone harness, not assumed): even 80 back-to-back *identical* repeats of a realistic `META` line never drop the compressed-to-plain ratio below ~1.17× — it floors there, it does not converge toward 1.0 as repetition grows. Root cause, precisely identified this time (not just "wrong vocabulary" as with `COMPRESSED_RESPONSE`): ordinary Voidguard/English vocabulary contains `t`/`f`/`n`/digits almost everywhere, which the literal-detection heuristic fragments into small `Literal` tokens that are *never* dictionary-compressed and pay a fixed per-occurrence overhead (tag + 4-byte length + bytes) every single time, with no amortization — while structural chars (`{}[]:,`) cost 2 bytes tagged vs. 1 plain, a flat loss on every occurrence. When content is constructed to avoid those trigger characters entirely, the mechanism works exactly as designed and converges to ~0.34× (a genuine 66% reduction) by 50 repeats — proving the dictionary/tag/gate machinery itself is sound, just not a match for this vocabulary. Confirmed again over a real running server, real TCP, a persistent connection, 5+ live round trips with `castle_response=true`: the dictionary never advances (`symbol_count() == 0` throughout) and every response stays plain text — real server responses are dominated by unique per-message SHA-256 hashes and the same scattered-trigger-character vocabulary, so even a deliberately favorable injected value couldn't tip the balance. Zero corruption, zero bandwidth cost either way — the size guard does real, confirmed work here, not a formality.
 
-**Honest conclusion**: wired correctly, safe by construction (same roundtrip + size-guard discipline as `COMPRESSED_RESPONSE`), and currently a no-op on real traffic for a *different*, more precisely diagnosed reason than the Master Compresseur path — this time it's the tokenizer's literal-detection heuristic (inherited from a JSON-oriented design, never a good match for prose-like CSTL field values) fragmenting ordinary vocabulary into unamortizable pieces, not a training-data mismatch. Fixing *that* is bounded, identified future work (stop treating arbitrary identifier text as a JSON-number/boolean candidate), tracked here rather than in `text_dictionary`'s to-do — the two features are unrelated codecs with unrelated root causes for the same symptom.
+**Honest conclusion**: wired correctly, safe by construction (same roundtrip + size-guard discipline as `COMPRESSED_RESPONSE`), and currently a no-op on real traffic for a *different*, more precisely diagnosed reason than the Master Compresseur path — this time it's the tokenizer's literal-detection heuristic (inherited from a JSON-oriented design, never a good match for prose-like Voidguard field values) fragmenting ordinary vocabulary into unamortizable pieces, not a training-data mismatch. Fixing *that* is bounded, identified future work (stop treating arbitrary identifier text as a JSON-number/boolean candidate), tracked here rather than in `text_dictionary`'s to-do — the two features are unrelated codecs with unrelated root causes for the same symptom.
 
 ### Quorum Layer 2 — signed 2/3 multi-agent vote wired into the live pipeline (single server, not distributed BFT consensus) (2026-10-01, `src/server/quorum.rs` + `src/server/quorum_wire.rs` + `src/adn_store.rs`)
 
@@ -491,7 +492,7 @@ A fourth bug surfaced only once a real CSTL-shaped string was round-tripped thro
 Wired in as three new purposes (`quorum_propose`, `quorum_vote`, `quorum_circuit_breaker`), dispatched from `handler.rs` right after the `agent_register` block, same short-circuit pattern as `council_decision`/`agent_register`. v1 scope, deliberately bounded and documented in `quorum_wire.rs`'s module comment rather than hidden:
 
 - **Membership = `AgentRegistry` entries with a `public_key`.** Reuses the identity system already wired for `agent_register` instead of building a second one around `QuorumMember` — a legacy unsigned agent (`public_key=None`) can't propose or vote; BFT consensus needs cryptographically verifiable identity, not just a name.
-- **No second, vote-specific signature.** `VoteMessage::verify_signature` exists in `quorum.rs` but is not exercised — the whole CSTL message carrying the vote is already signed and verified by `handler.rs` STEP 2a (same discipline as `council_decision`). `VoteMessage` is still used as a value type (`vote_id`/`content_hash` for the persisted ledger's immutability).
+- **No second, vote-specific signature.** `VoteMessage::verify_signature` exists in `quorum.rs` but is not exercised — the whole Voidguard message carrying the vote is already signed and verified by `handler.rs` STEP 2a (same discipline as `council_decision`). `VoteMessage` is still used as a value type (`vote_id`/`content_hash` for the persisted ledger's immutability).
 - **No automatic round-timeout advancement.** `round` stays `1` for every proposal in this version — a real retry-on-timeout needs a background scheduler, out of scope for "wire it into the request/response pipeline." `should_activate_circuit_breaker`/`aggregate_health_score` (which need `failed_round_count`/`QuorumMember` data this wiring doesn't track) are therefore not called; a **manual** circuit breaker exists instead (`purpose=quorum_circuit_breaker`), gated by `RestrictedCouncil` — same authority domain as `council_decision`.
 - **`threshold` fixed at proposal creation**, computed from the number of currently-eligible (registered + signed) agents via `compute_threshold` (BFT ⌈2/3·n⌉). An agent that registers *after* a proposal is opened doesn't move that proposal's threshold — consistent with `QuorumState` itself, which never recomputes `threshold` from `add_vote`/`check_consensus`.
 
@@ -507,15 +508,15 @@ Wired in as three new purposes (`quorum_propose`, `quorum_vote`, `quorum_circuit
 
 **What changed**: `tls.rs` is now a real wrapper around `rustls::ServerConfig` — `TlsConfig` carries real PEM bytes (`cert_chain_pem`, `private_key_pem`, optional `client_ca_pem`, `require_mutual_auth`), `TlsServer::new()` parses them with `rustls_pemfile::certs`/`private_key` (rejects anything that isn't actually valid PEM — proven directly by `test_tls_server_rejects_garbage_pem`, which the old stub would have silently accepted), and builds either `with_no_client_auth()` or a real `WebPkiClientVerifier` over an actual `RootCertStore` when mutual auth is required. `TlsServer::acceptor()` returns a `tokio_rustls::TlsAcceptor`.
 
-**Network wiring**: `handle_connection`/`send_response` in `handler.rs` were generic-ized over `S: AsyncRead + AsyncWrite + Unpin` (previously hard-typed to `TcpStream`) — the body only ever called `.read()`/`.write_all()`, never a `TcpStream`-specific method, so this needed no duplicated logic. `listener.rs::accept_connections` now takes `Option<Arc<TlsAcceptor>>`: `None` (default) keeps raw-TCP behavior byte-for-byte identical to before this commit; `Some` wraps every accepted socket with `acceptor.accept(socket).await` *before* `handle_connection` ever sees it, so a failed handshake (missing client cert, untrusted CA, a plain-TCP client hitting a TLS port) never reaches application logic at all — exactly what real mutual TLS is supposed to guarantee, and exactly what the old stub's after-the-fact `verify_client_cert()` could never have provided (it ran *after* a plaintext message was already parsed). Opt-in via `CSTL_TLS_CERT_PATH`/`CSTL_TLS_KEY_PATH`/`CSTL_TLS_CLIENT_CA_PATH`/`CSTL_TLS_REQUIRE_MUTUAL_AUTH` env vars read once in `CstlNativeServer::start()` (same discipline as `CSTL_COLLECT_RESPONSE_CORPUS`), or `CstlNativeServer.tls` settable directly (used by the smoke test below with in-memory-generated certs, no disk round-trip).
+**Network wiring**: `handle_connection`/`send_response` in `handler.rs` were generic-ized over `S: AsyncRead + AsyncWrite + Unpin` (previously hard-typed to `TcpStream`) — the body only ever called `.read()`/`.write_all()`, never a `TcpStream`-specific method, so this needed no duplicated logic. `listener.rs::accept_connections` now takes `Option<Arc<TlsAcceptor>>`: `None` (default) keeps raw-TCP behavior byte-for-byte identical to before this commit; `Some` wraps every accepted socket with `acceptor.accept(socket).await` *before* `handle_connection` ever sees it, so a failed handshake (missing client cert, untrusted CA, a plain-TCP client hitting a TLS port) never reaches application logic at all — exactly what real mutual TLS is supposed to guarantee, and exactly what the old stub's after-the-fact `verify_client_cert()` could never have provided (it ran *after* a plaintext message was already parsed). Opt-in via `VOIDGUARD_TLS_CERT_PATH`/`VOIDGUARD_TLS_KEY_PATH`/`VOIDGUARD_TLS_CLIENT_CA_PATH`/`VOIDGUARD_TLS_REQUIRE_MUTUAL_AUTH` env vars read once in `VoidguardNativeServer::start()` (same discipline as `VOIDGUARD_COLLECT_RESPONSE_CORPUS`), or `VoidguardNativeServer.tls` settable directly (used by the smoke test below with in-memory-generated certs, no disk round-trip).
 
 **Real test certificates**: `generate_test_pki()` replaces the old fake-PEM `generate_test_cert()` with actual `rcgen`-generated X.509 certificates — a self-signed CA that signs both a server leaf cert and a client leaf cert, a real (if minimal) trust hierarchy, not a single certificate vouching for itself. New `[dependencies.rcgen]` entry, documented as test/bootstrap-only (no key rotation, no revocation, no realistic lifetime — never for production).
 
 **Verified live, real TCP, real TLS 1.3 handshake, `examples/tls_smoke_test.rs`** (4 scenarios, all passing, real `rustls::ClientConfig` on the client side — none of these could pass against a stub that accepts any non-empty byte string):
-1. Client with a cert signed by the trusted CA, verifying the server's cert against the same CA → full mutual handshake completes, CSTL payload exchanged *inside* the tunnel, `status=processed`.
+1. Client with a cert signed by the trusted CA, verifying the server's cert against the same CA → full mutual handshake completes, Voidguard payload exchanged *inside* the tunnel, `status=processed`.
 2. Client presenting no certificate while `require_mutual_auth=true` → rejected (see honest finding below).
 3. Client presenting a certificate signed by a *different*, untrusted CA → rejected — this is the one that most directly disproves the old stub's `len() > 0` check, which would have accepted it.
-4. A plain-TCP client (no TLS at all) connecting to the TLS port → the server detects a non-TLS ClientHello and never completes a handshake; the only bytes it ever sends back are a 7-byte binary TLS alert record, never a readable CSTL response.
+4. A plain-TCP client (no TLS at all) connecting to the TLS port → the server detects a non-TLS ClientHello and never completes a handshake; the only bytes it ever sends back are a 7-byte binary TLS alert record, never a readable Voidguard response.
 
 **One honest finding from writing the live scenarios (not a server-side bug, a client-side TLS semantics correction)**: a naive test first asserted that rustls's own `TlsConnector::connect()` call would itself return `Err` for scenarios 2 and 3. It didn't — in TLS 1.3, a client completes its side of the handshake (and `connect()` returns `Ok`) as soon as it has sent its own `Finished` message, which happens *before* it can know whether the server will accept its certificate; the server's rejection (a fatal alert) only arrives on the client's *next* read. The test was corrected to attempt the application-level write/read exchange and assert that it fails there (connection closed or alert received) rather than asserting on `connect()` alone — this is a detail of how TLS 1.3's abbreviated handshake flow actually behaves, not a gap in the server's enforcement; the server-side rejection itself (confirmed in its logs: `peer sent no certificates`, `invalid peer certificate: BadSignature`) was correct and immediate in both cases.
 
@@ -555,7 +556,7 @@ Wired in as three new purposes (`quorum_propose`, `quorum_vote`, `quorum_circuit
 
 **Vulnerability:** Protobuf 3.7.1 stack overflow on deeply nested messages (CVSS 6.6, CWE-770)
 
-**Impact on CSTL:**
+**Impact on Voidguard:**
 - ADN store uses protobuf for serialization
 - Deeply nested relation chains (>1000 depth) could trigger stack exhaustion
 - Attack vector: crafted relation payloads with artificial nesting
@@ -602,14 +603,14 @@ python3 test_python_signing_verification.py
 
 # Create and register an agent
 python3 << 'EOF'
-from cstl_llm_agent import CstlAgent
+from voidguard_llm_agent import VoidguardAgent
 
 # Create agent with Anthropic (requires ANTHROPIC_API_KEY set)
-agent = CstlAgent("my_agent", "anthropic")
+agent = VoidguardAgent("my_agent", "anthropic")
 agent.register()     # → [my_agent] ✅ Registered with signature validation
 
 # Send a signed, verifiable relation and read what the server says about it
-from cstl_llm_agent import describe
+from voidguard_llm_agent import describe
 resp = agent.send_relations("alice", [{"type": "STATE", "subject": "order_42", "object": "shipped"}])
 print(describe(resp), resp.issues)
 EOF
@@ -619,11 +620,11 @@ EOF
 
 ```bash
 # Terminal 1: Start Rust server
-CSTL_DEV_MODE=1 cargo run --bin cstl_parser
+VOIDGUARD_DEV_MODE=1 cargo run --bin voidguard_parser
 
 # Terminal 2: Run Python tests
 python3 test_python_signing_verification.py  # Verify canonical signing_bytes match
-python3 sdk/python/cstl_llm_agent.py --name alice_agent --provider gemini  # Register and relay
+python3 sdk/python/voidguard_llm_agent.py --name alice_agent --provider gemini  # Register and relay
 ```
 
 ---
@@ -632,8 +633,8 @@ python3 sdk/python/cstl_llm_agent.py --name alice_agent --provider gemini  # Reg
 
 ### Unsigned Legacy Message (backward compatible):
 
-```cstl
-#!CSTL v5.0.0 MODE=A
+```voidguard
+#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=test, produced_by=test, timestamp=2026-09-13T14:00:00Z]
 INTENT_PAYLOAD [purpose=communication, sender=alice, receiver=bob, message="hello"]
 ---END---
@@ -642,9 +643,9 @@ INTENT_PAYLOAD [purpose=communication, sender=alice, receiver=bob, message="hell
 
 ### Signed Agent Registration:
 
-```cstl
-#!CSTL v5.0.0 MODE=A
-META [encoder=cstl_agent, produced_by=cstl_agent, public_key=0123456789abcdef..., timestamp=2026-09-13T14:30:00Z]
+```voidguard
+#!VOIDGUARD v5.0.0 MODE=A
+META [encoder=voidguard_agent, produced_by=voidguard_agent, public_key=0123456789abcdef..., timestamp=2026-09-13T14:30:00Z]
 INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabilities=auth;verify, signature=fedcba9876543210...]
 ---END---
 ```
@@ -652,9 +653,9 @@ INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabiliti
 
 ### Signed Message from Registered Agent:
 
-```cstl
-#!CSTL v5.0.0 MODE=A
-META [encoder=cstl_agent, produced_by=cstl_agent, public_key=0123456789abcdef..., timestamp=2026-09-13T14:35:00Z]
+```voidguard
+#!VOIDGUARD v5.0.0 MODE=A
+META [encoder=voidguard_agent, produced_by=voidguard_agent, public_key=0123456789abcdef..., timestamp=2026-09-13T14:35:00Z]
 INTENT_PAYLOAD [purpose=communication, sender=charlie, receiver=alice, message="hello from charlie", signature=fedcba9876543210...]
 ---END---
 ```
@@ -662,9 +663,9 @@ INTENT_PAYLOAD [purpose=communication, sender=charlie, receiver=alice, message="
 
 ### Key Rotation (re-registration with new key):
 
-```cstl
-#!CSTL v5.0.0 MODE=A
-META [encoder=cstl_agent, produced_by=cstl_agent, public_key=abcdef0123456789..., timestamp=2026-09-13T14:40:00Z]
+```voidguard
+#!VOIDGUARD v5.0.0 MODE=A
+META [encoder=voidguard_agent, produced_by=voidguard_agent, public_key=abcdef0123456789..., timestamp=2026-09-13T14:40:00Z]
 INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabilities=auth;verify, signature=abcdef0123456789..., rotation_signature=fedcba9876543210...]
 ---END---
 ```
@@ -699,29 +700,29 @@ INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabiliti
 |----------|---------|---------|
 | `ANTHROPIC_API_KEY` | Claude model access | `sk-ant-...` |
 | `GOOGLE_API_KEY` | Gemini model access | `AIza...` |
-| `CSTL_COUNCIL_MEMBERS` | Authorized council voters | `alice,bob,charlie` |
-| `CSTL_COLLECT_RESPONSE_CORPUS` | Opt-in: persist plain-text server responses to `response_corpus` for future dictionary retraining (off by default) | `1` or `true` |
-| `CSTL_BIND_HOST` | TCP listen address. **Default `127.0.0.1` since 2026-11-20** (was `0.0.0.0`): exposing the server is now explicit. Combine `0.0.0.0` with `CSTL_REQUIRE_SIGNATURES` and TLS. | `0.0.0.0` |
-| `CSTL_PORT` / `CSTL_REST_PORT` | TCP server port (default `5050`) / REST API port (default `8000`, always bound to `127.0.0.1`) | `5151` / `8181` |
-| `CSTL_ACTION_DEFAULT` | Layer 9 authorization-before-action: decision when no rule covers the requested action. `allow` (default) or `deny` (whitelist: only an explicit MUST/REQUIRE authorizes). A MUST_NOT/FORBID always denies. | `deny` |
-| `CSTL_POLICY_AUTHORS` | Layer 9: agents allowed to set the rules that decide (`name` or `prefix*`, comma-separated). A rule counts only if its message is signed with the author's **registered** key, and the most recent such rule decides (an authority can lift a prohibition). Rules from anyone else are ignored (`ignored_rules=N` in the response). Unset: original mode, where any rule counts and a prohibition always wins. | `policy_owner,ops_lead_*` |
-| `CSTL_SERVER_KEY_PATH` | Layer 9, mandatory mode: the server's own Ed25519 private key, which signs every `allowed` authorization token. Default: `<db>.server_key` next to the database (created with mode 0600, git-ignored), with the public key in `<db>.server_key.pub`. A `:memory:` database gets an ephemeral key. Give the public key to the systems that check tokens (`sdk/python/cstl_guard.py`). | `/etc/cstl/server.key` |
-| `CSTL_SERVER_PUBLIC_KEY` | Pin the server key: startup is refused if the key loaded from disk is not this one (hex). Since 2026-11-20 the same key also **signs every audit link**, and startup re-verifies those signatures. That catches someone who rewrites the database **and** recomputes every hash, which the hash chain alone could not catch. Links older than the signing stay checked by hash only. The point where signing starts and the **last link written** are both recorded in `<key>.audit_since`, which is itself signed. Startup is also refused if the chain stops before that last link (its last links were deleted). An empty history (the database was deleted) is logged and restarts the count. Pin the key to also catch an attacker who replaces the key files together with the database. | `9f2c…` (64 hex) |
-| `CSTL_WITNESS_URL` | External witness of the audit chain (`sdk/python/cstl_witness.py`, run on **another machine**). The server sends it every new signed link. At startup the server refuses to start if its chain is older than what the witness has seen, which is how a restored old copy of the database and its marker is caught. It also refuses if the witness has a different link at that point (a fork), or if the witness is unreachable. The witness only accepts links signed by the pinned server key, and only ever moves forward. | `http://witness:8090` |
-| `CSTL_AUTHZ_TTL_SECS` | Layer 9: validity of an authorization token, in seconds (default `60`). | `30` |
-| `CSTL_KB_VERIFY` | `off`: no Wikidata requests. For a server without network access, or a benchmark sending thousands of messages. Relations stay `unchallenged_unproven`, with the reason `kb_verify_disabled`. | `off` |
-| `CSTL_ACCEPT_BROKEN_CHAIN` | At startup the server re-verifies the whole persisted audit history: chain links, each message's hash recomputed from its stored content, and derived relations. **If anything was altered, startup is refused** (since 2026-11-20; before, a tampered database was reloaded silently). Set to `1` to start anyway, knowingly — the alert stays in the log. | `1` |
-| `CSTL_REQUIRE_SIGNATURES` | Every sender must be registered with an Ed25519 key and sign every message (`signature_required_strict_mode`, `sender_not_registered_strict_mode`). **On by default since 2026-11-21**. Before, it was off, and any process could speak under any name. Set it to `false` only knowingly; the server then warns at startup. | `false` |
-| `CSTL_DEV_MODE` | Development mode, for local trials only: unsigned messages are accepted, and the demo agents `alice`/`bob` are created without a key. **Startup is refused if the listener is not local.** | `1` |
+| `VOIDGUARD_COUNCIL_MEMBERS` | Authorized council voters | `alice,bob,charlie` |
+| `VOIDGUARD_COLLECT_RESPONSE_CORPUS` | Opt-in: persist plain-text server responses to `response_corpus` for future dictionary retraining (off by default) | `1` or `true` |
+| `VOIDGUARD_BIND_HOST` | TCP listen address. **Default `127.0.0.1` since 2026-11-20** (was `0.0.0.0`): exposing the server is now explicit. Combine `0.0.0.0` with `VOIDGUARD_REQUIRE_SIGNATURES` and TLS. | `0.0.0.0` |
+| `VOIDGUARD_PORT` / `VOIDGUARD_REST_PORT` | TCP server port (default `5050`) / REST API port (default `8000`, always bound to `127.0.0.1`) | `5151` / `8181` |
+| `VOIDGUARD_ACTION_DEFAULT` | Layer 9 authorization-before-action: decision when no rule covers the requested action. `allow` (default) or `deny` (whitelist: only an explicit MUST/REQUIRE authorizes). A MUST_NOT/FORBID always denies. | `deny` |
+| `VOIDGUARD_POLICY_AUTHORS` | Layer 9: agents allowed to set the rules that decide (`name` or `prefix*`, comma-separated). A rule counts only if its message is signed with the author's **registered** key, and the most recent such rule decides (an authority can lift a prohibition). Rules from anyone else are ignored (`ignored_rules=N` in the response). Unset: original mode, where any rule counts and a prohibition always wins. | `policy_owner,ops_lead_*` |
+| `VOIDGUARD_SERVER_KEY_PATH` | Layer 9, mandatory mode: the server's own Ed25519 private key, which signs every `allowed` authorization token. Default: `<db>.server_key` next to the database (created with mode 0600, git-ignored), with the public key in `<db>.server_key.pub`. A `:memory:` database gets an ephemeral key. Give the public key to the systems that check tokens (`sdk/python/voidguard_guard.py`). | `/etc/voidguard/server.key` |
+| `VOIDGUARD_SERVER_PUBLIC_KEY` | Pin the server key: startup is refused if the key loaded from disk is not this one (hex). Since 2026-11-20 the same key also **signs every audit link**, and startup re-verifies those signatures. That catches someone who rewrites the database **and** recomputes every hash, which the hash chain alone could not catch. Links older than the signing stay checked by hash only. The point where signing starts and the **last link written** are both recorded in `<key>.audit_since`, which is itself signed. Startup is also refused if the chain stops before that last link (its last links were deleted). An empty history (the database was deleted) is logged and restarts the count. Pin the key to also catch an attacker who replaces the key files together with the database. | `9f2c…` (64 hex) |
+| `VOIDGUARD_WITNESS_URL` | External witness of the audit chain (`sdk/python/voidguard_witness.py`, run on **another machine**). The server sends it every new signed link. At startup the server refuses to start if its chain is older than what the witness has seen, which is how a restored old copy of the database and its marker is caught. It also refuses if the witness has a different link at that point (a fork), or if the witness is unreachable. The witness only accepts links signed by the pinned server key, and only ever moves forward. | `http://witness:8090` |
+| `VOIDGUARD_AUTHZ_TTL_SECS` | Layer 9: validity of an authorization token, in seconds (default `60`). | `30` |
+| `VOIDGUARD_KB_VERIFY` | `off`: no Wikidata requests. For a server without network access, or a benchmark sending thousands of messages. Relations stay `unchallenged_unproven`, with the reason `kb_verify_disabled`. | `off` |
+| `VOIDGUARD_ACCEPT_BROKEN_CHAIN` | At startup the server re-verifies the whole persisted audit history: chain links, each message's hash recomputed from its stored content, and derived relations. **If anything was altered, startup is refused** (since 2026-11-20; before, a tampered database was reloaded silently). Set to `1` to start anyway, knowingly — the alert stays in the log. | `1` |
+| `VOIDGUARD_REQUIRE_SIGNATURES` | Every sender must be registered with an Ed25519 key and sign every message (`signature_required_strict_mode`, `sender_not_registered_strict_mode`). **On by default since 2026-11-21**. Before, it was off, and any process could speak under any name. Set it to `false` only knowingly; the server then warns at startup. | `false` |
+| `VOIDGUARD_DEV_MODE` | Development mode, for local trials only: unsigned messages are accepted, and the demo agents `alice`/`bob` are created without a key. **Startup is refused if the listener is not local.** | `1` |
 
 ### Database
 
-- `cstl_adn.db` now includes:
+- `voidguard_adn.db` now includes:
   - `audit_trail` — all payloads with hash chain
   - `adn_store` — semantic facts with sigma
   - `adn_relations` — structured relations
   - `adn_council_log` — human arbitration decisions (signature verification now required for votes)
-  - `response_corpus` — append-only, no dedup, only populated when `CSTL_COLLECT_RESPONSE_CORPUS` is set; see "Response corpus collection" above
+  - `response_corpus` — append-only, no dedup, only populated when `VOIDGUARD_COLLECT_RESPONSE_CORPUS` is set; see "Response corpus collection" above
 
 ### Backward Compatibility
 
@@ -736,12 +737,12 @@ INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabiliti
 
 - Multi-hop degradation measured to 12+ hops; real network characteristics beyond that uncharacterized
 - `emergence_proofs` table has real schema but zero production data (nobody has run a real tripartite session yet)
-- CASTLE Layer 9 (`src/server/castle.rs`, `src/server/castle_wire.rs`) is implemented, correctness-fixed, and wired into the live response pipeline as of 2026-10-01 (opt-in `castle_response=true`, connection-scoped dictionary, byte-exact roundtrip gate + size guard — see the dedicated section above). This line previously said "architecture only, no implementation", which was stale/wrong even before the wiring work — the module existed with passing unit tests, just never called from anywhere. Current, accurate status: wired and safe, but a no-op on real traffic because the tokenizer's literal-detection heuristic fragments ordinary CSTL vocabulary into unamortizable pieces — root cause identified, fix not yet done
-- Master Compressor (`src/compression/master.rs`, 4-stream) is wired into `server/handler.rs`'s live pipeline as of 2026-09-29 at the storage layer (Couche 5) — compresses `defines`/`relations`/`uncertainty` into `master_compressed` alongside the raw payload. As of 2026-10-01 it is ALSO reachable on the wire via the `COMPRESSED_PAYLOAD` block (see dedicated section above), both directions now: the server decodes it and the Python SDK can send it (`CstlClient.send_compressed`, via the `cstl_compress_cli` subprocess bridge)
+- CASTLE Layer 9 (`src/server/castle.rs`, `src/server/castle_wire.rs`) is implemented, correctness-fixed, and wired into the live response pipeline as of 2026-10-01 (opt-in `castle_response=true`, connection-scoped dictionary, byte-exact roundtrip gate + size guard — see the dedicated section above). This line previously said "architecture only, no implementation", which was stale/wrong even before the wiring work — the module existed with passing unit tests, just never called from anywhere. Current, accurate status: wired and safe, but a no-op on real traffic because the tokenizer's literal-detection heuristic fragments ordinary Voidguard vocabulary into unamortizable pieces — root cause identified, fix not yet done
+- Master Compressor (`src/compression/master.rs`, 4-stream) is wired into `server/handler.rs`'s live pipeline as of 2026-09-29 at the storage layer (Couche 5) — compresses `defines`/`relations`/`uncertainty` into `master_compressed` alongside the raw payload. As of 2026-10-01 it is ALSO reachable on the wire via the `COMPRESSED_PAYLOAD` block (see dedicated section above), both directions now: the server decodes it and the Python SDK can send it (`VoidguardClient.send_compressed`, via the `voidguard_compress_cli` subprocess bridge)
 - Response-side compression (`COMPRESSED_RESPONSE`, `src/server/response_compression.rs`) is wired end-to-end as of 2026-10-01, opt-in (`compress_response=true`), never a correctness risk (byte-exact roundtrip gate) and, since a same-day follow-up, never a size risk either (size guard: only used when strictly smaller than plain text, verified live). On the vocabulary the server currently sends (scattered hashes, mostly-unique field values), it rarely finds enough redundancy to beat plain text + the guard's own overhead-avoidance, so in practice it mostly stays plain today — real gains need `text_dictionary` trained on actual response traffic, not the defines/relations/uncertainty corpus it has now. See the dedicated section above
 - Layer 3a KB verification: wall-clock timeout added (2026-09-05) to prevent hangs on slow networks, but real wikidata.org access still not tested from this sandbox (blocked by outbound proxy)
 - Domain simulator: one domain only (numeric/physical bounds), no live data source
-- `ERROR_SIGNAL`: deontic-violation half implemented; sigma-divergence half explicitly out of scope (architectural reasons documented in `CSTL_SPEC_v5_0.md` §16.6)
+- `ERROR_SIGNAL`: deontic-violation half implemented; sigma-divergence half explicitly out of scope (architectural reasons documented in `VOIDGUARD_SPEC_v5_0.md` §16.6)
 - Zero external adopters
 
 ---
@@ -750,7 +751,7 @@ INTENT_PAYLOAD [purpose=agent_register, sender=charlie, name=charlie, capabiliti
 
 Deontic operators grounded in SDL (von Wright, 1951) with Kripke semantics. Epistemic operators follow Hintikka (1962). Temporal operators implement a subset of Allen's interval algebra (1983). The relations-over-information principle follows the structuralist intuition (Saussure, 1916) that elements derive value from their differential relations rather than intrinsic substance.
 
-Full spec: [`CSTL_SPEC_v5_0.md`](CSTL_SPEC_v5_0.md)
+Full spec: [`VOIDGUARD_SPEC_v5_0.md`](VOIDGUARD_SPEC_v5_0.md)
 
 Full architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md) (rebuilt from the code on 2026-11-21)
 
@@ -789,13 +790,13 @@ Apache 2.0 — Olivier Goyette
 - `ARCHITECTURE.md` — v5.1.0 status: all 9 layers complete
 
 **New Python Files (Features A/B-1/B-2/C + Couche 6 + Couche 9):**
-- `sdk/python/cstl_llm_agent.py` (408 lines) — Complete Ed25519 + LLM SDK (Feature C)
+- `sdk/python/voidguard_llm_agent.py` (408 lines) — Complete Ed25519 + LLM SDK (Feature C)
 - `sdk/python/test_python_signing_verification.py` — 4 test cases (Feature C)
-- `sdk/python/cstl_graphify_bridge.py` (450 lines) — Graph export + Obsidian sync (Couche 6)
-- `sdk/python/cstl_deontic_engine.py` (450 lines) — Multi-threaded orchestrator (Couche 9)
+- `sdk/python/voidguard_graphify_bridge.py` (450 lines) — Graph export + Obsidian sync (Couche 6)
+- `sdk/python/voidguard_deontic_engine.py` (450 lines) — Multi-threaded orchestrator (Couche 9)
 - `sdk/python/test_graphify_integration.py` (11 tests) — Graph building, export, vault sync (Couche 6)
 - `sdk/python/test_deontic_engine.py` (43 tests) — Event routing, state machine, replay safety (Couche 9)
-- `sdk/obsidian/cstl-graphify-plugin.md` — Obsidian plugin template + config schema (Couche 6)
+- `sdk/obsidian/voidguard-graphify-plugin.md` — Obsidian plugin template + config schema (Couche 6)
 
 **New Test Files:**
 - `tests/signing_registration_smoke_test.rs` — 6 TCP scenarios (Features A/B-1/B-2)
@@ -816,7 +817,7 @@ Apache 2.0 — Olivier Goyette
 - ✅ Mutable registry (`Arc<Mutex<>>`, threading verified)
 - ✅ Dynamic agent registration (`purpose=agent_register`, upsert logic)
 - ✅ Key rotation with rotation_signature verification
-- ✅ Python SDK with graceful degradation (`cstl_llm_agent.py`)
+- ✅ Python SDK with graceful degradation (`voidguard_llm_agent.py`)
 - ✅ Cross-language signing bytes verification (byte-perfect match, 4/4 tests)
 - ✅ Council votes cryptographically enforced (Ed25519 signatures)
 
@@ -824,7 +825,7 @@ Apache 2.0 — Olivier Goyette
 - ✅ Graphify REST API wired and verified live (2026-10-01): `GET /graphify/export`, `GET /graphify/stats` (`src/server/graphify_server.rs` + `src/server/rest_api.rs`) — was dead code with a fabricated node/edge/community count before this date, see Couche 6 section above for the honest writeup
 - ⚠️ `filter_nodes_by_type`/`search_nodes`/`traverse_graph` exist and are unit-tested but have no HTTP route yet (need query-param plumbing this pass didn't add)
 - ❌ No deontic-modal coloring applied in practice (`get_deontic_color` exists, unit-tested, but the audit chain it would color from carries no deontic field)
-- ⚠️ Obsidian vault bidirectional sync (`sdk/python/cstl_graphify_bridge.py`), node filtering/full-text search/traversal, 11 integration tests: not re-verified this pass, claim unchanged from before
+- ⚠️ Obsidian vault bidirectional sync (`sdk/python/voidguard_graphify_bridge.py`), node filtering/full-text search/traversal, 11 integration tests: not re-verified this pass, claim unchanged from before
 
 **Couche 9 (Deontic Orchestration) — corrected 2026-10-01:**
 - ✅ Event-driven orchestrator wired live (`src/server/deontic_orchestration.rs`, ~700 lines) — was dead code before this date, see Couche 9 section above for the honest writeup
@@ -832,7 +833,7 @@ Apache 2.0 — Olivier Goyette
 - ⚠️ Observational only: `emit_event` runs *after* the underlying action; MUST/MUST_NOT handlers only `eprintln!`, nothing is actually blocked or enforced
 - ❌ `src/server/deontic_state_machine.rs` (~543 lines, **deleted 2026-11-20**): real, unit-tested, but deliberately NOT wired — duplicates `arbitrage.rs` already in production (in-memory only, no signatures, no hash chain). No 6-state/"appeals"/"Stale" lifecycle live anywhere; its actual 7 states don't match what was previously claimed here
 - ❌ No immutable hash-chained audit trail and no replay-safe idempotency exist in this layer — both previously claimed, both fabricated, neither was ever in the code
-- ⚠️ Python orchestrator (`sdk/python/cstl_deontic_engine.py`, `sdk/python/test_deontic_engine.py`): exist, not re-verified this pass
+- ⚠️ Python orchestrator (`sdk/python/voidguard_deontic_engine.py`, `sdk/python/test_deontic_engine.py`): exist, not re-verified this pass
 - `tests/deontic_orchestration_integration_test.rs`: 15 real e2e tests, passing
 
 **Security Patch:**
@@ -859,7 +860,7 @@ Apache 2.0 — Olivier Goyette
 
 ## Grille d'audit empirique — 10 points (2026-10-01, refait en `--release` le 2026-10-02)
 
-Benchmark réel, exécuté contre le serveur CSTL **effectivement en cours d'exécution** (TCP 5050 + REST 8000), pas un micro-benchmark in-process qui saute le coût réel de parsing/validation/pipeline. Script reproductible : `examples/benchmark_audit.rs` (`cargo run --release --example benchmark_audit` avec le serveur déjà lancé en `--release`). Chaque chiffre ci-dessous est mesuré, pas estimé.
+Benchmark réel, exécuté contre le serveur Voidguard **effectivement en cours d'exécution** (TCP 5050 + REST 8000), pas un micro-benchmark in-process qui saute le coût réel de parsing/validation/pipeline. Script reproductible : `examples/benchmark_audit.rs` (`cargo run --release --example benchmark_audit` avec le serveur déjà lancé en `--release`). Chaque chiffre ci-dessous est mesuré, pas estimé.
 
 **Première version (2026-10-01) mesurée en build `debug`, refaite le lendemain en `--release`** sur demande explicite d'Olivier après la comparaison avec la concurrence ci-dessous — l'écart s'est avéré énorme (voir le point 4 et 5) et confirme que la version debug était trompeusement pessimiste pour plusieurs points, pas seulement la crypto. Les deux séries sont gardées côte à côte ici par transparence.
 
@@ -884,51 +885,51 @@ Benchmark réel, exécuté contre le serveur CSTL **effectivement en cours d'ex�
 
 ### Comparaison avec la concurrence (2026-10-01/02)
 
-Chiffres publiés trouvés par recherche web, pas mémorisés — sources citées. **Avertissement méthodologique** : matériel différent d'une source à l'autre, charges de travail différentes. Les chiffres CSTL ci-dessous sont maintenant tous en `--release`, donc la comparaison de build n'est plus un biais comme dans la première version de cette section.
+Chiffres publiés trouvés par recherche web, pas mémorisés — sources citées. **Avertissement méthodologique** : matériel différent d'une source à l'autre, charges de travail différentes. Les chiffres Voidguard ci-dessous sont maintenant tous en `--release`, donc la comparaison de build n'est plus un biais comme dans la première version de cette section.
 
 | Protocole / composant | Mesure publiée | Source |
 |---|---|---|
-| **CSTL** (ce dépôt, build **release**, pipeline complet : parse+validate+ExecutionLab+governance+store, TCP brut) | p50=5.4ms/msg, 167.0 msg/s | mesuré ici (point 1, release) |
+| **Voidguard** (ce dépôt, build **release**, pipeline complet : parse+validate+ExecutionLab+governance+store, TCP brut) | p50=5.4ms/msg, 167.0 msg/s | mesuré ici (point 1, release) |
 | MCP, transport stdio (résolution d'appel d'outil) | p50=0.42ms, 14 200 req/s | [Benchmark RFC MCP stdio vs SSE](https://github.com/jibranpcccc/open-agent-protocol-hub/issues/4) |
 | MCP, transport SSE (HTTP/1.1) | p50=4.85ms, 3 100 req/s | idem |
 | ACP, overhead d'adaptateur par message (32 agents) | 0.18ms | [ProtocolBench (arXiv 2510.17149)](https://arxiv.org/pdf/2510.17149) |
 | A2A, overhead d'adaptateur par message (32 agents) | 10.50ms | idem |
 | ANP, overhead d'adaptateur par message (32 agents) | 14.10ms | idem |
 | Agora, overhead d'adaptateur par message (32 agents) | 33.60ms | idem |
-| `ed25519-dalek` (lib Ed25519 utilisée par CSTL), vérification, release | ~45-63µs | [Issue dalek-cryptography/ed25519-dalek #87](https://github.com/dalek-cryptography/ed25519-dalek/issues/87) |
+| `ed25519-dalek` (lib Ed25519 utilisée par Voidguard), vérification, release | ~45-63µs | [Issue dalek-cryptography/ed25519-dalek #87](https://github.com/dalek-cryptography/ed25519-dalek/issues/87) |
 
 **Lecture honnête, pas une victoire auto-proclamée** :
 
-- En release, CSTL (5.4ms, pipeline complet) bat maintenant A2A (10.5ms) et ANP (14.1ms) sur leur propre terrain déclaré — mais ProtocolBench mesure un overhead d'ADAPTATEUR par-dessus un protocole sous-jacent (à 32 agents), pas le traitement complet d'un message côté serveur comme ici ; comparaison suggestive, pas équivalente.
-- Face à MCP stdio (0.42ms), CSTL reste ~13× plus lent — attendu : MCP stdio élimine tout le stack TCP (pas de socket, pas de TLS handshake), CSTL fait un vrai aller-retour réseau + un pipeline complet. Face à MCP SSE (4.85ms, coût de transport comparable à un socket TCP), l'écart tombe à +0.6ms — essentiellement à égalité.
+- En release, Voidguard (5.4ms, pipeline complet) bat maintenant A2A (10.5ms) et ANP (14.1ms) sur leur propre terrain déclaré — mais ProtocolBench mesure un overhead d'ADAPTATEUR par-dessus un protocole sous-jacent (à 32 agents), pas le traitement complet d'un message côté serveur comme ici ; comparaison suggestive, pas équivalente.
+- Face à MCP stdio (0.42ms), Voidguard reste ~13× plus lent — attendu : MCP stdio élimine tout le stack TCP (pas de socket, pas de TLS handshake), Voidguard fait un vrai aller-retour réseau + un pipeline complet. Face à MCP SSE (4.85ms, coût de transport comparable à un socket TCP), l'écart tombe à +0.6ms — essentiellement à égalité.
 - ACP à 0.18ms/message reste dans une classe à part ; pas d'explication trouvée sans creuser leur implémentation, donc pas inventée ici.
-- CSTL mesure des choses que ces protocoles généralistes ne mesurent pas parce qu'ils ne les ont pas : un cycle d'arbitrage signé multi-parties avec quorum de pairs (11.5ms bout en bout en release, point 5), une chaîne d'audit hash-chaînée interrogeable, une détection de delta sémantique. Pas de comparateur direct trouvé dans la littérature consultée — périmètres fonctionnels différents, "plus rapide/plus lent" tout court n'a pas de sens pour ces capacités-là.
+- Voidguard mesure des choses que ces protocoles généralistes ne mesurent pas parce qu'ils ne les ont pas : un cycle d'arbitrage signé multi-parties avec quorum de pairs (11.5ms bout en bout en release, point 5), une chaîne d'audit hash-chaînée interrogeable, une détection de delta sémantique. Pas de comparateur direct trouvé dans la littérature consultée — périmètres fonctionnels différents, "plus rapide/plus lent" tout court n'a pas de sens pour ces capacités-là.
 
-### CSTL vs JSON vs texte naturel vs Protobuf — le vrai choix des développeurs (2026-10-02)
+### Voidguard vs JSON vs texte naturel vs Protobuf — le vrai choix des développeurs (2026-10-02)
 
-Demande explicite d'Olivier : comparer contre ce que les développeurs utilisent réellement aujourd'hui plutôt que CSTL — JSON (choix par défaut quasi universel), texte naturel brut (prompt-à-prompt), et Protobuf (choix "perf/compacité" d'une équipe infra). Script reproductible : `examples/benchmark_wire_formats.rs` (pur in-process, pas besoin de serveur). **Même contenu sémantique exact** encodé dans les 4 formats — 20 concepts définis + 20 relations entre eux —, rien n'est truqué en faveur d'un format.
+Demande explicite d'Olivier : comparer contre ce que les développeurs utilisent réellement aujourd'hui plutôt que Voidguard — JSON (choix par défaut quasi universel), texte naturel brut (prompt-à-prompt), et Protobuf (choix "perf/compacité" d'une équipe infra). Script reproductible : `examples/benchmark_wire_formats.rs` (pur in-process, pas besoin de serveur). **Même contenu sémantique exact** encodé dans les 4 formats — 20 concepts définis + 20 relations entre eux —, rien n'est truqué en faveur d'un format.
 
 | Format | Taille brute | Après gzip | Encodage | Décodage |
 |---|---|---|---|---|
-| **CSTL** (wire natif) | 2942o | 494o (83.2% réduction) | parse réel (pipeline complet) : 0.074ms | — |
+| **Voidguard** (wire natif) | 2942o | 494o (83.2% réduction) | parse réel (pipeline complet) : 0.074ms | — |
 | JSON (`serde_json`, compact) | 3952o | 450o (88.6%) | 0.009ms | 0.031ms |
 | Protobuf (`prost`, binaire) | **2481o (le plus compact en brut)** | 366o (85.2%, **le plus compact après gzip aussi**) | 0.002ms (le plus rapide) | 0.018ms |
 | Texte naturel (prose, même info) | 4129o (le plus gros) | 464o (88.8%) | N/A | **N/A — aucune grammaire formelle, rien à extraire de manière déterministe sans un LLM/parseur NLP séparé** |
 
-**Résultat honnête, pas flatteur pour CSTL sur deux points précis** :
+**Résultat honnête, pas flatteur pour Voidguard sur deux points précis** :
 
-- **Protobuf gagne sur la taille et la vitesse brutes**, dans les deux cas, sans ambiguïté. C'est attendu — c'est un format binaire avec schéma figé, CSTL est un format texte lisible par un humain. Le compromis est assumé (lisibilité/débogabilité humaine vs compacité binaire pure), pas nié.
-- **Trouvaille la plus importante de cette comparaison, trouvée en la faisant, pas anticipée** : sur ce contenu, `gzip` tout seul (zéro travail custom, disponible partout) compresse le texte CSTL brut à 494o (83.2%), alors que le Master Compressor CSTL — le système de compression "maison" déjà mesuré au point 3 de la grille ci-dessus sur un payload de taille quasi identique (2936o) — ne descend qu'à 1798o (38.8%). **`gzip` fait environ 3.6× mieux que le Master Compressor CSTL sur ce type de contenu.** Comparaison apples-to-apples confirmée : les deux mesurent la compression du même texte wire CSTL complet (`reference_payload_text_len = raw_payload.len()` dans `adn_store.rs::put_master_compressed`, pas un sous-ensemble). Pas caché, pas minimisé : sur du contenu répétitif comme ce test, le Master Compressor n'apporte actuellement aucun avantage démontré face à un `gzip` générique — à investiguer avant de continuer à vendre le Master Compressor comme un avantage compétitif sur CE type de contenu. (Le chiffre WAI v5.1 de 63.81% cité plus haut dans ce README vient d'un corpus de test différent — pas directement comparable à ce résultat-ci sans revérifier.)
-- CSTL et JSON restent proches après gzip (494o vs 450o) — à ce niveau de contenu, la différence de format texte source importe peu une fois compressé ; l'avantage structurel de CSTL n'est pas dans la taille sur le fil.
-- Le texte naturel n'est PAS comparable sur le decodage — c'est l'argument central de CSTL, pas un angle mort de ce test : il n'y a rien à parser de façon déterministe dans une prose libre. Un système qui s'appuie sur du texte naturel entre agents n'a aucune garantie de récupérer les 20 relations structurées sans repasser par un LLM (coût, latence et taux d'erreur non nuls, non mesurés ici).
+- **Protobuf gagne sur la taille et la vitesse brutes**, dans les deux cas, sans ambiguïté. C'est attendu — c'est un format binaire avec schéma figé, Voidguard est un format texte lisible par un humain. Le compromis est assumé (lisibilité/débogabilité humaine vs compacité binaire pure), pas nié.
+- **Trouvaille la plus importante de cette comparaison, trouvée en la faisant, pas anticipée** : sur ce contenu, `gzip` tout seul (zéro travail custom, disponible partout) compresse le texte Voidguard brut à 494o (83.2%), alors que le Master Compressor Voidguard — le système de compression "maison" déjà mesuré au point 3 de la grille ci-dessus sur un payload de taille quasi identique (2936o) — ne descend qu'à 1798o (38.8%). **`gzip` fait environ 3.6× mieux que le Master Compressor Voidguard sur ce type de contenu.** Comparaison apples-to-apples confirmée : les deux mesurent la compression du même texte wire Voidguard complet (`reference_payload_text_len = raw_payload.len()` dans `adn_store.rs::put_master_compressed`, pas un sous-ensemble). Pas caché, pas minimisé : sur du contenu répétitif comme ce test, le Master Compressor n'apporte actuellement aucun avantage démontré face à un `gzip` générique — à investiguer avant de continuer à vendre le Master Compressor comme un avantage compétitif sur CE type de contenu. (Le chiffre WAI v5.1 de 63.81% cité plus haut dans ce README vient d'un corpus de test différent — pas directement comparable à ce résultat-ci sans revérifier.)
+- Voidguard et JSON restent proches après gzip (494o vs 450o) — à ce niveau de contenu, la différence de format texte source importe peu une fois compressé ; l'avantage structurel de Voidguard n'est pas dans la taille sur le fil.
+- Le texte naturel n'est PAS comparable sur le decodage — c'est l'argument central de Voidguard, pas un angle mort de ce test : il n'y a rien à parser de façon déterministe dans une prose libre. Un système qui s'appuie sur du texte naturel entre agents n'a aucune garantie de récupérer les 20 relations structurées sans repasser par un LLM (coût, latence et taux d'erreur non nuls, non mesurés ici).
 
 Sources : [Benchmark RFC MCP stdio vs SSE latency (open-agent-protocol-hub)](https://github.com/jibranpcccc/open-agent-protocol-hub/issues/4) · [ProtocolBench: Which LLM MultiAgent Protocol to Choose? (arXiv:2510.17149)](https://arxiv.org/pdf/2510.17149) · [ed25519-dalek issue #87 — vérification performance](https://github.com/dalek-cryptography/ed25519-dalek/issues/87)
 
-### CSTL vs JSON Schema + Ed25519 — qui attrape quoi (2026-11-17)
+### Voidguard vs JSON Schema + Ed25519 — qui attrape quoi (2026-11-17)
 
-La comparaison de taille ci-dessus montre que l'avantage de CSTL n'est pas sur le fil. Cette comparaison-ci mesure là où il devrait être : **la détection d'erreurs**. Contre une alternative forte, pas un JSON libre : JSON Schema strict (champs requis, aucun champ inconnu, opérateurs et modalités en enum), signature Ed25519 sur le JSON canonique, registre de clés — ce que donnent JSON Schema + JWS + un annuaire. Script reproductible, contre le **vrai serveur compilé** en TCP : `scripts/benchmark_cstl_vs_jsonschema.py` (vérité terrain fixée avant exécution, résultats bruts dans `scripts/benchmark_cstl_vs_jsonschema_results.json`, exécuté en CI).
+La comparaison de taille ci-dessus montre que l'avantage de Voidguard n'est pas sur le fil. Cette comparaison-ci mesure là où il devrait être : **la détection d'erreurs**. Contre une alternative forte, pas un JSON libre : JSON Schema strict (champs requis, aucun champ inconnu, opérateurs et modalités en enum), signature Ed25519 sur le JSON canonique, registre de clés — ce que donnent JSON Schema + JWS + un annuaire. Script reproductible, contre le **vrai serveur compilé** en TCP : `scripts/benchmark_voidguard_vs_jsonschema.py` (vérité terrain fixée avant exécution, résultats bruts dans `scripts/benchmark_voidguard_vs_jsonschema_results.json`, exécuté en CI).
 
-| Catégorie | Cas | CSTL | JSON Schema + Ed25519 |
+| Catégorie | Cas | Voidguard | JSON Schema + Ed25519 |
 |---|---|---|---|
 | Structure | opérateur inconnu, relation sans objet | 2/2 (rejet) | 2/2 (rejet) |
 | Logique dans un message | MUST + MUST_NOT sur la même action ; deux lieux de naissance ; cycle temporel A<B<C<A ; entité définie jamais référencée | 4/4 (1 rejet, 3 signalements) | 0/4 |
@@ -938,8 +939,8 @@ La comparaison de taille ci-dessus montre que l'avantage de CSTL n'est pas sur l
 | Faux positifs | 5 messages valides | 0/5 | 0/5 |
 
 Lecture honnête :
-- **Structure et identité : égalité.** JSON Schema + signature fait aussi bien que CSTL. Ce n'est pas là que CSTL apporte quelque chose.
+- **Structure et identité : égalité.** JSON Schema + signature fait aussi bien que Voidguard. Ce n'est pas là que Voidguard apporte quelque chose.
 - **Logique : c'est tout l'écart (7/7 contre 0/7).** JSON Schema valide la *forme*, jamais la *cohérence* : il ne peut pas voir qu'une obligation contredit une interdiction, ni comparer un message à l'historique. Obtenir ça en JSON demande d'écrire et de maintenir un moteur de règles maison.
-- **6 des 12 détections CSTL sont des signalements, pas des rejets** (bloc `CONSISTENCY`/`DEONTIC_AUDIT`/`SEMANTIC_WARNING` dans la réponse, payload accepté). Choix de conception : seules les contradictions déontiques intra-message sont bloquantes par défaut (`strict_deontic_history=true` rend aussi bloquantes celles de l'historique). Un agent qui ignore la réponse ignore le signal.
-- **Ce banc d'essai a trouvé un vrai bug CSTL** : avant le 2026-11-17, une relation sans `object` était acceptée en silence et exclue de toutes les vérifications — JSON Schema la rejetait. Corrigé (E317).
+- **6 des 12 détections Voidguard sont des signalements, pas des rejets** (bloc `CONSISTENCY`/`DEONTIC_AUDIT`/`SEMANTIC_WARNING` dans la réponse, payload accepté). Choix de conception : seules les contradictions déontiques intra-message sont bloquantes par défaut (`strict_deontic_history=true` rend aussi bloquantes celles de l'historique). Un agent qui ignore la réponse ignore le signal.
+- **Ce banc d'essai a trouvé un vrai bug Voidguard** : avant le 2026-11-17, une relation sans `object` était acceptée en silence et exclue de toutes les vérifications — JSON Schema la rejetait. Corrigé (E317).
 - Ne mesure pas : la qualité d'encodage par un LLM (payloads écrits à la main), la performance, ni les alternatives « web sémantique » (OWL/SHACL/ODRL), qui couvrent une partie de la logique au prix d'une pile beaucoup plus lourde.

@@ -6,21 +6,21 @@
 
 ## Executive Summary
 
-WAI (Compression Layer) v5.1 is an **optional, lossless compression system** for CSTL payloads. It applies **four deterministic transformations in sequence**:
+WAI (Compression Layer) v5.1 is an **optional, lossless compression system** for Voidguard payloads. It applies **four deterministic transformations in sequence**:
 
 1. **Bit-packing** — Symbols (12 bits) packed 4 per 6 octets
 2. **Varints** — Run-length counts and offsets as LEB128
 3. **ZigZag** — Signed integers → unsigned (signed delta negatives compress better)
 4. **Delta Encoding** — Consecutive values store deltas, not absolutes
 
-**Total typical reduction:** 70% (vs gzip-only 45% on raw CSTL).
+**Total typical reduction:** 70% (vs gzip-only 45% on raw Voidguard).
 
 ---
 
 ## Layer Architecture
 
 ### Input
-- **CSTL Payload:** JSON-LD canonical (NFC-normalized, sorted keys via BTreeMap)
+- **Voidguard Payload:** JSON-LD canonical (NFC-normalized, sorted keys via BTreeMap)
 - **Size threshold:** Payloads > 10KB automatically qualify for compression
 - **Encoding:** UTF-8 text
 
@@ -40,7 +40,7 @@ WAI (Compression Layer) v5.1 is an **optional, lossless compression system** for
 
 ### Stage 1: Lexical Analysis → Symbol Indices
 
-**Input:** Canonical CSTL JSON string
+**Input:** Canonical Voidguard JSON string
 **Output:** Array of u16 symbol indices (0x0001–0x0FFF, mapped via WAI_SYMBOLS)
 
 **Algorithm:**
@@ -246,7 +246,7 @@ If mismatch: reject with DictionaryMismatch error
 
 ## Roundtrip Example
 
-### Input CSTL Payload
+### Input Voidguard Payload
 ```json
 {
   "produced_by": "alice",
@@ -327,7 +327,7 @@ Delta length: 0  → Varint: 0x00
 4. **Delta encoding:** Sorted arrays with small deltas
 
 ### Integration Tests
-1. **Full pipeline:** CSTL payload → compressed → decompressed → canonical match
+1. **Full pipeline:** Voidguard payload → compressed → decompressed → canonical match
 2. **Size reduction:** Measure on realistic payloads (Couche 5 ADN store samples)
 3. **Dictionary hash sync:** Rust → write hash, Python SDK → read & validate
 

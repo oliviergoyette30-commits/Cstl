@@ -4,10 +4,10 @@
     "original": "Alice knows Bob. Bob is in Paris.",
     "protected_spans": [],
     "redacted_text": "Alice knows Bob. Bob is in Paris.",
-    "cstl_redacted": "```cstl\nDEFINE Alice AS agent [id=e1]\nDEFINE Bob AS agent [id=e2]\nDEFINE Paris AS location [id=e3]\n\nRELATIONS [\n  (Alice) KNOWS Bob [id=r1]\n  (Bob) CO_LOCATES Paris [id=r2]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE Alice AS agent [id=e1]\nDEFINE Bob AS agent [id=e2]\nDEFINE Paris AS location [id=e3]\n\nRELATIONS [\n  (Alice) KNOWS Bob [id=r1]\n  (Bob) CO_LOCATES Paris [id=r2]\n]\n```",
     "reconstruction_redacted": "Alice knows Bob, and Bob is in Paris.",
     "reconstruction": "Alice knows Bob, and Bob is in Paris.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "easy_002": {
@@ -15,10 +15,10 @@
     "original": "The capital of France is Paris.",
     "protected_spans": [],
     "redacted_text": "The capital of France is Paris.",
-    "cstl_redacted": "```cstl\nDEFINE France AS country [id=e1]\nDEFINE Paris AS city [id=e2]\nDEFINE capital_relation AS relation [id=e3]\n\nRELATIONS [\n  (France) POSSESSES capital_relation [id=r1]\n  (capital_relation) EQUALS Paris [id=r2]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE France AS country [id=e1]\nDEFINE Paris AS city [id=e2]\nDEFINE capital_relation AS relation [id=e3]\n\nRELATIONS [\n  (France) POSSESSES capital_relation [id=r1]\n  (capital_relation) EQUALS Paris [id=r2]\n]\n```",
     "reconstruction_redacted": "France's capital is Paris.",
     "reconstruction": "France's capital is Paris.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "easy_003": {
@@ -26,10 +26,10 @@
     "original": "Einstein wrote the theory of relativity.",
     "protected_spans": [],
     "redacted_text": "Einstein wrote the theory of relativity.",
-    "cstl_redacted": "```cstl\nDEFINE Einstein AS person [id=e1]\nDEFINE theory_of_relativity AS theory [id=e2]\nDEFINE writing AS event [id=e3]\n\nRELATIONS [\n  (Einstein) PERFORM writing [id=r1]\n  (writing) ARR.PRODUCE theory_of_relativity [id=r2]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE Einstein AS person [id=e1]\nDEFINE theory_of_relativity AS theory [id=e2]\nDEFINE writing AS event [id=e3]\n\nRELATIONS [\n  (Einstein) PERFORM writing [id=r1]\n  (writing) ARR.PRODUCE theory_of_relativity [id=r2]\n]\n```",
     "reconstruction_redacted": "Einstein wrote the theory of relativity.",
     "reconstruction": "Einstein wrote the theory of relativity.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "easy_004": {
@@ -39,10 +39,10 @@
       "100 degrees Celsius"
     ],
     "redacted_text": "Water boils at LIT0QZK.",
-    "cstl_redacted": "```CSTL\nDEFINE water AS substance [id=e1]\nDEFINE boiling AS event [id=e2, value=LIT0QZK]\n\nRELATIONS [\n  (water) TRANSFORM boiling [id=r1]\n]\n```",
+    "voidguard_redacted": "```VOIDGUARD\nDEFINE water AS substance [id=e1]\nDEFINE boiling AS event [id=e2, value=LIT0QZK]\n\nRELATIONS [\n  (water) TRANSFORM boiling [id=r1]\n]\n```",
     "reconstruction_redacted": "Water boils at LIT0QZK.",
     "reconstruction": "Water boils at 100 degrees Celsius.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "easy_005": {
@@ -50,10 +50,10 @@
     "original": "Dogs are animals.",
     "protected_spans": [],
     "redacted_text": "Dogs are animals.",
-    "cstl_redacted": "```cstl\nDEFINE dogs AS category [id=e1]\nDEFINE animals AS category [id=e2]\n\nRELATIONS [\n  (dogs) INH animals [id=r1]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE dogs AS category [id=e1]\nDEFINE animals AS category [id=e2]\n\nRELATIONS [\n  (dogs) INH animals [id=r1]\n]\n```",
     "reconstruction_redacted": "Dogs are animals.",
     "reconstruction": "Dogs are animals.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "medium_001": {
@@ -61,10 +61,10 @@
     "original": "Sophie arrived late to meeting because traffic was heavy. She apologized.",
     "protected_spans": [],
     "redacted_text": "Sophie arrived late to meeting because traffic was heavy. She apologized.",
-    "cstl_redacted": "```cstl\nDEFINE Sophie AS agent [id=e1]\nDEFINE arrived AS event [id=e2, manner=late]\nDEFINE meeting AS event [id=e3]\nDEFINE traffic AS phenomenon [id=e4, manner=heavy]\nDEFINE apologized AS event [id=e5]\n\nRELATIONS [\n  (Sophie) ARR arrived [id=r1]\n  (Sophie) ARR meeting [id=r2]\n  (traffic) CATALYZE arrived [id=r3]\n  (Sophie) PERFORM apologized [id=r4]\n]\n\nCONSTRAINTS [\n  (BEFORE) arrived BEFORE apologized [id=c1]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE Sophie AS agent [id=e1]\nDEFINE arrived AS event [id=e2, manner=late]\nDEFINE meeting AS event [id=e3]\nDEFINE traffic AS phenomenon [id=e4, manner=heavy]\nDEFINE apologized AS event [id=e5]\n\nRELATIONS [\n  (Sophie) ARR arrived [id=r1]\n  (Sophie) ARR meeting [id=r2]\n  (traffic) CATALYZE arrived [id=r3]\n  (Sophie) PERFORM apologized [id=r4]\n]\n\nCONSTRAINTS [\n  (BEFORE) arrived BEFORE apologized [id=c1]\n]\n```",
     "reconstruction_redacted": "Sophie arrived late to the meeting due to heavy traffic and apologized.",
     "reconstruction": "Sophie arrived late to the meeting due to heavy traffic and apologized.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "medium_002": {
@@ -72,10 +72,10 @@
     "original": "Patient prescribed antibiotics, took for week to recover.",
     "protected_spans": [],
     "redacted_text": "Patient prescribed antibiotics, took for week to recover.",
-    "cstl_redacted": "DEFINE patient AS entity [id=e1]\nDEFINE antibiotics AS entity [id=e2]\nDEFINE recovery AS event [id=e3]\nDEFINE treatment_course AS event [id=e4, value=LIT0QZK]\nRELATIONS [\n(patient) PRESCRIBE antibiotics [id=r1]\n(patient) ADMINISTER antibiotics [id=r2]\n(treatment_course) INVOLVES antibiotics [id=r3, role=medication]\n(treatment_course) INVOLVES patient [id=r4, role=patient]\n(treatment_course) BEFORE recovery [id=r5]\n]",
+    "voidguard_redacted": "DEFINE patient AS entity [id=e1]\nDEFINE antibiotics AS entity [id=e2]\nDEFINE recovery AS event [id=e3]\nDEFINE treatment_course AS event [id=e4, value=LIT0QZK]\nRELATIONS [\n(patient) PRESCRIBE antibiotics [id=r1]\n(patient) ADMINISTER antibiotics [id=r2]\n(treatment_course) INVOLVES antibiotics [id=r3, role=medication]\n(treatment_course) INVOLVES patient [id=r4, role=patient]\n(treatment_course) BEFORE recovery [id=r5]\n]",
     "reconstruction_redacted": "The patient was prescribed and administered antibiotics as part of a treatment course of LIT0QZK, which must occur before recovery.",
     "reconstruction": "The patient was prescribed and administered antibiotics as part of a treatment course of LIT0QZK, which must occur before recovery.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "medium_003": {
@@ -83,10 +83,10 @@
     "original": "CEO announced layoffs. Employees were upset about decision.",
     "protected_spans": [],
     "redacted_text": "CEO announced layoffs. Employees were upset about decision.",
-    "cstl_redacted": "```cstl\nDEFINE CEO AS role [id=e1]\nDEFINE announced AS event [id=e2]\nDEFINE layoffs AS event [id=e3]\nDEFINE Employees AS role [id=e4]\nDEFINE decision AS event [id=e5]\n\nRELATIONS [\n  (CEO) PERFORM announced [id=r1]\n  (announced) TRANSMIT_FAITHFUL layoffs [id=r2]\n  (layoffs) EQUALS decision [id=r3]\n  (Employees) REACTS decision [id=r4, valence=negative, affect=upset]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE CEO AS role [id=e1]\nDEFINE announced AS event [id=e2]\nDEFINE layoffs AS event [id=e3]\nDEFINE Employees AS role [id=e4]\nDEFINE decision AS event [id=e5]\n\nRELATIONS [\n  (CEO) PERFORM announced [id=r1]\n  (announced) TRANSMIT_FAITHFUL layoffs [id=r2]\n  (layoffs) EQUALS decision [id=r3]\n  (Employees) REACTS decision [id=r4, valence=negative, affect=upset]\n]\n```",
     "reconstruction_redacted": "The CEO announced layoffs, and employees are upset about the decision.",
     "reconstruction": "The CEO announced layoffs, and employees are upset about the decision.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "medium_004": {
@@ -94,10 +94,10 @@
     "original": "Climate change accelerating. Scientists warn of consequences.",
     "protected_spans": [],
     "redacted_text": "Climate change accelerating. Scientists warn of consequences.",
-    "cstl_redacted": "```CSTL\nDEFINE climate_change AS phenomenon [id=e1, manner=accelerating]\nDEFINE scientists AS agent [id=e2]\nDEFINE warning AS event [id=e3]\nDEFINE consequences AS outcome [id=e4]\n\nRELATIONS [\n  (scientists) PERFORM warning [id=r1]\n  (warning) STATE consequences [id=r2]\n]\n```",
+    "voidguard_redacted": "```VOIDGUARD\nDEFINE climate_change AS phenomenon [id=e1, manner=accelerating]\nDEFINE scientists AS agent [id=e2]\nDEFINE warning AS event [id=e3]\nDEFINE consequences AS outcome [id=e4]\n\nRELATIONS [\n  (scientists) PERFORM warning [id=r1]\n  (warning) STATE consequences [id=r2]\n]\n```",
     "reconstruction_redacted": "Scientists warn of the consequences of accelerating climate change.",
     "reconstruction": "Scientists warn of the consequences of accelerating climate change.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "medium_005": {
@@ -105,10 +105,10 @@
     "original": "Contract signed by parties, confirming agreement on terms.",
     "protected_spans": [],
     "redacted_text": "Contract signed by parties, confirming agreement on terms.",
-    "cstl_redacted": "DEFINE contract AS entity [id=e1]\nDEFINE parties AS entity [id=e2]\nDEFINE agreement AS entity [id=e3]\nDEFINE terms AS entity [id=e4]\nDEFINE signing AS event [id=e5]\n\nRELATIONS [\n(parties) PERFORM signing [id=r1]\n(signing) INVOLVES contract [id=r2, role=theme]\n(signing) CATALYZE agreement [id=r3]\n(agreement) INVOLVES terms [id=r4, role=theme]\n]",
+    "voidguard_redacted": "DEFINE contract AS entity [id=e1]\nDEFINE parties AS entity [id=e2]\nDEFINE agreement AS entity [id=e3]\nDEFINE terms AS entity [id=e4]\nDEFINE signing AS event [id=e5]\n\nRELATIONS [\n(parties) PERFORM signing [id=r1]\n(signing) INVOLVES contract [id=r2, role=theme]\n(signing) CATALYZE agreement [id=r3]\n(agreement) INVOLVES terms [id=r4, role=theme]\n]",
     "reconstruction_redacted": "The parties sign the contract, thereby catalyzing an agreement that involves the terms.",
     "reconstruction": "The parties sign the contract, thereby catalyzing an agreement that involves the terms.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "complex_001": {
@@ -118,10 +118,10 @@
       "Article 42 GDPR"
     ],
     "redacted_text": "LIT0QZK: data controllers must implement measures.",
-    "cstl_redacted": "DEFINE data_controllers AS entity [id=e1]\nDEFINE measures AS entity [id=e2]\nDEFINE implementation AS event [id=e3]\nRELATIONS [\n(data_controllers) PERFORM implementation [id=r1]\n(implementation) INVOLVES measures [id=r2, role=theme]\n]\nCONSTRAINTS [\n(MUST) data_controllers PERFORM implementation [id=c1]\n]",
+    "voidguard_redacted": "DEFINE data_controllers AS entity [id=e1]\nDEFINE measures AS entity [id=e2]\nDEFINE implementation AS event [id=e3]\nRELATIONS [\n(data_controllers) PERFORM implementation [id=r1]\n(implementation) INVOLVES measures [id=r2, role=theme]\n]\nCONSTRAINTS [\n(MUST) data_controllers PERFORM implementation [id=c1]\n]",
     "reconstruction_redacted": "Data controllers must implement measures.",
     "reconstruction": "Data controllers must implement measures.",
-    "literal_lost_at_cstl": [
+    "literal_lost_at_voidguard": [
       "LIT0QZK"
     ],
     "literal_lost_at_reconstruction": [
@@ -135,10 +135,10 @@
       "Bayesian optimization Thompson sampling"
     ],
     "redacted_text": "Algorithm uses LIT0QZK.",
-    "cstl_redacted": "```\nDEFINE Algorithm AS agent [id=e1]\nDEFINE LIT0QZK AS resource [id=e2, value=LIT0QZK]\n\nRELATIONS [\n  (Algorithm) ARR.ACCESS LIT0QZK [id=r1]\n]\n```",
+    "voidguard_redacted": "```\nDEFINE Algorithm AS agent [id=e1]\nDEFINE LIT0QZK AS resource [id=e2, value=LIT0QZK]\n\nRELATIONS [\n  (Algorithm) ARR.ACCESS LIT0QZK [id=r1]\n]\n```",
     "reconstruction_redacted": "The algorithm accesses LIT0QZK.",
     "reconstruction": "The algorithm accesses Bayesian optimization Thompson sampling.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "complex_004": {
@@ -146,10 +146,10 @@
     "original": "NDA prohibits disclosure without prior written consent.",
     "protected_spans": [],
     "redacted_text": "NDA prohibits disclosure without prior written consent.",
-    "cstl_redacted": "DEFINE disclosure AS event [id=e1]\nDEFINE consent AS event [id=e2]\nCONSTRAINTS [\n(FORBID) disclosure PERFORM disclosure [id=c1]\n(UNLESS) disclosure SATISFIES consent [id=c2]\n]",
+    "voidguard_redacted": "DEFINE disclosure AS event [id=e1]\nDEFINE consent AS event [id=e2]\nCONSTRAINTS [\n(FORBID) disclosure PERFORM disclosure [id=c1]\n(UNLESS) disclosure SATISFIES consent [id=c2]\n]",
     "reconstruction_redacted": "Disclosure is forbidden unless it satisfies consent.",
     "reconstruction": "Disclosure is forbidden unless it satisfies consent.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "complex_005": {
@@ -160,10 +160,10 @@
       "0.1 microns"
     ],
     "redacted_text": "Three-stage filtration: LIT1QZK, membrane LIT0QZK, carbon.",
-    "cstl_redacted": "```cstl\nDEFINE filtration AS process [id=e1]\nDEFINE stage_1 AS stage [id=e2, value=LIT1QZK]\nDEFINE stage_2 AS stage [id=e3, value=LIT0QZK]\nDEFINE stage_3 AS stage [id=e4, value=carbon]\nDEFINE membrane AS component [id=e5]\n\nRELATIONS [\n  (filtration) POSSESSES stage_1 [id=r1]\n  (filtration) POSSESSES stage_2 [id=r2]\n  (filtration) POSSESSES stage_3 [id=r3]\n  (stage_2) POSSESSES membrane [id=r4]\n  (stage_1) BEFORE stage_2 [id=r5]\n  (stage_2) BEFORE stage_3 [id=r6]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE filtration AS process [id=e1]\nDEFINE stage_1 AS stage [id=e2, value=LIT1QZK]\nDEFINE stage_2 AS stage [id=e3, value=LIT0QZK]\nDEFINE stage_3 AS stage [id=e4, value=carbon]\nDEFINE membrane AS component [id=e5]\n\nRELATIONS [\n  (filtration) POSSESSES stage_1 [id=r1]\n  (filtration) POSSESSES stage_2 [id=r2]\n  (filtration) POSSESSES stage_3 [id=r3]\n  (stage_2) POSSESSES membrane [id=r4]\n  (stage_1) BEFORE stage_2 [id=r5]\n  (stage_2) BEFORE stage_3 [id=r6]\n]\n```",
     "reconstruction_redacted": "The filtration process has a LIT1QZK stage, a LIT0QZK stage with a membrane, and a carbon stage, in that order.",
     "reconstruction": "The filtration process has a 10 microns stage, a 0.1 microns stage with a membrane, and a carbon stage, in that order.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "edge_002": {
@@ -171,10 +171,10 @@
     "original": "Every student except Marie passed exam.",
     "protected_spans": [],
     "redacted_text": "Every student except Marie passed exam.",
-    "cstl_redacted": "```cstl\nDEFINE students AS group [id=e1]\nDEFINE Marie AS person [id=e2]\nDEFINE passed_exam AS event [id=e3]\n\nRELATIONS [\n  (students) PERFORM passed_exam [id=r1]\n  (students) POSSESSES Marie [id=r2]\n]\n\nCONSTRAINTS [\n  (NOT) Marie PERFORM passed_exam [id=c1]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE students AS group [id=e1]\nDEFINE Marie AS person [id=e2]\nDEFINE passed_exam AS event [id=e3]\n\nRELATIONS [\n  (students) PERFORM passed_exam [id=r1]\n  (students) POSSESSES Marie [id=r2]\n]\n\nCONSTRAINTS [\n  (NOT) Marie PERFORM passed_exam [id=c1]\n]\n```",
     "reconstruction_redacted": "The students passed the exam, but their Marie did not pass the exam.",
     "reconstruction": "The students passed the exam, but their Marie did not pass the exam.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "edge_003": {
@@ -182,10 +182,10 @@
     "original": "Neither manager nor employee knew about change.",
     "protected_spans": [],
     "redacted_text": "Neither manager nor employee knew about change.",
-    "cstl_redacted": "```cstl\nDEFINE manager AS agent [id=e1]\nDEFINE employee AS agent [id=e2]\nDEFINE change AS event [id=e3]\n\nCONSTRAINTS [\n  (NOT) manager KNOWS change [id=c1]\n  (NOT) employee KNOWS change [id=c2]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE manager AS agent [id=e1]\nDEFINE employee AS agent [id=e2]\nDEFINE change AS event [id=e3]\n\nCONSTRAINTS [\n  (NOT) manager KNOWS change [id=c1]\n  (NOT) employee KNOWS change [id=c2]\n]\n```",
     "reconstruction_redacted": "The manager and the employee do not know about the change.",
     "reconstruction": "The manager and the employee do not know about the change.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "edge_004": {
@@ -193,10 +193,10 @@
     "original": "Hiring Sophie controversial, argued not qualified.",
     "protected_spans": [],
     "redacted_text": "Hiring Sophie controversial, argued not qualified.",
-    "cstl_redacted": "DEFINE Sophie AS entity [id=e1]\nDEFINE hiring AS event [id=e2]\nRELATIONS [\n(hiring) INVOLVES (Sophie) [id=r1, role=theme]\n(hiring) POSSESSES (controversial) [id=r2]\n]\nCONSTRAINTS [\n(NOT) Sophie POSSESSES (qualified) [id=c1]\n]",
+    "voidguard_redacted": "DEFINE Sophie AS entity [id=e1]\nDEFINE hiring AS event [id=e2]\nRELATIONS [\n(hiring) INVOLVES (Sophie) [id=r1, role=theme]\n(hiring) POSSESSES (controversial) [id=r2]\n]\nCONSTRAINTS [\n(NOT) Sophie POSSESSES (qualified) [id=c1]\n]",
     "reconstruction_redacted": "Sophie's hiring is controversial because she is not qualified.",
     "reconstruction": "Sophie's hiring is controversial because she is not qualified.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   },
   "edge_005": {
@@ -204,10 +204,10 @@
     "original": "If Alice and Bob leave, project fails.",
     "protected_spans": [],
     "redacted_text": "If Alice and Bob leave, project fails.",
-    "cstl_redacted": "```cstl\nDEFINE Alice AS agent [id=e1]\nDEFINE Bob AS agent [id=e2]\nDEFINE leaving AS event [id=e3]\nDEFINE project AS entity [id=e4]\nDEFINE fails AS event [id=e5]\n\nRELATIONS [\n  (Alice) ARR leaving [id=r1]\n  (Bob) ARR leaving [id=r2]\n]\n\nCONSTRAINTS [\n  (IF) leaving ENTAILS fails [id=c1]\n]\n```",
+    "voidguard_redacted": "```voidguard\nDEFINE Alice AS agent [id=e1]\nDEFINE Bob AS agent [id=e2]\nDEFINE leaving AS event [id=e3]\nDEFINE project AS entity [id=e4]\nDEFINE fails AS event [id=e5]\n\nRELATIONS [\n  (Alice) ARR leaving [id=r1]\n  (Bob) ARR leaving [id=r2]\n]\n\nCONSTRAINTS [\n  (IF) leaving ENTAILS fails [id=c1]\n]\n```",
     "reconstruction_redacted": "If Alice leaves and Bob leaves, the project fails.",
     "reconstruction": "If Alice leaves and Bob leaves, the project fails.",
-    "literal_lost_at_cstl": [],
+    "literal_lost_at_voidguard": [],
     "literal_lost_at_reconstruction": []
   }
 }

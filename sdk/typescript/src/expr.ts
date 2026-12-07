@@ -1,6 +1,6 @@
 // Conditions `when=` sur la ressource et l'agent (2026-12-06, spec 7.10).
 // Meme langage et memes resultats que src/server/policy_expr.rs et
-// sdk/python/cstl_expr.py : lecture, evaluation a trois valeurs (Kleene).
+// sdk/python/voidguard_expr.py : lecture, evaluation a trois valeurs (Kleene).
 // Resultat : true, false ou null (inconnu).
 import { parseTime } from "./local.js";
 

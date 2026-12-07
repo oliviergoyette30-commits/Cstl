@@ -1,4 +1,4 @@
-# CSTL v5.0.0 — Production Deployment Guide
+# Voidguard v5.0.0 — Production Deployment Guide
 
 **Complete Operational & Configuration Reference**
 
@@ -8,7 +8,7 @@
 2. [Pre-Deployment Checklist](#pre-deployment-checklist)
 3. [Installation & Setup](#installation--setup)
 4. [Configuration Management](#configuration-management)
-5. [Running the CSTL Server](#running-the-cstl-server)
+5. [Running the Voidguard Server](#running-the-voidguard-server)
 6. [Deploying Python LLM Agents](#deploying-python-llm-agents)
 7. [Network Security & Access Control](#network-security--access-control)
 8. [Monitoring & Observability](#monitoring--observability)
@@ -42,7 +42,7 @@
 │                      (VPN/IPsec Protected)                  │
 │                                                              │
 │  ┌───────────────────────────────────────────────────────┐  │
-│  │         CSTL Server (Rust Binary)                     │  │
+│  │         Voidguard Server (Rust Binary)                     │  │
 │  │  ┌─────────────────────────────────────────────────┐  │  │
 │  │  │  Listener (TCP:9000)                            │  │  │
 │  │  │  ├─ Accept connections                          │  │  │
@@ -102,7 +102,7 @@
 
 ### Security Audit
 
-- [ ] Ed25519 keypair generation tested (sdk/python/cstl_signing.py)
+- [ ] Ed25519 keypair generation tested (sdk/python/voidguard_signing.py)
 - [ ] Cross-platform signing_bytes validation (Rust ↔ Python roundtrip)
 - [ ] Signature verification working end-to-end
 - [ ] Agent registration protocol tested with council voting
@@ -133,7 +133,7 @@
 
 ```bash
 git clone https://github.com/oliviergoyette30-commits/Cstl.git
-cd Cstl
+cd Voidguard
 git checkout main
 ```
 
@@ -155,7 +155,7 @@ source $HOME/.cargo/env
 
 ```bash
 cargo build --release
-# Output: target/release/cstl_server
+# Output: target/release/voidguard_server
 ```
 
 **Size:** ~15-20 MB
@@ -185,13 +185,13 @@ pip install cryptography
 pip install anthropic        # For Anthropic Claude
 pip install google-generativeai  # For Google Gemini
 # Hermes/Ollama : aucun paquet requis (API REST via la stdlib) -- configurer
-# CSTL_OLLAMA_HOST / CSTL_OLLAMA_PORT / CSTL_OLLAMA_MODEL si besoin.
+# VOIDGUARD_OLLAMA_HOST / VOIDGUARD_OLLAMA_PORT / VOIDGUARD_OLLAMA_MODEL si besoin.
 ```
 
 ### Step 6: Verify Python SDK
 
 ```bash
-python3 cstl_signing.py
+python3 voidguard_signing.py
 # Expected: All 7 tests passed!
 ```
 
@@ -205,24 +205,24 @@ python3 cstl_signing.py
 
 ```bash
 # Network
-export CSTL_PORT=9000              # Server port (default 9000)
-export CSTL_HOST=127.0.0.1          # Bind address (default 127.0.0.1)
-export CSTL_BACKLOG=128             # TCP backlog (default 128)
+export VOIDGUARD_PORT=9000              # Server port (default 9000)
+export VOIDGUARD_HOST=127.0.0.1          # Bind address (default 127.0.0.1)
+export VOIDGUARD_BACKLOG=128             # TCP backlog (default 128)
 
 # Logging
-export CSTL_LOG_LEVEL=info          # debug | info | warn | error
-export CSTL_LOG_FILE=/var/log/cstl.log  # Optional
+export VOIDGUARD_LOG_LEVEL=info          # debug | info | warn | error
+export VOIDGUARD_LOG_FILE=/var/log/voidguard.log  # Optional
 
 # Governance
-export CSTL_QUORUM_SIZE=3           # Min voters for approval
-export CSTL_QUORUM_THRESHOLD=2      # Min approvals (2/3)
+export VOIDGUARD_QUORUM_SIZE=3           # Min voters for approval
+export VOIDGUARD_QUORUM_THRESHOLD=2      # Min approvals (2/3)
 
 # Audit
-export CSTL_AUDIT_PATH=/var/lib/cstl/audit.db
-export CSTL_AUDIT_RETENTION_DAYS=90
+export VOIDGUARD_AUDIT_PATH=/var/lib/voidguard/audit.db
+export VOIDGUARD_AUDIT_RETENTION_DAYS=90
 
 # Agent Registry
-export CSTL_AGENT_SEED_FILE=/etc/cstl/agents.json
+export VOIDGUARD_AGENT_SEED_FILE=/etc/voidguard/agents.json
 ```
 
 #### Option B: Configuration File (src/config.toml)
@@ -235,7 +235,7 @@ backlog = 128
 
 [logging]
 level = "info"
-file = "/var/log/cstl.log"
+file = "/var/log/voidguard.log"
 format = "json"
 
 [governance]
@@ -244,11 +244,11 @@ quorum_threshold = 2
 voting_timeout_secs = 30
 
 [audit]
-path = "/var/lib/cstl/audit.db"
+path = "/var/lib/voidguard/audit.db"
 retention_days = 90
 
 [registry]
-seed_file = "/etc/cstl/agents.json"
+seed_file = "/etc/voidguard/agents.json"
 max_agents = 100
 ```
 
@@ -264,16 +264,16 @@ let config = Config::from_env()
 
 ```bash
 # Agent Identity
-export CSTL_AGENT_NAME=alice
-export CSTL_AGENT_KEYPAIR=/home/alice/.cstl/keypair.json
+export VOIDGUARD_AGENT_NAME=alice
+export VOIDGUARD_AGENT_KEYPAIR=/home/alice/.voidguard/keypair.json
 
 # Server Connection
-export CSTL_SERVER_HOST=localhost
-export CSTL_SERVER_PORT=9000
+export VOIDGUARD_SERVER_HOST=localhost
+export VOIDGUARD_SERVER_PORT=9000
 
 # LLM Provider Selection
-export CSTL_LLM_PROVIDER=anthropic  # anthropic | ollama | gemini
-export CSTL_LLM_MODEL=claude-3-5-sonnet-20250515
+export VOIDGUARD_LLM_PROVIDER=anthropic  # anthropic | ollama | gemini
+export VOIDGUARD_LLM_MODEL=claude-3-5-sonnet-20250515
 
 # API Keys (keep confidential!)
 export ANTHROPIC_API_KEY=sk-...
@@ -281,17 +281,17 @@ export GOOGLE_API_KEY=...
 export OLLAMA_HOST=http://localhost:11434
 
 # Agent Behavior
-export CSTL_CAPABILITIES=reasoning;planning;verification
-export CSTL_TRUST_SCORE=0.8
+export VOIDGUARD_CAPABILITIES=reasoning;planning;verification
+export VOIDGUARD_TRUST_SCORE=0.8
 ```
 
 #### Option B: YAML Config
 
 ```yaml
-# ~/.cstl/agent.yaml
+# ~/.voidguard/agent.yaml
 agent:
   name: alice
-  keypair_path: /home/alice/.cstl/keypair.json
+  keypair_path: /home/alice/.voidguard/keypair.json
 
 server:
   host: localhost
@@ -312,25 +312,25 @@ trust_score: 0.8
 
 **Usage:**
 ```python
-config = Config.from_yaml('/home/alice/.cstl/agent.yaml')
-agent = CstlAgent.from_config(config)
+config = Config.from_yaml('/home/alice/.voidguard/agent.yaml')
+agent = VoidguardAgent.from_config(config)
 ```
 
 ---
 
-## Running the CSTL Server
+## Running the Voidguard Server
 
 ### Method 1: Direct Binary Execution
 
 ```bash
 # Navigate to project root
-cd Cstl
+cd Voidguard
 
 # Run server
-./target/release/cstl_server
+./target/release/voidguard_server
 
 # Output:
-# CSTL Server v5.0.0 starting...
+# Voidguard Server v5.0.0 starting...
 # Listening on 127.0.0.1:9000
 # Registry loaded with 2 seed agents (alice, bob)
 # Ready for connections.
@@ -338,38 +338,38 @@ cd Cstl
 
 **Foreground (Development):**
 ```bash
-./target/release/cstl_server --log-level debug
+./target/release/voidguard_server --log-level debug
 ```
 
 **Background (Production):**
 ```bash
-nohup ./target/release/cstl_server > /var/log/cstl.log 2>&1 &
-echo $! > /var/run/cstl.pid
+nohup ./target/release/voidguard_server > /var/log/voidguard.log 2>&1 &
+echo $! > /var/run/voidguard.pid
 ```
 
 ### Method 2: Systemd Service (Recommended for Production)
 
-#### Create service file: `/etc/systemd/system/cstl.service`
+#### Create service file: `/etc/systemd/system/voidguard.service`
 
 ```ini
 [Unit]
-Description=CSTL Server v5.0.0
+Description=Voidguard Server v5.0.0
 After=network.target
 Documentation=https://github.com/oliviergoyette30-commits/Cstl
 
 [Service]
 Type=simple
-User=cstl
-Group=cstl
-WorkingDirectory=/opt/cstl
+User=voidguard
+Group=voidguard
+WorkingDirectory=/opt/voidguard
 
 # Environment variables
-Environment="CSTL_PORT=9000"
-Environment="CSTL_LOG_LEVEL=info"
-Environment="CSTL_AUDIT_PATH=/var/lib/cstl/audit.db"
+Environment="VOIDGUARD_PORT=9000"
+Environment="VOIDGUARD_LOG_LEVEL=info"
+Environment="VOIDGUARD_AUDIT_PATH=/var/lib/voidguard/audit.db"
 
 # Start command
-ExecStart=/opt/cstl/target/release/cstl_server
+ExecStart=/opt/voidguard/target/release/voidguard_server
 
 # Restart policy
 Restart=on-failure
@@ -388,7 +388,7 @@ LimitNPROC=4096
 # Logging
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=cstl
+SyslogIdentifier=voidguard
 
 [Install]
 WantedBy=multi-user.target
@@ -398,23 +398,23 @@ WantedBy=multi-user.target
 
 ```bash
 # Copy binary
-sudo cp target/release/cstl_server /opt/cstl/
+sudo cp target/release/voidguard_server /opt/voidguard/
 
-# Create cstl user
-sudo useradd --system --home /var/lib/cstl --shell /bin/false cstl
+# Create voidguard user
+sudo useradd --system --home /var/lib/voidguard --shell /bin/false voidguard
 
 # Create directories
-sudo mkdir -p /var/lib/cstl
-sudo chown -R cstl:cstl /var/lib/cstl
+sudo mkdir -p /var/lib/voidguard
+sudo chown -R voidguard:voidguard /var/lib/voidguard
 
 # Enable service
 sudo systemctl daemon-reload
-sudo systemctl enable cstl.service
-sudo systemctl start cstl.service
+sudo systemctl enable voidguard.service
+sudo systemctl start voidguard.service
 
 # Verify
-sudo systemctl status cstl.service
-sudo journalctl -u cstl.service -f  # Follow logs
+sudo systemctl status voidguard.service
+sudo journalctl -u voidguard.service -f  # Follow logs
 ```
 
 ### Method 3: Docker Container (Optional)
@@ -430,31 +430,31 @@ RUN cargo build --release
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /build/target/release/cstl_server /usr/local/bin/
+COPY --from=builder /build/target/release/voidguard_server /usr/local/bin/
 
-# Create cstl user
-RUN useradd --system --home /var/lib/cstl --shell /bin/false cstl
+# Create voidguard user
+RUN useradd --system --home /var/lib/voidguard --shell /bin/false voidguard
 
 # Setup working directory
-WORKDIR /var/lib/cstl
-RUN chown -R cstl:cstl /var/lib/cstl
+WORKDIR /var/lib/voidguard
+RUN chown -R voidguard:voidguard /var/lib/voidguard
 
-USER cstl
+USER voidguard
 EXPOSE 9000
 
-ENTRYPOINT ["cstl_server"]
+ENTRYPOINT ["voidguard_server"]
 ```
 
 #### Build and run:
 
 ```bash
-docker build -t cstl:v5.0.0 .
+docker build -t voidguard:v5.0.0 .
 docker run -d \
   -p 9000:9000 \
-  -e CSTL_LOG_LEVEL=info \
-  -v /var/lib/cstl:/var/lib/cstl \
-  --name cstl-server \
-  cstl:v5.0.0
+  -e VOIDGUARD_LOG_LEVEL=info \
+  -v /var/lib/voidguard:/var/lib/voidguard \
+  --name voidguard-server \
+  voidguard:v5.0.0
 ```
 
 ---
@@ -482,7 +482,7 @@ ollama list
 cd sdk/python
 source venv/bin/activate
 
-python3 cstl_llm_agent.py \
+python3 voidguard_llm_agent.py \
   --name alice \
   --provider ollama \
   --server-host localhost \
@@ -516,7 +516,7 @@ python3 -c "import anthropic; print('OK')"
 ```bash
 export ANTHROPIC_API_KEY=sk-...
 
-python3 cstl_llm_agent.py \
+python3 voidguard_llm_agent.py \
   --name bob \
   --provider anthropic \
   --server-host localhost \
@@ -550,7 +550,7 @@ python3 -c "import google.generativeai; print('OK')"
 ```bash
 export GOOGLE_API_KEY=...
 
-python3 cstl_llm_agent.py \
+python3 voidguard_llm_agent.py \
   --name charlie \
   --provider gemini \
   --server-host localhost \
@@ -562,20 +562,20 @@ python3 cstl_llm_agent.py \
 
 ```bash
 # Terminal 1: Start server
-cd Cstl
-./target/release/cstl_server
+cd Voidguard
+./target/release/voidguard_server
 
 # Terminal 2: Agent A (Anthropic)
-cd Cstl/sdk/python
+cd Voidguard/sdk/python
 export ANTHROPIC_API_KEY=sk-...
-python3 cstl_llm_agent.py --name alice --provider anthropic
+python3 voidguard_llm_agent.py --name alice --provider anthropic
 
 # Terminal 3: Agent B (Ollama)
-cd Cstl/sdk/python
-python3 cstl_llm_agent.py --name bob --provider ollama
+cd Voidguard/sdk/python
+python3 voidguard_llm_agent.py --name bob --provider ollama
 
 # Watch agent conversation (check server logs)
-tail -f /var/log/cstl.log
+tail -f /var/log/voidguard.log
 ```
 
 ---
@@ -615,9 +615,9 @@ fn is_allowed_client(peer_addr: SocketAddr) -> bool {
 ```bash
 # Example: VPN tunnel
 sudo openssl s_client -connect localhost:9000 \
-  -cert /etc/cstl/client.crt \
-  -key /etc/cstl/client.key \
-  -CAfile /etc/cstl/ca.crt
+  -cert /etc/voidguard/client.crt \
+  -key /etc/voidguard/client.key \
+  -CAfile /etc/voidguard/ca.crt
 ```
 
 **v5.1 Plan:** TLS 1.3 + mutual certificate authentication
@@ -659,18 +659,18 @@ sudo openssl s_client -connect localhost:9000 \
 {"timestamp": "2026-09-13T10:00:01Z", "level": "INFO", "event": "message_delivered", "sender": "alice", "receiver": "bob"}
 
 # File
-export CSTL_LOG_FILE=/var/log/cstl.log
-tail -f /var/log/cstl.log | grep -i error
+export VOIDGUARD_LOG_FILE=/var/log/voidguard.log
+tail -f /var/log/voidguard.log | grep -i error
 ```
 
 ### Prometheus Metrics (Optional)
 
 ```rust
 // Instrumentation (v5.1 roadmap)
-prometheus::Counter!("cstl_messages_total", "Total messages processed")
-prometheus::Histogram!("cstl_signature_verify_duration_seconds")
-prometheus::Gauge!("cstl_agents_registered", "Current agent count")
-prometheus::Histogram!("cstl_compression_ratio", "Compression ratio achieved")
+prometheus::Counter!("voidguard_messages_total", "Total messages processed")
+prometheus::Histogram!("voidguard_signature_verify_duration_seconds")
+prometheus::Gauge!("voidguard_agents_registered", "Current agent count")
+prometheus::Histogram!("voidguard_compression_ratio", "Compression ratio achieved")
 ```
 
 **Scrape endpoint:** `http://localhost:9090/metrics`
@@ -696,11 +696,11 @@ curl http://localhost:9000/metrics | head -20
 
 ```bash
 # Systemd
-sudo systemctl stop cstl.service
+sudo systemctl stop voidguard.service
 # Waits up to 30 seconds for in-flight requests
 
 # Manual
-kill -SIGTERM $(cat /var/run/cstl.pid)
+kill -SIGTERM $(cat /var/run/voidguard.pid)
 # Server: Closing connections... (audit trail flushed)
 ```
 
@@ -741,13 +741,13 @@ curl http://localhost:9000/debug/agents | jq '.agents[]'
 
 ```bash
 # Backup audit database
-sudo cp /var/lib/cstl/audit.db /backup/audit.db.$(date +%Y%m%d)
+sudo cp /var/lib/voidguard/audit.db /backup/audit.db.$(date +%Y%m%d)
 
 # Verify chain integrity (parent_hash)
-python3 /opt/cstl/audit_verify.py /var/lib/cstl/audit.db
+python3 /opt/voidguard/audit_verify.py /var/lib/voidguard/audit.db
 
 # Retention policy (90 days default)
-find /var/lib/cstl -name "audit.*.gz" -mtime +90 -delete
+find /var/lib/voidguard -name "audit.*.gz" -mtime +90 -delete
 ```
 
 ---
@@ -820,18 +820,18 @@ lsof -i :9000
 kill -9 <PID>
 
 # Error: "Permission denied" (on port < 1024)
-sudo setcap cap_net_bind_service=ep ./target/release/cstl_server
+sudo setcap cap_net_bind_service=ep ./target/release/voidguard_server
 ```
 
 ### Agent Registration Fails
 
 ```bash
 # Error: "Invalid signature"
-→ Check keypair generation: python3 cstl_signing.py
+→ Check keypair generation: python3 voidguard_signing.py
 → Verify private key matches public_key in payload
 
 # Error: "Council vote failed"
-→ Check governance quorum: CSTL_QUORUM_SIZE, CSTL_QUORUM_THRESHOLD
+→ Check governance quorum: VOIDGUARD_QUORUM_SIZE, VOIDGUARD_QUORUM_THRESHOLD
 → Ensure sufficient council members registered
 
 # Error: "Missing field: public_key"
@@ -867,7 +867,7 @@ sudo setcap cap_net_bind_service=ep ./target/release/cstl_server
 
 # Symptom: Memory leak (steadily growing)
 → Check for dropped connections: netstat -an | grep TIME_WAIT
-→ Restart server: sudo systemctl restart cstl.service
+→ Restart server: sudo systemctl restart voidguard.service
 → Review audit log retention: is it growing unbounded?
 ```
 
@@ -881,22 +881,22 @@ sudo setcap cap_net_bind_service=ep ./target/release/cstl_server
 
 ```bash
 #!/bin/bash
-# backup_cstl.sh
+# backup_voidguard.sh
 DATE=$(date +%Y%m%d)
-BACKUP_DIR=/backup/cstl
+BACKUP_DIR=/backup/voidguard
 
 # Audit database
-sudo cp /var/lib/cstl/audit.db $BACKUP_DIR/audit.db.$DATE
-sudo cp /var/lib/cstl/registry.json $BACKUP_DIR/registry.$DATE.json
+sudo cp /var/lib/voidguard/audit.db $BACKUP_DIR/audit.db.$DATE
+sudo cp /var/lib/voidguard/registry.json $BACKUP_DIR/registry.$DATE.json
 
 # Configuration
-sudo cp /etc/cstl/agents.json $BACKUP_DIR/agents.$DATE.json
+sudo cp /etc/voidguard/agents.json $BACKUP_DIR/agents.$DATE.json
 
 # Compress
-tar -czf $BACKUP_DIR/cstl_$DATE.tar.gz $BACKUP_DIR/*.json $BACKUP_DIR/*.db
+tar -czf $BACKUP_DIR/voidguard_$DATE.tar.gz $BACKUP_DIR/*.json $BACKUP_DIR/*.db
 
 # Verify
-tar -tzf $BACKUP_DIR/cstl_$DATE.tar.gz | head -10
+tar -tzf $BACKUP_DIR/voidguard_$DATE.tar.gz | head -10
 ```
 
 **Retention:** 30-day rolling backup (minimum 3 copies)
@@ -906,32 +906,32 @@ tar -tzf $BACKUP_DIR/cstl_$DATE.tar.gz | head -10
 **Step 1: Restore from backup**
 
 ```bash
-sudo systemctl stop cstl.service
+sudo systemctl stop voidguard.service
 
-tar -xzf /backup/cstl/cstl_20260913.tar.gz -C /var/lib/cstl/
+tar -xzf /backup/voidguard/voidguard_20260913.tar.gz -C /var/lib/voidguard/
 
-sudo chown -R cstl:cstl /var/lib/cstl/
+sudo chown -R voidguard:voidguard /var/lib/voidguard/
 ```
 
 **Step 2: Verify audit trail integrity**
 
 ```bash
-python3 /opt/cstl/audit_verify.py /var/lib/cstl/audit.db
+python3 /opt/voidguard/audit_verify.py /var/lib/voidguard/audit.db
 # Expected: ✓ All 5000 messages verify OK (parent_hash chains intact)
 ```
 
 **Step 3: Restart service**
 
 ```bash
-sudo systemctl start cstl.service
-sudo systemctl status cstl.service
+sudo systemctl start voidguard.service
+sudo systemctl status voidguard.service
 ```
 
 ### Corruption Detection
 
 ```bash
 # Periodically verify audit chain
-0 2 * * * python3 /opt/cstl/audit_verify.py /var/lib/cstl/audit.db
+0 2 * * * python3 /opt/voidguard/audit_verify.py /var/lib/voidguard/audit.db
 
 # Output on corruption:
 # ERROR: Message 1234 hash mismatch: expected deadbeef, got cafebabe
@@ -942,7 +942,7 @@ sudo systemctl status cstl.service
 
 ## Conclusion
 
-CSTL v5.0.0 deployment is straightforward for small-to-medium deployments (3-100 agents). The systemd service method is recommended for production. Monitor via logs and metrics; graceful degradation is built in (e.g., LLM provider unavailable → fallback provider or error response).
+Voidguard v5.0.0 deployment is straightforward for small-to-medium deployments (3-100 agents). The systemd service method is recommended for production. Monitor via logs and metrics; graceful degradation is built in (e.g., LLM provider unavailable → fallback provider or error response).
 
 For large-scale deployments (>1000 agents), plan for v5.1 scaling improvements: per-shard mutexes, connection pooling, metrics aggregation.
 

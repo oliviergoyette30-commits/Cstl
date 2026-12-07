@@ -1,4 +1,4 @@
-"""formal/model.py -- le modele de `decide` prouve en Lean (CstlDecide.lean),
+"""formal/model.py -- le modele de `decide` prouve en Lean (VoidguardDecide.lean),
 ecrit a l'identique en Python (2026-12-06).
 
 Trois usages :
@@ -95,7 +95,7 @@ MODALITY_WIRE = {"forbid": "MUST_NOT", "require": "MUST", "permit": "MAY"}
 
 
 def to_server_case(authors: str, dflt: bool, rules: List[Rule], agent: str = "bot", action: str = "act"):
-    """Le cas au format `cstl_parser --decide-context`. L'etat `cond` de
+    """Le cas au format `voidguard_parser --decide-context`. L'etat `cond` de
     chaque regle est realise par un fait : `if_fact=c<i>`, declare vrai,
     faux, ou jamais (inconnu) -- le serveur applique alors sa propre
     prudence, sans que le modele la lui dise."""

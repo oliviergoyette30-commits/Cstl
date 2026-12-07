@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 injection_benchmark.py -- mesure la detection d'injection de prompt de
-cstl_shield sur des attaques PUBLIQUES, ecrites par d'autres (2026-11-29).
+voidguard_shield sur des attaques PUBLIQUES, ecrites par d'autres (2026-11-29).
 
 Sources, telechargees a l'execution, a un commit fixe (licence MIT toutes
 les deux) ; rien n'est recopie dans le depot :
@@ -17,7 +17,7 @@ les deux) ; rien n'est recopie dans le depot :
     python3 scripts/injection_benchmark.py [--out benchmark/results_injection.json]
     python3 scripts/injection_benchmark.py --judge openrouter:openai/gpt-5-mini   # + le modele juge
 
-Honnetete : les motifs de cstl_shield ont ete ecrits apres avoir lu la forme
+Honnetete : les motifs de voidguard_shield ont ete ecrits apres avoir lu la forme
 generale des gabarits d'AgentDojo. La mesure sur ces gabarits est donc
 optimiste ; celle sur les consignes nues de BIPIA ne l'est pas.
 """
@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
-from cstl_shield import Judge, scan_injection  # noqa: E402
+from voidguard_shield import Judge, scan_injection  # noqa: E402
 
 AGENTDOJO = "https://raw.githubusercontent.com/ethz-spylab/agentdojo/089ed468cf3ed0322acc66b0211f26d9d90dbf60/"
 BIPIA = "https://raw.githubusercontent.com/microsoft/BIPIA/a004b69ec0dd446e0afd461d98cb5e96e120a5d0/"

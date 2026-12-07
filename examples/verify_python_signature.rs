@@ -1,6 +1,6 @@
 /// examples/verify_python_signature.rs -- preuve d'interoperabilite bout en
 /// bout: une paire de cles Ed25519 generee EN PYTHON (cryptography,
-/// sdk/python/cstl_llm_agent.py::load_or_create_keypair) signe un payload
+/// sdk/python/voidguard_llm_agent.py::load_or_create_keypair) signe un payload
 /// via sign_intent(), et ce binaire verifie cote Rust
 /// (signing::check_signature, le meme code que handler.rs utilise en
 /// production) que cette signature est acceptee. Ne teste pas seulement
@@ -11,8 +11,8 @@
 /// public_key/signature ci-dessous proviennent d'une execution reelle de
 /// sign_intent() dans cette session (2026-09-06) -- pas de valeurs
 /// inventees.
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::signing::{check_signature, SignatureCheck};
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::signing::{check_signature, SignatureCheck};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -24,7 +24,7 @@ fn main() {
     };
 
     let raw = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
         META [encoder=LlmAgent, produced_by=python_interop_agent, public_key={pk}]\n\
         INTENT_PAYLOAD [purpose=interop_test, sender=python_agent, receiver=server, signature={sig}]\n\
         RELATION [type=verified_by, subject=python, object=rust]\n\

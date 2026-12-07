@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl": {
+    "voidguard": {
       "cases": 36,
       "perm_ok": 108,
       "perm_total": 108,
@@ -35,7 +35,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 1869,
       "perm_ok": [
@@ -128,7 +128,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 1776,
       "perm_ok": [
@@ -221,7 +221,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 2065,
       "perm_ok": [
@@ -314,7 +314,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 2132,
       "perm_ok": [
@@ -413,7 +413,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 3916,
       "perm_ok": [
@@ -524,7 +524,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 3865,
       "perm_ok": [
@@ -623,7 +623,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 3714,
       "perm_ok": [
@@ -734,7 +734,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 3912,
       "perm_ok": [
@@ -845,7 +845,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 6503,
       "perm_ok": [
@@ -962,7 +962,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 6842,
       "perm_ok": [
@@ -1079,7 +1079,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 6866,
       "perm_ok": [
@@ -1196,7 +1196,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "chars": 6832,
       "perm_ok": [
@@ -1313,7 +1313,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 1869,
       "perm_ok": [
@@ -1406,7 +1406,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 1776,
       "perm_ok": [
@@ -1499,7 +1499,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 2065,
       "perm_ok": [
@@ -1592,7 +1592,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 2132,
       "perm_ok": [
@@ -1691,7 +1691,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 3916,
       "perm_ok": [
@@ -1802,7 +1802,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 3865,
       "perm_ok": [
@@ -1901,7 +1901,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 3714,
       "perm_ok": [
@@ -2012,7 +2012,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 3912,
       "perm_ok": [
@@ -2123,7 +2123,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 6503,
       "perm_ok": [
@@ -2240,7 +2240,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 6842,
       "perm_ok": [
@@ -2357,7 +2357,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 6866,
       "perm_ok": [
@@ -2474,7 +2474,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "chars": 6832,
       "perm_ok": [
@@ -2591,7 +2591,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 1869,
       "perm_ok": [
@@ -2684,7 +2684,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 1776,
       "perm_ok": [
@@ -2777,7 +2777,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 2065,
       "perm_ok": [
@@ -2870,7 +2870,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 2132,
       "perm_ok": [
@@ -2969,7 +2969,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 3916,
       "perm_ok": [
@@ -3080,7 +3080,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 3865,
       "perm_ok": [
@@ -3179,7 +3179,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 3714,
       "perm_ok": [
@@ -3290,7 +3290,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 3912,
       "perm_ok": [
@@ -3401,7 +3401,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 6503,
       "perm_ok": [
@@ -3518,7 +3518,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 6842,
       "perm_ok": [
@@ -3635,7 +3635,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 6866,
       "perm_ok": [
@@ -3752,7 +3752,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "chars": 6832,
       "perm_ok": [

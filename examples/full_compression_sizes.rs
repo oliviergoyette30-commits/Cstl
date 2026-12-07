@@ -1,8 +1,8 @@
 //! examples/full_compression_sizes.rs -- tailles de la chaine de
-//! compression CSTL COMPLETE, sur de vrais messages (2026-11-21).
+//! compression VOIDGUARD COMPLETE, sur de vrais messages (2026-11-21).
 //!
 //! Appele par `scripts/compression_benchmark.py`, qui lui passe un fichier
-//! JSON `[{"name": ..., "wire": <message CSTL complet>}, ...]` et lit la
+//! JSON `[{"name": ..., "wire": <message VOIDGUARD complet>}, ...]` et lit la
 //! sortie JSON. Pour chaque message, mesure (en octets, roundtrip verifie) :
 //!   - `blocks` : `compress_response_blocks` sur TOUS les blocs (dictionnaire
 //!     texte pre-entraine + delta zigzag varint), plus 1 octet d'en-tete ;
@@ -14,12 +14,12 @@
 //!     `compress_response=true` (`maybe_compress_response`, base64 compris).
 //!
 //! Usage : cargo run --release --example full_compression_sizes -- messages.json
-use cstl_parser::compression::{
+use voidguard_parser::compression::{
     compress_response_blocks, decompress_response_blocks, master_compress, master_decompress, ResponseBlock,
 };
-use cstl_parser::compression::wai_core::encode_varint;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::response_compression::maybe_compress_response;
+use voidguard_parser::compression::wai_core::encode_varint;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::response_compression::maybe_compress_response;
 use std::collections::HashMap;
 
 fn split_top_level(content: &str) -> Vec<String> {
@@ -44,7 +44,7 @@ fn blocks_of(wire: &str) -> Option<Vec<ResponseBlock>> {
     let mut blocks = Vec::new();
     for line in wire.lines() {
         let line = line.trim();
-        if line.is_empty() || line.starts_with("#!CSTL") || line == "---END---" {
+        if line.is_empty() || line.starts_with("#!VOIDGUARD") || line == "---END---" {
             continue;
         }
         let (start, end) = (line.find('[')?, line.rfind(']')?);
@@ -73,7 +73,7 @@ fn render(blocks: &[ResponseBlock]) -> String {
 fn body_of(wire: &str) -> String {
     wire.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with("#!CSTL") && *l != "---END---")
+        .filter(|l| !l.is_empty() && !l.starts_with("#!VOIDGUARD") && *l != "---END---")
         .map(|l| format!("{l}\n"))
         .collect()
 }
@@ -93,7 +93,7 @@ fn main() {
         let all = compress_response_blocks(&blocks);
         let blocks_ok = decompress_response_blocks(&all).map(|b| b == blocks).unwrap_or(false);
 
-        let payload = parse_payload(&wire).expect("message CSTL valide");
+        let payload = parse_payload(&wire).expect("message VOIDGUARD valide");
         let rest: Vec<ResponseBlock> = blocks.iter().filter(|(n, _)| n != "RELATION").cloned().collect();
         let (master_size, master_ok) = if payload.relations.is_empty() {
             (all.len(), blocks_ok)
@@ -108,7 +108,7 @@ fn main() {
         };
         let wire_compressed = maybe_compress_response(&wire, true).len();
         out.push(serde_json::json!({
-            "name": name, "cstl": wire.len(), "lossless_text": lossless_text,
+            "name": name, "voidguard": wire.len(), "lossless_text": lossless_text,
             "blocks": all.len() + 1, "blocks_ok": blocks_ok,
             "master": master_size + 1, "master_ok": master_ok,
             "wire_compressed": wire_compressed,

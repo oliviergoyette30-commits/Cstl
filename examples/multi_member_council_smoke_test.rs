@@ -1,6 +1,6 @@
 /// examples/multi_member_council_smoke_test.rs -- verification live, bout-en-bout,
 /// d'un conseil a 3 membres CONFIGURE PAR LA VRAIE VARIABLE D'ENVIRONNEMENT
-/// `CSTL_COUNCIL_MEMBERS` (pas par override manuel de `server.restricted_council`
+/// `VOIDGUARD_COUNCIL_MEMBERS` (pas par override manuel de `server.restricted_council`
 /// comme le font governance_smoke_test.rs / signing_registration_smoke_test.rs),
 /// avec les 3 membres enregistres via de VRAIS payloads `purpose=agent_register`
 /// envoyes sur le vrai TCP (pas via `registry.register()` en dur cote test).
@@ -9,14 +9,14 @@
 /// par governance_smoke_test.rs (scenarios 3/5/6). Sa valeur ajoutee: prouver
 /// que le chemin de configuration REEL utilise en production
 /// (`RestrictedCouncil::from_env()`, appele depuis
-/// `CstlNativeServer::try_with_data_path`) et le chemin d'enregistrement REEL
+/// `VoidguardNativeServer::try_with_data_path`) et le chemin d'enregistrement REEL
 /// d'un agent (`purpose=agent_register` sur le TCP, pas une insertion directe
 /// dans l'`AgentRegistry` en memoire cote test) produisent bien, mis bout a
 /// bout, le meme comportement de quorum 2/3 deja verifie ailleurs de facon
 /// plus synthetique.
 ///
 /// Scenarios verifies:
-/// 1. CSTL_COUNCIL_MEMBERS=A,B,C (quorum 2/3 de 3 = 2) ; A, B, C s'enregistrent
+/// 1. VOIDGUARD_COUNCIL_MEMBERS=A,B,C (quorum 2/3 de 3 = 2) ; A, B, C s'enregistrent
 ///    chacun via un vrai agent_register auto-signe avec sa propre cle Ed25519.
 /// 2. Vote de A (commit) sur une entree fraichement soumise -> quorum=1/2,
 ///    committed=false (quorum NON atteint apres le 1er vote).
@@ -30,9 +30,9 @@
 ///    usurpant sender=A -> rejete par STEP 2a (purpose=signature_rejected,
 ///    reason=public_key_mismatch) AVANT meme d'atteindre le bloc
 ///    council_decision -- aucun faux quorum possible via ce vecteur.
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::VoidguardNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 
 async fn send(port: u16, payload: &str) -> String {
@@ -73,7 +73,7 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 
 fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=multi_council_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -85,7 +85,7 @@ fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
 /// le ferait un client reel (parse son propre brouillon, signe, injecte).
 fn agent_register_signed(name: &str, capabilities: &str, sk: &SigningKey, pubkey_hex: &str) -> String {
     let draft = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities={capabilities}]\n\
          ---END---\n"
@@ -94,7 +94,7 @@ fn agent_register_signed(name: &str, capabilities: &str, sk: &SigningKey, pubkey
     let sig = sk.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities={capabilities}, signature={sig_hex}]\n\
          ---END---\n"
@@ -103,7 +103,7 @@ fn agent_register_signed(name: &str, capabilities: &str, sk: &SigningKey, pubkey
 
 fn council_decision_draft(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}]\n\
          ---END---\n"
@@ -112,7 +112,7 @@ fn council_decision_draft(sender: &str, target_hash: &str, decision: &str, pubke
 
 fn council_decision_signed(sender: &str, target_hash: &str, decision: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=council_decision, sender={sender}, receiver=server, target_hash={target_hash}, decision={decision}, signature={sig_hex}]\n\
          ---END---\n"
@@ -132,21 +132,21 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     // --- Configuration REELLE via la variable d'environnement, exactement
     // comme en production (main.rs). Doit etre posee AVANT la construction
     // du serveur: RestrictedCouncil::from_env() est appele une seule fois,
-    // dans CstlNativeServer::try_with_data_path().
-    std::env::set_var("CSTL_COUNCIL_MEMBERS", "A,B,C");
+    // dans VoidguardNativeServer::try_with_data_path().
+    std::env::set_var("VOIDGUARD_COUNCIL_MEMBERS", "A,B,C");
     // Pas de TELEGRAM_BOT_TOKEN/OBSIDIAN_VAULT_PATH -- aucun appel reseau reel.
     std::env::remove_var("TELEGRAM_BOT_TOKEN");
     std::env::remove_var("OBSIDIAN_VAULT_PATH");
 
     let port: u16 = 15170;
     // with_data_path(":memory:") -- meme raison que les autres smoke-tests:
-    // ne jamais toucher un vrai cstl_adn.db sur disque.
-    let server = CstlNativeServer::with_data_path(port, ":memory:");
-    assert_eq!(server.restricted_council.member_count(), 3, "from_env() doit avoir lu CSTL_COUNCIL_MEMBERS=A,B,C");
+    // ne jamais toucher un vrai voidguard_adn.db sur disque.
+    let server = VoidguardNativeServer::with_data_path(port, ":memory:");
+    assert_eq!(server.restricted_council.member_count(), 3, "from_env() doit avoir lu VOIDGUARD_COUNCIL_MEMBERS=A,B,C");
     assert_eq!(server.restricted_council.quorum_size(), 2, "ceil(2/3 * 3) = 2");
     tokio::spawn(async move {
         server.start().await.expect("server start");
@@ -156,13 +156,13 @@ async fn main() {
     let mut failures = Vec::new();
 
     // Cles reelles pour A, B, C + un imposteur.
-    let sk_a = cstl_parser::signing::generate_signing_key();
+    let sk_a = voidguard_parser::signing::generate_signing_key();
     let pk_a = hex::encode(sk_a.verifying_key().to_bytes());
-    let sk_b = cstl_parser::signing::generate_signing_key();
+    let sk_b = voidguard_parser::signing::generate_signing_key();
     let pk_b = hex::encode(sk_b.verifying_key().to_bytes());
-    let sk_c = cstl_parser::signing::generate_signing_key();
+    let sk_c = voidguard_parser::signing::generate_signing_key();
     let pk_c = hex::encode(sk_c.verifying_key().to_bytes());
-    let sk_impostor = cstl_parser::signing::generate_signing_key();
+    let sk_impostor = voidguard_parser::signing::generate_signing_key();
     let pk_impostor = hex::encode(sk_impostor.verifying_key().to_bytes());
 
     // ---- Scenario 1: enregistrement REEL des 3 membres via agent_register ----

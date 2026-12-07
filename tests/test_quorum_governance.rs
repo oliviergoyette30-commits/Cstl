@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod quorum_tests {
-    use cstl_parser::server::quorum::*;
+    use voidguard_parser::server::quorum::*;
 
     fn create_test_member(id: &str, suffix: &str) -> QuorumMember {
         QuorumMember::new(

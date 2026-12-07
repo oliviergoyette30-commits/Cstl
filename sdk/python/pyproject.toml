@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "voidguard"
 version = "0.1.0"
-description = "Voidguard — controle des agents IA, sur le protocole CSTL (Control, Security, Transport, Language) : autorisation signee, politique, audit infalsifiable (client du serveur CSTL)"
+description = "Voidguard — controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur Voidguard)"
 readme = "README_PAQUET.md"
 requires-python = ">=3.10"
 license = {text = "BUSL-1.1 AND Apache-2.0"}
@@ -19,19 +19,19 @@ langchain = ["langchain-core>=0.3", "langgraph>=0.2"]
 openai-agents = ["openai-agents>=0.2"]
 
 [project.scripts]
-cstl = "cstl_cli:cli"
-cstl-demo = "cstl_demo:main"
-cstl-mcp-proxy = "cstl_mcp_proxy:cli"
-cstl-mcp-server = "cstl_mcp_server:cli"
-cstl-mcp-remote = "cstl_mcp_remote:cli"
-cstl-mcp-keys = "cstl_billing:main"
-cstl-witness = "cstl_witness:main"
-cstl-replica = "cstl_replica:main"
-cstl-a2a-proxy = "cstl_a2a:main"
-cstl-gate = "cstl_gate:main"
-cstl-approve = "cstl_approve:cli"
-cstl-deliberate = "cstl_deliberation:cli"
+voidguard = "voidguard_cli:cli"
+voidguard-demo = "voidguard_demo:main"
+voidguard-mcp-proxy = "voidguard_mcp_proxy:cli"
+voidguard-mcp-server = "voidguard_mcp_server:cli"
+voidguard-mcp-remote = "voidguard_mcp_remote:cli"
+voidguard-mcp-keys = "voidguard_billing:main"
+voidguard-witness = "voidguard_witness:main"
+voidguard-replica = "voidguard_replica:main"
+voidguard-a2a-proxy = "voidguard_a2a:main"
+voidguard-gate = "voidguard_gate:main"
+voidguard-approve = "voidguard_approve:cli"
+voidguard-deliberate = "voidguard_deliberation:cli"
 
 [tool.setuptools]
-py-modules = ["cstl_approve", "cstl_cli", "cstl_connect", "cstl_mcp_remote", "cstl_client", "cstl_deliberation", "cstl_compact", "cstl_formes", "cstl_guard", "cstl_llm_agent",
-              "cstl_signing", "cstl_mcp_proxy", "cstl_mcp_server", "cstl_witness", "cstl_demo", "cstl_a2a", "cstl_gate", "cstl_receipt", "cstl_shield", "cstl_doctor", "cstl_billing", "cstl_secrets", "cstl_replica", "cstl_local", "cstl_expr", "cstl_analyze", "cstl_oauth", "cstl_frameworks"]
+py-modules = ["voidguard_approve", "voidguard_cli", "voidguard_connect", "voidguard_mcp_remote", "voidguard_client", "voidguard_deliberation", "voidguard_compact", "voidguard_formes", "voidguard_guard", "voidguard_llm_agent",
+              "voidguard_signing", "voidguard_mcp_proxy", "voidguard_mcp_server", "voidguard_witness", "voidguard_demo", "voidguard_a2a", "voidguard_gate", "voidguard_receipt", "voidguard_shield", "voidguard_doctor", "voidguard_billing", "voidguard_secrets", "voidguard_replica", "voidguard_local", "voidguard_expr", "voidguard_analyze", "voidguard_oauth", "voidguard_frameworks"]

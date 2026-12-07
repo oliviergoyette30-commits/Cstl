@@ -2,7 +2,7 @@ From ff15508a7c3a8d9c567a2d01bb256528f7638cc8 Mon Sep 17 00:00:00 2001
 From: cloud-sandbox <cloud-sandbox@local>
 Date: Sat, 5 Sep 2026 01:42:35 +0000
 Subject: [PATCH 4/5] feat(parser+semantic): reconstruit R8 (coref_with) et
- complete R7 (DEFINE malforme) sur le vrai CstlPayload
+ complete R7 (DEFINE malforme) sur le vrai VoidguardPayload
 
 R8 avait ete completement retire le 2026-09-04 -- son unique implementation
 dependait de ast::Block, un arbre que ni le tokenizer ni le parser reel n'ont
@@ -18,7 +18,7 @@ Corrige en deux temps, sans reintroduire ast::Block:
 1. server::parser::parse_payload reconnait desormais les blocs DEFINE au
    format reel de la grammaire (spec S9) -- "DEFINE <id> AS <type> [attrs]",
    une ligne plate, meme esprit que RELATION -- et les stocke dans
-   CstlPayload.defines. Au passage (R7, jusqu'ici "partiel"): un DEFINE avec
+   VoidguardPayload.defines. Au passage (R7, jusqu'ici "partiel"): un DEFINE avec
    en-tete malforme ou crochet jamais ferme avant ---END--- est desormais
    "dropped + warning" (payload.parse_warnings), pas seulement "dropped"
    silencieusement comme avant.
@@ -36,14 +36,14 @@ question differente.
 
 10 nouveaux tests unitaires (6 parser DEFINE/R7, 4 validator R8) + un smoke
 test TCP live (examples/coref_r8_r7_smoke_test.rs, 3 scenarios verifies sur
-un vrai CstlNativeServer). 153 tests --lib (was 143), 0 warning clippy.
+un vrai VoidguardNativeServer). 153 tests --lib (was 143), 0 warning clippy.
 
-CSTL_SPEC_v5_0.md S16.4/S19/S20.1 mis a jour pour refleter le statut reel.
+VOIDGUARD_SPEC_v5_0.md S16.4/S19/S20.1 mis a jour pour refleter le statut reel.
 
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
- CSTL_SPEC_v5_0.md                  |  64 +++++++--
+ VOIDGUARD_SPEC_v5_0.md                  |  64 +++++++--
  examples/coref_r8_r7_smoke_test.rs | 157 ++++++++++++++++++++
  src/server/audit.rs                |   2 +
  src/server/handler.rs              |  10 ++
@@ -53,18 +53,18 @@ Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
  7 files changed, 562 insertions(+), 12 deletions(-)
  create mode 100644 examples/coref_r8_r7_smoke_test.rs
 
-diff --git a/CSTL_SPEC_v5_0.md b/CSTL_SPEC_v5_0.md
+diff --git a/VOIDGUARD_SPEC_v5_0.md b/VOIDGUARD_SPEC_v5_0.md
 index 7619278..278998b 100644
---- a/CSTL_SPEC_v5_0.md
-+++ b/CSTL_SPEC_v5_0.md
+--- a/VOIDGUARD_SPEC_v5_0.md
++++ b/VOIDGUARD_SPEC_v5_0.md
 @@ -611,6 +611,15 @@ par le serveur TCP (`server/handler.rs`), avertissement seul sauf mention contra
  (un `SEMANTIC_WARNING` n'empêche jamais `status=processed`, sauf E107 qui est
  bloquant — seul code de ce tableau qui rejette le payload).
  
 +Exception au tableau, ajoutée le 2026-09-05 : `R8` n'est PAS émis par
 +`SemanticValidator` — il vient directement de `server/validator.rs::
-+check_coref_with_references(payload: &CstlPayload)`, qui compare `relations` et
-+`defines` (deux champs de `CstlPayload`) entre eux. `SemanticValidator` ne connaît
++check_coref_with_references(payload: &VoidguardPayload)`, qui compare `relations` et
++`defines` (deux champs de `VoidguardPayload`) entre eux. `SemanticValidator` ne connaît
 +que `Relation` (jamais `defines`), donc ce check ne pouvait structurellement pas y
 +vivre. Listé ici quand même parce que `server/handler.rs` l'agrège dans le même flux
 +`SEMANTIC_WARNING` que les codes ci-dessous, avec la même politique (avertissement
@@ -118,7 +118,7 @@ index 7619278..278998b 100644
 +
 +1. `server::parser::parse_payload` reconnaît désormais les blocs DEFINE au format
 +   réel de la grammaire (§9) — `DEFINE <identifier> AS <entity_type> [attrs]`, une
-+   ligne plate, PAS un arbre `Block` — et les stocke dans `CstlPayload.defines: Vec<
++   ligne plate, PAS un arbre `Block` — et les stocke dans `VoidguardPayload.defines: Vec<
 +   HashMap<String, String>>`, même esprit que `relations`. Aucune réintroduction
 +   d'`ast::Block` : c'est une extension du format à plat déjà utilisé pour RELATION,
 +   pas un nouveau système structurel.
@@ -142,21 +142,21 @@ index 7619278..278998b 100644
 +Tests : `server::parser::tests` (6 tests DEFINE/R7, dont malformation d'en-tête et
 +crochet jamais fermé avant `---END---`) et `server::validator::tests` (4 tests R8,
 +dont référence valide/orpheline/absence totale de DEFINE). Vérification live de bout
-+en bout sur un vrai `CstlNativeServer` : `examples/coref_r8_r7_smoke_test.rs`
++en bout sur un vrai `VoidguardNativeServer` : `examples/coref_r8_r7_smoke_test.rs`
 +(`cargo run --example coref_r8_r7_smoke_test`).
  
  Note : R10 applique le théorème k=9 au niveau du validator. k=9 est la
  justification formelle (croissance logarithmique avec la taille du corpus) ;
 @@ -731,6 +775,10 @@ même raison (code mort, zéro appelant réel).
-   une structure `CstlPayload` (HashMap de blocs → HashMap de clé/valeur), pas en un
+   une structure `VoidguardPayload` (HashMap de blocs → HashMap de clé/valeur), pas en un
    arbre de `Block`/`Field` structuré. Point d'entrée réel :
-   `server::parser::parse_payload(raw: &str) -> Result<CstlPayload, ParseError>`.
+   `server::parser::parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError>`.
 +  Blocs reconnus : `META`, `INTENT_PAYLOAD`, `RELATION` (depuis l'origine) et
 +  `DEFINE` (ajouté le 2026-09-05, pour reconstruire R8 — voir §19 — au format
 +  réel de la grammaire §9, une ligne plate par entité, pas un bloc `RELATIONS[...]`
 +  multi-lignes ni un arbre).
  - Validation structurelle/format : `server::validator::validate_payload(payload:
-   &CstlPayload) -> ValidationResult` (codes E301–E310, voir §16.4).
+   &VoidguardPayload) -> ValidationResult` (codes E301–E310, voir §16.4).
  - Validation sémantique : `semantic::SemanticValidator::validate()` (codes E101,
 diff --git a/examples/coref_r8_r7_smoke_test.rs b/examples/coref_r8_r7_smoke_test.rs
 new file mode 100644
@@ -167,13 +167,13 @@ index 0000000..5787d27
 +/// examples/coref_r8_r7_smoke_test.rs -- verification live que R8 (coref_with
 +/// valide contre les DEFINE du meme payload) et R7 (DEFINE mal forme -> dropped
 +/// plus warning) sont bel et bien appliques sur un vrai payload envoye a un
-+/// vrai serveur CstlNativeServer, pas seulement testes en isolation dans les
++/// vrai serveur VoidguardNativeServer, pas seulement testes en isolation dans les
 +/// modules server::parser et server::validator.
 +///
-+/// Contexte (voir CSTL_SPEC_v5_0.md §19) : R8 avait ete completement retire le
++/// Contexte (voir VOIDGUARD_SPEC_v5_0.md §19) : R8 avait ete completement retire le
 +/// 2026-09-04 -- son unique implementation dependait de `ast::Block`, un arbre
 +/// que ni le tokenizer ni le parser reel n'ont jamais construit hors tests.
-+/// Reconstruit le 2026-09-05 sur le vrai `CstlPayload` (HashMap plat) : il a
++/// Reconstruit le 2026-09-05 sur le vrai `VoidguardPayload` (HashMap plat) : il a
 +/// d'abord fallu apprendre a `server::parser::parse_payload` a reconnaitre les
 +/// blocs DEFINE (spec §9), qui n'existaient meme pas cote serveur avant ca.
 +///
@@ -183,8 +183,8 @@ index 0000000..5787d27
 +/// 3. DEFINE avec en-tete malforme (pas de "AS") -> avertissement R7 remonte
 +///    au client, bloc absent des DEFINE retenus (verifie indirectement: le
 +///    coref_with qui le visait devient lui-meme orphelin -> R8 en plus du R7).
-+use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-+use cstl_parser::server::CstlNativeServer;
++use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
++use voidguard_parser::server::VoidguardNativeServer;
 +use std::sync::Arc;
 +use tokio::io::{AsyncReadExt, AsyncWriteExt};
 +use tokio::net::TcpStream;
@@ -225,8 +225,8 @@ index 0000000..5787d27
 +    None
 +}
 +
-+fn make_test_server(port: u16) -> CstlNativeServer {
-+    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
++fn make_test_server(port: u16) -> VoidguardNativeServer {
++    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
 +    let mut registry = AgentRegistry::new();
 +    registry.register(AgentCard {
 +        name: "smoke_router".to_string(),
@@ -241,7 +241,7 @@ index 0000000..5787d27
 +
 +fn payload(sender: &str, body: &str) -> String {
 +    format!(
-+        "#!CSTL v5.0.0 MODE=A\n\
++        "#!VOIDGUARD v5.0.0 MODE=A\n\
 +         META [encoder=SmokeTest, produced_by=SmokeTest]\n\
 +         INTENT_PAYLOAD [purpose=coref_r8_r7_smoke, sender={sender}, receiver=server]\n\
 +         {body}\n\
@@ -342,7 +342,7 @@ index 22cfe79..d7a499b 100644
                      // (avertissement seul, voir le commentaire de tete de
                      // check_extended_semantic_diagnostics pour pourquoi).
                      semantic_warnings.extend(validator::check_extended_semantic_diagnostics(&payload));
-+                    // R8 (reconstruit le 2026-09-05 sur le vrai CstlPayload --
++                    // R8 (reconstruit le 2026-09-05 sur le vrai VoidguardPayload --
 +                    // voir validator::check_coref_with_references pour
 +                    // l'historique complet). Meme politique que les deux
 +                    // appels ci-dessus : avertissement seul, jamais un rejet.
@@ -359,7 +359,7 @@ diff --git a/src/server/parser.rs b/src/server/parser.rs
 index 97c21dd..4da55b4 100644
 --- a/src/server/parser.rs
 +++ b/src/server/parser.rs
-@@ -8,6 +8,27 @@ pub struct CstlPayload {
+@@ -8,6 +8,27 @@ pub struct VoidguardPayload {
      pub meta: HashMap<String, String>,
      pub intent: HashMap<String, String>,
      pub relations: Vec<HashMap<String, String>>,
@@ -387,7 +387,7 @@ index 97c21dd..4da55b4 100644
      pub raw: String,
  }
  
-@@ -39,6 +60,8 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -39,6 +60,8 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
          meta: HashMap::new(),
          intent: HashMap::new(),
          relations: Vec::new(),
@@ -396,7 +396,7 @@ index 97c21dd..4da55b4 100644
          raw: raw.to_string(),
      };
  
-@@ -74,8 +97,13 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -74,8 +97,13 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
          let is_meta = line.starts_with("META [");
          let is_intent = line.starts_with("INTENT_PAYLOAD [");
          let is_relation = line.starts_with("RELATION [");
@@ -411,7 +411,7 @@ index 97c21dd..4da55b4 100644
              // Save previous block if exists
              if !current_block.is_empty() && !block_name.is_empty() {
                  match block_name.as_str() {
-@@ -86,17 +114,31 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -86,17 +114,31 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
                              payload.relations.push(relation);
                          }
                      }
@@ -446,7 +446,7 @@ index 97c21dd..4da55b4 100644
                  match block_name.as_str() {
                      "META" => payload.meta = parse_block(&current_block)?,
                      "INTENT_PAYLOAD" => payload.intent = parse_block(&current_block)?,
-@@ -105,6 +147,12 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -105,6 +147,12 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
                              payload.relations.push(relation);
                          }
                      }
@@ -459,7 +459,7 @@ index 97c21dd..4da55b4 100644
                      _ => {}
                  }
                  in_block = false;
-@@ -123,6 +171,12 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -123,6 +171,12 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
                          payload.relations.push(relation);
                      }
                  }
@@ -472,7 +472,7 @@ index 97c21dd..4da55b4 100644
                  _ => {}
              }
              in_block = false;
-@@ -133,14 +187,78 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
+@@ -133,14 +187,78 @@ pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
          }
      }
  
@@ -495,7 +495,7 @@ index 97c21dd..4da55b4 100644
 +        }
 +    }
 +
-     eprintln!("[Parser] Parsed CSTL v{} MODE={}", payload.version, payload.mode);
+     eprintln!("[Parser] Parsed VOIDGUARD v{} MODE={}", payload.version, payload.mode);
      eprintln!("[Parser] META: {} fields", payload.meta.len());
      eprintln!("[Parser] INTENT: {} fields", payload.intent.len());
      eprintln!("[Parser] RELATIONS: {} blocks", payload.relations.len());
@@ -560,7 +560,7 @@ index 97c21dd..4da55b4 100644
 +
 +    #[test]
 +    fn test_define_block_parsed_with_id() {
-+        let payload_str = r#"#!CSTL v5.0.0 MODE=A
++        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 +META [encoder=Agent_CLAUDE, produced_by=Claude]
 +INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 +DEFINE patient AS human [id=e001, age=67]
@@ -579,7 +579,7 @@ index 97c21dd..4da55b4 100644
 +    #[test]
 +    fn test_define_block_without_attrs_still_parsed() {
 +        // §9 : le groupe [attr_list] est optionnel dans la grammaire.
-+        let payload_str = r#"#!CSTL v5.0.0 MODE=A
++        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 +META [encoder=Agent_CLAUDE, produced_by=Claude]
 +INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 +DEFINE patient AS human
@@ -593,7 +593,7 @@ index 97c21dd..4da55b4 100644
 +
 +    #[test]
 +    fn test_multiple_defines_and_relations_coexist() {
-+        let payload_str = r#"#!CSTL v5.0.0 MODE=A
++        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 +META [encoder=Agent_CLAUDE, produced_by=Claude]
 +INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 +DEFINE patient AS human [id=e001]
@@ -611,7 +611,7 @@ index 97c21dd..4da55b4 100644
 +    #[test]
 +    fn test_r7_define_malformed_header_dropped_with_warning() {
 +        // En-tete sans "AS" -- ne correspond pas a "<identifiant> AS <type>".
-+        let payload_str = r#"#!CSTL v5.0.0 MODE=A
++        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 +META [encoder=Agent_CLAUDE, produced_by=Claude]
 +INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 +DEFINE patient human [id=e001]
@@ -628,7 +628,7 @@ index 97c21dd..4da55b4 100644
 +        // Crochet ouvrant jamais ferme avant ---END--- -- le cas le plus
 +        // litteral de "crochets malformes" (R7, §19). Avant ce fix : perdu
 +        // silencieusement, sans meme un avertissement.
-+        let payload_str = "#!CSTL v5.0.0 MODE=A\n\
++        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\n\
 +            META [encoder=Agent_CLAUDE, produced_by=Claude]\n\
 +            INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\n\
 +            DEFINE patient AS human [id=e001\n\
@@ -642,7 +642,7 @@ index 97c21dd..4da55b4 100644
 +
 +    #[test]
 +    fn test_r7_clean_define_produces_no_warning() {
-+        let payload_str = r#"#!CSTL v5.0.0 MODE=A
++        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 +META [encoder=Agent_CLAUDE, produced_by=Claude]
 +INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 +DEFINE patient AS human [id=e001]
@@ -656,14 +656,14 @@ diff --git a/src/server/validator.rs b/src/server/validator.rs
 index 6ce565d..bfb6480 100644
 --- a/src/server/validator.rs
 +++ b/src/server/validator.rs
-@@ -255,6 +255,50 @@ pub fn check_extended_semantic_diagnostics(payload: &CstlPayload) -> Vec<String>
+@@ -255,6 +255,50 @@ pub fn check_extended_semantic_diagnostics(payload: &VoidguardPayload) -> Vec<String>
          .collect()
  }
  
 +/// R8 -- reconstruit le 2026-09-05 sur le VRAI modele de donnees du chemin
-+/// serveur (`CstlPayload`: `relations`/`defines` en `HashMap<String,String>`
++/// serveur (`VoidguardPayload`: `relations`/`defines` en `HashMap<String,String>`
 +/// plats), PAS sur `ast::Block` (retire le 2026-09-04 -- voir semantic.rs et
-+/// CSTL_SPEC_v5_0.md §19 pour l'historique complet). L'ancienne
++/// VOIDGUARD_SPEC_v5_0.md §19 pour l'historique complet). L'ancienne
 +/// implementation (`defined_entities()`/`check_undefined_entity_reference()`)
 +/// dependait d'un arbre `Block` que ni le tokenizer ni le parser reel n'ont
 +/// jamais construit hors tests -- elle etait donc morte a vie, pas juste non
@@ -687,7 +687,7 @@ index 6ce565d..bfb6480 100644
 +/// Code choisi : `R8` (chaine litterale, meme convention que R9/R10 dans
 +/// semantic.rs -- pas de collision, verifie contre §16.4 et les codes E/W
 +/// deja emis par ce fichier et par semantic.rs).
-+pub fn check_coref_with_references(payload: &CstlPayload) -> Vec<String> {
++pub fn check_coref_with_references(payload: &VoidguardPayload) -> Vec<String> {
 +    let defined_ids: std::collections::HashSet<&str> = payload.defines.iter()
 +        .filter_map(|d| d.get("id").map(String::as_str))
 +        .collect();
@@ -785,7 +785,7 @@ index 6ce565d..bfb6480 100644
      }
 +
 +    // ── check_coref_with_references (R8, reconstruit le 2026-09-05 sur le
-+    // vrai CstlPayload -- PAS ast::Block, voir le commentaire de tete de la
++    // vrai VoidguardPayload -- PAS ast::Block, voir le commentaire de tete de la
 +    // fonction pour l'historique complet de la trouvaille du 2026-09-04) ──
 +
 +    fn define(pairs: &[(&str, &str)]) -> HashMap<String, String> {

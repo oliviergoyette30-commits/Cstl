@@ -1,4 +1,4 @@
-# CSTL OS Kernel Architecture Complète
+# Voidguard OS Kernel Architecture Complète
 
 **Date de dernière vérification:** 14 Septembre 2026 (WAI v5.1 compression layer complete, all 10 couches verified)
 **Version:** 5.1.0
@@ -20,7 +20,7 @@
 
 ## Philosophie fondamentale
 
-CSTL OS Kernel n'est pas un système qui gère de l'information. C'est un système qui gère des relations.
+Voidguard OS Kernel n'est pas un système qui gère de l'information. C'est un système qui gère des relations.
 
 Les relations entre:
 - Agents et agents
@@ -57,7 +57,7 @@ PAS toutes complètes. Résumé honnête :
 | 10 Compression WAI | 🟡 compression de stockage et de réponse câblées ; décodage `server/wai.rs` branché sur aucun chemin réseau |
 
 Valeurs par défaut (2026-11-20) : écoute sur `127.0.0.1`, signatures optionnelles sauf mode
-strict `CSTL_REQUIRE_SIGNATURES=true`, TLS désactivé.
+strict `VOIDGUARD_REQUIRE_SIGNATURES=true`, TLS désactivé.
 
 ### Couche 1: Transport (FORME/TRANSPORT)
 **État:** ✅ PROUVÉ
@@ -66,7 +66,7 @@ strict `CSTL_REQUIRE_SIGNATURES=true`, TLS désactivé.
 - Remesure automatisee 2026-11-20 (`scripts/llm_relay_fidelity.py`, claude-opus-5-5, 2 x 12 hops) : AVEC RULE, 21/24 hops copies au caractere pres (une execution a devie au hop 10 et la sortie modifiee a ete rejetee par le serveur), 100% des relations intactes, 99.95% de similarite caractere moyenne ; SANS RULE, 0% (le modele decode le payload en prose).
 - Relais par le serveur lui-meme : 100% a 1/2/3/5 hops (`scripts/multi_hop_fidelity_curve.py`).
 
-CSTL Wire Format avec hashbang `#!CSTL v5.0.0 MODE=A`, SHA-256 immutable, validation déterministe (`src/server/parser.rs`, `src/server/validator.rs`, `src/server/audit.rs`).
+Voidguard Wire Format avec hashbang `#!VOIDGUARD v5.0.0 MODE=A`, SHA-256 immutable, validation déterministe (`src/server/parser.rs`, `src/server/validator.rs`, `src/server/audit.rs`).
 
 ### Couche 2: Gouvernance / Résilience
 **État:** 🟡 PARTIEL, observation seule — câblée live le 2026-09-03 (`src/governance.rs`)
@@ -94,7 +94,7 @@ pratique — demandé explicitement: rendre ça réellement utilisable à
 plusieurs. Deux choses distinctes ont dû changer, pas une seule:
 
 1. **Membres configurables**: `RestrictedCouncil::from_env()`
-   (`src/restricted_council.rs`) lit `CSTL_COUNCIL_MEMBERS` (noms séparés
+   (`src/restricted_council.rs`) lit `VOIDGUARD_COUNCIL_MEMBERS` (noms séparés
    par des virgules); absent → `single_member("Olivier")`, aucune
    régression sur la config par défaut.
 2. **Le vrai trou de sécurité, découvert en concevant (1)**: ajouter
@@ -206,8 +206,8 @@ création. Un redémarrage réel cassait donc silencieusement la continuité
 seq/parent_hash de la chaîne, une régression invisible de la garantie de
 "provenance immuable" (Couche 8) que rien ne signalait ni ne testait.
 
-Corrigé: `CstlNativeServer::with_data_path` (nouveau constructeur, `new()`
-l'appelle avec `"cstl_adn.db"`) ouvre `AuditStore` sur le MÊME fichier que
+Corrigé: `VoidguardNativeServer::with_data_path` (nouveau constructeur, `new()`
+l'appelle avec `"voidguard_adn.db"`) ouvre `AuditStore` sur le MÊME fichier que
 `adn_store` et charge la chaîne persistée au démarrage
 (`AuditStore::load_chain`); `server/handler.rs` appelle `audit_store.save()`
 juste après chaque `chain.append()`. `AuditStore::save` est passé de
@@ -222,7 +222,7 @@ production** (pas seulement une simulation in-process): le second processus
 affiche `[AuditStore] Loaded 2 entries from disk` et le payload suivant
 continue correctement à `seq=2` (au lieu de repartir à `seq=0`/`parent=root`)
 — confirmé aussi par un smoke-test dédié
-(`examples/audit_persistence_smoke_test.rs`, 2 instances `CstlNativeServer`
+(`examples/audit_persistence_smoke_test.rs`, 2 instances `VoidguardNativeServer`
 séquentielles pointées sur le même fichier réel).
 
 **Fusion complétée (2026-09-04, plus tard le même jour):** ce qui restait DEUX
@@ -256,7 +256,7 @@ contrainte `PRIMARY KEY` sur `seq` — perte silencieuse d'un payload jamais
 vu auparavant, plus grave que le bug corrigé plus haut (qui ne perdait
 qu'un doublon).
 
-Confirmé en direct sur `~/Cstl/cstl_adn.db` de l'utilisateur: un vrai
+Confirmé en direct sur `~/Voidguard/voidguard_adn.db` de l'utilisateur: un vrai
 redémarrage du binaire (kill + `cargo run`, nouveau PID confirmé, `[AuditStore]
 Loaded 2 entries from disk` confirmé), suivi de l'envoi d'un payload
 réellement nouveau (`x3/y3`, hash `sha256:8d7132bd...` jamais vu) — le
@@ -279,12 +279,12 @@ désormais `seq=3` au prochain append, jamais `seq=2`).
 ### Couche 6: Interface Humaine
 **État:** 🟡 PARTIEL
 
-Escalade Obsidian (`src/obsidian_escalation.rs`): réelle, câblée live, vérifiée end-to-end contre un vrai vault (contradiction détectée par `ExecutionLab` → écrite dans `CSTL_Restricted_Council.md`). Graphify: réel — l'outil (`graphifyy`, PyPI) a été installé et le graphe régénéré le 2026-09-05 (item #1 de la liste des choses à faire) : 842 nœuds, 1784 arêtes, 42 communautés, construit depuis le commit `d529d4d6`, via `graphify update .` (ré-extraction AST seulement -- aucune clé LLM/API disponible dans cet environnement, donc les noms de communautés sont des hubs structurels, pas les étiquettes sémantiques générées par LLM de la régénération précédente). Redevient stale après chaque nouveau commit tant que `graphify update .` n'est pas relancé -- pour retrouver un étiquetage sémantique par LLM, `graphify extract . --mode deep` avec une clé configurée.
+Escalade Obsidian (`src/obsidian_escalation.rs`): réelle, câblée live, vérifiée end-to-end contre un vrai vault (contradiction détectée par `ExecutionLab` → écrite dans `VOIDGUARD_Restricted_Council.md`). Graphify: réel — l'outil (`graphifyy`, PyPI) a été installé et le graphe régénéré le 2026-09-05 (item #1 de la liste des choses à faire) : 842 nœuds, 1784 arêtes, 42 communautés, construit depuis le commit `d529d4d6`, via `graphify update .` (ré-extraction AST seulement -- aucune clé LLM/API disponible dans cet environnement, donc les noms de communautés sont des hubs structurels, pas les étiquettes sémantiques générées par LLM de la régénération précédente). Redevient stale après chaque nouveau commit tant que `graphify update .` n'est pas relancé -- pour retrouver un étiquetage sémantique par LLM, `graphify extract . --mode deep` avec une clé configurée.
 
-### Couche 7: Agent Discovery & Routing (CSTL Natif)
+### Couche 7: Agent Discovery & Routing (Voidguard Natif)
 **État:** ✅ CONSTRUITE ET CÂBLÉE LIVE — enregistrement désormais dynamique (2026-09-04)
 
-`src/agent_discovery.rs`: Agent Registry, zero external dependencies, utilisée par chaque requête reçue par le serveur. Jusqu'au 2026-09-04, le registre était figé à la compilation (alice/bob codés en dur dans `main.rs`, `Arc` immuable) — aucune inscription dynamique possible, contrairement aux Agent Cards d'A2A. Corrigé: `AgentRegistry` est maintenant `Arc<Mutex<_>>`, et `purpose=agent_register` (nouveau message wire, `server/handler.rs`) permet à un agent de s'enregistrer/se réenregistrer (upsert par nom) via une auto-signature Ed25519 (réutilise la vérification de la Couche 2 ci-dessus) — vérifié en direct (mêmes 6 scénarios que la signature). Un agent LLM réel (`sdk/python/cstl_llm_agent.py`, Ed25519 via `cryptography`) s'enregistre et signe ses messages avec cette voie — vérifié en direct contre le serveur Rust réel (enregistrement, rejet du non-signé, acceptation du signé) ; la génération de contenu par un vrai modèle Claude reste à vérifier par l'utilisateur (aucun paquet `anthropic` ni clé API dans ce sandbox).
+`src/agent_discovery.rs`: Agent Registry, zero external dependencies, utilisée par chaque requête reçue par le serveur. Jusqu'au 2026-09-04, le registre était figé à la compilation (alice/bob codés en dur dans `main.rs`, `Arc` immuable) — aucune inscription dynamique possible, contrairement aux Agent Cards d'A2A. Corrigé: `AgentRegistry` est maintenant `Arc<Mutex<_>>`, et `purpose=agent_register` (nouveau message wire, `server/handler.rs`) permet à un agent de s'enregistrer/se réenregistrer (upsert par nom) via une auto-signature Ed25519 (réutilise la vérification de la Couche 2 ci-dessus) — vérifié en direct (mêmes 6 scénarios que la signature). Un agent LLM réel (`sdk/python/voidguard_llm_agent.py`, Ed25519 via `cryptography`) s'enregistre et signe ses messages avec cette voie — vérifié en direct contre le serveur Rust réel (enregistrement, rejet du non-signé, acceptation du signé) ; la génération de contenu par un vrai modèle Claude reste à vérifier par l'utilisateur (aucun paquet `anthropic` ni clé API dans ce sandbox).
 
 ### Couche 8: Provenance Audit / Cryptographic Guarantee
 **État:** 🟡 Hash-chained audit trail câblée live ET persistée (2026-09-04) ; Deontic Modality Audit CONSTRUIT le même jour (deuxième passe)
@@ -305,15 +305,15 @@ Limite honnête, non traitée ici: l'audit historique ne couvre que les relation
 ### Couche 9: Deontic Orchestration — Event-Driven Governance
 **État:** 🟡 PARTIELLE — observation seule (corrigé le 2026-11-20 ; cette section affirmait « COMPLÈTE »)
 
-`src/server/deontic_orchestration.rs` : registre de règles, diffusion d'événements, correspondance (sender=, severity>=). Câblé sur 3 événements réels (`agent_register`, `arbitration_ruling`, `governance_breach`) et exposé en REST (`GET /deontic/executions`). **Le résultat d'`emit_event` est ignoré par le serveur** : les règles s'exécutent après l'action et ne bloquent rien. Plus fondamentalement, CSTL ne se trouve pas sur le chemin des actions des agents (ils agissent dans leurs propres processus) : un blocage préventif exigera que l'agent demande une autorisation AVANT d'agir.
+`src/server/deontic_orchestration.rs` : registre de règles, diffusion d'événements, correspondance (sender=, severity>=). Câblé sur 3 événements réels (`agent_register`, `arbitration_ruling`, `governance_breach`) et exposé en REST (`GET /deontic/executions`). **Le résultat d'`emit_event` est ignoré par le serveur** : les règles s'exécutent après l'action et ne bloquent rien. Plus fondamentalement, Voidguard ne se trouve pas sur le chemin des actions des agents (ils agissent dans leurs propres processus) : un blocage préventif exigera que l'agent demande une autorisation AVANT d'agir.
 
-**Autorisation avant action (2026-11-20, `src/server/action_authorization.rs`).** L'agent envoie, AVANT d'agir, `INTENT_PAYLOAD [purpose=action_request, action=<nom>]` signé. Le serveur répond `decision=allowed|denied` avec une raison : une interdiction (MUST_NOT/FORBID) sur (agent, action) refuse, et l'emporte sur une obligation contraire (`conflict=true`) ; une obligation (MUST/REQUIRE) autorise ; sinon la politique par défaut s'applique (`CSTL_ACTION_DEFAULT=allow`, ou `deny` pour une liste blanche). Une demande non signée ou d'un agent non enregistré est refusée. Chaque demande et sa décision sont inscrites dans la chaîne d'audit. Côté SDK, `CstlAgent.act(action, fn)` n'exécute `fn` que si l'action est autorisée. Limite : c'est l'agent qui choisit de demander ; un agent qui agit sans demander n'est pas bloqué — mais il ne peut pas prouver qu'il était autorisé.
+**Autorisation avant action (2026-11-20, `src/server/action_authorization.rs`).** L'agent envoie, AVANT d'agir, `INTENT_PAYLOAD [purpose=action_request, action=<nom>]` signé. Le serveur répond `decision=allowed|denied` avec une raison : une interdiction (MUST_NOT/FORBID) sur (agent, action) refuse, et l'emporte sur une obligation contraire (`conflict=true`) ; une obligation (MUST/REQUIRE) autorise ; sinon la politique par défaut s'applique (`VOIDGUARD_ACTION_DEFAULT=allow`, ou `deny` pour une liste blanche). Une demande non signée ou d'un agent non enregistré est refusée. Chaque demande et sa décision sont inscrites dans la chaîne d'audit. Côté SDK, `VoidguardAgent.act(action, fn)` n'exécute `fn` que si l'action est autorisée. Limite : c'est l'agent qui choisit de demander ; un agent qui agit sans demander n'est pas bloqué — mais il ne peut pas prouver qu'il était autorisé.
 
 Ce qui bloque réellement aujourd'hui, ailleurs : la contradiction MUST/MUST_NOT dans un même message (E107, `validator.rs`), et celle avec l'historique si le client envoie `strict_deontic_history=true`.
 
 Supprimé le 2026-11-20 : `src/server/deontic_state_machine.rs` (jamais appelé, doublon d'`arbitrage.rs`). L'« audit trail hash-chained » et l'« idempotence replay-safe » décrits ici auparavant n'ont jamais existé dans cette couche.
 
-`sdk/python/cstl_deontic_engine.py` : orchestrateur Python, 43 tests qui passent ; non relié au serveur Rust.
+`sdk/python/voidguard_deontic_engine.py` : orchestrateur Python, 43 tests qui passent ; non relié au serveur Rust.
 
 ### Couche 10: WAI v5.1 Compression Layer — Network Optimization
 **État:** ✅ COMPLÈTE (2026-09-14)
@@ -342,7 +342,7 @@ Supprimé le 2026-11-20 : `src/server/deontic_state_machine.rs` (jamais appelé,
 - **Compression ratio:** 63.81% (exceeds 70% target)
 - **Roundtrip accuracy:** 100% (perfect fidelity)
 - **Symbol accuracy:** 100% (all 11 E2E tests passing)
-- **Test coverage:** 100% (408/408 tests passing: 21 WAI-specific, 387 existing CSTL)
+- **Test coverage:** 100% (408/408 tests passing: 21 WAI-specific, 387 existing Voidguard)
 
 **Wire Format Example (Payload "produced_by alice parent_hash abc123 action transfer status approved"):**
 - Raw size: 73 bytes

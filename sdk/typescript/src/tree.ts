@@ -1,5 +1,5 @@
-// Arbres (donnees imbriquees) <-> relations CSTL, identiques au SDK Python
-// (cstl_compact.tree_to_relations / relations_to_tree / tree_hash), 2026-11-25.
+// Arbres (donnees imbriquees) <-> relations VOIDGUARD, identiques au SDK Python
+// (voidguard_compact.tree_to_relations / relations_to_tree / tree_hash), 2026-11-25.
 // Chaque element d'une liste d'objets devient une relation marquee tree=<id> ;
 // le serveur verifie les comptes (tree_n) et, avec une source, l'empreinte
 // engagee (tree_commit). Les nombres entiers sont de type int, les autres num.
@@ -97,7 +97,7 @@ function getWire(rel: Relation, name: string, t: string | undefined): Json {
   return fromWire(v, t);
 }
 
-/** Document JSON -> relations marquees tree=<treeId> (cstl_compact.tree_to_relations). */
+/** Document JSON -> relations marquees tree=<treeId> (voidguard_compact.tree_to_relations). */
 export function treeToRelations(data: Json, treeId: string, opts: { source?: string; nonce?: string } = {}): Relation[] {
   if (!NAME_OK.test(treeId)) throw new TreeError(`id d'arbre invalide : ${treeId}`);
   const rels: Relation[] = [];
@@ -201,7 +201,7 @@ export function relationsToTree(rels: Relation[], treeId?: string): Json {
   return { ...extra, ...root };
 }
 
-/** Empreinte canonique (cstl_compact.tree_hash, tree_check::canonical_hash cote serveur). */
+/** Empreinte canonique (voidguard_compact.tree_hash, tree_check::canonical_hash cote serveur). */
 export function treeHash(rels: Relation[], treeId: string): string {
   const cmp = (a: string, b: string) => {
     const x = Array.from(a), y = Array.from(b);

@@ -1,29 +1,29 @@
-//! Decideur externe : OPA ou Cedar derriere CSTL (2026-12-06, spec 7.10).
+//! Decideur externe : OPA ou Cedar derriere VOIDGUARD (2026-12-06, spec 7.10).
 //!
 //! Une entreprise a deja ses regles en Rego (OPA) ou en Cedar. Elle ne veut
 //! pas les reecrire, mais il lui manque ce que ces moteurs ne font pas :
 //! l'identite prouvee de l'agent, les arrets d'urgence, les mandats humains,
 //! l'accord humain, le jeton signe que le systeme vise verifie, l'usage
-//! unique et l'audit signe. Avec `CSTL_DECIDER`, CSTL garde tout cela et
+//! unique et l'audit signe. Avec `VOIDGUARD_DECIDER`, VOIDGUARD garde tout cela et
 //! demande la regle au moteur de l'entreprise :
 //!
-//! - `CSTL_DECIDER=opa:<url>` : `POST <url>` avec `{"input": {...}}` (API
-//!   Data d'OPA, par exemple `http://127.0.0.1:8181/v1/data/cstl/allow`).
+//! - `VOIDGUARD_DECIDER=opa:<url>` : `POST <url>` avec `{"input": {...}}` (API
+//!   Data d'OPA, par exemple `http://127.0.0.1:8181/v1/data/voidguard/allow`).
 //!   La reponse `{"result": true}` ou `{"result": {"allow": true}}` permet ;
 //!   `false`, `{"allow": false}` ou un resultat absent (regle non definie)
 //!   refuse. https obligatoire, sauf vers la machine elle-meme.
-//! - `CSTL_DECIDER=cedar:<policies.cedar>` ou
+//! - `VOIDGUARD_DECIDER=cedar:<policies.cedar>` ou
 //!   `cedar:<policies.cedar>;<entities.json>` : Cedar embarque (crate
 //!   `cedar-policy`), principal `Agent::"<agent>"`, action
 //!   `Action::"<action>"`, ressource `<type>::"<id>"` (ou `Resource::"none"`),
 //!   contexte `{amount: decimal, args: {...}, request_id}`.
-//! - `CSTL_DECIDER_ACTIONS=refund_*,wire_*` : les actions confiees au
+//! - `VOIDGUARD_DECIDER_ACTIONS=refund_*,wire_*` : les actions confiees au
 //!   decideur (defaut : toutes).
 //!
 //! Combinaison (spec 7.10), pour une action confiee au decideur :
-//! - un refus EXPLICITE de CSTL reste un refus (interdiction d'un auteur,
+//! - un refus EXPLICITE de VOIDGUARD reste un refus (interdiction d'un auteur,
 //!   arret d'urgence, identite non prouvee, montant illisible...) ;
-//! - le refus PAR DEFAUT de CSTL (aucune regle) ne compte pas : le decideur
+//! - le refus PAR DEFAUT de VOIDGUARD (aucune regle) ne compte pas : le decideur
 //!   tient lieu de politique ;
 //! - sinon, il faut que le decideur permette. Refus du decideur :
 //!   `reason=external_denied, rule=decider:<opa|cedar>`. Decideur
@@ -97,44 +97,44 @@ impl Decider {
         for p in &actions {
             let stem = p.strip_suffix('*').unwrap_or(p);
             if stem.contains('*') || !stem.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
-                return Err(format!("CSTL_DECIDER_ACTIONS : motif illisible {p:?}"));
+                return Err(format!("VOIDGUARD_DECIDER_ACTIONS : motif illisible {p:?}"));
             }
         }
         let timeout = match timeout_ms {
             None | Some("") => 2000,
             Some(t) => t.parse::<u64>().ok().filter(|t| (1..=60_000).contains(t))
-                .ok_or_else(|| format!("CSTL_DECIDER_TIMEOUT_MS={t} : entier de 1 a 60000 attendu"))?,
+                .ok_or_else(|| format!("VOIDGUARD_DECIDER_TIMEOUT_MS={t} : entier de 1 a 60000 attendu"))?,
         };
         let engine = if let Some(url) = spec.strip_prefix("opa:") {
             let local = ["http://127.0.0.1:", "http://127.0.0.1/", "http://localhost:", "http://localhost/", "http://[::1]:"];
             if !(url.starts_with("https://") || local.iter().any(|p| url.starts_with(p))) {
-                return Err(format!("CSTL_DECIDER : {url} doit etre en https (sauf vers la machine elle-meme)"));
+                return Err(format!("VOIDGUARD_DECIDER : {url} doit etre en https (sauf vers la machine elle-meme)"));
             }
             let client = reqwest::Client::builder()
                 .timeout(Duration::from_millis(timeout))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
-                .map_err(|e| format!("CSTL_DECIDER : client HTTP : {e}"))?;
+                .map_err(|e| format!("VOIDGUARD_DECIDER : client HTTP : {e}"))?;
             Engine::Opa { url: url.to_string(), client }
         } else if let Some(paths) = spec.strip_prefix("cedar:") {
             let (pol_path, ent_path) = match paths.split_once(';') {
                 Some((p, e)) => (p, Some(e)),
                 None => (paths, None),
             };
-            let src = std::fs::read_to_string(pol_path).map_err(|e| format!("CSTL_DECIDER : {pol_path} : {e}"))?;
+            let src = std::fs::read_to_string(pol_path).map_err(|e| format!("VOIDGUARD_DECIDER : {pol_path} : {e}"))?;
             let policies: cedar_policy::PolicySet = src.parse()
-                .map_err(|e: cedar_policy::ParseErrors| format!("CSTL_DECIDER : {pol_path} illisible : {e}"))?;
+                .map_err(|e: cedar_policy::ParseErrors| format!("VOIDGUARD_DECIDER : {pol_path} illisible : {e}"))?;
             let entities = match ent_path {
                 None => cedar_policy::Entities::empty(),
                 Some(p) => {
-                    let json = std::fs::read_to_string(p).map_err(|e| format!("CSTL_DECIDER : {p} : {e}"))?;
+                    let json = std::fs::read_to_string(p).map_err(|e| format!("VOIDGUARD_DECIDER : {p} : {e}"))?;
                     cedar_policy::Entities::from_json_str(&json, None)
-                        .map_err(|e| format!("CSTL_DECIDER : {p} illisible : {e}"))?
+                        .map_err(|e| format!("VOIDGUARD_DECIDER : {p} illisible : {e}"))?
                 }
             };
             Engine::Cedar { policies: Box::new(policies), entities: Box::new(entities) }
         } else {
-            return Err(format!("CSTL_DECIDER={spec} : attendu opa:<url> ou cedar:<politiques.cedar>[;<entites.json>]"));
+            return Err(format!("VOIDGUARD_DECIDER={spec} : attendu opa:<url> ou cedar:<politiques.cedar>[;<entites.json>]"));
         };
         Ok(Decider { engine, actions })
     }
@@ -149,23 +149,23 @@ impl Decider {
 
 static DECIDER: OnceLock<Option<Decider>> = OnceLock::new();
 
-/// Lit `CSTL_DECIDER` une fois, au demarrage. Erreur -> le serveur ne demarre pas.
+/// Lit `VOIDGUARD_DECIDER` une fois, au demarrage. Erreur -> le serveur ne demarre pas.
 pub fn init() -> Result<Option<&'static Decider>, String> {
     if let Some(d) = DECIDER.get() {
         return Ok(d.as_ref());
     }
-    let d = match std::env::var("CSTL_DECIDER").ok().filter(|v| !v.trim().is_empty()) {
+    let d = match std::env::var("VOIDGUARD_DECIDER").ok().filter(|v| !v.trim().is_empty()) {
         None => None,
         Some(spec) => Some(Decider::from_values(
             spec.trim(),
-            std::env::var("CSTL_DECIDER_ACTIONS").ok().as_deref(),
-            std::env::var("CSTL_DECIDER_TIMEOUT_MS").ok().as_deref(),
+            std::env::var("VOIDGUARD_DECIDER_ACTIONS").ok().as_deref(),
+            std::env::var("VOIDGUARD_DECIDER_TIMEOUT_MS").ok().as_deref(),
         )?),
     };
     Ok(DECIDER.get_or_init(|| d).as_ref())
 }
 
-/// Le decideur configure (None sans `CSTL_DECIDER`, ou si `init` a echoue).
+/// Le decideur configure (None sans `VOIDGUARD_DECIDER`, ou si `init` a echoue).
 pub fn get() -> Option<&'static Decider> {
     match DECIDER.get() {
         Some(d) => d.as_ref(),
@@ -231,7 +231,7 @@ async fn opa(client: &reqwest::Client, url: &str, i: &Input<'_>) -> Outcome {
     }
 }
 
-/// Montant CSTL -> `decimal` Cedar (4 decimales au plus). Un montant que
+/// Montant VOIDGUARD -> `decimal` Cedar (4 decimales au plus). Un montant que
 /// Cedar ne peut pas representer exactement est une erreur, jamais arrondi.
 fn cedar_decimal(amount: &str) -> Option<String> {
     let a = amount.trim();
@@ -314,7 +314,7 @@ fn cedar(policies: &cedar_policy::PolicySet, entities: &cedar_policy::Entities, 
     }
 }
 
-/// Combine la decision de CSTL et celle du decideur (spec 7.10). `None`
+/// Combine la decision de VOIDGUARD et celle du decideur (spec 7.10). `None`
 /// quand l'action n'est pas confiee au decideur.
 pub fn combine(
     d: super::action_authorization::Decision,
@@ -322,8 +322,8 @@ pub fn combine(
     engine: &'static str,
 ) -> super::action_authorization::Decision {
     use super::action_authorization::Decision;
-    // Refus par defaut : aucune regle CSTL ne s'applique, le decideur tient
-    // lieu de politique. Tout autre refus de CSTL reste un refus.
+    // Refus par defaut : aucune regle VOIDGUARD ne s'applique, le decideur tient
+    // lieu de politique. Tout autre refus de VOIDGUARD reste un refus.
     let only_default = !d.allowed
         && matches!(d.reason, "default_deny_no_explicit_permission" | "governed_no_policy" | "conditions_not_met");
     if !d.allowed && !only_default {
@@ -338,11 +338,11 @@ pub fn combine(
     }
 }
 
-/// `cstl_parser --decider-check` : lit `{"decider": "<spec>", "requests":
+/// `voidguard_parser --decider-check` : lit `{"decider": "<spec>", "requests":
 /// [{agent, action, amount?, resource?, args?}]}` sur stdin et ecrit la
 /// decision du moteur SEUL pour chacune (`allow`, `deny`, `unavailable`).
 /// Sert de reference dans benchmark/external_decider_benchmark.py : ce que
-/// decide le moteur quand on le croit sur parole, sans CSTL autour.
+/// decide le moteur quand on le croit sur parole, sans VOIDGUARD autour.
 pub fn cli() -> i32 {
     // Appele depuis le `main` asynchrone : son propre fil, son propre runtime.
     std::thread::spawn(cli_inner).join().unwrap_or(2)
@@ -396,7 +396,7 @@ mod tests {
     }
 
     fn cedar_decider(src: &str, entities: Option<&str>) -> Decider {
-        let dir = std::env::temp_dir().join(format!("cstl_cedar_{}", rand::random::<u64>()));
+        let dir = std::env::temp_dir().join(format!("voidguard_cedar_{}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("p.cedar");
         std::fs::write(&p, src).unwrap();
@@ -412,7 +412,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_cstl_denials_always_win() {
+    fn explicit_voidguard_denials_always_win() {
         for r in ["forbidden", "emergency_stop", "identity_not_proven", "invalid_amount"] {
             assert_eq!(combine(dec(false, r), &Outcome::Allow, "cedar").reason, r);
         }
@@ -493,7 +493,7 @@ mod tests {
         assert!(Decider::from_values("opa:https://opa.example/x", None, Some("0")).is_err());
         let d = Decider::from_values("opa:https://opa.example/x", Some("refund_*, wipe_db"), None).unwrap();
         assert!(d.covers("refund_order") && d.covers("wipe_db") && !d.covers("wipe_dbx") && !d.covers("read"));
-        let dir = std::env::temp_dir().join(format!("cstl_cedar_bad_{}", rand::random::<u64>()));
+        let dir = std::env::temp_dir().join(format!("voidguard_cedar_bad_{}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("p.cedar"), "permit(principal, action, resource) when { ").unwrap();
         assert!(Decider::from_values(&format!("cedar:{}", dir.join("p.cedar").display()), None, None).is_err());

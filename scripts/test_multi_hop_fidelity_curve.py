@@ -49,7 +49,7 @@ def test_score_partial_drop():
 def test_regle_stricte_never_drops_or_mutates():
     """La condition 'regle_stricte' doit reproduire une fidelite de 100% --
     c'est la reproduction du chiffre reellement mesure dans
-    CSTL_SPEC_v5_0_COMPLETE.md §5, pas une extrapolation. Verifie sur
+    VOIDGUARD_SPEC_v5_0_COMPLETE.md §5, pas une extrapolation. Verifie sur
     plusieurs runs/hops pour couvrir l'espace de seed."""
     current = [dict(r) for r in REFERENCE_RELATIONS]
     for run_id in range(5):

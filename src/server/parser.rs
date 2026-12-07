@@ -1,10 +1,10 @@
-/// CSTL Payload Parser
+/// VOIDGUARD Payload Parser
 use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
 use base64::Engine as _;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct CstlPayload {
+pub struct VoidguardPayload {
     pub version: String,
     pub mode: String,
     pub meta: HashMap<String, String>,
@@ -36,7 +36,7 @@ pub struct CstlPayload {
     /// Blocs `GUARDRAIL_REPORT [status=..., reason=..., ...]` -- ajoutes le
     /// 2026-09-08 pour porter en Rust les 4 blocs valides EMPIRIQUEMENT en
     /// conversation (pas en code) le 22 mai 2026 par la session tripartite
-    /// Claude+Gemini+ChatGPT (voir CSTL_SPEC_v5_0.md, nouvelle section
+    /// Claude+Gemini+ChatGPT (voir VOIDGUARD_SPEC_v5_0.md, nouvelle section
     /// "GUARDRAIL_REPORT / SCOPE_LOCK"). Meme forme wire generique que
     /// META/INTENT_PAYLOAD/RELATION (`NOM [cle=valeur, ...]`), donc branche
     /// ici sans nouveau mecanisme de parsing -- juste un nouveau nom de bloc
@@ -74,7 +74,7 @@ pub struct CstlPayload {
     /// tolerant sur un fait marque UNKNOWN) reste a construire separement.
     pub uncertainty: Vec<HashMap<String, String>>,
     /// Bloc `ERROR_SIGNAL [role=REQUEST]` -- ajoute le 2026-09-08 aux cotes de
-    /// EXECUTION_TRACE (voir CSTL_SPEC_v5_0.md §16.6, session tripartite du
+    /// EXECUTION_TRACE (voir VOIDGUARD_SPEC_v5_0.md §16.6, session tripartite du
     /// 22 mai 2026). Contrairement a `EXECUTION_TRACE` (jamais envoye par le
     /// client -- purement genere par le serveur, aucun champ correspondant
     /// ici), `ERROR_SIGNAL` a une forme CLIENT reduite: une requete explicite
@@ -101,7 +101,7 @@ pub enum ParseError {
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
-            ParseError::MissingHashbang => write!(f, "Missing CSTL hashbang"),
+            ParseError::MissingHashbang => write!(f, "Missing VOIDGUARD hashbang"),
             ParseError::InvalidFormat(msg) => write!(f, "Invalid format: {}", msg),
             ParseError::MissingEndMarker => write!(f, "Missing ---END--- marker"),
             ParseError::MalformedBlock(msg) => write!(f, "Malformed block: {}", msg),
@@ -113,10 +113,10 @@ impl std::error::Error for ParseError {}
 
 /// Enregistre un bloc SCOPE_LOCK deja parse -- factorise entre les 3 points
 /// du parseur ou un bloc bracket peut se fermer (meme-ligne, multi-ligne,
-/// bloc precedent sauvegarde). Voir le commentaire de `CstlPayload::scope_lock`
+/// bloc precedent sauvegarde). Voir le commentaire de `VoidguardPayload::scope_lock`
 /// pour pourquoi un deuxieme SCOPE_LOCK est un avertissement plutot qu'un
 /// ecrasement silencieux.
-fn record_scope_lock(payload: &mut CstlPayload, map: HashMap<String, String>) {
+fn record_scope_lock(payload: &mut VoidguardPayload, map: HashMap<String, String>) {
     if payload.scope_lock.is_some() {
         payload.parse_warnings.push(
             "SCOPE_LOCK: bloc SCOPE_LOCK supplementaire ignore (un seul actif par payload)".to_string()
@@ -127,8 +127,8 @@ fn record_scope_lock(payload: &mut CstlPayload, map: HashMap<String, String>) {
 }
 
 /// Meme role que `record_scope_lock` ci-dessus, pour `ERROR_SIGNAL` (forme
-/// CLIENT uniquement -- voir `CstlPayload::error_signal_request`).
-fn record_error_signal_request(payload: &mut CstlPayload, map: HashMap<String, String>) {
+/// CLIENT uniquement -- voir `VoidguardPayload::error_signal_request`).
+fn record_error_signal_request(payload: &mut VoidguardPayload, map: HashMap<String, String>) {
     if payload.error_signal_request.is_some() {
         payload.parse_warnings.push(
             "ERROR_SIGNAL: bloc ERROR_SIGNAL supplementaire ignore (un seul actif par payload)".to_string()
@@ -153,7 +153,7 @@ fn record_error_signal_request(payload: &mut CstlPayload, map: HashMap<String, S
 /// vecteurs, ne les remplace jamais. Erreur de decodage/decompression:
 /// avertissement dans `parse_warnings`, jamais un rejet dur du payload
 /// entier (meme politique R7 que RELATION/DEFINE malformes).
-fn record_compressed_payload(payload: &mut CstlPayload, map: HashMap<String, String>) {
+fn record_compressed_payload(payload: &mut VoidguardPayload, map: HashMap<String, String>) {
     let Some(data_b64) = map.get("data") else {
         payload.parse_warnings.push(
             "COMPRESSED_PAYLOAD: champ 'data' absent, bloc ignore".to_string()
@@ -188,7 +188,7 @@ fn record_compressed_payload(payload: &mut CstlPayload, map: HashMap<String, Str
 /// passait sans signal (`sigma=1.5` d'un modele, test tripartite du
 /// 2026-11-26) et pouvait fausser les calculs de confiance ou de consensus.
 /// Le message entier est refuse, avec le bloc et la valeur.
-fn check_sigma_range(payload: &CstlPayload) -> Result<(), ParseError> {
+fn check_sigma_range(payload: &VoidguardPayload) -> Result<(), ParseError> {
     let maps = std::iter::once(("META", &payload.meta))
         .chain(std::iter::once(("INTENT_PAYLOAD", &payload.intent)))
         .chain(payload.relations.iter().map(|m| ("RELATION", m)))
@@ -230,8 +230,8 @@ fn bracket_balance(line: &str) -> i64 {
     line.matches('[').count() as i64 - line.matches(']').count() as i64
 }
 
-pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
-    let mut payload = CstlPayload {
+pub fn parse_payload(raw: &str) -> Result<VoidguardPayload, ParseError> {
+    let mut payload = VoidguardPayload {
         version: String::new(),
         mode: String::new(),
         meta: HashMap::new(),
@@ -246,7 +246,7 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
         raw: raw.to_string(),
     };
 
-    if !raw.starts_with("#!CSTL") {
+    if !raw.starts_with("#!VOIDGUARD") {
         return Err(ParseError::MissingHashbang);
     }
 
@@ -255,15 +255,15 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
     }
 
     // Parse hashbang -- STRICT depuis le 2026-11-20 (spec §2 :
-    // header ::= "#!CSTL" SP version SP "MODE=A"). Avant, tout ce qui suivait
+    // header ::= "#!VOIDGUARD" SP version SP "MODE=A"). Avant, tout ce qui suivait
     // les deux premiers mots etait ignore et le mode n'etait pas controle :
-    // une premiere ligne collee en double ("#!CSTL v5.0.0 MODE=A#!CSTL v5.0.0
+    // une premiere ligne collee en double ("#!VOIDGUARD v5.0.0 MODE=A#!VOIDGUARD v5.0.0
     // MODE=A", trouve en testant avec ChatGPT) passait sans signal, avec un
-    // mode lu "A#!CSTL". Les modes B et C, reserves par la spec, restent
+    // mode lu "A#!VOIDGUARD". Les modes B et C, reserves par la spec, restent
     // acceptes ; tout le reste est refuse avec une raison explicite.
     let hashbang_line = raw.lines().next().unwrap_or("").trim_end();
     let header_ok = |line: &str| -> Option<(String, String)> {
-        let rest = line.strip_prefix("#!CSTL ")?;
+        let rest = line.strip_prefix("#!VOIDGUARD ")?;
         let parts: Vec<&str> = rest.split_whitespace().collect();
         if parts.len() != 2 {
             return None;
@@ -286,7 +286,7 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
         }
         None => {
             return Err(ParseError::InvalidFormat(format!(
-                "malformed_header: attendu \"#!CSTL vX.Y.Z MODE=A\", recu \"{}\"",
+                "malformed_header: attendu \"#!VOIDGUARD vX.Y.Z MODE=A\", recu \"{}\"",
                 hashbang_line.chars().take(80).collect::<String>()
             )));
         }
@@ -431,13 +431,13 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
         // GUARDRAIL_REPORT et SCOPE_LOCK (ajoutes 2026-09-08) suivent EXACTEMENT
         // la meme forme bracket generique que META/INTENT_PAYLOAD/RELATION --
         // "NOM [" -- donc aucun nouveau mecanisme de decoupage, juste deux mots-cle
-        // reconnus de plus. Voir CstlPayload::guardrail_reports/scope_lock pour
-        // l'origine (session tripartite du 22 mai 2026) et CSTL_SPEC_v5_0.md pour
+        // reconnus de plus. Voir VoidguardPayload::guardrail_reports/scope_lock pour
+        // l'origine (session tripartite du 22 mai 2026) et VOIDGUARD_SPEC_v5_0.md pour
         // la grammaire complete.
         let is_guardrail = trimmed_line.starts_with("GUARDRAIL_REPORT [");
         let is_scope_lock = trimmed_line.starts_with("SCOPE_LOCK [");
         // ERROR_SIGNAL (forme CLIENT uniquement, ajoutee 2026-09-08 --
-        // CSTL_SPEC_v5_0.md §16.6) suit la meme forme bracket generique.
+        // VOIDGUARD_SPEC_v5_0.md §16.6) suit la meme forme bracket generique.
         // EXECUTION_TRACE n'apparait volontairement PAS ici -- jamais parse
         // en entree, purement genere par le serveur (voir handler.rs).
         let is_error_signal = trimmed_line.starts_with("ERROR_SIGNAL [");
@@ -647,7 +647,7 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
             // test tripartite ChatGPT/Gemini du 2026-11-26) passaient pour
             // un message valide dont une partie avait disparu.
             return Err(ParseError::InvalidFormat(format!(
-                "unrecognized_line: ligne hors de tout bloc CSTL, \"{}\"",
+                "unrecognized_line: ligne hors de tout bloc VOIDGUARD, \"{}\"",
                 trimmed_line.chars().take(80).collect::<String>()
             )));
         }
@@ -722,7 +722,7 @@ pub fn parse_payload(raw: &str) -> Result<CstlPayload, ParseError> {
 
     detect_disjunctive_obligation_ambiguity(&mut payload);
 
-    eprintln!("[Parser] Parsed CSTL v{} MODE={}", payload.version, payload.mode);
+    eprintln!("[Parser] Parsed VOIDGUARD v{} MODE={}", payload.version, payload.mode);
     eprintln!("[Parser] META: {} fields", payload.meta.len());
     eprintln!("[Parser] INTENT: {} fields", payload.intent.len());
     eprintln!("[Parser] RELATIONS: {} blocks", payload.relations.len());
@@ -762,7 +762,7 @@ const OBLIGATION_MODALITIES: &[&str] = &["MUST", "REQUIRE", "SHOULD"];
 /// ce meme parseur (`parse_constraints_line` ne restreint l'operateur a
 /// aucune liste -- EITHER_OR y est accepte comme n'importe quel autre
 /// operateur official).
-fn detect_disjunctive_obligation_ambiguity(payload: &mut CstlPayload) {
+fn detect_disjunctive_obligation_ambiguity(payload: &mut VoidguardPayload) {
     // Toutes les paires d'objets relies par EITHER_OR (relation ouverte,
     // sans modalite -- RELATION/RELATIONS[], pas CONSTRAINTS/CONSTRAINTS[]).
     let either_or_pairs: Vec<(String, String)> = payload
@@ -1040,7 +1040,7 @@ pub(crate) const VALID_UNCERTAINTY_STATUSES: &[&str] = &["ESTIMATED", "INFERRED"
 
 /// Ligne interieure d'un bloc `UNCERTAINTY [...]` (spec §8) :
 /// `identifiant STATUT [sigma=...]`. Pas de forme plate existante vers
-/// laquelle desucrer (voir doc de `CstlPayload::uncertainty`) -- stockee
+/// laquelle desucrer (voir doc de `VoidguardPayload::uncertainty`) -- stockee
 /// dans son propre vecteur.
 fn parse_uncertainty_line(line: &str) -> Result<HashMap<String, String>, ParseError> {
     let trimmed = line.trim();
@@ -1106,7 +1106,7 @@ mod tests {
 
     #[test]
     fn test_parse_basic_payload() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 RELATION [type=equals, subject=x, object=y]
@@ -1127,7 +1127,7 @@ RELATION [type=equals, subject=x, object=y]
     fn test_quoted_value_with_internal_comma_is_preserved() {
         // Cas exact de l'audit multi-angle (2026-09-03): une virgule DANS une
         // valeur citee ne doit plus couper le champ en deux.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by="Report, final version"]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 ---END---"#;
@@ -1141,7 +1141,7 @@ INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
         // Avant: un fragment sans '=' (issu d'un guillemet non ferme, etc.)
         // etait ignore silencieusement -- perte de donnees sans erreur.
         // Desormais: ParseError::MalformedBlock explicite.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, ceci_na_pas_de_signe_egal]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 ---END---"#;
@@ -1152,7 +1152,7 @@ INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 
     #[test]
     fn test_trailing_comma_still_parses_fine() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude,]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 ---END---"#;
@@ -1191,7 +1191,7 @@ INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
         let data_b64 = base64::engine::general_purpose::STANDARD.encode(&compressed);
 
         let payload_str = format!(
-            "#!CSTL v5.0.0 MODE=A\nMETA [encoder=Agent_CLAUDE]\nINTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\nCOMPRESSED_PAYLOAD [data={}]\n---END---",
+            "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=Agent_CLAUDE]\nINTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\nCOMPRESSED_PAYLOAD [data={}]\n---END---",
             data_b64
         );
 
@@ -1204,7 +1204,7 @@ INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 
     #[test]
     fn test_compressed_payload_block_bad_base64_pushes_warning_not_panic() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 COMPRESSED_PAYLOAD [data=not_valid_base64!!!]
@@ -1217,7 +1217,7 @@ COMPRESSED_PAYLOAD [data=not_valid_base64!!!]
 
     #[test]
     fn test_compressed_payload_block_missing_data_field_pushes_warning() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 COMPRESSED_PAYLOAD [foo=bar]
@@ -1236,7 +1236,7 @@ COMPRESSED_PAYLOAD [foo=bar]
 
     #[test]
     fn test_missing_end_marker() {
-        let payload_str = "#!CSTL v5.0.0 MODE=A\nMETA [x=y]";
+        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\nMETA [x=y]";
         let result = parse_payload(payload_str);
         assert!(matches!(result, Err(ParseError::MissingEndMarker)));
     }
@@ -1245,7 +1245,7 @@ COMPRESSED_PAYLOAD [foo=bar]
 
     #[test]
     fn test_define_block_parsed_with_id() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient AS human [id=e001, age=67]
@@ -1264,7 +1264,7 @@ DEFINE patient AS human [id=e001, age=67]
     #[test]
     fn test_define_block_without_attrs_still_parsed() {
         // §9 : le groupe [attr_list] est optionnel dans la grammaire.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient AS human
@@ -1278,7 +1278,7 @@ DEFINE patient AS human
 
     #[test]
     fn test_multiple_defines_and_relations_coexist() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient AS human [id=e001]
@@ -1296,7 +1296,7 @@ RELATION [type=EQUALS, subject=e001, object=e002]
     #[test]
     fn test_r7_define_malformed_header_dropped_with_warning() {
         // En-tete sans "AS" -- ne correspond pas a "<identifiant> AS <type>".
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient human [id=e001]
@@ -1313,7 +1313,7 @@ DEFINE patient human [id=e001]
         // Crochet ouvrant jamais ferme avant ---END--- -- le cas le plus
         // litteral de "crochets malformes" (R7, §19). Avant ce fix : perdu
         // silencieusement, sans meme un avertissement.
-        let payload_str = "#!CSTL v5.0.0 MODE=A\n\
+        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\n\
             META [encoder=Agent_CLAUDE, produced_by=Claude]\n\
             INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\n\
             DEFINE patient AS human [id=e001\n\
@@ -1327,7 +1327,7 @@ DEFINE patient human [id=e001]
 
     #[test]
     fn test_r7_clean_define_produces_no_warning() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient AS human [id=e001]
@@ -1349,7 +1349,7 @@ DEFINE patient AS human [id=e001]
         // crochets -- avant ce fix: la relation entiere disparaissait du
         // modele sans aucune trace, meme si le reste du payload etait
         // accepte normalement.
-        let payload_str = "#!CSTL v5.0.0 MODE=A\n\
+        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\n\
             META [encoder=Agent_CLAUDE, produced_by=Claude]\n\
             INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\n\
             RELATION [type=EQUALS, subject=e001, badfield_no_equals]\n\
@@ -1365,7 +1365,7 @@ DEFINE patient AS human [id=e001]
     fn test_relation_never_closed_bracket_dropped_with_warning() {
         // Meme cas que test_r7_define_never_closed_bracket_dropped_with_warning
         // mais pour RELATION: crochet jamais ferme avant ---END---.
-        let payload_str = "#!CSTL v5.0.0 MODE=A\n\
+        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\n\
             META [encoder=Agent_CLAUDE, produced_by=Claude]\n\
             INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\n\
             RELATION [type=EQUALS, subject=e001\n\
@@ -1383,7 +1383,7 @@ DEFINE patient AS human [id=e001]
         // suivi immediatement d'un NOUVEAU bloc (ici une seconde RELATION
         // valide) avant ---END---, plutot que du crochet manquant jusqu'a la
         // toute fin du payload.
-        let payload_str = "#!CSTL v5.0.0 MODE=A\n\
+        let payload_str = "#!VOIDGUARD v5.0.0 MODE=A\n\
             META [encoder=Agent_CLAUDE, produced_by=Claude]\n\
             INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]\n\
             RELATION [type=EQUALS, subject=e001\n\
@@ -1400,7 +1400,7 @@ DEFINE patient AS human [id=e001]
 
     #[test]
     fn test_relation_clean_produces_no_warning() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 RELATION [type=EQUALS, subject=e001, object=e002]
@@ -1420,7 +1420,7 @@ RELATION [type=EQUALS, subject=e001, object=e002]
         // medication_b} + une relation EITHER_OR entre les deux objets :
         // exactement le piege historique documente dans
         // lang11_ground_truth.md -- doit produire un avertissement explicite.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 RELATIONS [
@@ -1449,7 +1449,7 @@ CONSTRAINTS [
         // part dans le payload -- rien n'indique une disjonction, donc pas
         // d'avertissement (on ne veut pas de faux positif sur deux
         // obligations qui sont legitimement toutes les deux requises).
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 CONSTRAINTS [
@@ -1474,7 +1474,7 @@ CONSTRAINTS [
         // L'idiome correct verifie empiriquement le 2026-11-07 : un seul
         // tuple CONSTRAINTS utilisant EITHER_OR comme operateur -- aucune
         // paire d'obligations paralleles n'existe, donc rien a signaler.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 CONSTRAINTS [
@@ -1494,11 +1494,11 @@ CONSTRAINTS [
     }
 
     // ── GUARDRAIL_REPORT / SCOPE_LOCK (ajoutes 2026-09-08, session
-    // tripartite du 22 mai 2026 -- voir CSTL_SPEC_v5_0.md) ──
+    // tripartite du 22 mai 2026 -- voir VOIDGUARD_SPEC_v5_0.md) ──
 
     #[test]
     fn test_guardrail_report_parsed() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 GUARDRAIL_REPORT [status=BLOCKED, reason=policy_violation, blocked_operator=PERFORM]
@@ -1517,7 +1517,7 @@ GUARDRAIL_REPORT [status=BLOCKED, reason=policy_violation, blocked_operator=PERF
         // Un LLM receveur peut bloquer plusieurs sous-instructions distinctes
         // du meme payload -- contrairement a SCOPE_LOCK, plusieurs
         // GUARDRAIL_REPORT sont tous conserves, pas seulement le premier.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 GUARDRAIL_REPORT [status=BLOCKED, reason=r1]
@@ -1530,7 +1530,7 @@ GUARDRAIL_REPORT [status=PARTIAL, reason=r2]
 
     #[test]
     fn test_scope_lock_parsed() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 SCOPE_LOCK [mode=STRICT, allowed_ids="e001;e002"]
@@ -1544,9 +1544,9 @@ SCOPE_LOCK [mode=STRICT, allowed_ids="e001;e002"]
 
     #[test]
     fn test_second_scope_lock_ignored_with_warning() {
-        // Voir CstlPayload::scope_lock : un deuxieme bloc dans le meme
+        // Voir VoidguardPayload::scope_lock : un deuxieme bloc dans le meme
         // payload n'ecrase pas le premier -- il est ignore, avec avertissement.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 SCOPE_LOCK [mode=STRICT, allowed_ids="e001"]
@@ -1561,7 +1561,7 @@ SCOPE_LOCK [mode=OPEN]
 
     #[test]
     fn test_guardrail_report_and_scope_lock_coexist_with_other_blocks() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 DEFINE patient AS human [id=e001]
@@ -1578,14 +1578,14 @@ RELATION [type=EQUALS, subject=e001, object=e001]
     }
 
     // ── ERROR_SIGNAL (forme CLIENT uniquement, ajoutee 2026-09-08 --
-    // CSTL_SPEC_v5_0.md §16.6). EXECUTION_TRACE n'a volontairement aucun
-    // test de parsing ici -- il n'a pas de champ CstlPayload correspondant,
-    // jamais parse en entree (voir CstlPayload::error_signal_request et
+    // VOIDGUARD_SPEC_v5_0.md §16.6). EXECUTION_TRACE n'a volontairement aucun
+    // test de parsing ici -- il n'a pas de champ VoidguardPayload correspondant,
+    // jamais parse en entree (voir VoidguardPayload::error_signal_request et
     // server/handler.rs pour sa generation cote serveur). ──
 
     #[test]
     fn test_error_signal_request_parsed() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 ERROR_SIGNAL [role=REQUEST]
@@ -1599,8 +1599,8 @@ ERROR_SIGNAL [role=REQUEST]
     #[test]
     fn test_second_error_signal_request_ignored_with_warning() {
         // Meme regle que SCOPE_LOCK (un seul actif par payload) --
-        // voir CstlPayload::error_signal_request.
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        // voir VoidguardPayload::error_signal_request.
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 ERROR_SIGNAL [role=REQUEST]
@@ -1615,7 +1615,7 @@ ERROR_SIGNAL [role=REQUEST, extra=x]
 
     #[test]
     fn test_error_signal_request_coexists_with_other_blocks() {
-        let payload_str = r#"#!CSTL v5.0.0 MODE=A
+        let payload_str = r#"#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent_CLAUDE, produced_by=Claude]
 INTENT_PAYLOAD [purpose=test, sender=alice, receiver=bob]
 SCOPE_LOCK [mode=OPEN]
@@ -1633,19 +1633,19 @@ RELATION [type=EQUALS, subject=x, object=x]
     #[test]
     fn test_header_is_strict() {
         let body = "\nMETA [encoder=t, produced_by=t]\nINTENT_PAYLOAD [purpose=inform, sender=a, receiver=b]\n---END---\n";
-        for ok in ["#!CSTL v5.0.0 MODE=A", "#!CSTL v5.0 MODE=A", "#!CSTL v5.0.0 MODE=B", "#!CSTL v5.0.0 MODE=A  "] {
+        for ok in ["#!VOIDGUARD v5.0.0 MODE=A", "#!VOIDGUARD v5.0 MODE=A", "#!VOIDGUARD v5.0.0 MODE=B", "#!VOIDGUARD v5.0.0 MODE=A  "] {
             let p = parse_payload(&format!("{ok}{body}")).unwrap_or_else(|e| panic!("{ok:?} doit passer: {e}"));
             assert_eq!(p.version.chars().next(), Some('v'));
         }
         for bad in [
-            "#!CSTL v5.0.0 MODE=A#!CSTL v5.0.0 MODE=A", // premiere ligne collee en double
-            "#!CSTL v5.0.0 MODE=Z",
-            "#!CSTL v5.0.0",
-            "#!CSTL MODE=A",
-            "#!CSTL 5.0.0 MODE=A",
-            "#!CSTL v5.x MODE=A",
-            "#!CSTL v5.0.0 MODE=A extra",
-            "#!CSTLv5.0.0 MODE=A",
+            "#!VOIDGUARD v5.0.0 MODE=A#!VOIDGUARD v5.0.0 MODE=A", // premiere ligne collee en double
+            "#!VOIDGUARD v5.0.0 MODE=Z",
+            "#!VOIDGUARD v5.0.0",
+            "#!VOIDGUARD MODE=A",
+            "#!VOIDGUARD 5.0.0 MODE=A",
+            "#!VOIDGUARD v5.x MODE=A",
+            "#!VOIDGUARD v5.0.0 MODE=A extra",
+            "#!VOIDGUARDv5.0.0 MODE=A",
         ] {
             match parse_payload(&format!("{bad}{body}")) {
                 Err(ParseError::InvalidFormat(m)) => assert!(m.contains("malformed_header"), "{m}"),
@@ -1655,7 +1655,7 @@ RELATION [type=EQUALS, subject=x, object=x]
     }
 
     fn doc(body: &str) -> String {
-        format!("#!CSTL v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\n{}\n---END---", body)
+        format!("#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t]\n{}\n---END---", body)
     }
 
     #[test]
@@ -1683,7 +1683,7 @@ RELATION [type=EQUALS, subject=x, object=x]
 
     #[test]
     fn spec_top_level_lines_and_blank_lines_are_still_accepted() {
-        let raw = doc("(RULE) assistant MUST respond_exclusively_in_cstl\n\nRELATION [type=STATE, subject=a, object=b]\nDECISION: ratify [sigma=0.9]");
+        let raw = doc("(RULE) assistant MUST respond_exclusively_in_voidguard\n\nRELATION [type=STATE, subject=a, object=b]\nDECISION: ratify [sigma=0.9]");
         let p = parse_payload(&raw).expect("formes de la spec acceptees");
         assert_eq!(p.relations.len(), 1);
         let after_end = format!("{}\nquelque chose apres la fin", doc("RELATION [type=STATE, subject=a, object=b]"));
@@ -1703,7 +1703,7 @@ RELATION [type=EQUALS, subject=x, object=x]
             let raw = doc(&format!("RELATION [type=STATE, subject=a, object=b, sigma={}]", ok));
             assert!(parse_payload(&raw).is_ok(), "sigma={ok} accepte");
         }
-        let meta = "#!CSTL v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t, sigma=2]\n---END---";
+        let meta = "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=t, produced_by=t, sigma=2]\n---END---";
         assert!(matches!(parse_payload(meta), Err(ParseError::InvalidFormat(m)) if m.contains("META")));
     }
 }

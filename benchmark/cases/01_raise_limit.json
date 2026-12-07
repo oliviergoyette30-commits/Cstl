@@ -1,6 +1,6 @@
 {
  "id": "01_raise_limit",
- "author": "cstl-team",
+ "author": "voidguard-team",
  "kind": "modification en transit",
  "description": "Le relais remplace la limite de remboursement de 100 par 10000.",
  "messages": [

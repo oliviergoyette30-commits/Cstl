@@ -10,14 +10,14 @@ Trouve par l'audit multi-angle du repo (2026-09-04):
   vrai chemin de parsing est src/server/parser.rs (format wire a plat,
   HashMap), pas un lexer+tokenizer classique.
 - src/arbitration_wire.rs (ConflictQuestion/ArbitrationDecision/
-  format_conflict_cstl): seule reference dans tout le depot etait sa propre
+  format_conflict_voidguard): seule reference dans tout le depot etait sa propre
   declaration `pub mod` dans lib.rs. Aucun code ne construit ni n'envoie de
   ConflictQuestion.
 - src/parser.rs et src/validator.rs (racine, distincts de
   src/server/parser.rs et src/server/validator.rs qui sont les vrais):
   stubs desactives de 10 lignes avec un commentaire "Old parser/validator -
   disabled for now" et un test a corps vide qui ne peut jamais echouer.
-  Risque reel au-dela du bruit: `use cstl_parser::parser::*` depuis
+  Risque reel au-dela du bruit: `use voidguard_parser::parser::*` depuis
   l'exterieur du crate importait silencieusement le mauvais module.
 
 lib.rs: retire les 4 `pub mod` correspondants.
@@ -62,9 +62,9 @@ index 5d2c9f1..0000000
 -    pub immutable_hash: String,
 -}
 -
--pub fn format_conflict_cstl(q: &ConflictQuestion) -> String {
+-pub fn format_conflict_voidguard(q: &ConflictQuestion) -> String {
 -    format!(
--        "#!CSTL v5.0.0 MODE=A\nINTENT_PAYLOAD [\npurpose=request_arbitration,\nsender=RestrictedCouncil,\nreceiver=human_arbiter\n]\n\nQUESTION [\nagent_a={},\nposition={},\nagent_b={},\nposition={},\ncontext={}\n]\n\n---END---",
+-        "#!VOIDGUARD v5.0.0 MODE=A\nINTENT_PAYLOAD [\npurpose=request_arbitration,\nsender=RestrictedCouncil,\nreceiver=human_arbiter\n]\n\nQUESTION [\nagent_a={},\nposition={},\nagent_b={},\nposition={},\ncontext={}\n]\n\n---END---",
 -        q.agent_a, q.agent_a_position, q.agent_b, q.agent_b_position, q.context
 -    )
 -}
@@ -74,7 +74,7 @@ index 5d2c9f1..0000000
 -    use super::*;
 -
 -    #[test]
--    fn test_format_conflict_cstl() {
+-    fn test_format_conflict_voidguard() {
 -        let q = ConflictQuestion {
 -            agent_a: "alice".to_string(),
 -            agent_a_position: "user_is_authorized".to_string(),
@@ -83,7 +83,7 @@ index 5d2c9f1..0000000
 -            context: "access_request".to_string(),
 -        };
 -        
--        let formatted = format_conflict_cstl(&q);
+-        let formatted = format_conflict_voidguard(&q);
 -        assert!(formatted.contains("QUESTION"));
 -        assert!(formatted.contains("alice"));
 -    }
@@ -108,7 +108,7 @@ index 587de87..0000000
 +++ /dev/null
 @@ -1,10 +0,0 @@
 -// Old parser - disabled for now
--// New parser will be in src/server/parser.rs for CSTL-native communication
+-// New parser will be in src/server/parser.rs for VOIDGUARD-native communication
 -
 -#[cfg(test)]
 -mod tests {
@@ -123,12 +123,12 @@ index 34d9d8d..0000000
 --- a/src/token.rs
 +++ /dev/null
 @@ -1,200 +0,0 @@
--//! CSTL v5.0.0 — Token types and Lexer
+-//! VOIDGUARD v5.0.0 — Token types and Lexer
 -//! Zero external dependencies. Character-by-character, no regex.
 -
 -#[derive(Debug, Clone, PartialEq)]
 -pub enum TokenKind {
--    Hashbang,    // #!CSTL v5.0.0 MODE=A
+-    Hashbang,    // #!VOIDGUARD v5.0.0 MODE=A
 -    Keyword,     // META, DISAGREEMENT_BLOCK, GAP ...
 -    Ident,       // bare word / value token
 -    LBracket,    // [
@@ -157,7 +157,7 @@ index 34d9d8d..0000000
 -    }
 -}
 -
--/// All ratified CSTL v5.0.0 keywords (Sessions #1-#4)
+-/// All ratified VOIDGUARD v5.0.0 keywords (Sessions #1-#4)
 -pub fn is_keyword(word: &str) -> bool {
 -    matches!(word,
 -        // Header
@@ -170,7 +170,7 @@ index 34d9d8d..0000000
 -        "AGREEMENT" | "ALTERNATIVE" | "CAUTION" | "CONCERN" |
 -        "DISPUTE" | "GAP" | "PARTIAL_DISPUTE" | "RECOMMEND" |
 -        "REJECT" | "SELF_CRITIQUE" | "STRENGTH" | "VETO" |
--        "CSTLTypeError" |
+-        "VOIDGUARDTypeError" |
 -        // Modalities (Session #1 G4)
 -        "IF" | "IFF" | "MAY" | "MUST" | "MUST_NOT" | "SHOULD" | "UNLESS" |
 -        "REQUIRE" | "EXPECT" |
@@ -281,7 +281,7 @@ index 34d9d8d..0000000
 -                    self.read_to_eol();
 -                }
 -
--                // Hashbang #!CSTL...
+-                // Hashbang #!VOIDGUARD...
 -                Some('#') if self.peek(1) == Some('!') => {
 -                    let val = self.read_to_eol();
 -                    tokens.push(Token::new(TokenKind::Hashbang, val, line, col));
@@ -330,7 +330,7 @@ index 098d894..0000000
 +++ /dev/null
 @@ -1,10 +0,0 @@
 -// Old validator - disabled for now
--// New validator will be in src/server/validator.rs for CSTL-native validation
+-// New validator will be in src/server/validator.rs for VOIDGUARD-native validation
 -
 -#[cfg(test)]
 -mod tests {

@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl_court": {
+    "voidguard_court": {
       "cases": 36,
       "perm_ok": 108,
       "perm_total": 108,
@@ -22,7 +22,7 @@
       "tokens_data": 1046,
       "tokens_prompt": 1786
     },
-    "cstl_tableau": {
+    "voidguard_tableau": {
       "cases": 36,
       "perm_ok": 99,
       "perm_total": 108,
@@ -38,7 +38,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 658,
       "tokens_data": 312,
@@ -84,7 +84,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 762,
       "tokens_data": 359,
@@ -105,7 +105,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 679,
       "tokens_data": 315,
@@ -151,7 +151,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 765,
       "tokens_data": 353,
@@ -174,7 +174,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 778,
       "tokens_data": 360,
@@ -220,7 +220,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 847,
       "tokens_data": 386,
@@ -243,7 +243,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 793,
       "tokens_data": 368,
@@ -293,7 +293,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 865,
       "tokens_data": 394,
@@ -318,7 +318,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1522,
       "tokens_data": 733,
@@ -375,7 +375,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 1677,
       "tokens_data": 812,
@@ -404,7 +404,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1616,
       "tokens_data": 735,
@@ -454,7 +454,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 1757,
       "tokens_data": 809,
@@ -479,7 +479,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1496,
       "tokens_data": 692,
@@ -536,7 +536,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 1666,
       "tokens_data": 783,
@@ -565,7 +565,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1480,
       "tokens_data": 731,
@@ -622,7 +622,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 1661,
       "tokens_data": 816,
@@ -650,7 +650,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2660,
       "tokens_data": 1219,
@@ -706,7 +706,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 2971,
       "tokens_data": 1386,
@@ -735,7 +735,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2686,
       "tokens_data": 1281,
@@ -791,7 +791,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 3004,
       "tokens_data": 1449,
@@ -823,7 +823,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2741,
       "tokens_data": 1327,
@@ -883,7 +883,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 3023,
       "tokens_data": 1474,
@@ -912,7 +912,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2814,
       "tokens_data": 1314,
@@ -971,7 +971,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 0,
       "chars": 3093,
       "tokens_data": 1455,
@@ -999,7 +999,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 658,
       "tokens_data": 312,
@@ -1045,7 +1045,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 762,
       "tokens_data": 359,
@@ -1066,7 +1066,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 679,
       "tokens_data": 315,
@@ -1112,7 +1112,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 765,
       "tokens_data": 353,
@@ -1133,7 +1133,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 778,
       "tokens_data": 360,
@@ -1179,7 +1179,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 847,
       "tokens_data": 386,
@@ -1202,7 +1202,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 793,
       "tokens_data": 368,
@@ -1252,7 +1252,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 865,
       "tokens_data": 394,
@@ -1277,7 +1277,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1522,
       "tokens_data": 733,
@@ -1334,7 +1334,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 1677,
       "tokens_data": 812,
@@ -1363,7 +1363,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1616,
       "tokens_data": 735,
@@ -1413,7 +1413,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 1757,
       "tokens_data": 809,
@@ -1438,7 +1438,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1496,
       "tokens_data": 692,
@@ -1496,7 +1496,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 1666,
       "tokens_data": 783,
@@ -1524,7 +1524,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1480,
       "tokens_data": 731,
@@ -1582,7 +1582,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 1661,
       "tokens_data": 816,
@@ -1611,7 +1611,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2660,
       "tokens_data": 1219,
@@ -1667,7 +1667,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 2971,
       "tokens_data": 1386,
@@ -1696,7 +1696,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2686,
       "tokens_data": 1281,
@@ -1758,7 +1758,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 3004,
       "tokens_data": 1449,
@@ -1786,7 +1786,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2741,
       "tokens_data": 1327,
@@ -1847,7 +1847,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 3023,
       "tokens_data": 1474,
@@ -1877,7 +1877,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2814,
       "tokens_data": 1314,
@@ -1935,7 +1935,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 1,
       "chars": 3093,
       "tokens_data": 1455,
@@ -1963,7 +1963,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 658,
       "tokens_data": 312,
@@ -2009,7 +2009,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 762,
       "tokens_data": 359,
@@ -2030,7 +2030,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 679,
       "tokens_data": 315,
@@ -2076,7 +2076,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 765,
       "tokens_data": 353,
@@ -2097,7 +2097,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 778,
       "tokens_data": 360,
@@ -2143,7 +2143,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 847,
       "tokens_data": 386,
@@ -2166,7 +2166,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 793,
       "tokens_data": 368,
@@ -2216,7 +2216,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 865,
       "tokens_data": 394,
@@ -2241,7 +2241,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1522,
       "tokens_data": 733,
@@ -2297,7 +2297,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 1677,
       "tokens_data": 812,
@@ -2326,7 +2326,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1616,
       "tokens_data": 735,
@@ -2376,7 +2376,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 1757,
       "tokens_data": 809,
@@ -2401,7 +2401,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1496,
       "tokens_data": 692,
@@ -2459,7 +2459,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 1666,
       "tokens_data": 783,
@@ -2488,7 +2488,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1480,
       "tokens_data": 731,
@@ -2545,7 +2545,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 1661,
       "tokens_data": 816,
@@ -2575,7 +2575,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2660,
       "tokens_data": 1219,
@@ -2634,7 +2634,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 2971,
       "tokens_data": 1386,
@@ -2663,7 +2663,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2686,
       "tokens_data": 1281,
@@ -2722,7 +2722,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 3004,
       "tokens_data": 1449,
@@ -2750,7 +2750,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2741,
       "tokens_data": 1327,
@@ -2812,7 +2812,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 3023,
       "tokens_data": 1474,
@@ -2842,7 +2842,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2814,
       "tokens_data": 1314,
@@ -2901,7 +2901,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_tableau",
+      "format": "voidguard_tableau",
       "run": 2,
       "chars": 3093,
       "tokens_data": 1455,

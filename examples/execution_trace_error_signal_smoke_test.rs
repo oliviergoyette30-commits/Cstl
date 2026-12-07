@@ -1,9 +1,9 @@
 /// examples/execution_trace_error_signal_smoke_test.rs -- verification live que
 /// EXECUTION_TRACE et ERROR_SIGNAL (ajoutes 2026-09-08) produisent bien un
-/// effet observable sur la reponse d'un vrai CstlNativeServer, pas seulement
+/// effet observable sur la reponse d'un vrai VoidguardNativeServer, pas seulement
 /// en isolation dans server::parser/server::validator/server::handler.
 ///
-/// Contexte (voir CSTL_SPEC_v5_0.md §16.6) : les 4 blocs GUARDRAIL_REPORT /
+/// Contexte (voir VOIDGUARD_SPEC_v5_0.md §16.6) : les 4 blocs GUARDRAIL_REPORT /
 /// SCOPE_LOCK / EXECUTION_TRACE / ERROR_SIGNAL ont ete valides EMPIRIQUEMENT
 /// EN CONVERSATION (Claude+Gemini+ChatGPT, pas du code) le 22 mai 2026. Les
 /// deux premiers ont ete portes le 2026-09-08 (voir
@@ -13,7 +13,7 @@
 /// avant cet ajout, elle a ete concue de zero pour ce commit.
 ///
 /// LIMITE HONNETE, repetee ici volontairement (voir aussi les commentaires de
-/// server/handler.rs et CSTL_SPEC_v5_0.md §16.6) :
+/// server/handler.rs et VOIDGUARD_SPEC_v5_0.md §16.6) :
 /// - EXECUTION_TRACE documente ce qui a REELLEMENT tourne SUR CE SERVEUR
 ///   POUR CE payload -- il ne garantit rien sur ce qu'un LLM tiers fait de la
 ///   reponse ensuite.
@@ -21,7 +21,7 @@
 ///   ([NOT]/MUST_NOT, Axiome D) a travers l'historique persiste. La
 ///   divergence de `sigma=` (autre moitie de la FONCTION documentee le
 ///   22 mai 2026) N'EST PAS implementee -- aucune identite de relation ne
-///   survit au-dela d'un payload dans ce depot (voir CSTL_SPEC_v5_0.md §16.6
+///   survit au-dela d'un payload dans ce depot (voir VOIDGUARD_SPEC_v5_0.md §16.6
 ///   pour le detail complet des trois raisons verifiees, pas supposees).
 ///
 /// Scenarios verifies :
@@ -43,8 +43,8 @@
 ///    plutot que silence ambigu.
 /// 5. `ERROR_SIGNAL [role=REPORT]` envoye par un CLIENT (usurpant la forme
 ///    serveur) est rejete avec E316 (payload invalide).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::server::VoidguardNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -89,8 +89,8 @@ fn count_blocks(response: &str, block: &str) -> usize {
     response.lines().filter(|l| l.starts_with(block)).count()
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -105,7 +105,7 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 fn payload(sender: &str, purpose: &str, body: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose={purpose}, sender={sender}, receiver=server]\n\
          {body}\n\
@@ -118,7 +118,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let port: u16 = 15212;
     let server = make_test_server(port);
     tokio::spawn(async move {

@@ -1,7 +1,7 @@
 //! src/server/action_authorization.rs -- Couche 9 : autorisation AVANT action
 //! (2026-11-20).
 //!
-//! Probleme : CSTL ne se trouve pas sur le chemin des actions des agents (ils
+//! Probleme : VOIDGUARD ne se trouve pas sur le chemin des actions des agents (ils
 //! agissent dans leurs propres processus). Les regles deontiques ne pouvaient
 //! donc que JUGER APRES COUP un message deja envoye. Ici, l'agent demande
 //! d'abord : `INTENT_PAYLOAD [purpose=action_request, action=<nom>]`, signe.
@@ -18,13 +18,13 @@
 //!    obligation contraire existe aussi : l'interdiction l'emporte, et le
 //!    conflit est signale ;
 //! 4. sinon, une OBLIGATION (MUST / REQUIRE) -> `allowed` (required) ;
-//! 5. sinon -> politique par defaut : `allowed` (`CSTL_ACTION_DEFAULT` absent
-//!    ou `allow`), ou `denied` (`CSTL_ACTION_DEFAULT=deny` : liste blanche,
+//! 5. sinon -> politique par defaut : `allowed` (`VOIDGUARD_ACTION_DEFAULT` absent
+//!    ou `allow`), ou `denied` (`VOIDGUARD_ACTION_DEFAULT=deny` : liste blanche,
 //!    seule une obligation explicite autorise).
 //!
 //! AUTORITE ET REVISION (2026-11-20, apres le banc d'essai d'equipe
 //! `scripts/team_task_benchmark.py`, ou la couche 9 a refuse 3 actions
-//! correctes) : avec `CSTL_POLICY_AUTHORS=nom1,nom2,prefixe*`,
+//! correctes) : avec `VOIDGUARD_POLICY_AUTHORS=nom1,nom2,prefixe*`,
 //! - seules comptent les regles affirmees par un auteur de cette liste, dans
 //!   un message dont la signature est valide ET faite avec la cle enregistree
 //!   pour cet auteur (`Rule::authorized`, calcule par l'appelant) ; les autres
@@ -33,7 +33,7 @@
 //!   etre levee par l'autorite, et une obligation retiree) ; `superseded`
 //!   signale qu'une regle contraire plus ancienne a ete remplacee.
 //!
-//! Sans `CSTL_POLICY_AUTHORS`, comportement d'origine : toute regle compte et
+//! Sans `VOIDGUARD_POLICY_AUTHORS`, comportement d'origine : toute regle compte et
 //! l'interdiction l'emporte toujours. La revision n'est PAS activee dans ce
 //! mode : si n'importe qui pouvait reviser, n'importe qui pourrait lever une
 //! interdiction en envoyant simplement un MUST plus recent.
@@ -53,7 +53,7 @@ pub enum DefaultPolicy {
 
 impl DefaultPolicy {
     pub fn from_env() -> Self {
-        match std::env::var("CSTL_ACTION_DEFAULT") {
+        match std::env::var("VOIDGUARD_ACTION_DEFAULT") {
             Ok(v) if v.eq_ignore_ascii_case("deny") => DefaultPolicy::Deny,
             _ => DefaultPolicy::Allow,
         }
@@ -72,7 +72,7 @@ pub enum PolicyAuthors {
 
 impl PolicyAuthors {
     pub fn from_env() -> Self {
-        Self::parse(std::env::var("CSTL_POLICY_AUTHORS").ok().as_deref())
+        Self::parse(std::env::var("VOIDGUARD_POLICY_AUTHORS").ok().as_deref())
     }
 
     pub fn parse(value: Option<&str>) -> Self {
@@ -97,7 +97,7 @@ impl PolicyAuthors {
     }
 }
 
-/// Actions GOUVERNEES (2026-11-25, `CSTL_GOVERNED_ACTIONS`, noms exacts ou
+/// Actions GOUVERNEES (2026-11-25, `VOIDGUARD_GOVERNED_ACTIONS`, noms exacts ou
 /// `prefixe*`, separes par des virgules). Une action gouvernee n'est permise
 /// que si un auteur de politique a ecrit AU MOINS UNE regle pour elle (pour
 /// cet agent), qu'elle s'applique ou non ; s'il en existe, la decision reste
@@ -115,7 +115,7 @@ pub struct GovernedActions(Vec<String>);
 
 impl GovernedActions {
     pub fn from_env() -> Self {
-        Self::parse(std::env::var("CSTL_GOVERNED_ACTIONS").ok().as_deref())
+        Self::parse(std::env::var("VOIDGUARD_GOVERNED_ACTIONS").ok().as_deref())
     }
 
     pub fn parse(value: Option<&str>) -> Self {
@@ -705,7 +705,7 @@ pub fn policy_fingerprint(sender: &str, action: &str, rules: &[Rule], authors: &
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
     let mut line = |s: String| { h.update((s.len() as u64).to_be_bytes()); h.update(s.as_bytes()); };
-    line(format!("cstl-policy-v1|{sender}|{action}"));
+    line(format!("voidguard-policy-v1|{sender}|{action}"));
     let mut facts: Vec<&String> = Vec::new();
     for r in rules.iter().filter(|r| r.targets(sender, ctx) && r.object == action && is_deontic(&r.modality)) {
         if matches!(authors, PolicyAuthors::Only(_)) && !r.authorized {

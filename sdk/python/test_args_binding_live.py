@@ -16,7 +16,7 @@ Maintenant :
   - le garde refuse `wrong_args` si on execute avec d'autres arguments ;
   - l'approbateur voit les arguments exacts, et son accord ne vaut que pour
     eux.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/voidguard_parser n'est pas compile.
 """
 import base64
 import hashlib
@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -49,13 +49,13 @@ def free_port():
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_args_"))
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="voidguard_args_"))
     port, rest = free_port(), free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-                "CSTL_POLICY_AUTHORS": "owner_*", "CSTL_APPROVERS": "human_*",
-                "CSTL_APPROVAL_ACTIONS": "wire_*"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("VOIDGUARD_")}
+    env.update({"VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(rest), "VOIDGUARD_KB_VERIFY": "off",
+                "VOIDGUARD_POLICY_AUTHORS": "owner_*", "VOIDGUARD_APPROVERS": "human_*",
+                "VOIDGUARD_APPROVAL_ACTIONS": "wire_*"})
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(240):
         try:
@@ -75,23 +75,23 @@ def server():
 def mk(server, monkeypatch):
     work, port = server
     monkeypatch.setenv("HOME", str(work))
-    import cstl_llm_agent as m
+    import voidguard_llm_agent as m
 
     def make(prefix):
         with redirect_stdout(io.StringIO()):
-            a = m.CstlAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
+            a = m.VoidguardAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
             assert a.register()
         return a
     return make
 
 
 def guard(server, **kw):
-    from cstl_guard import CstlGuard
-    return CstlGuard((server[0] / "cstl_adn.db.server_key.pub").read_text(), **kw)
+    from voidguard_guard import VoidguardGuard
+    return VoidguardGuard((server[0] / "voidguard_adn.db.server_key.pub").read_text(), **kw)
 
 
 def test_a_token_for_order_42_does_not_run_order_43(server, mk):
-    from cstl_guard import Unauthorized, args_sha256
+    from voidguard_guard import Unauthorized, args_sha256
     bot = mk("bot")
     runs = []
     token = bot.authorize("refund_order", amount=80, args={"order_id": 42, "amount": 80})
@@ -138,9 +138,9 @@ def test_the_server_refuses_args_that_do_not_match_their_hash(server, mk):
 
 
 def test_a_human_approves_exact_arguments_and_only_those(server, mk):
-    from cstl_guard import Unauthorized
-    import cstl_llm_agent as m
-    import cstl_approve
+    from voidguard_guard import Unauthorized
+    import voidguard_llm_agent as m
+    import voidguard_approve
     bot, human = mk("bot"), mk("human")
     a42 = {"to_iban": "FR76-1111", "amount": 500}
     a43 = {"to_iban": "FR76-6666", "amount": 500}
@@ -150,7 +150,7 @@ def test_a_human_approves_exact_arguments_and_only_those(server, mk):
 
     # L'approbateur voit les arguments exacts, verifies contre l'empreinte.
     row = next(r for r in human.pending_approvals() if r["approval_id"] == approval_id)
-    assert cstl_approve.show_args(row) == '{"amount": 500, "to_iban": "FR76-1111"}'
+    assert voidguard_approve.show_args(row) == '{"amount": 500, "to_iban": "FR76-1111"}'
     human.approve(approval_id, reason="IBAN verifie")
 
     # L'accord ne vaut pas pour un autre IBAN, ni sans arguments.

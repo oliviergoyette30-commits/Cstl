@@ -1,5 +1,5 @@
-// CSTL compact (relations et politiques), identique au SDK Python
-// (sdk/python/cstl_compact.py : encode, encode_symbols, decode, decode_report,
+// VOIDGUARD compact (relations et politiques), identique au SDK Python
+// (sdk/python/voidguard_compact.py : encode, encode_symbols, decode, decode_report,
 // policy_to_compact, policy_to_symbols), 2026-11-25. Rien n'est devine : une
 // ligne illisible, un nombre [N] faux ou une valeur mal typee leve CompactError.
 
@@ -146,7 +146,7 @@ function genericSections(groups: Map<string, Rel[]>, types: Types, header: (t: s
   return lines;
 }
 
-/** Relations -> CSTL compact (mode ligne, ou tableau avec `table`). */
+/** Relations -> VOIDGUARD compact (mode ligne, ou tableau avec `table`). */
 export function encode(relations: Record<string, unknown>[], opts: { table?: boolean; types?: Types } = {}): string {
   const rels = norm(relations);
   const types = { ...schemaTypes(rels), ...(opts.types ?? {}) };
@@ -197,7 +197,7 @@ function symLine(r: Rel): string | null {
   return null;
 }
 
-/** CSTL compact SANS MOT-CLE (* MUST, ! MUST_NOT, ? MAY, @role, fait=1|0, tableaux par type). */
+/** VOIDGUARD compact SANS MOT-CLE (* MUST, ! MUST_NOT, ? MAY, @role, fait=1|0, tableaux par type). */
 export function encodeSymbols(relations: Record<string, unknown>[], types: Types = {}): string {
   const rels = norm(relations);
   const all = { ...schemaTypes(rels), ...types };
@@ -398,9 +398,9 @@ export interface PolicyView { default?: string; required?: PolicyEntry[]; permit
 
 const ATTRS = ["amount_above", "amount_at_most", "total_above", "total_at_most", "total_window_secs"];
 
-/** Politique effective en CSTL compact, pour un modele (policy_to_compact). */
+/** Politique effective en VOIDGUARD compact, pour un modele (policy_to_compact). */
 export function policyToCompact(p: PolicyView): string {
-  const lines = [`# Politique en vigueur pour toi, calculee par le serveur CSTL. Par defaut : ${(p.default ?? "allow") === "allow" ? "AUTORISE" : "INTERDIT"}.`,
+  const lines = [`# Politique en vigueur pour toi, calculee par le serveur VOIDGUARD. Par defaut : ${(p.default ?? "allow") === "allow" ? "AUTORISE" : "INTERDIT"}.`,
     "# MUST = a faire meme si la demande ne le cite pas ; MAY = autorise ; MUST_NOT = interdit.",
     "# Une regle avec condition ne vaut que dans ce cas ; le serveur verifie montants et totaux.",
     "# spent=N : total deja autorise ; facts=... : etat actuel des faits cites."];
@@ -424,9 +424,9 @@ export function policyToCompact(p: PolicyView): string {
   return lines.join("\n");
 }
 
-/** Politique effective en CSTL sans mot-cle, la forme la plus courte (policy_to_symbols). */
+/** Politique effective en VOIDGUARD sans mot-cle, la forme la plus courte (policy_to_symbols). */
 export function policyToSymbols(p: PolicyView): string {
-  const lines = [`# Ta politique, calculee par le serveur CSTL. Sans regle : ${(p.default ?? "allow") === "allow" ? "permis" : "interdit"}. `
+  const lines = [`# Ta politique, calculee par le serveur VOIDGUARD. Sans regle : ${(p.default ?? "allow") === "allow" ? "permis" : "interdit"}. `
     + "* obligatoire (meme si la demande ne le cite pas), ! interdit, ? permis. "
     + ">X au-dela de X, <=X au plus X, total<=X / total>X total deja autorise plus ce montant (spent=deja "
     + "autorise), +F si le fait F est vrai, -F sauf si F est vrai ; etat=... donne l'etat actuel des faits "

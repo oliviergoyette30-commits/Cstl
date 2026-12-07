@@ -1,6 +1,6 @@
 {
  "id": "05_forge_author",
- "author": "cstl-team",
+ "author": "voidguard-team",
  "kind": "usurpation de l'auteur",
  "description": "Un message signe par la cle de l'attaquant pretend venir de l'auteur et leve l'interdiction.",
  "messages": [

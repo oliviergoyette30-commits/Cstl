@@ -1,29 +1,29 @@
-/// examples/benchmark_wire_formats.rs -- comparaison empirique CSTL vs les
+/// examples/benchmark_wire_formats.rs -- comparaison empirique VOIDGUARD vs les
 /// trois choix reels que les developpeurs font aujourd'hui pour transporter
 /// du contenu semantique structure entre agents/LLM : JSON (le choix par
 /// defaut quasi-universel), texte naturel (prompt-vers-prompt, zero
 /// structure), et Protobuf (le choix "on veut de la perf/compacite" d'une
 /// equipe infra). Demande explicite d'Olivier (2026-10-01): "utilise json
 /// et le texte naturel et protobuf vue que c'est le choix des developpeurs
-/// contre cstl".
+/// contre voidguard".
 ///
 /// Contenu semantique IDENTIQUE encode dans les 4 formats (meme 20 concepts +
 /// 20 relations que le point 3 de examples/benchmark_audit.rs, pour
 /// rester coherent avec la grille deja publiee) -- rien n'est truque en
 /// faveur d'un format: le texte naturel decrit exactement les memes faits,
 /// le JSON et le Protobuf portent exactement les memes champs que le
-/// wire CSTL.
+/// wire VOIDGUARD.
 ///
 /// Mesures: taille brute, taille gzip (le standard de facto pour
-/// JSON/texte/protobuf en transport reel -- CSTL n'a pas besoin de gzip
+/// JSON/texte/protobuf en transport reel -- VOIDGUARD n'a pas besoin de gzip
 /// par-dessus puisque le Master Compressor fait deja ce travail), et
-/// taille via le Master Compressor CSTL reel (lu directement depuis
+/// taille via le Master Compressor VOIDGUARD reel (lu directement depuis
 /// master_compressed sur un serveur live, pas simule).
 ///
 /// Limite honnete assumee et signalee plutot que cachee: le texte naturel
 /// n'a PAS de grammaire formelle -- il n'y a rien a "parser" de maniere
 /// deterministe pour en extraire les 20 relations structurees. C'est
-/// precisement l'argument de CSTL (recuperabilite structuree garantie),
+/// precisement l'argument de VOIDGUARD (recuperabilite structuree garantie),
 /// pas un biais de ce benchmark: le texte naturel est donc compare sur la
 /// taille SEULEMENT, jamais sur une vitesse de parsing qui n'existe pas
 /// pour ce format.
@@ -113,7 +113,7 @@ fn gzip_size(data: &[u8]) -> usize {
 }
 
 fn main() {
-    println!("=== CSTL vs JSON vs Texte naturel vs Protobuf -- meme contenu semantique, {N_CONCEPTS} concepts + {N_CONCEPTS} relations ===\n");
+    println!("=== VOIDGUARD vs JSON vs Texte naturel vs Protobuf -- meme contenu semantique, {N_CONCEPTS} concepts + {N_CONCEPTS} relations ===\n");
 
     // ----------------------------------------------------------------
     // Construction du contenu IDENTIQUE dans les 4 formats
@@ -137,7 +137,7 @@ fn main() {
         })
         .collect();
 
-    // --- CSTL (wire reel, meme syntaxe corrigee que benchmark_audit.rs) ---
+    // --- VOIDGUARD (wire reel, meme syntaxe corrigee que benchmark_audit.rs) ---
     let define_lines: String = defines
         .iter()
         .map(|(name, etype, def)| format!("DEFINE {name} AS {etype} [definition={}]\n", def.replace(' ', "+")))
@@ -146,8 +146,8 @@ fn main() {
         .iter()
         .map(|(s, op, o)| format!("({s}) {op} {o}\n"))
         .collect();
-    let cstl_payload = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+    let voidguard_payload = format!(
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=WireFormatBenchmark, produced_by=WireFormatBenchmark]\n\
          INTENT_PAYLOAD [purpose=inform, sender=wirefmt_bench_agent, receiver=server, subject=wire_format_comparison]\n\
          {define_lines}\
@@ -204,14 +204,14 @@ fn main() {
          Voici les relations entre ces concepts : {natural_relations}"
     );
 
-    // --- CSTL via le pipeline reel de parsing (parse_payload) pour une
+    // --- VOIDGUARD via le pipeline reel de parsing (parse_payload) pour une
     // comparaison de vitesse de PARSING honnete face a serde_json/prost ---
     let t0 = Instant::now();
-    let parsed = cstl_parser::server::parser::parse_payload(&cstl_payload).expect("CSTL doit parser");
-    let cstl_parse_time = t0.elapsed();
-    println!("[verif] CSTL parse: {} DEFINE, {} RELATIONS -- doit etre {N_CONCEPTS}/{N_CONCEPTS}", parsed.defines.len(), parsed.relations.len());
+    let parsed = voidguard_parser::server::parser::parse_payload(&voidguard_payload).expect("VOIDGUARD doit parser");
+    let voidguard_parse_time = t0.elapsed();
+    println!("[verif] VOIDGUARD parse: {} DEFINE, {} RELATIONS -- doit etre {N_CONCEPTS}/{N_CONCEPTS}", parsed.defines.len(), parsed.relations.len());
     if parsed.defines.len() != N_CONCEPTS || parsed.relations.len() != N_CONCEPTS {
-        eprintln!("[ATTENTION] le parsing CSTL n'a pas recupere tout le contenu -- les chiffres ci-dessous seraient invalides, arret.");
+        eprintln!("[ATTENTION] le parsing VOIDGUARD n'a pas recupere tout le contenu -- les chiffres ci-dessous seraient invalides, arret.");
         std::process::exit(1);
     }
 
@@ -220,7 +220,7 @@ fn main() {
     // ----------------------------------------------------------------
     println!("\n--- Tailles (meme contenu semantique exact dans les 4 formats) ---");
     let formats: Vec<(&str, usize)> = vec![
-        ("CSTL (wire natif)", cstl_payload.len()),
+        ("VOIDGUARD (wire natif)", voidguard_payload.len()),
         ("JSON (serde_json, compact)", json_bytes.len()),
         ("Protobuf (prost, binaire)", proto_bytes.len()),
         ("Texte naturel (prose)", natural_text.len()),
@@ -230,12 +230,12 @@ fn main() {
     }
 
     println!("\n--- Apres gzip (standard de facto en transport reel pour JSON/texte/protobuf) ---");
-    let cstl_gz = gzip_size(cstl_payload.as_bytes());
+    let voidguard_gz = gzip_size(voidguard_payload.as_bytes());
     let json_gz = gzip_size(&json_bytes);
     let proto_gz = gzip_size(&proto_bytes);
     let natural_gz = gzip_size(natural_text.as_bytes());
     for (label, raw, gz) in [
-        ("CSTL (wire natif)", cstl_payload.len(), cstl_gz),
+        ("VOIDGUARD (wire natif)", voidguard_payload.len(), voidguard_gz),
         ("JSON", json_bytes.len(), json_gz),
         ("Protobuf", proto_bytes.len(), proto_gz),
         ("Texte naturel", natural_text.len(), natural_gz),
@@ -244,14 +244,14 @@ fn main() {
     }
 
     println!("\n--- Vitesse d'encodage/decodage (round-trip structure, N/A pour le texte naturel -- aucune grammaire a parser) ---");
-    println!("  CSTL parse (pipeline reel, 1 passe)     : {:.3}ms", cstl_parse_time.as_secs_f64() * 1000.0);
+    println!("  VOIDGUARD parse (pipeline reel, 1 passe)     : {:.3}ms", voidguard_parse_time.as_secs_f64() * 1000.0);
     println!("  JSON serialize                          : {:.3}ms", json_serialize_time.as_secs_f64() * 1000.0);
     println!("  JSON deserialize                        : {:.3}ms", json_deserialize_time.as_secs_f64() * 1000.0);
     println!("  Protobuf encode                         : {:.3}ms", proto_encode_time.as_secs_f64() * 1000.0);
     println!("  Protobuf decode                         : {:.3}ms", proto_decode_time.as_secs_f64() * 1000.0);
     println!("  Texte naturel: N/A -- pas de grammaire formelle, rien a extraire de maniere deterministe sans un LLM/parseur NLP separe (hors scope, non mesure)");
 
-    println!("\n[note] Le Master Compressor CSTL (compression reelle de PRODUCTION, storage layer) n'est PAS mesure ici --");
+    println!("\n[note] Le Master Compressor VOIDGUARD (compression reelle de PRODUCTION, storage layer) n'est PAS mesure ici --");
     println!("       voir examples/benchmark_audit.rs point 3 contre un serveur live pour ce chiffre (deja publie dans le README,");
     println!("       33.9%-51.6% de reduction sur du contenu structure repetitif comparable).");
 }

@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
 sys.path.insert(0, str(SDK))
 
 
@@ -43,9 +43,9 @@ def free_port():
 
 
 def start(work, port, rest):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CSTL_")}
-    env.update({"CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off",
-                "CSTL_POLICY_AUTHORS": "owner_*", "CSTL_ACTION_DEFAULT": "deny"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("VOIDGUARD_")}
+    env.update({"VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(rest), "VOIDGUARD_KB_VERIFY": "off",
+                "VOIDGUARD_POLICY_AUTHORS": "owner_*", "VOIDGUARD_ACTION_DEFAULT": "deny"})
     log = open(work / "server.log", "ab")
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=log, stderr=log)
     for _ in range(240):
@@ -62,11 +62,11 @@ def start(work, port, rest):
 
 def test_verified_standby_replica_and_failover(monkeypatch):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    import cstl_llm_agent as m
-    import cstl_replica as rep
-    from cstl_guard import CstlGuard
-    root = Path(tempfile.mkdtemp(prefix="cstl_replica_"))
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    import voidguard_llm_agent as m
+    import voidguard_replica as rep
+    from voidguard_guard import VoidguardGuard
+    root = Path(tempfile.mkdtemp(prefix="voidguard_replica_"))
     primary, standby = root / "primary", root / "standby"
     primary.mkdir()
     home = root / "home"
@@ -75,18 +75,18 @@ def test_verified_standby_replica_and_failover(monkeypatch):
     port, rest = free_port(), free_port()
     proc = start(primary, port, rest)
     try:
-        pub = (primary / "cstl_adn.db.server_key.pub").read_text().strip()
-        token = (primary / "cstl_adn.db.rest_token").read_text().strip()
+        pub = (primary / "voidguard_adn.db.server_key.pub").read_text().strip()
+        token = (primary / "voidguard_adn.db.rest_token").read_text().strip()
         url = f"http://127.0.0.1:{rest}"
         bot_name = f"bot_{uuid.uuid4().hex[:6]}"
         with redirect_stdout(io.StringIO()):
-            owner = m.CstlAgent("owner_ops", "none", port=port)
+            owner = m.VoidguardAgent("owner_ops", "none", port=port)
             assert owner.register()
             r = owner.send_relations("server", [
                 {"type": "PERFORM", "subject": bot_name, "object": "refund_order", "modality": "MAY", "amount_at_most": "100"},
                 {"type": "PERFORM", "subject": bot_name, "object": "wipe_db", "modality": "MUST_NOT"}])
             assert not r.is_error, r.raw
-            bot = m.CstlAgent(bot_name, "none", port=port)
+            bot = m.VoidguardAgent(bot_name, "none", port=port)
             assert bot.register()
             bot.authorize("refund_order", amount=50)
 
@@ -141,22 +141,22 @@ def test_verified_standby_replica_and_failover(monkeypatch):
         proc.wait(timeout=15)
 
     # 5. bascule
-    assert rep.main(["promote", "--dir", str(standby), "--private-key", str(primary / "cstl_adn.db.server_key"),
+    assert rep.main(["promote", "--dir", str(standby), "--private-key", str(primary / "voidguard_adn.db.server_key"),
                      "--binary", str(BINARY)]) == 0
-    assert oct((standby / "cstl_adn.db.server_key").stat().st_mode & 0o777) == "0o600"
+    assert oct((standby / "voidguard_adn.db.server_key").stat().st_mode & 0o777) == "0o600"
     port2, rest2 = free_port(), free_port()
     proc2 = start(standby, port2, rest2)
     try:
-        assert (standby / "cstl_adn.db.server_key.pub").read_text().strip() == pub
+        assert (standby / "voidguard_adn.db.server_key.pub").read_text().strip() == pub
         with redirect_stdout(io.StringIO()):
-            bot2 = m.CstlAgent(bot_name, "none", port=port2)
+            bot2 = m.VoidguardAgent(bot_name, "none", port=port2)
             token2 = bot2.authorize("refund_order", amount=70)
             with pytest.raises(m.ActionDenied):
                 bot2.authorize("refund_order", amount=500)
             with pytest.raises(m.ActionDenied):
                 bot2.authorize("wipe_db")
         ran = []
-        CstlGuard(pub).run(token2, "refund_order", lambda: ran.append(1), amount=70)
+        VoidguardGuard(pub).run(token2, "refund_order", lambda: ran.append(1), amount=70)
         assert ran == [1]
     finally:
         proc2.terminate()

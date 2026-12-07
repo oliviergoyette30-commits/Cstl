@@ -13,13 +13,13 @@ use std::collections::HashMap;
 use std::process::Command;
 use serde_json::json;
 
-// Imports Rust CSTL
-use cstl_parser::server::parser::CstlPayload;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::signing::{check_signature, SignatureCheck};
+// Imports Rust VOIDGUARD
+use voidguard_parser::server::parser::VoidguardPayload;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::signing::{check_signature, SignatureCheck};
 use ed25519_dalek::Signer;
 
-fn mk_base_payload() -> CstlPayload {
+fn mk_base_payload() -> VoidguardPayload {
     let mut meta = HashMap::new();
     meta.insert("encoder".to_string(), "Agent".to_string());
     meta.insert("produced_by".to_string(), "CrossValidationTest".to_string());
@@ -30,7 +30,7 @@ fn mk_base_payload() -> CstlPayload {
     intent.insert("receiver".to_string(), "python_verifier".to_string());
     intent.insert("message".to_string(), "Hello from Rust, verified by Python".to_string());
 
-    CstlPayload {
+    VoidguardPayload {
         version: "v5.0.0".to_string(),
         mode: "A".to_string(),
         meta,
@@ -46,7 +46,7 @@ fn mk_base_payload() -> CstlPayload {
     }
 }
 
-fn payload_to_json(payload: &CstlPayload) -> serde_json::Value {
+fn payload_to_json(payload: &VoidguardPayload) -> serde_json::Value {
     json!({
         "version": payload.version,
         "mode": payload.mode,
@@ -57,21 +57,21 @@ fn payload_to_json(payload: &CstlPayload) -> serde_json::Value {
 }
 
 /// Interpreteur Python + chemin du SDK (2026-11-17). Avant : chemin absolu
-/// `/home/claude/cstl_work/sdk/python` d'une autre machine, donc ces tests
-/// (deja `#[ignore]`) ne pouvaient passer nulle part ailleurs. `CSTL_PYTHON`
+/// `/home/claude/voidguard_work/sdk/python` d'une autre machine, donc ces tests
+/// (deja `#[ignore]`) ne pouvaient passer nulle part ailleurs. `VOIDGUARD_PYTHON`
 /// permet de pointer un venv qui a `cryptography`.
 fn python_cmd() -> Command {
-    let exe = std::env::var("CSTL_PYTHON").unwrap_or_else(|_| "python3".to_string());
+    let exe = std::env::var("VOIDGUARD_PYTHON").unwrap_or_else(|_| "python3".to_string());
     let mut cmd = Command::new(exe);
-    cmd.env("CSTL_SDK_DIR", concat!(env!("CARGO_MANIFEST_DIR"), "/sdk/python"));
+    cmd.env("VOIDGUARD_SDK_DIR", concat!(env!("CARGO_MANIFEST_DIR"), "/sdk/python"));
     cmd
 }
 
 fn call_python_verify(payload_json: &str, pub_key_hex: &str, sig_hex: &str) -> Result<bool, String> {
-    //! Appelle Python pour vérifier une signature en utilisant cstl_llm_agent.verify_signature
+    //! Appelle Python pour vérifier une signature en utilisant voidguard_llm_agent.verify_signature
 
     let python_script = format!(
-        "import sys\nimport json\nsys.path.insert(0, __import__('os').environ['CSTL_SDK_DIR'])\n\nfrom cstl_llm_agent import verify_signature\n\npayload_json = json.loads('{}')\npublic_key_hex = '{}'\nsignature_hex = '{}'\n\ntry:\n    result = verify_signature(payload_json, public_key_hex, signature_hex)\n    print('VALID' if result else 'INVALID')\nexcept Exception as e:\n    print('ERROR: ' + str(e))\n",
+        "import sys\nimport json\nsys.path.insert(0, __import__('os').environ['VOIDGUARD_SDK_DIR'])\n\nfrom voidguard_llm_agent import verify_signature\n\npayload_json = json.loads('{}')\npublic_key_hex = '{}'\nsignature_hex = '{}'\n\ntry:\n    result = verify_signature(payload_json, public_key_hex, signature_hex)\n    print('VALID' if result else 'INVALID')\nexcept Exception as e:\n    print('ERROR: ' + str(e))\n",
         payload_json.replace("'", "\\'"),
         pub_key_hex,
         sig_hex,
@@ -105,7 +105,7 @@ fn call_python_sign(payload_json: &str, priv_key_hex: &str) -> Result<(String, S
     //! Représente l'agent Python créant des signatures
 
     let python_script = format!(
-        "import sys\nimport json\nsys.path.insert(0, __import__('os').environ['CSTL_SDK_DIR'])\n\nfrom cstl_llm_agent import cstl_signing_bytes\nfrom cryptography.hazmat.primitives.asymmetric import ed25519\n\npayload_json = json.loads('{}')\npriv_key_hex = '{}'\n\ntry:\n    priv_bytes = bytes.fromhex(priv_key_hex)\n    priv_key = ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes)\n    pub_bytes = priv_key.public_key().public_bytes_raw()\n    pub_hex = pub_bytes.hex()\n    canonical = cstl_signing_bytes(\n        payload_json.get('version', 'v5.0.0'),\n        payload_json.get('mode', 'A'),\n        dict(payload_json.get('meta', dict()), public_key=pub_hex),\n        payload_json.get('intent', dict()),\n        payload_json.get('relations', [])\n    )\n    sig_bytes = priv_key.sign(canonical)\n    sig_hex = sig_bytes.hex()\n    print(pub_hex + ',' + sig_hex)\nexcept Exception as e:\n    print('ERROR: ' + str(e))\n",
+        "import sys\nimport json\nsys.path.insert(0, __import__('os').environ['VOIDGUARD_SDK_DIR'])\n\nfrom voidguard_llm_agent import voidguard_signing_bytes\nfrom cryptography.hazmat.primitives.asymmetric import ed25519\n\npayload_json = json.loads('{}')\npriv_key_hex = '{}'\n\ntry:\n    priv_bytes = bytes.fromhex(priv_key_hex)\n    priv_key = ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes)\n    pub_bytes = priv_key.public_key().public_bytes_raw()\n    pub_hex = pub_bytes.hex()\n    canonical = voidguard_signing_bytes(\n        payload_json.get('version', 'v5.0.0'),\n        payload_json.get('mode', 'A'),\n        dict(payload_json.get('meta', dict()), public_key=pub_hex),\n        payload_json.get('intent', dict()),\n        payload_json.get('relations', [])\n    )\n    sig_bytes = priv_key.sign(canonical)\n    sig_hex = sig_bytes.hex()\n    print(pub_hex + ',' + sig_hex)\nexcept Exception as e:\n    print('ERROR: ' + str(e))\n",
         payload_json.replace("'", "\\'"),
         priv_key_hex,
     );
@@ -142,7 +142,7 @@ fn test_rust_signs_python_verifies() {
     eprintln!("\n=== Couche 7 v5.2: Rust signe, Python vérifie ===");
 
     // Rust génère paire de clés
-    let signing_key = cstl_parser::signing::generate_signing_key();
+    let signing_key = voidguard_parser::signing::generate_signing_key();
     let pub_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
 
     eprintln!("[Rust] Generated keypair");
@@ -196,7 +196,7 @@ fn test_python_signs_rust_verifies() {
     // Python génère paire de clés
     let python_keygen = r#"
 import sys
-sys.path.insert(0, __import__('os').environ['CSTL_SDK_DIR'])
+sys.path.insert(0, __import__('os').environ['VOIDGUARD_SDK_DIR'])
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 priv_key = ed25519.Ed25519PrivateKey.generate()
@@ -255,7 +255,7 @@ fn test_signing_bytes_canonicalization_matches_rust_implementation() {
     //! celle de Rust, sans appel externe. Utile pour diagnostiquer des
     //! divergences sans dépendre de l'environnement Python.
 
-    use cstl_parser::server::audit::signing_bytes as rust_signing_bytes;
+    use voidguard_parser::server::audit::signing_bytes as rust_signing_bytes;
 
     let payload = mk_base_payload();
 

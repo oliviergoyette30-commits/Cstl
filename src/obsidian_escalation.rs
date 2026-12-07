@@ -8,7 +8,7 @@
 //! au serveur réel plutôt qu'un script FastAPI local séparé.
 //!
 //! Portée honnête: écriture seule, append-only, un seul fichier
-//! (`CSTL_Restricted_Council.md`), pas de lecture/réconciliation avec ce que
+//! (`VOIDGUARD_Restricted_Council.md`), pas de lecture/réconciliation avec ce que
 //! l'utilisateur a pu modifier dans Obsidian entre-temps.
 
 use std::fs::OpenOptions;
@@ -27,14 +27,14 @@ impl ObsidianEscalation {
     pub fn from_env() -> Option<Self> {
         let vault = std::env::var("OBSIDIAN_VAULT_PATH").ok()?;
         let mut path = PathBuf::from(vault);
-        path.push("CSTL_Restricted_Council.md");
+        path.push("VOIDGUARD_Restricted_Council.md");
         Some(Self { file_path: path })
     }
 
     pub fn escalate(&self, hash: &str, sigma: f64, details: &str) -> std::io::Result<()> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let entry = format!(
-            "\n---\n## ⚠️ Escalade CSTL — unix:{}\n**hash**: `{}`\n**sigma**: {}\n\n```\n{}\n```\n",
+            "\n---\n## ⚠️ Escalade VOIDGUARD — unix:{}\n**hash**: `{}`\n**sigma**: {}\n\n```\n{}\n```\n",
             now,
             hash,
             sigma,
@@ -60,7 +60,7 @@ mod tests {
         std::env::remove_var("OBSIDIAN_VAULT_PATH");
         assert!(ObsidianEscalation::from_env().is_none());
 
-        let dir = std::env::temp_dir().join(format!("cstl_obsidian_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("voidguard_obsidian_test_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::env::set_var("OBSIDIAN_VAULT_PATH", dir.to_str().unwrap());
 
@@ -68,7 +68,7 @@ mod tests {
         escalation.escalate("sha256:abc", 0.09, "contradiction: X vs Y").unwrap();
         escalation.escalate("sha256:def", 0.09, "cycle: A -> B -> A").unwrap();
 
-        let content = std::fs::read_to_string(dir.join("CSTL_Restricted_Council.md")).unwrap();
+        let content = std::fs::read_to_string(dir.join("VOIDGUARD_Restricted_Council.md")).unwrap();
         assert!(content.contains("sha256:abc"));
         assert!(content.contains("sha256:def"));
         assert!(content.contains("contradiction: X vs Y"));

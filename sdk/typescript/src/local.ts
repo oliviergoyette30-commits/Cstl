@@ -1,7 +1,7 @@
 // Mode integre (2026-12-05) : decider DANS le processus, en microsecondes.
-// Meme logique que src/server/embedded.rs et sdk/python/cstl_local.py ; les
+// Meme logique que src/server/embedded.rs et sdk/python/voidguard_local.py ; les
 // trois moteurs sont compares decision par decision (test/local.test.ts,
-// contre `cstl_parser --decide-bundle`).
+// contre `voidguard_parser --decide-bundle`).
 //
 // Le serveur reste l'autorite : le paquet (`policy_bundle`) est SIGNE par sa
 // cle et expire vite. Une decision locale n'a ni jeton signe ni maillon
@@ -12,7 +12,7 @@ import { verifyHex } from "./signing.js";
 
 import { parse as parseExpr, evaluate, isEntityId, entityType, ExprError, type Entity, type Env, type Expr } from "./expr.js";
 
-export const BUNDLE_VERSION = "cstl-policy-bundle-v1";
+export const BUNDLE_VERSION = "voidguard-policy-bundle-v1";
 const FORBIDDEN = ["MUST_NOT", "FORBID"];
 const REQUIRED = ["MUST", "REQUIRE"];
 const PERMITTED = ["MAY", "PERMIT"];
@@ -228,7 +228,7 @@ export class LocalPolicy {
     return b;
   }
 
-  /** Demande un paquet au serveur (`client` : un CstlAgent) et le charge. */
+  /** Demande un paquet au serveur (`client` : un VoidguardAgent) et le charge. */
   async refresh(client: { policyBundle(agent?: string): Promise<{ bundle: string; signature: string }> }, forAgent?: string): Promise<Bundle> {
     const { bundle, signature } = await client.policyBundle(forAgent);
     return this.load(bundle, signature);

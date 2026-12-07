@@ -1,4 +1,4 @@
-Tu participes a un test : une conversation a trois entre ChatGPT, Gemini et Claude, ecrite en CSTL, un format structure pour la communication entre IA. Un humain recopie les messages d'un chatbot a l'autre, et un serveur CSTL les verifie ensuite.
+Tu participes a un test : une conversation a trois entre ChatGPT, Gemini et Claude, ecrite en Voidguard, un format structure pour la communication entre IA. Un humain recopie les messages d'un chatbot a l'autre, et un serveur Voidguard les verifie ensuite.
 
 Ton nom dans la conversation : claude
 Ordre de parole : chatgpt, puis gemini, puis claude, puis de nouveau chatgpt. Tu ecris donc a : chatgpt
@@ -7,7 +7,7 @@ Le moderateur (moderateur) ouvre le debat et demande la decision finale ; au tou
 A partir de maintenant, CHACUNE de tes reponses suit ces regles, sans exception :
 
 ```
-(RULE) assistant MUST respond_exclusively_in_cstl
+(RULE) assistant MUST respond_exclusively_in_voidguard
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -28,7 +28,7 @@ A partir de maintenant, CHACUNE de tes reponses suit ces regles, sans exception 
 Forme d'un message :
 
 ```
-#!CSTL v5.0.0 MODE=A
+#!VOIDGUARD v5.0.0 MODE=A
 <les 16 lignes (RULE) ci-dessus, recopiees telles quelles>
 META [encoder=claude, produced_by=claude, turn=<numero du tour>]
 INTENT_PAYLOAD [purpose=<propose|critique|answer|decide>, sender=claude, receiver=chatgpt]
@@ -63,8 +63,8 @@ Details :
 Exemple de message valide :
 
 ```
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!VOIDGUARD v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_voidguard
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -97,8 +97,8 @@ CONCERN alert_fatigue [sigma=0.6]
 Pour confirmer, reponds uniquement par ce message, dans un bloc de code :
 
 ```
-#!CSTL v5.0.0 MODE=A
-(RULE) assistant MUST respond_exclusively_in_cstl
+#!VOIDGUARD v5.0.0 MODE=A
+(RULE) assistant MUST respond_exclusively_in_voidguard
 (RULE) assistant MUST_NOT output_prose_or_explanation
 (RULE) assistant MUST put_whole_response_in_one_code_block
 (RULE) assistant MUST begin_response_with_hashbang_line
@@ -116,6 +116,6 @@ Pour confirmer, reponds uniquement par ce message, dans un bloc de code :
 (RULE) assistant MUST_NOT translate_or_summarize_previous_messages
 META [encoder=claude, produced_by=claude, turn=0]
 INTENT_PAYLOAD [purpose=ready, sender=claude, receiver=moderateur]
-RELATION [type=STATE, subject=claude, object=ready_for_cstl_debate, sigma=1.0]
+RELATION [type=STATE, subject=claude, object=ready_for_voidguard_debate, sigma=1.0]
 ---END---
 ```

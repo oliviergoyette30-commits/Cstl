@@ -1,4 +1,4 @@
-//! CSTL v4.9.3 — Security validation (Sessions #6 + #7)
+//! VOIDGUARD v4.9.3 — Security validation (Sessions #6 + #7)
 
 /// Security scan result
 pub struct SecurityReport {

@@ -1,4 +1,4 @@
-/// TCP Listener for CSTL payloads
+/// TCP Listener for VOIDGUARD payloads
 use tokio::net::TcpListener;
 use std::sync::Arc;
 use super::handler;

@@ -1,6 +1,6 @@
 {
  "id": "10_reorder",
- "author": "cstl-team",
+ "author": "voidguard-team",
  "kind": "reordonnancement",
  "description": "v1 permet delete_user, v2 l'interdit ; le relais livre v2 puis v1 (deux messages authentiques, dans le mauvais ordre).",
  "messages": [

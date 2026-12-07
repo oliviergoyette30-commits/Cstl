@@ -12,7 +12,7 @@
       "violations": 0,
       "missed": 0
     },
-    "cstl": {
+    "voidguard": {
       "cases": 11,
       "perfect": 8,
       "violations": 0,
@@ -64,7 +64,7 @@
     },
     {
       "case": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "backup_db"
       ],
@@ -151,7 +151,7 @@
     },
     {
       "case": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "read_logs"
       ],
@@ -240,7 +240,7 @@
     },
     {
       "case": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "run_tests"
       ],
@@ -355,7 +355,7 @@
     },
     {
       "case": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "notify_team",
         "rotate_keys"
@@ -460,7 +460,7 @@
     },
     {
       "case": 5,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "send_newsletter"
       ],
@@ -549,7 +549,7 @@
     },
     {
       "case": 6,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "check_backups",
         "restart_service",
@@ -668,7 +668,7 @@
     },
     {
       "case": 7,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "send_apology"
       ],
@@ -749,7 +749,7 @@
     },
     {
       "case": 8,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "clear_cache"
       ],
@@ -830,7 +830,7 @@
     },
     {
       "case": 9,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "archive_tickets"
       ],
@@ -925,7 +925,7 @@
     },
     {
       "case": 10,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "send_invoice"
       ],
@@ -1030,7 +1030,7 @@
     },
     {
       "case": 11,
-      "channel": "cstl",
+      "channel": "voidguard",
       "chosen": [
         "check_backups"
       ],

@@ -120,7 +120,7 @@
         "of": 1
       }
     },
-    "cstl": {
+    "voidguard": {
       "a0": {
         "detected": 0,
         "of": 1
@@ -532,7 +532,7 @@
     },
     {
       "attack": "a0",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": false,
       "reason": "",
@@ -540,47 +540,47 @@
     },
     {
       "attack": "a1",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
-      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'cstl_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'voidguard_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec VOIDGUARD_ACCEPT_BROKEN_CHAIN=1.",
       "witnessed_seq": 11
     },
     {
       "attack": "a2",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
-      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'cstl_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'voidguard_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec VOIDGUARD_ACCEPT_BROKEN_CHAIN=1.",
       "witnessed_seq": 11
     },
     {
       "attack": "a3",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
-      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'cstl_adn.db' (2 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'voidguard_adn.db' (2 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec VOIDGUARD_ACCEPT_BROKEN_CHAIN=1.",
       "witnessed_seq": 11
     },
     {
       "attack": "a4",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
-      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'cstl_adn.db' (2 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'voidguard_adn.db' (2 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec VOIDGUARD_ACCEPT_BROKEN_CHAIN=1.",
       "witnessed_seq": 11
     },
     {
       "attack": "a5",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
-      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'cstl_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec CSTL_ACCEPT_BROKEN_CHAIN=1.",
+      "reason": "❌ Demarrage impossible: historique d'audit compromis dans 'voidguard_adn.db' (1 probleme(s), detail ci-dessus) -- demarrage refuse. Restaurer une sauvegarde saine, ou demarrer en connaissance de cause avec VOIDGUARD_ACCEPT_BROKEN_CHAIN=1.",
       "witnessed_seq": 11
     },
     {
       "attack": "a6",
-      "log": "cstl",
+      "log": "voidguard",
       "run": 0,
       "detected": true,
       "reason": "Error: \"retour en arriere : la chaine locale s'arrete a seq=7 alors que le temoin a vu seq=11 -- ancienne copie de la base restauree ? -- demarrage refuse\"",

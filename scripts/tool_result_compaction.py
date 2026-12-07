@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/tool_result_compaction.py -- combien `cstl mcp-proxy --compact-results`
+scripts/tool_result_compaction.py -- combien `voidguard mcp-proxy --compact-results`
 economise sur des resultats d'outils (2026-11-27).
 
 Les documents : les 12 vraies reponses d'API de scripts/real_data/ (PyPI, npm,
@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import cstl_mcp_proxy as proxy  # noqa: E402
+import voidguard_mcp_proxy as proxy  # noqa: E402
 import nested_benchmark as nb  # noqa: E402
 
 

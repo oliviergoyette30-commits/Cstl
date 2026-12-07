@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cstl_graphify_bridge import GraphifyExporter, GraphifyNode, GraphifyEdge
+from voidguard_graphify_bridge import GraphifyExporter, GraphifyNode, GraphifyEdge
 
 def setup_test_db(db_path: str):
     conn = sqlite3.connect(db_path)
@@ -177,7 +177,7 @@ def test_obsidian_vault_export():
         assert any("modalities/" in key for key in vault.keys())
 
         index_content = vault["_index.md"]
-        assert "# CSTL Graph Index" in index_content
+        assert "# VOIDGUARD Graph Index" in index_content
         assert "Agents" in index_content
         assert "alice" in index_content or "Bob" in index_content
         print("✓ test_obsidian_vault_export PASS")

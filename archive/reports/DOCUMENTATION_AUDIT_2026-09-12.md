@@ -1,8 +1,8 @@
-# Audit Complet de Documentation CSTL — Corrections Effectuées (2026-09-12)
+# Audit Complet de Documentation Voidguard — Corrections Effectuées (2026-09-12)
 
 ## Synthèse Générale
 
-Audit systématique ligne par ligne de toute la documentation CSTL pour identifier et corriger les affirmations obsolètes. **13 affirmations obsolètes identifiées et corrigées** dans README.md et docs/ARCHITECTURE.md.
+Audit systématique ligne par ligne de toute la documentation Voidguard pour identifier et corriger les affirmations obsolètes. **13 affirmations obsolètes identifiées et corrigées** dans README.md et docs/ARCHITECTURE.md.
 
 ---
 
@@ -27,12 +27,12 @@ APRÈS:
 ```
 
 **Justification:**
-- Les mesures empiriques de CSTL v5.0.0 montrent que 1.45× vs JSON-LD est conservé même après gzip
+- Les mesures empiriques de Voidguard v5.0.0 montrent que 1.45× vs JSON-LD est conservé même après gzip
 - La compression sur contenu déontique (avec MUST/MUST_NOT) atteint 1.15× supplémentaire même avec gzip
 - Ces chiffres sont documentés dans les tests et la section "Empirical Results" du README
 
 **Références:**
-- Spécification: `CSTL_SPEC_v5_0.md` §7 (Compression Results)
+- Spécification: `VOIDGUARD_SPEC_v5_0.md` §7 (Compression Results)
 - Tests: `tests/compression_benchmark.rs` (si applicable)
 
 ---
@@ -178,7 +178,7 @@ Les affirmations suivantes ont été vérifiées et jugées **correctes, pas obs
 ### Fichiers Examinés
 - ✅ `README.md` — Audit complet, ligne par ligne
 - ✅ `docs/ARCHITECTURE.md` — Audit complet, ligne par ligne
-- ✅ `CSTL_SPEC_v5_0.md` — Scan des affirmations de compression
+- ✅ `VOIDGUARD_SPEC_v5_0.md` — Scan des affirmations de compression
 - ✅ `Cargo.toml` — Vérification des commentaires de dépendances
 - ✅ Fichiers .md additionnels — Pas d'affirmations obsolètes trouvées
 

@@ -7,8 +7,8 @@
 //! etat ancien, mais parfaitement coherent et signe : rien sur la machine ne
 //! permet de savoir qu'il manque la suite.
 //!
-//! Solution : un temoin, sur une AUTRE machine (`sdk/python/cstl_witness.py`,
-//! `CSTL_WITNESS_URL`), garde le dernier maillon signe qu'il a vu. Le serveur
+//! Solution : un temoin, sur une AUTRE machine (`sdk/python/voidguard_witness.py`,
+//! `VOIDGUARD_WITNESS_URL`), garde le dernier maillon signe qu'il a vu. Le serveur
 //! le lui envoie apres chaque ajout. Au demarrage, il lui demande ce dernier
 //! maillon : si la chaine locale s'arrete avant, ou a un autre maillon a ce
 //! rang, c'est un retour en arriere (ou une fourche) -> demarrage refuse.
@@ -87,7 +87,7 @@ pub fn check_against_witness(key: &ServerKey, local: &[AuditEntry], witnessed: &
     }
 }
 
-/// Client HTTP du temoin (`CSTL_WITNESS_URL`).
+/// Client HTTP du temoin (`VOIDGUARD_WITNESS_URL`).
 #[derive(Clone)]
 pub struct WitnessClient {
     base: String,
@@ -96,7 +96,7 @@ pub struct WitnessClient {
 
 impl WitnessClient {
     pub fn from_env() -> Option<Self> {
-        let url = std::env::var("CSTL_WITNESS_URL").ok()?;
+        let url = std::env::var("VOIDGUARD_WITNESS_URL").ok()?;
         let base = url.trim().trim_end_matches('/').to_string();
         if base.is_empty() {
             return None;

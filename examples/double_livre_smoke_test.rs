@@ -4,9 +4,9 @@
 //! Layer 2 (métadonnées d'évaluation serveur) pour la standardisation sigma
 //! inter-LLM sans modifier les payloads en vol.
 
-use cstl_parser::calibration::{EwmaCalibration, SigmaCalibrator};
-use cstl_parser::server::evaluated_payload::{EvaluatedPayload, GovernanceSnapshot};
-use cstl_parser::server::parser::CstlPayload;
+use voidguard_parser::calibration::{EwmaCalibration, SigmaCalibrator};
+use voidguard_parser::server::evaluated_payload::{EvaluatedPayload, GovernanceSnapshot};
+use voidguard_parser::server::parser::VoidguardPayload;
 
 fn main() {
     println!("🔒 Double Livre v5.2 — Smoke Test Suite");
@@ -116,7 +116,7 @@ fn main() {
     // Test 6: EvaluatedPayload immutability
     println!("Test 6: EvaluatedPayload immutability...");
     {
-        let payload = CstlPayload::default();
+        let payload = VoidguardPayload::default();
         let evaluated = EvaluatedPayload::new(
             payload.clone(),
             "abc123def456".to_string(),
@@ -137,7 +137,7 @@ fn main() {
     // Test 7: EvaluatedPayload with governance snapshot
     println!("Test 7: EvaluatedPayload with governance snapshot...");
     {
-        let payload = CstlPayload::default();
+        let payload = VoidguardPayload::default();
         let governance = GovernanceSnapshot {
             sender: "test_agent".to_string(),
             breaker_trips: 2,
@@ -163,7 +163,7 @@ fn main() {
     // Test 8: Verdict consensus computation
     println!("Test 8: Verdict consensus computation...");
     {
-        let payload = CstlPayload::default();
+        let payload = VoidguardPayload::default();
         let mut evaluated = EvaluatedPayload::new(payload, "hash123".to_string(), 0.7, 0.8);
 
         evaluated.add_verdict(true, "consensus".to_string(), 0.95);
@@ -188,7 +188,7 @@ fn main() {
     // Test 9: Double Livre separation principle
     println!("Test 9: Double Livre separation principle...");
     {
-        let mut payload = CstlPayload::default();
+        let mut payload = VoidguardPayload::default();
         payload.intent.insert("sigma".to_string(), "0.95".to_string());
 
         let evaluated = EvaluatedPayload::new(payload, "hash123".to_string(), 0.45, 0.3);

@@ -4,7 +4,7 @@
 ///
 /// Trouvaille corrigee par ce travail: `GovernanceTracker` (breaker_trips,
 /// drift_ratio, par sender) etait PUREMENT en memoire
-/// (`Arc<Mutex<GovernanceTracker>>` cote serveur) -- `CstlNativeServer::new`/
+/// (`Arc<Mutex<GovernanceTracker>>` cote serveur) -- `VoidguardNativeServer::new`/
 /// `with_data_path` le reconstruisaient TOUJOURS vide (`with_defaults()`),
 /// meme quand la meme base SQLite avait deja de l'historique de breaker/
 /// drift sur disque. Un redemarrage reel remettait donc silencieusement le
@@ -12,7 +12,7 @@
 /// dont le circuit venait tout juste de s'ouvrir.
 ///
 /// Meme patron que `examples/audit_persistence_smoke_test.rs`:
-/// `CstlNativeServer::with_data_path(port, chemin)` fait exactement ce
+/// `VoidguardNativeServer::with_data_path(port, chemin)` fait exactement ce
 /// qu'un vrai demarrage ferait (ouvre `adn_store` au meme chemin reel --
 /// PAS ":memory:" --, charge l'etat de gouvernance persiste). Construire
 /// une DEUXIEME instance pointee sur le MEME fichier reel simule fidelement
@@ -35,12 +35,12 @@
 /// 4. Un sender jamais vu ni sur server_a ni server_b reste a l'etat neutre
 ///    sur server_b (pas de contamination croisee entre senders via la
 ///    persistance).
-use cstl_parser::agent_discovery::AgentCard;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::AgentCard;
+use voidguard_parser::server::VoidguardNativeServer;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-async fn register_router(server: &CstlNativeServer, name: &str) {
+async fn register_router(server: &VoidguardNativeServer, name: &str) {
     let mut reg = server.agent_registry.write().await;
     reg.register(AgentCard {
         name: name.to_string(),
@@ -91,7 +91,7 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 /// comme dans governance_smoke_test.rs.
 fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=governance_persistence_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -117,7 +117,7 @@ fn born_in_payload(sender: &str, subject: &str, city: &str) -> String {
 /// que l'ancien probe, sans dependre d'un comportement qui a change.
 fn semantic_warning_payload(sender: &str, subject: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=governance_persistence_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=MUTUAL, subject={subject}, object=target]\n\
@@ -130,20 +130,20 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let tmp_path = std::env::temp_dir().join(format!(
-        "cstl_governance_persistence_smoke_{}.db",
+        "voidguard_governance_persistence_smoke_{}.db",
         std::process::id()
     ));
     let tmp_path_str = tmp_path.to_str().unwrap().to_string();
     let _ = std::fs::remove_file(&tmp_path_str); // run precedent eventuel
-    cstl_parser::server::server_key::remove_key_files(&tmp_path_str);
+    voidguard_parser::server::server_key::remove_key_files(&tmp_path_str);
 
     let mut failures = Vec::new();
 
     // ---- "Session 1" (server_a) ----
     let port_a: u16 = 15180;
-    let server_a = CstlNativeServer::with_data_path(port_a, &tmp_path_str);
+    let server_a = VoidguardNativeServer::with_data_path(port_a, &tmp_path_str);
     register_router(&server_a, "smoke_router_a").await;
     tokio::spawn(async move {
         server_a.start().await.expect("server_a start");
@@ -178,7 +178,7 @@ async fn main() {
     // ---- "Redemarrage" : server_b, NOUVELLE instance, MEME fichier ----
     println!("[3/4] \"Redemarrage\" (nouvelle instance, meme fichier) -- l'etat doit survivre...");
     let port_b: u16 = 15181;
-    let server_b = CstlNativeServer::with_data_path(port_b, &tmp_path_str);
+    let server_b = VoidguardNativeServer::with_data_path(port_b, &tmp_path_str);
     register_router(&server_b, "smoke_router_b").await;
     tokio::spawn(async move {
         server_b.start().await.expect("server_b start");
@@ -226,7 +226,7 @@ async fn main() {
     }
 
     let _ = std::fs::remove_file(&tmp_path_str);
-    cstl_parser::server::server_key::remove_key_files(&tmp_path_str);
+    voidguard_parser::server::server_key::remove_key_files(&tmp_path_str);
 
     println!();
     if failures.is_empty() {

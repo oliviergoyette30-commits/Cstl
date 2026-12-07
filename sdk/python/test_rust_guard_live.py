@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test_rust_guard_live.py -- le garde Rust complet (`server::guard::Guard`,
-2026-12-06) rend les memes verdicts que `cstl_guard.CstlGuard`, sur de VRAIS
+2026-12-06) rend les memes verdicts que `voidguard_guard.VoidguardGuard`, sur de VRAIS
 jetons du serveur.
 
 Avant, un systeme vise en Rust devait enchainer lui-meme quatre fonctions
@@ -40,14 +40,14 @@ def rust(cases):
 
 
 def test_rust_and_python_guards_agree_on_real_tokens(server, monkeypatch):
-    import cstl_guard
-    import cstl_llm_agent as m
+    import voidguard_guard
+    import voidguard_llm_agent as m
     work, port = server
     monkeypatch.setenv("HOME", str(work))
-    key = (work / "cstl_adn.db.server_key.pub").read_text().strip()
+    key = (work / "voidguard_adn.db.server_key.pub").read_text().strip()
     with redirect_stdout(io.StringIO()):
-        owner = m.CstlAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=port)
-        bot = m.CstlAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=port)
+        owner = m.VoidguardAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=port)
+        bot = m.VoidguardAgent(f"bot_{uuid.uuid4().hex[:6]}", "none", port=port)
         assert owner.register() and bot.register()
         owner.send_relations("server", [{"type": "PERFORM", "subject": bot.name, "object": "refund_order", "modality": "MAY"}])
 
@@ -77,12 +77,12 @@ def test_rust_and_python_guards_agree_on_real_tokens(server, monkeypatch):
         for strict in (True, False):
             for t, now in [(tok, tok.issued_at + 1), (tok, tok.expires_at + 100), (tok, tok.issued_at - 100), (forged, tok.issued_at + 1)]:
                 for call in variants:
-                    g = cstl_guard.CstlGuard(key, clock=lambda now=now: now, require_proof=strict, require_args=strict)
+                    g = voidguard_guard.VoidguardGuard(key, clock=lambda now=now: now, require_proof=strict, require_args=strict)
                     try:
                         g.check(t, call["action"], agent=call["agent"], amount=call["amount"], proof=call["proof"],
                                 body=call["body"].encode(), **({"call_args": call["args"]} if "args" in call else {}))
                         python.append("ok")
-                    except cstl_guard.Unauthorized as e:
+                    except voidguard_guard.Unauthorized as e:
                         python.append(e.reason)
                     cases.append({"server_key": key, "token": dataclasses.asdict(t), "call": call, "now": now,
                                   "require_proof": strict, "require_args": strict})

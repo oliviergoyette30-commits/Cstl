@@ -23,7 +23,7 @@
 //! une seule `Connection` SQLite fusionnée) : chaque événement significatif
 //! (`record()` appelé depuis `handler.rs`) est aussi écrit dans les tables
 //! `governance_events`/`governance_alerts` de cette même base, et
-//! `CstlNativeServer::try_with_data_path` recharge cet état au démarrage
+//! `VoidguardNativeServer::try_with_data_path` recharge cet état au démarrage
 //! via `GovernanceTracker::with_defaults_restored` pour reconstruire les
 //! fenêtres glissantes plutôt que repartir de zéro. Ce qui reste vrai et
 //! motive le CHOIX de granularité (un événement par payload, comme l'audit

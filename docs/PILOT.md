@@ -1,6 +1,6 @@
-# CSTL pilot guide
+# Voidguard pilot guide
 
-This guide is for a team that wants to try CSTL on a real agent for two to
+This guide is for a team that wants to try Voidguard on a real agent for two to
 four weeks. The goal is to put **one** risky action of **one** agent under
 control, measure what happens, and decide whether to keep it.
 
@@ -22,27 +22,27 @@ Write down the rules you want in plain words, for example "refunds up to
 With Docker:
 
 ```bash
-CSTL_APPROVAL_ACTIONS="refund_*" CSTL_APPROVERS="human_*" docker compose up -d
-docker compose exec cstl cstl demo          # 7 checks, "Tout est conforme : 7/7."
-docker compose exec cstl cstl status        # reachable, server public key, authors enforced
+VOIDGUARD_APPROVAL_ACTIONS="refund_*" VOIDGUARD_APPROVERS="human_*" docker compose up -d
+docker compose exec voidguard voidguard demo          # 7 checks, "Tout est conforme : 7/7."
+docker compose exec voidguard voidguard status        # reachable, server public key, authors enforced
 ```
 
 Without Docker:
 
 ```bash
-cargo build --release --bin cstl_parser
+cargo build --release --bin voidguard_parser
 pip install ./sdk/python
-cstl init                                   # cstl.json, the author's key, an example policy.cstl
-cstl serve                                  # data in ./cstl-data
+voidguard init                                   # voidguard.json, the author's key, an example policy.voidguard
+voidguard serve                                  # data in ./voidguard-data
 ```
 
-Keep the `cstl-data` volume (Docker) or folder. It holds the audit and the
+Keep the `voidguard-data` volume (Docker) or folder. It holds the audit and the
 server key. The server public key, for your gates, is printed by
-`cstl status`.
+`voidguard status`.
 
 ## 3. Write the rules (day 1)
 
-Write the rules in `policy.cstl`, one per line, then publish them. The
+Write the rules in `policy.voidguard`, one per line, then publish them. The
 author (`owner_ops` by default) signs them, and the command checks the
 server's signed receipt:
 
@@ -52,10 +52,10 @@ agent_support MUST_NOT refund_order if:incident_open "no refunds during an incid
 ```
 
 ```bash
-cstl policy apply policy.cstl                                   # without Docker
-docker compose exec -T cstl cstl policy apply - < policy.cstl   # with Docker
-cstl agent add agent_support
-cstl check agent_support refund_order --amount 80               # what the server decides
+voidguard policy apply policy.voidguard                                   # without Docker
+docker compose exec -T voidguard voidguard policy apply - < policy.voidguard   # with Docker
+voidguard agent add agent_support
+voidguard check agent_support refund_order --amount 80               # what the server decides
 ```
 
 `AGENTS.md`, section "Conditions the server enforces", lists every
@@ -67,16 +67,16 @@ Pick **one** of these, depending on how the action runs today:
 
 | The action is... | Use | The agent no longer has... |
 |---|---|---|
-| SQL, a shell command, an HTTP call | `cstl-gate` with a named operation | the database password, the command, the API key |
-| a tool of an MCP server | `cstl-mcp-proxy` in front of that server | direct access to the MCP server |
-| a call to another A2A agent | `cstl-a2a-proxy` in front of that agent | direct access to the agent |
-| your own code | `CstlGuard(...).run(token, ...)` around the function | a way to run it without a token |
+| SQL, a shell command, an HTTP call | `voidguard-gate` with a named operation | the database password, the command, the API key |
+| a tool of an MCP server | `voidguard-mcp-proxy` in front of that server | direct access to the MCP server |
+| a call to another A2A agent | `voidguard-a2a-proxy` in front of that agent | direct access to the agent |
+| your own code | `VoidguardGuard(...).run(token, ...)` around the function | a way to run it without a token |
 
 **The important part:** the gate is mandatory only if it alone holds the
 privilege. Remove the agent's direct access, so the gate becomes the only
 way in.
 
-Add `CSTL_GUARD_ONLINE=host:5050` to the gate. A revocation or an emergency
+Add `VOIDGUARD_GUARD_ONLINE=host:5050` to the gate. A revocation or an emergency
 stop then also stops the tokens already issued.
 
 ## 5. Run for two to four weeks
@@ -90,11 +90,11 @@ http://127.0.0.1:8000/v1/dashboard
 ```
 
 Keep these at hand:
-- `cstl approve --agent human_alice list | approve <id> | reject <id>` for
+- `voidguard approve --agent human_alice list | approve <id> | reject <id>` for
   human approvals;
-- `cstl stop all` (and `cstl stop all --off`), or
-  `touch cstl-data/cstl_adn.db.emergency_stop`, to stop everything;
-- `cstl revoke agent_support` if a key leaks.
+- `voidguard stop all` (and `voidguard stop all --off`), or
+  `touch voidguard-data/voidguard_adn.db.emergency_stop`, to stop everything;
+- `voidguard revoke agent_support` if a key leaks.
 
 ## 6. What to measure
 

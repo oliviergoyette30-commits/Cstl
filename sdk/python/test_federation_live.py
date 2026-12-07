@@ -8,7 +8,7 @@ acme.<agent> et lui applique SES regles.
     refusee ; un agent local ne peut pas prendre un nom acme.* ;
   - une cle revoquee chez acme n'obtient plus d'attestation, et partner refuse
     l'agent des que la derniere attestation expire.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/voidguard_parser n'est pas compile.
 """
 import contextlib
 import io
@@ -24,16 +24,16 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
 sys.path.insert(0, str(SDK))
 A_PORT, B_PORT = 6070, 6071
 TTL = 6
 
 
 def start(port, rest, env_extra):
-    work = Path(tempfile.mkdtemp(prefix=f"cstl_fed_{port}_"))
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "CSTL_KB_VERIFY": "off", **env_extra}
-    env.pop("CSTL_DEV_MODE", None)
+    work = Path(tempfile.mkdtemp(prefix=f"voidguard_fed_{port}_"))
+    env = {**os.environ, "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(rest), "VOIDGUARD_KB_VERIFY": "off", **env_extra}
+    env.pop("VOIDGUARD_DEV_MODE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -47,11 +47,11 @@ def start(port, rest, env_extra):
 @pytest.fixture(scope="module")
 def servers():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    a, a_work = start(A_PORT, 9070, {"CSTL_SERVER_NAME": "acme", "CSTL_FEDERATION_TTL_SECS": str(TTL)})
-    acme_key = (a_work / "cstl_adn.db.server_key.pub").read_text().strip()
-    b, b_work = start(B_PORT, 9071, {"CSTL_SERVER_NAME": "partner", "CSTL_FEDERATION_PEERS": f"acme:{acme_key}",
-                                      "CSTL_POLICY_AUTHORS": "owner_*"})
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    a, a_work = start(A_PORT, 9070, {"VOIDGUARD_SERVER_NAME": "acme", "VOIDGUARD_FEDERATION_TTL_SECS": str(TTL)})
+    acme_key = (a_work / "voidguard_adn.db.server_key.pub").read_text().strip()
+    b, b_work = start(B_PORT, 9071, {"VOIDGUARD_SERVER_NAME": "partner", "VOIDGUARD_FEDERATION_PEERS": f"acme:{acme_key}",
+                                      "VOIDGUARD_POLICY_AUTHORS": "owner_*"})
     yield a_work
     for p in (a, b):
         p.terminate()
@@ -61,13 +61,13 @@ def servers():
 @pytest.fixture
 def m(servers, monkeypatch):
     monkeypatch.setenv("HOME", str(servers))
-    import cstl_llm_agent
-    return cstl_llm_agent
+    import voidguard_llm_agent
+    return voidguard_llm_agent
 
 
 def agent(m, name, port):
     with contextlib.redirect_stdout(io.StringIO()):
-        a = m.CstlAgent(name, "none", port=port)
+        a = m.VoidguardAgent(name, "none", port=port)
         assert a.register()
     return a
 
@@ -100,7 +100,7 @@ def test_forged_foreign_or_mismatched_assertions_are_refused(m):
     assert e.value.reason == "federation_key_mismatch"
     # Un agent local de partner ne peut pas prendre un nom acme.*.
     with contextlib.redirect_stdout(io.StringIO()):
-        squat = m.CstlAgent(f"acme.{bot.name}", "none", port=B_PORT)
+        squat = m.VoidguardAgent(f"acme.{bot.name}", "none", port=B_PORT)
         assert not squat.register()
     assert squat.last_register_response.fields["reason"] == "federation_name_reserved"
 

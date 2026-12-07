@@ -1,5 +1,5 @@
 # Binaires du serveur et paquet Python (2026-11-25), pour que l'on puisse
-# essayer CSTL sans compiler Rust. Declenche par une etiquette v* ou a la
+# essayer VOIDGUARD sans compiler Rust. Declenche par une etiquette v* ou a la
 # main. Les fichiers sont attaches a l'execution du workflow (artefacts) ;
 # les publier dans une release GitHub ou sur PyPI reste une decision humaine.
 #
@@ -8,7 +8,7 @@
 # - publish_pypi : le paquet `voidguard` sur PyPI, par publication de
 #   confiance (aucun mot de passe dans le depot). A configurer une fois sur
 #   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
-# - publish_image : l'image Docker sur ghcr.io/<proprietaire>/cstl, avec le
+# - publish_image : l'image Docker sur ghcr.io/<proprietaire>/voidguard, avec le
 #   jeton GITHUB_TOKEN du workflow.
 name: release
 
@@ -38,16 +38,16 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: cargo build --release
-        run: cargo build --release --bin cstl_parser
+        run: cargo build --release --bin voidguard_parser
       - name: Test minimal du binaire
         shell: bash
         run: cargo test --release --lib -q
       - uses: actions/upload-artifact@v4
         with:
-          name: cstl_parser-${{ matrix.os }}
+          name: voidguard_parser-${{ matrix.os }}
           path: |
-            target/release/cstl_parser
-            target/release/cstl_parser.exe
+            target/release/voidguard_parser
+            target/release/voidguard_parser.exe
           if-no-files-found: error
 
   python:
@@ -62,7 +62,7 @@ jobs:
         run: pip wheel ./sdk/python --no-deps -w dist
       - uses: actions/upload-artifact@v4
         with:
-          name: cstl-python
+          name: voidguard-python
           path: dist/*.whl
           if-no-files-found: error
 
@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: cstl-python
+          name: voidguard-python
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
 
@@ -96,7 +96,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Nom de l'image en minuscules
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cstl" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/voidguard" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
         with:
           context: .

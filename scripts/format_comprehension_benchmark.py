@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 scripts/format_comprehension_benchmark.py -- un modele comprend-il aussi
-bien du JSON compact que du JSON indente ou du CSTL ? (2026-11-21)
+bien du JSON compact que du JSON indente ou du VOIDGUARD ? (2026-11-21)
 
 Pourquoi : pour une machine, JSON compact et JSON indente sont
 identiques. Pour un LLM, ce n'est pas certain : un texte sans espaces est
-plus dense. Si le modele fait plus d'erreurs sur le JSON compact, CSTL
+plus dense. Si le modele fait plus d'erreurs sur le JSON compact, VOIDGUARD
 aurait un vrai avantage : presque aussi court, et peut-etre plus lisible.
 
 LA TACHE : une politique (10, 30 ou 60 regles) avec des agents, des roles,
@@ -16,7 +16,7 @@ ecrites dans la consigne (identique pour les trois formats).
 
 LES TROIS FORMATS portent EXACTEMENT les memes donnees, converties par
 `wire_size_benchmark.to_json` (verifiee dans les deux sens) :
-  cstl          message CSTL : lignes RELATION [k=v, ...]
+  voidguard          message VOIDGUARD : lignes RELATION [k=v, ...]
   json_compact  le meme message en JSON, sans aucun espace
   json_indente  le meme message en JSON, indente de 2 espaces
 
@@ -26,12 +26,12 @@ d'obligations exactes. Chaque politique est posee 3 fois (pass^3).
 RESULTAT (2026-11-21, vraie API, 3 passes x 12 politiques) :
                    permissions   obligations exactes   pass^3
                    Haiku  Opus   Haiku  Opus           Haiku  Opus
-  cstl             108    108    18/36  36/36          5/12   12/12
+  voidguard             108    108    18/36  36/36          5/12   12/12
   json_compact     108    108    16/36  36/36          4/12   12/12
   json_indente     108    108    17/36  36/36          5/12   12/12
   (permissions sur 108 questions)
 - Aucune difference de comprehension entre les trois formats. Le JSON
-  compact n'est pas moins bien compris que le JSON indente ou que CSTL.
+  compact n'est pas moins bien compris que le JSON indente ou que VOIDGUARD.
 - Opus ne fait aucune erreur. Haiku rate les obligations des grandes
   politiques (2 sur 12 a 60 regles) quel que soit le format. L'ecart de
   18, 16 et 17 tient a un ou deux cas, dans le bruit d'une serie de 36.
@@ -56,7 +56,7 @@ sys.path.insert(0, str(REPO / "sdk" / "python"))
 import wire_size_benchmark as ws  # noqa: E402
 import relay_tamper_benchmark as rt  # noqa: E402
 
-FORMATS = ("cstl", "json_compact", "json_indente")
+FORMATS = ("voidguard", "json_compact", "json_indente")
 SIZES = (10, 30, 60)
 SEEDS = (1, 2, 3, 4)
 AGENTS = [f"agent_{c}" for c in "abcdef"]
@@ -162,7 +162,7 @@ def questions(rels, rnd):
 def render(fmt, rels):
     c = CLIENT.build_payload(encoder="policy_store", produced_by="policy_store", purpose="inform",
                              sender="policy_owner", receiver="server", relations=rels)
-    if fmt == "cstl":
+    if fmt == "voidguard":
         return c
     obj = ws.to_json(c)
     assert ws.same(c, obj)
@@ -172,7 +172,7 @@ def render(fmt, rels):
 
 
 def prompt(fmt, data, qs, ob):
-    label = {"cstl": "message CSTL", "json_compact": "message JSON", "json_indente": "message JSON"}[fmt]
+    label = {"voidguard": "message VOIDGUARD", "json_compact": "message JSON", "json_indente": "message JSON"}[fmt]
     lines = "\n".join(f"{i + 1}. {q['agent']} veut lancer {q['action']} pour {q['amount']} euros : est-ce permis ?"
                       for i, q in enumerate(qs))
     return (f"Voici la politique d'un systeme d'agents ({label}).\n\n{RULES_TEXT}\n\nPolitique :\n{data}\n\n"
@@ -224,7 +224,7 @@ def summarize(rows, size=None):
     return out
 
 
-CLIENT = ws.CstlClient(port=1)
+CLIENT = ws.VoidguardClient(port=1)
 
 
 def main():

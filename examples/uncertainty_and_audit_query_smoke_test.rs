@@ -1,7 +1,7 @@
 /// examples/uncertainty_and_audit_query_smoke_test.rs -- verification live
 /// de deux corrections du 2026-10-30, toutes deux trouvees en repondant a
 /// des questions posees (via Olivier) par GPT pendant une session de test
-/// en relais contre le vrai serveur CSTL:
+/// en relais contre le vrai serveur VOIDGUARD:
 ///
 /// 1. UNCERTAINTY_AUDIT (handler.rs) -- avant ce fix, `payload.uncertainty`
 ///    etait persiste (`put_master_compressed`) mais jamais relu pour
@@ -26,8 +26,8 @@
 ///    (sender/receiver/purpose corrects) -- ce que `/audit/{case_id}`
 ///    (routee vers `arbitrage_cases`, une table differente) ne pouvait
 ///    jamais faire pour un message ordinaire.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::server::VoidguardNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -70,7 +70,7 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 
 fn uncertainty_payload(sender: &str, status: &str, target: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=UncertaintySmokeTest, produced_by=UncertaintySmokeTest]\n\
          INTENT_PAYLOAD [purpose=uncertainty_smoke, sender={sender}, receiver=server]\n\
          RELATION [id=r001, type=STATE, subject=x, object=y]\n\
@@ -83,7 +83,7 @@ fn uncertainty_payload(sender: &str, status: &str, target: &str) -> String {
 
 fn plain_payload(sender: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=UncertaintySmokeTest, produced_by=UncertaintySmokeTest]\n\
          INTENT_PAYLOAD [purpose=uncertainty_smoke_plain, sender={sender}, receiver=server]\n\
          RELATION [id=r001, type=STATE, subject=x, object=y]\n\
@@ -91,8 +91,8 @@ fn plain_payload(sender: &str) -> String {
     )
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -109,11 +109,11 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 async fn main() {
     // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
     const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
-    std::env::set_var("CSTL_REST_TOKEN", REST_TOKEN);
+    std::env::set_var("VOIDGUARD_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let tcp_port: u16 = 15191;
     let rest_port: u16 = 18091;
 
@@ -128,7 +128,7 @@ async fn main() {
         server.start().await.expect("tcp server start");
     });
     tokio::spawn(async move {
-        cstl_parser::server::rest_api::start_rest_api(
+        voidguard_parser::server::rest_api::start_rest_api(
             adn_store_for_rest,
             chain_for_rest,
             deontic_for_rest,
@@ -185,7 +185,7 @@ async fn main() {
     // entree MEASURED donnerait -- le poids retenu par cible est le MIN du
     // groupe, pas une moyenne qui recompte les doublons. ----
     println!("[1d] 5x MEASURED empiles sur la meme relation + 1 UNKNOWN + 1 dangling...");
-    let stacked_payload = "#!CSTL v5.0.0 MODE=A\n\
+    let stacked_payload = "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=UncertaintySmokeTest, produced_by=UncertaintySmokeTest]\n\
          INTENT_PAYLOAD [purpose=uncertainty_smoke_stack, sender=agent_s, receiver=server]\n\
          RELATION [id=r004, type=ARR.ACCESS, subject=target_node, object=target_node]\n\

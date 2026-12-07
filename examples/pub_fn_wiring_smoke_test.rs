@@ -1,7 +1,7 @@
 /// examples/pub_fn_wiring_smoke_test.rs -- verification live du cablage
 /// des trouvailles de l'audit "pub fn jamais appelees nulle part"
 /// (2026-10-01, sur demande explicite "regle tout pour qu'on puisse
-/// essayer cstl"). Quatre clusters, tous reels (vraie logique DB/metier
+/// essayer voidguard"). Quatre clusters, tous reels (vraie logique DB/metier
 /// deja existante, simplement jamais relies a un point d'entree):
 ///
 /// 1. Arbitrage -- peer review + escalade au conseil. `peer_review_async`
@@ -33,11 +33,11 @@
 /// calibration sont donc verifies sur leur FORME (liste vide valide,
 /// 404 propre pour un agent inconnu), pas sur une donnee observee. Documente
 /// ici, pas simule.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::restricted_council::RestrictedCouncil;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::VoidguardNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -79,8 +79,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(tcp_port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(tcp_port, ":memory:");
+fn make_test_server(tcp_port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(tcp_port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "pubfn_smoke_router".to_string(),
@@ -99,7 +99,7 @@ fn make_test_server(tcp_port: u16) -> CstlNativeServer {
 fn arbitrage_channel_payload(action: &str, case_id: Option<&str>, extra: &str) -> String {
     let case_field = case_id.map(|c| format!(", case_id={c}")).unwrap_or_default();
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=pubfn_smoke_opener, receiver=server, action={action}{case_field}{extra}]\n\
          ---END---\n"
@@ -109,7 +109,7 @@ fn arbitrage_channel_payload(action: &str, case_id: Option<&str>, extra: &str) -
 fn register_arbiter_payload(key: &SigningKey, arbiter_id: &str) -> String {
     let pubkey_hex = hex::encode(key.verifying_key().to_bytes());
     let draft = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=pubfn_smoke_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100]\n\
          ---END---\n"
@@ -118,7 +118,7 @@ fn register_arbiter_payload(key: &SigningKey, arbiter_id: &str) -> String {
     let sig = key.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=arbiter_register, sender=pubfn_smoke_opener, receiver=server, arbiter_id={arbiter_id}, authority_level=senior, stake_amount=100, signature={sig_hex}]\n\
          ---END---\n"
@@ -129,11 +129,11 @@ fn register_arbiter_payload(key: &SigningKey, arbiter_id: &str) -> String {
 async fn main() {
     // 2026-12-02 (revue d'attaque) : les routes REST de lecture demandent un jeton.
     const REST_TOKEN: &str = "smoke_test_rest_token_0123456789abcdef";
-    std::env::set_var("CSTL_REST_TOKEN", REST_TOKEN);
+    std::env::set_var("VOIDGUARD_REST_TOKEN", REST_TOKEN);
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let tcp_port: u16 = 15220;
     let rest_port: u16 = 15221;
 
@@ -148,7 +148,7 @@ async fn main() {
         server.start().await.expect("TCP server start");
     });
     tokio::spawn(async move {
-        cstl_parser::server::rest_api::start_rest_api(
+        voidguard_parser::server::rest_api::start_rest_api(
             adn_store_for_rest,
             chain_for_rest,
             deontic_for_rest,
@@ -175,7 +175,7 @@ async fn main() {
     // ============================================================
     println!("[1/4] Arbitrage: ouverture + assignation + ruling + PEER REVIEW + finalize (quorum reellement atteint)...");
 
-    let arbiter_key = cstl_parser::signing::generate_signing_key();
+    let arbiter_key = voidguard_parser::signing::generate_signing_key();
     let arbiter_id = "pubfn_smoke_arbiter";
     let resp_arbiter = send(tcp_port, &register_arbiter_payload(&arbiter_key, arbiter_id)).await;
     if extract_field(&resp_arbiter, "INTENT_PAYLOAD", "purpose").as_deref() != Some("arbiter_register_ack") {
@@ -186,7 +186,7 @@ async fn main() {
     // (un arbitre ne revoit pas son propre ruling dans un systeme serieux,
     // meme si verify_ruling_signatures ne l'interdirait pas techniquement
     // ici -- choix de test volontairement realiste).
-    let reviewer_key = cstl_parser::signing::generate_signing_key();
+    let reviewer_key = voidguard_parser::signing::generate_signing_key();
     let reviewer_id = "pubfn_smoke_reviewer";
     let resp_reviewer = send(tcp_port, &register_arbiter_payload(&reviewer_key, reviewer_id)).await;
     if extract_field(&resp_reviewer, "INTENT_PAYLOAD", "purpose").as_deref() != Some("arbiter_register_ack") {
@@ -221,7 +221,7 @@ async fn main() {
     let ruling_sig_hex = hex::encode(ruling_sig.to_bytes());
 
     let submit_ruling_payload = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest, signature={ruling_sig_hex}]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=pubfn_smoke_opener, receiver=server, action=submit_ruling, case_id={cid}, ruling_id={ruling_id}, arbiter_id={arbiter_id}, decision={decision}, justification={justification}]\n\
          ---END---\n"
@@ -242,12 +242,12 @@ async fn main() {
     }
 
     // Peer review reel: le reviewer signe "{reviewing_arbiter_id}||{ruling_id}"
-    // en brut (voir peer_review_async), pas via signing_bytes/CstlPayload.
+    // en brut (voir peer_review_async), pas via signing_bytes/VoidguardPayload.
     let review_signing_payload = format!("{reviewer_id}||{ruling_id}");
     let review_sig = reviewer_key.sign(review_signing_payload.as_bytes());
     let review_sig_hex = hex::encode(review_sig.to_bytes());
     let peer_review_payload = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest, signature={review_sig_hex}]\n\
          INTENT_PAYLOAD [purpose=arbitrage_channel, sender=pubfn_smoke_opener, receiver=server, action=peer_review, ruling_id={ruling_id}, arbiter_id={reviewer_id}]\n\
          ---END---\n"
@@ -336,7 +336,7 @@ async fn main() {
     // repondent 200 avec 0 noeud (comportement correct, pas un bug de
     // cablage, confirme en le decouvrant: la chaine etait reellement vide).
     let normal_payload = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=PubFnSmokeTest, produced_by=PubFnSmokeTest]\n\
          INTENT_PAYLOAD [purpose=inform, sender={arbiter_id}, receiver=server, subject=pubfn_smoke_graphify_seed]\n\
          ---END---\n"

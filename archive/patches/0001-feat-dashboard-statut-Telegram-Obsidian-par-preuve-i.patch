@@ -8,7 +8,7 @@ Remplace la ligne statique "cable cote serveur, pas visible ici" par
 /api/telegram-obsidian-status (check_telegram_obsidian_status()) : documente
 honnetement que ce dashboard est un process Python separe du serveur Rust
 (ne peut pas lire ses variables d'environnement TELEGRAM_BOT_TOKEN/
-TELEGRAM_CHAT_ID/OBSIDIAN_VAULT_PATH), puis lit le VRAI cstl_adn.db pour des
+TELEGRAM_CHAT_ID/OBSIDIAN_VAULT_PATH), puis lit le VRAI voidguard_adn.db pour des
 preuves indirectes reelles : payloads priority=critical stockes tels quels
 (handler.rs STEP 3-priority n'ecrit rien d'autre en base -- verifie en
 lisant le code), governance_alerts (circuit-breaker, mecanisme distinct) et
@@ -19,9 +19,9 @@ son apparition dans priority_critical_payloads_recents.
 
 Ajoute POST /api/orchestrate (run_orchestrated_relay) : relais reel de N
 tours entre le dashboard (identite Ed25519 propre, agent_register reel) et
-le serveur CSTL, en reutilisant par import resolve_brain/
+le serveur VOIDGUARD, en reutilisant par import resolve_brain/
 load_or_create_keypair/register_agent/send_signed_relation/sign_intent de
-sdk/python/cstl_llm_agent.py et CstlClient de cstl_client.py -- aucune
+sdk/python/voidguard_llm_agent.py et VoidguardClient de voidguard_client.py -- aucune
 logique de signature/canonicalisation/protocole redecrite. Sans brain
 disponible (cas de ce sandbox : ni Ollama, ni GEMINI_API_KEY, ni
 ANTHROPIC_API_KEY), l'endpoint retourne une erreur honnete plutot que
@@ -68,11 +68,11 @@ index 34f97b8..73f9d08 100644
 +  <!-- === ORCHESTRATEUR === -->
 +  <!--
 +    Relais multi-tours reel entre le dashboard (agent LLM signe Ed25519,
-+    identite propre "dashboard_orchestrator") et le vrai serveur CSTL (port
++    identite propre "dashboard_orchestrator") et le vrai serveur VOIDGUARD (port
 +    5050), via /api/orchestrate. Reutilise tel quel resolve_brain(),
 +    load_or_create_keypair(), register_agent(), send_signed_relation() et
-+    sign_intent() de sdk/python/cstl_llm_agent.py, plus CstlClient de
-+    cstl_client.py -- voir dashboard/server.py::run_orchestrated_relay()
++    sign_intent() de sdk/python/voidguard_llm_agent.py, plus VoidguardClient de
++    voidguard_client.py -- voir dashboard/server.py::run_orchestrated_relay()
 +    pour le detail. Dans ce sandbox, aucun brain LLM n'est disponible (ni
 +    Ollama, ni cle Gemini/Anthropic) -- l'endpoint retourne une erreur
 +    honnete plutot que d'inventer un relais ; voir
@@ -84,7 +84,7 @@ index 34f97b8..73f9d08 100644
 +  <section class="panel full">
 +    <h2><span class="title">Orchestrateur -- relais LLM multi-tours</span></h2>
 +    <p class="muted">
-+      Lance un VRAI relais de N tours contre le serveur CSTL (127.0.0.1:5050) :
++      Lance un VRAI relais de N tours contre le serveur VOIDGUARD (127.0.0.1:5050) :
 +      a chaque tour, un agent LLM reel (Hermes local &gt; Gemini &gt; Anthropic,
 +      via resolve_brain("auto")) genere une relation, elle est signee Ed25519
 +      et envoyee au serveur, la vraie reponse est capturee. Si aucun agent LLM
@@ -154,7 +154,7 @@ index 34f97b8..73f9d08 100644
 +  const topic = document.getElementById('orch-topic').value;
 +  const status = document.getElementById('orch-status');
 +  const traceDiv = document.getElementById('orch-trace');
-+  status.textContent = `Lancement d'un relais reel de ${turns} tour(s) contre le serveur CSTL...`;
++  status.textContent = `Lancement d'un relais reel de ${turns} tour(s) contre le serveur VOIDGUARD...`;
 +  traceDiv.innerHTML = '';
 +  try {
 +    const r = await fetch('/api/orchestrate', {
@@ -200,7 +200,7 @@ index 0f0c19a..f018946 100644
 +         explicitement comme "vu par le dashboard, PAS une preuve de ce que
 +         voit le process Rust" (deux process = deux espaces memoire = deux
 +         os.environ distincts, jamais partages).
-+      2. Preuve indirecte REELLE via lecture directe de cstl_adn.db :
++      2. Preuve indirecte REELLE via lecture directe de voidguard_adn.db :
 +         - priority=critical (handler.rs STEP 3-priority) n'ecrit RIEN en
 +           base -- seul effet: un tokio::spawn fire-and-forget vers l'API
 +           Telegram (jamais persiste) + un eprintln sur stderr Rust
@@ -233,37 +233,37 @@ index 0f0c19a..f018946 100644
 +# (voir run_orchestrated_relay() plus bas). Reutilise TEL QUEL :
 +#   - resolve_brain (deja importe ci-dessus, meme fonction)
 +#   - load_or_create_keypair / register_agent / send_signed_relation / sign_intent
-+#     de sdk/python/cstl_llm_agent.py (identite Ed25519, enregistrement
++#     de sdk/python/voidguard_llm_agent.py (identite Ed25519, enregistrement
 +#     dynamique aupres du serveur, signature -- AUCUNE de ces logiques n'est
 +#     redecrite ici)
-+#   - CstlClient de sdk/python/cstl_client.py (connexion TCP reelle vers le
-+#     serveur CSTL, construction/serialisation du payload wire-format)
++#   - VoidguardClient de sdk/python/voidguard_client.py (connexion TCP reelle vers le
++#     serveur VOIDGUARD, construction/serialisation du payload wire-format)
 +# Import separe (pas dans le try/except ci-dessus) uniquement pour un message
 +# d'erreur distinct si jamais cette partie manque alors que resolve_brain
 +# seul suffirait encore a /api/generate-relation existant.
 +try:
-+    from cstl_llm_agent import load_or_create_keypair, register_agent, send_signed_relation, sign_intent
-+    from cstl_client import CstlClient
++    from voidguard_llm_agent import load_or_create_keypair, register_agent, send_signed_relation, sign_intent
++    from voidguard_client import VoidguardClient
 +    _ORCHESTRATOR_IMPORT_ERROR = None
 +except Exception as e:  # pragma: no cover - filet honnete, pas un cas attendu
 +    load_or_create_keypair = None
 +    register_agent = None
 +    send_signed_relation = None
 +    sign_intent = None
-+    CstlClient = None
++    VoidguardClient = None
 +    _ORCHESTRATOR_IMPORT_ERROR = str(e)
 +
- DASHBOARD_PORT = int(os.environ.get("CSTL_DASHBOARD_PORT", "5099"))
- CSTL_SERVER_HOST = os.environ.get("CSTL_SERVER_HOST", "127.0.0.1")
- CSTL_SERVER_PORT = int(os.environ.get("CSTL_SERVER_PORT", "5050"))
- ADN_DB_PATH = Path(os.environ.get("CSTL_ADN_DB_PATH", str(REPO_ROOT / "cstl_adn.db")))
- GRAPHIFY_OUT = Path(os.environ.get("CSTL_GRAPHIFY_OUT", str(REPO_ROOT / "graphify-out")))
-+ORCHESTRATOR_KEYFILE = Path(os.environ.get("CSTL_ORCHESTRATOR_KEYFILE",
-+                                            str(Path.home() / ".cstl" / "dashboard_orchestrator_ed25519.key")))
+ DASHBOARD_PORT = int(os.environ.get("VOIDGUARD_DASHBOARD_PORT", "5099"))
+ VOIDGUARD_SERVER_HOST = os.environ.get("VOIDGUARD_SERVER_HOST", "127.0.0.1")
+ VOIDGUARD_SERVER_PORT = int(os.environ.get("VOIDGUARD_SERVER_PORT", "5050"))
+ ADN_DB_PATH = Path(os.environ.get("VOIDGUARD_ADN_DB_PATH", str(REPO_ROOT / "voidguard_adn.db")))
+ GRAPHIFY_OUT = Path(os.environ.get("VOIDGUARD_GRAPHIFY_OUT", str(REPO_ROOT / "graphify-out")))
++ORCHESTRATOR_KEYFILE = Path(os.environ.get("VOIDGUARD_ORCHESTRATOR_KEYFILE",
++                                            str(Path.home() / ".voidguard" / "dashboard_orchestrator_ed25519.key")))
  
  TCP_TIMEOUT_S = 5.0
  STATUS_TIMEOUT_S = 1.0
-@@ -286,6 +339,305 @@ def send_cstl_payload(payload_text):
+@@ -286,6 +339,305 @@ def send_voidguard_payload(payload_text):
          return {"ok": False, "sent": payload_text, "error": str(e), "round_trip_ms": elapsed_ms}
  
  
@@ -415,14 +415,14 @@ index 0f0c19a..f018946 100644
 +
 +# === ORCHESTRATEUR ===
 +# Relais reel de N tours entre deux "positions" d'un meme agent LLM contre le
-+# vrai serveur CSTL (port 5050) -- reutilise EXCLUSIVEMENT les briques deja
-+# ecrites et testees de sdk/python/cstl_llm_agent.py et cstl_client.py
++# vrai serveur VOIDGUARD (port 5050) -- reutilise EXCLUSIVEMENT les briques deja
++# ecrites et testees de sdk/python/voidguard_llm_agent.py et voidguard_client.py
 +# (resolve_brain, load_or_create_keypair, register_agent, send_signed_relation,
-+# sign_intent, CstlClient) : rien de cryptographique, rien de protocolaire
++# sign_intent, VoidguardClient) : rien de cryptographique, rien de protocolaire
 +# n'est reimplemente ici. La seule chose ajoutee est un petit assemblage
 +# ("glue") qui capture, pour chaque tour, le texte du payload REELLEMENT
 +# envoye ET la reponse REELLEMENT recue -- necessaire parce que
-+# send_signed_relation() (voir cstl_llm_agent.py) ne retourne QUE la reponse
++# send_signed_relation() (voir voidguard_llm_agent.py) ne retourne QUE la reponse
 +# parsee, jamais le payload qu'elle a construit et envoye. Ce petit assemblage
 +# appelle les MEMES fonctions (sign_intent, client.build_payload,
 +# client.send_raw) avec les MEMES arguments que send_signed_relation --
@@ -448,8 +448,8 @@ index 0f0c19a..f018946 100644
 +
 +
 +def run_orchestrated_relay(turns, topic, brain=None):
-+    """Lance un relais reel de `turns` tours contre le vrai serveur CSTL
-+    (CSTL_SERVER_HOST:CSTL_SERVER_PORT). A chaque tour : le brain genere une
++    """Lance un relais reel de `turns` tours contre le vrai serveur VOIDGUARD
++    (VOIDGUARD_SERVER_HOST:VOIDGUARD_SERVER_PORT). A chaque tour : le brain genere une
 +    relation (resolve_brain("auto") en production -- Hermes local > Gemini >
 +    Anthropic), la relation est signee Ed25519 et envoyee au VRAI serveur par
 +    une VRAIE connexion TCP, la VRAIE reponse est capturee.
@@ -466,7 +466,7 @@ index 0f0c19a..f018946 100644
 +
 +    Retourne toujours un dict JSON-serialisable, jamais une exception non
 +    geree."""
-+    if None in (load_or_create_keypair, register_agent, send_signed_relation, sign_intent, CstlClient):
++    if None in (load_or_create_keypair, register_agent, send_signed_relation, sign_intent, VoidguardClient):
 +        return {"ok": False, "error": f"import de sdk/python impossible ({_ORCHESTRATOR_IMPORT_ERROR}) -- orchestration indisponible."}
 +
 +    topic = (topic or "").strip()
@@ -507,13 +507,13 @@ index 0f0c19a..f018946 100644
 +        return {"ok": False, "error": f"generation/chargement de la cle Ed25519 impossible: {e}"}
 +
 +    agent_name = "dashboard_orchestrator"
-+    client = CstlClient(host=CSTL_SERVER_HOST, port=CSTL_SERVER_PORT, timeout=15.0)
++    client = VoidguardClient(host=VOIDGUARD_SERVER_HOST, port=VOIDGUARD_SERVER_PORT, timeout=15.0)
 +    trace = []
 +    try:
 +        try:
 +            reg = register_agent(client, sk, pubkey_hex, agent_name)
 +        except OSError as e:
-+            return {"ok": False, "error": f"connexion TCP au serveur CSTL ({CSTL_SERVER_HOST}:{CSTL_SERVER_PORT}) echouee: {e}", "trace": trace}
++            return {"ok": False, "error": f"connexion TCP au serveur VOIDGUARD ({VOIDGUARD_SERVER_HOST}:{VOIDGUARD_SERVER_PORT}) echouee: {e}", "trace": trace}
 +        trace.append({
 +            "turn": 0, "kind": "agent_register",
 +            "response_purpose": reg.purpose, "response_fields": reg.fields,
@@ -538,7 +538,7 @@ index 0f0c19a..f018946 100644
 +                )
 +            except OSError as e:
 +                trace.append({"turn": turn, "kind": "tcp_error", "relation_generated": relation, "error": str(e)})
-+                return {"ok": False, "error": f"envoi TCP au serveur CSTL echoue au tour {turn}: {e}", "trace": trace}
++                return {"ok": False, "error": f"envoi TCP au serveur VOIDGUARD echoue au tour {turn}: {e}", "trace": trace}
 +
 +            trace.append({
 +                "turn": turn,
@@ -633,7 +633,7 @@ index 0000000..760af73
 +dashboard/test_orchestrator_stub.py -- preuve que la MECANIQUE de
 +run_orchestrated_relay() (dashboard/server.py) fonctionne reellement :
 +boucle de N tours, enregistrement Ed25519 reel aupres du serveur, VRAIS
-+envois TCP au serveur CSTL, capture de trace (payload envoye + reponse
++envois TCP au serveur VOIDGUARD, capture de trace (payload envoye + reponse
 +recue par tour) -- en injectant un "brain" factice deterministe a la place
 +d'un vrai agent LLM (Hermes/Gemini/Anthropic), exactement comme
 +DeterministicStubBackend est deja utilise ailleurs dans ce depot
@@ -646,10 +646,10 @@ index 0000000..760af73
 +
 +CE QUE CE TEST NE PROUVE PAS : la qualite d'un contenu genere par un vrai
 +modele -- ca reste a verifier par l'utilisateur, sur sa machine, avec un
-+vrai Hermes/Gemini/Anthropic disponible (voir sdk/python/cstl_llm_agent.py).
++vrai Hermes/Gemini/Anthropic disponible (voir sdk/python/voidguard_llm_agent.py).
 +
-+PREREQUIS : un vrai serveur CSTL (cargo run --release) qui tourne sur
-+CSTL_SERVER_HOST:CSTL_SERVER_PORT (defaut 127.0.0.1:5050). Ce test ne
++PREREQUIS : un vrai serveur VOIDGUARD (cargo run --release) qui tourne sur
++VOIDGUARD_SERVER_HOST:VOIDGUARD_SERVER_PORT (defaut 127.0.0.1:5050). Ce test ne
 +demarre PAS le serveur lui-meme -- test d'integration, pas un test unitaire
 +isole.
 +
@@ -670,7 +670,7 @@ index 0000000..760af73
 +class DeterministicStubBrain:
 +    """Brain factice deterministe -- meme interface (generate_relation,
 +    .model) que AnthropicAgentBrain/GeminiAgentBrain/HermesAgentBrain
-+    (sdk/python/cstl_llm_agent.py), duck-typing, aucune generation reelle.
++    (sdk/python/voidguard_llm_agent.py), duck-typing, aucune generation reelle.
 +    Retourne une relation fixe et previsible, differente a chaque tour pour
 +    verifier que la boucle avance reellement (pas juste qu'elle boucle sur
 +    le meme tour)."""
@@ -687,10 +687,10 @@ index 0000000..760af73
 +
 +
 +def main() -> int:
-+    print(f"[test] Cible: {dashboard_server.CSTL_SERVER_HOST}:{dashboard_server.CSTL_SERVER_PORT}")
++    print(f"[test] Cible: {dashboard_server.VOIDGUARD_SERVER_HOST}:{dashboard_server.VOIDGUARD_SERVER_PORT}")
 +
 +    # Cle Ed25519 dediee a ce test, dans un repertoire temporaire -- ne
-+    # touche jamais ~/.cstl/dashboard_orchestrator_ed25519.key (identite de
++    # touche jamais ~/.voidguard/dashboard_orchestrator_ed25519.key (identite de
 +    # production du dashboard).
 +    with tempfile.TemporaryDirectory() as tmp:
 +        original_keyfile = dashboard_server.ORCHESTRATOR_KEYFILE

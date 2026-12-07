@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# CSTL — PIPELINE KAPPA v2, PROTECTION DETERMINISTE DES LITTERAUX
+# VOIDGUARD — PIPELINE KAPPA v2, PROTECTION DETERMINISTE DES LITTERAUX
 # (2026-10-05, reponse directe a l'objection d'Olivier sur kappa_generate_real.py:
 #  "on sait deja que les prompts sont pas fiables" -- corriger le prompt d'encodage
 #  pour qu'il "fasse attention" aux nombres/termes techniques reviendrait a faire
@@ -28,20 +28,20 @@
 # does not believe Bob left early") n'a AUCUN litteral numerique/technique a
 # proteger -- c'est un cas de negation epistemique, un probleme de structure
 # logique, pas de precision litterale. Cette redesign ne le touchera pas. Si le
-# desaccord des juges persiste dessus, c'est un vrai signal sur CSTL, pas un
+# desaccord des juges persiste dessus, c'est un vrai signal sur VOIDGUARD, pas un
 # artefact de methodologie a corriger.
 #
 # Etape 1 (ce script, Termux, ANTHROPIC_API_KEY requise):
 #   pour chacun des 20 textes:
 #     (a) REDACT (deterministe, orchestrateur): remplace les litteraux proteges
 #         par des tokens opaques dans le texte source
-#     (b) ENCODE (LLM): represente le texte REDIGE en CSTL -- ne voit jamais les
+#     (b) ENCODE (LLM): represente le texte REDIGE en VOIDGUARD -- ne voit jamais les
 #         vraies valeurs
-#     (c) RESTORE_CSTL (deterministe): verifie que chaque token attendu est
-#         present dans le CSTL genere -- log LITERAL_LOST si absent, AVANT meme
+#     (c) RESTORE_VOIDGUARD (deterministe): verifie que chaque token attendu est
+#         present dans le VOIDGUARD genere -- log LITERAL_LOST si absent, AVANT meme
 #         d'aller plus loin
 #     (d) RECONSTRUCT (LLM, aveugle au texte original): ecrit l'anglais a partir
-#         du CSTL (toujours avec les tokens opaques dedans)
+#         du VOIDGUARD (toujours avec les tokens opaques dedans)
 #     (e) RESTORE_TEXT (deterministe, orchestrateur): remplace les tokens par les
 #         vraies valeurs dans la reconstruction finale -- AVANT de montrer quoi
 #         que ce soit aux juges
@@ -91,7 +91,7 @@ RETRY_BACKOFF_SECONDS = 5  # ajoute 2026-10-05: run sur 18 items a crashe sur
 # ANTHROPIC_MODEL=claude-sonnet-4-5 au lancement).
 # TEST CIBLE INVOLVES/SATISFIES (correctif 2026-10-05, commit a0b4889) --
 # les 5 items ou POSSESSES etait mesure comme surcharge (voir
-# CSTL_SPEC_v5_0.md §10.3quater) : medium_002/medium_005/edge_004/
+# VOIDGUARD_SPEC_v5_0.md §10.3quater) : medium_002/medium_005/edge_004/
 # complex_001 (role thematique evenement->argument, devrait migrer vers
 # INVOLVES) et complex_004 (satisfaction de precondition, devrait migrer
 # vers SATISFIES). A lancer sur les DEUX modeles (haiku par defaut, puis
@@ -162,24 +162,24 @@ RETRY_BACKOFF_SECONDS = 5  # ajoute 2026-10-05: run sur 18 items a crashe sur
 # donne 100% partout sauf complex_005 : reconstruction coupee net a "The
 # filt" (literal_lost_at_reconstruction=['LIT0QZK','LIT1QZK']). Pas un
 # defaut de raisonnement -- aucune trace de hallucination/structure
-# cassee dans le CSTL lui-meme (propre : 3 stages, INVOLVES+BEFORE
+# cassee dans le VOIDGUARD lui-meme (propre : 3 stages, INVOLVES+BEFORE
 # corrects), juste une reponse coupee en cours de generation (panne
 # reseau/API non remontee comme exception par call_claude). RUN_SUBSET
 # restreint a cet item seul pour regenerer une reconstruction complete
 # avant d'assembler le lot final pour les juges.
 # COUCHE RECONSTRUCTION EN PROSE (2026-10-06) -- le recalcul final du kappa
 # (3 juges, voir judge_prompt_v2.txt livre) a montre que les desaccords
-# residuels ne portent presque plus sur la structure CSTL : medium_005
+# residuels ne portent presque plus sur la structure VOIDGUARD : medium_005
 # ("signed"->"sign") et edge_003 ("knew"->"knows") sont des pertes de temps
-# grammatical -- CSTL n'avait jamais ete instruit d'utiliser l'attribut
+# grammatical -- VOIDGUARD n'avait jamais ete instruit d'utiliser l'attribut
 # tau= (deja present dans la grammaire reelle, src/semantic.rs, jamais
 # enseigne dans ce script) ; complex_003 ("uses"->"accesses") vient du
 # choix d'operateur ARR.ACCESS, dont la reconstruction par defaut colle au
 # nom technique de l'operateur plutot qu'a un verbe neutre. Deux
-# correctifs ajoutes : (1) encode_to_cstl enseigne tau=past|present|future
+# correctifs ajoutes : (1) encode_to_voidguard enseigne tau=past|present|future
 # sur l'evenement quand le temps est marque dans le texte source,
-# reconstruct_from_cstl le lit et accorde le verbe en consequence ; (2)
-# reconstruct_from_cstl par defaut ARR.ACCESS vers "uses" sauf ressource
+# reconstruct_from_voidguard le lit et accorde le verbe en consequence ; (2)
+# reconstruct_from_voidguard par defaut ARR.ACCESS vers "uses" sauf ressource
 # manifestement restreinte. RUN_SUBSET restreint aux 3 items cibles pour
 # verifier avant d'etendre a un run complet.
 # RETEST #2 (2026-10-06, post-f608c57) -- medium_005 et complex_003 sont
@@ -223,7 +223,7 @@ RETRY_BACKOFF_SECONDS = 5  # ajoute 2026-10-05: run sur 18 items a crashe sur
 #   ("membrane_0.1 microns", concatenation underscore d'un label
 #   qualitatif et d'une valeur numerique dans un seul attribut value=)
 #   fait maintenant trebucher un juge sur 3. Cause reelle trouvee dans le
-#   cstl_redacted : DEFINE stage2 AS stage [id=e3, value=membrane_LIT0QZK]
+#   voidguard_redacted : DEFINE stage2 AS stage [id=e3, value=membrane_LIT0QZK]
 #   -- defaut d'ENCODAGE (value= ne doit porter que la quantite pure), pas
 #   seulement de reconstruction. Correctif : value= ne doit jamais
 #   concatener un label qualitatif et une quantite ; nouvel attribut
@@ -233,16 +233,16 @@ RETRY_BACKOFF_SECONDS = 5  # ajoute 2026-10-05: run sur 18 items a crashe sur
 # 2026-10-06 (round universel) : edge_004 reste le seul desaccord de kappa
 #   #3 non attaque -- ChatGPT+Gemini NOT_PRESERVED, Mistral PRESERVED.
 #   Cause reelle (pas un trou de grammaire, pas un trou de temps) : le
-#   payload CSTL est correct et honnete -- (argued) STATE not_qualified
+#   payload VOIDGUARD est correct et honnete -- (argued) STATE not_qualified
 #   n'a AUCUNE ligne (X) PERFORM argued, parce que le texte source
 #   lui-meme ("argued not qualified", style telegraphique) ne dit jamais
-#   qui argue. Le bug est dans reconstruct_from_cstl : faute d'agent
+#   qui argue. Le bug est dans reconstruct_from_voidguard : faute d'agent
 #   explicite, le modele a grammaticalement greffe "Sophie's controversial
 #   hiring" (empruntee a une AUTRE ligne RELATIONS) comme sujet de
 #   "argued" -- "Sophie's controversial hiring argued she was not
 #   qualified", un evenement qui "argue" n'a aucun sens. Correctif
 #   generalise (pas specifique a STATE ni a "argued") : une regle
-#   universelle ajoutee a reconstruct_from_cstl -- si aucune ligne
+#   universelle ajoutee a reconstruct_from_voidguard -- si aucune ligne
 #   PERFORM n'assigne d'agent a un evenement utilise comme sujet, ne JAMAIS
 #   inventer un sujet en empruntant une entite d'une autre relation ;
 #   rendre la phrase impersonnelle/passive ("it was argued that...").
@@ -397,7 +397,7 @@ def find_hallucinated_tokens(text: str, token_to_literal: dict[str, str]) -> lis
     (LITERAL_LOST) et #2 ne detectent que la PERTE d'un token REEL, jamais
     l'INVENTION d'un token de la forme LITnQZK qui n'a jamais ete emis par
     redact() pour cet item (ex: item avec protected_spans=[] -- token_map
-    vide -- mais le modele invente quand meme `value=LIT0QZK` dans le CSTL,
+    vide -- mais le modele invente quand meme `value=LIT0QZK` dans le VOIDGUARD,
     sans aucun antecedent). Un tel token n'est JAMAIS restaure par
     restore() (il ne correspond a aucune cle de token_to_literal), donc il
     reste visible tel quel, non traduit, dans la reconstruction finale --
@@ -413,16 +413,16 @@ def find_hallucinated_tokens(text: str, token_to_literal: dict[str, str]) -> lis
 # d'operateurs (KNOWS, LOCATED, WROTE, CAUSES, PRESCRIBED, ANNOUNCED,
 # REQUIRES, PROHIBITS, NEGATES, EXCEPT, NEITHER_NOR, CONDITIONAL) --
 # verifie apres coup contre src/semantic.rs::OFFICIAL_OPERATORS (commit
-# 0bcea13) : PAS UN SEUL de ces mots n'est un operateur officiel CSTL, ni
+# 0bcea13) : PAS UN SEUL de ces mots n'est un operateur officiel VOIDGUARD, ni
 # dans le noyau, ni dans l'extension de domaine medical
 # (src/domains.rs::get_domain_operators_slice). Les payloads generes
 # passaient quand meme (E101 est un avertissement, jamais bloquant) --
-# mais c'etait du CSTL non-conforme qui ressemble a du CSTL, pas la grammaire
+# mais c'etait du VOIDGUARD non-conforme qui ressemble a du VOIDGUARD, pas la grammaire
 # reelle. Liste ci-dessous recopiee a la main depuis
 # src/semantic.rs::OFFICIAL_OPERATORS (41 operateurs, verifies le
 # 2026-10-05, resynchronise apres ajout de INVOLVES/SATISFIES -- split de
 # POSSESSES, voir claude/KAPPA_V2_18ITEMS_FINDINGS_2026-10-05.md et
-# CSTL_SPEC_v5_0.md §10.3quater) -- a resynchroniser manuellement si ce
+# VOIDGUARD_SPEC_v5_0.md §10.3quater) -- a resynchroniser manuellement si ce
 # fichier evolue, ce script n'a pas acces au depot Rust pour l'importer
 # dynamiquement.
 OFFICIAL_OPERATORS_SNAPSHOT = [
@@ -451,10 +451,10 @@ MEDICAL_DOMAIN_OPERATORS_SNAPSHOT = [
 ]
 
 
-def encode_to_cstl(redacted_text: str) -> str:
+def encode_to_voidguard(redacted_text: str) -> str:
     ops = ", ".join(OFFICIAL_OPERATORS_SNAPSHOT)
     med_ops = ", ".join(MEDICAL_DOMAIN_OPERATORS_SNAPSHOT)
-    prompt = f"""Represent the factual content of the following English text as a minimal CSTL payload.
+    prompt = f"""Represent the factual content of the following English text as a minimal VOIDGUARD payload.
 
 Use ONLY these blocks:
 DEFINE <entity> AS <type> [id=eNNN]
@@ -465,15 +465,15 @@ CONSTRAINTS [
 (MODALITY) subject OPERATOR object [id=cNNN]
 ]
 
-OPERATOR must be chosen from this EXACT closed list (CSTL's real operator catalogue -- do not invent, do not use English verbs not on this list):
+OPERATOR must be chosen from this EXACT closed list (VOIDGUARD's real operator catalogue -- do not invent, do not use English verbs not on this list):
 {ops}
 
-If the text is clearly clinical/medical, you may ALSO use these domain-specific operators (part of CSTL's medical domain extension), in addition to the list above:
+If the text is clearly clinical/medical, you may ALSO use these domain-specific operators (part of VOIDGUARD's medical domain extension), in addition to the list above:
 {med_ops}
 
 If the English text expresses an obligation or requirement ("must", "requires", "is required to"), do NOT invent a RELATIONS operator like REQUIRES. Instead use the CONSTRAINTS block with MODALITY=REQUIRE (other valid modalities: MUST, MUST_NOT, NOT, MAY, SHOULD, IF, IFF, UNLESS, FORBID), wrapping an operator from the lists above -- e.g. (REQUIRE) subject ADMINISTRER object [id=cNNN].
 
-If the English text expresses an alternative ("A or B", "either A or B"), do NOT collapse it into two separate parallel relations/constraints (that reads back as "both A and B", a conjunction -- wrong). Instead, after declaring the two relevant constraint/relation lines, add ONE additional RELATIONS line explicitly linking their two objects with EITHER_OR: (object_A) EITHER_OR (object_B) [id=rNNN]. This is the ONLY correct way to express disjunction in CSTL.
+If the English text expresses an alternative ("A or B", "either A or B"), do NOT collapse it into two separate parallel relations/constraints (that reads back as "both A and B", a conjunction -- wrong). Instead, after declaring the two relevant constraint/relation lines, add ONE additional RELATIONS line explicitly linking their two objects with EITHER_OR: (object_A) EITHER_OR (object_B) [id=rNNN]. This is the ONLY correct way to express disjunction in VOIDGUARD.
 
 This EITHER_OR default also applies when MULTIPLE SUBJECTS jointly participate in or trigger the SAME event/object (e.g. "If Alice and Bob leave, the project fails"): declare one RELATIONS line per subject into that same event id (e.g. (Alice) ARR leaving [id=r1] / (Bob) ARR leaving [id=r2]) -- by DEFAULT, with no EITHER_OR line linking the two subjects, this means ALL of them jointly (a conjunction, "Alice AND Bob leave"), exactly the same default-conjunctive reading as any other pair of parallel relation/constraint lines. Only if the source text says "either X or Y" ABOUT THE SUBJECTS THEMSELVES do you add (Alice) EITHER_OR (Bob) [id=rNNN] to override that default to a disjunction ("Alice OR Bob leaves"). Do not guess -- the presence or absence of this EITHER_OR line between the subjects is what decides AND vs OR, never infer it from word order or plausibility.
 
@@ -493,13 +493,13 @@ If the source text expresses an epistemic attitude (BELIEVES, KNOWS, DOUBTS, DIS
 
 If the source text expresses an EMOTIONAL/AFFECTIVE stance of a subject toward an object or event that already exists (e.g. "upset about", "angry about", "pleased with", "worried about"), use REACTS -- do NOT use CATALYZE (that implies the subject's state causally PRODUCES the object, inverting the direction when the object already happened) and do NOT use BELIEVES/KNOWS (those are epistemic/cognitive, not affective). Pattern: (subject) REACTS (object) [id=rNNN, valence=negative|positive|neutral|mixed, affect=<short free-text label, e.g. upset/angry/pleased>]. valence is required; affect is optional but encouraged when the source text names the specific emotion.
 
-If the source text expresses a prohibition that has a named EXCEPTION ("X is prohibited without Y", "X is forbidden unless Y", "not allowed except with Y"), do NOT invent a RELATIONS operator that doesn't exist in the closed list above (e.g. there is no "PROHIBITS"), and do NOT misuse a temporal operator like BEFORE/AFTER/DURING to express the exception (those are Allen temporal relations between two time intervals, not a conditional-exception relation -- "without prior written consent" is not a claim about temporal ordering). Instead use TWO CONSTRAINTS lines: one with MODALITY=FORBID for the base prohibition, and one with MODALITY=UNLESS naming the exception condition as its object, both using an operator from the closed list above -- e.g. CONSTRAINTS [ (FORBID) subject PERFORM disclosure [id=c1] (UNLESS) disclosure SATISFIES consent [id=c2] ]. This is the ONLY correct way to express a conditional exception to a prohibition in CSTL.
+If the source text expresses a prohibition that has a named EXCEPTION ("X is prohibited without Y", "X is forbidden unless Y", "not allowed except with Y"), do NOT invent a RELATIONS operator that doesn't exist in the closed list above (e.g. there is no "PROHIBITS"), and do NOT misuse a temporal operator like BEFORE/AFTER/DURING to express the exception (those are Allen temporal relations between two time intervals, not a conditional-exception relation -- "without prior written consent" is not a claim about temporal ordering). Instead use TWO CONSTRAINTS lines: one with MODALITY=FORBID for the base prohibition, and one with MODALITY=UNLESS naming the exception condition as its object, both using an operator from the closed list above -- e.g. CONSTRAINTS [ (FORBID) subject PERFORM disclosure [id=c1] (UNLESS) disclosure SATISFIES consent [id=c2] ]. This is the ONLY correct way to express a conditional exception to a prohibition in VOIDGUARD.
 
 If the source text makes an AFFIRMATIVE universal claim with a single named exception ("every X except Y", "all X but Y", "none of the X except Y", "X, with the exception of Y"), do NOT invent an unrelated RELATIONS operator for the excepted entity (e.g. do not use OPPOSES, CONTRADICTS, or anything implying conflict -- the source text says nothing about Y opposing or disagreeing with anything, it just says Y is the one exception to an otherwise-universal fact), and do NOT drop the general claim about the rest of the group. Instead: (1) in RELATIONS, state the general fact holding for the whole group exactly as you would if there were no exception at all (e.g. (students) PERFORM passed_exam); (2) in CONSTRAINTS, add ONE line with MODALITY=NOT naming the excepted individual and the SAME event/property being negated for them specifically (e.g. (NOT) Marie PERFORM passed_exam). Do not add any other relation involving the excepted individual beyond this one CONSTRAINTS line -- in particular, never add a RELATIONS line claiming the excepted individual belongs to, possesses, or is connected to the group in any other way; the CONSTRAINTS (NOT) line alone is sufficient and correct. Pattern: RELATIONS [ (students) PERFORM passed_exam [id=r1] ] CONSTRAINTS [ (NOT) Marie PERFORM passed_exam [id=c1] ].
 
 POSSESSES remains the CORRECT and NORMAL operator for literal possession and for attribute/quality ascription -- do not avoid it for this. Use it whenever an entity (person, document, event, anything) HAS a property, quality, or value directly, e.g. (patient) POSSESSES (risk), (renal_function) POSSESSES (value) [UNKNOWN=true], or (hiring) POSSESSES (controversial) -- that last one is correct even though "hiring" is an event, because "controversial" is a quality being ascribed to it, not a participant in it. Only TWO specific narrow cases should use a different operator instead of POSSESSES, and ONLY these two: (1) when the SUBJECT is an EVENT and the OBJECT is a separate PARTICIPANT in that event -- someone or something the event involves, acts upon, or is about, as opposed to a quality of the event itself (e.g. a signing event and the contract it is about, a "took medication" event and the medication/duration involved, a hiring event and the person who got hired) -- use INVOLVES instead, e.g. (signing) INVOLVES (contract) [id=rNNN, role=theme]; (2) when the relation expresses that some condition or authorization has been MET or OBTAINED (e.g. "has consent", "meets the requirement") rather than owning a thing -- use SATISFIES instead, e.g. (UNLESS) disclosure SATISFIES consent [id=cNNN]. Outside these two narrow cases, keep using POSSESSES exactly as before -- do not generalize away from it for ordinary possession or quality ascription.
 
-If the source text's main event/action has a grammatical tense that is clearly marked by the verb form (e.g. "signed" = past, "signs"/"is signing" = present, "will sign" = future), attach it explicitly as a `tau=` attribute (an existing CSTL attribute, not a new one), using one of exactly three values: tau=past, tau=present, or tau=future. There are two cases depending on HOW the verb is expressed: (1) if the verb corresponds to a separate DEFINEd event entity (e.g. "signing" in "parties PERFORM signing"), attach `tau=` on that event's DEFINE line, e.g. DEFINE signing AS event [id=e2, tau=past]; (2) if the verb is instead a relation used DIRECTLY between subject and object with no separate event entity for the verb itself -- this covers STATIVE/EPISTEMIC relations (KNOWS, BELIEVES, POSSESSES, DOUBTS, ASSUMES, DISBELIEVES -- "the manager knew", "she believes", "it possessed") AND AFFECTIVE/REACTIVE relations (REACTS -- "employees were upset", "she is pleased") -- attach `tau=` directly on that RELATIONS or CONSTRAINTS line itself, e.g. CONSTRAINTS [ (NOT) manager KNOWS change [id=c1, tau=past] ] or RELATIONS [ (employees) REACTS layoffs [id=r3, valence=negative, affect=upset, tau=past] ]. The general rule: ANY relation line whose predicate IS the tensed verb (nothing else carries that tense) needs `tau=` on that same line if the source text marks a tense -- do not limit this to the handful of relations named here as examples, apply the same logic to any relation playing this role. Do not skip tau= just because there is no event entity to hang it on -- the relation/constraint line itself always accepts the same attribute. CSTL itself carries no tense information unless you attach it this way -- omitting `tau=` when the source text clearly marks a tense is a loss of information, the same class of omission as leaving out a `value=` or `manner=` that the source text clearly provides. If the source text is a tenseless general statement (a definition, a standing rule, "dogs are animals") with no single marked event tense, omit `tau=` entirely -- do not force a tense onto a timeless claim.
+If the source text's main event/action has a grammatical tense that is clearly marked by the verb form (e.g. "signed" = past, "signs"/"is signing" = present, "will sign" = future), attach it explicitly as a `tau=` attribute (an existing VOIDGUARD attribute, not a new one), using one of exactly three values: tau=past, tau=present, or tau=future. There are two cases depending on HOW the verb is expressed: (1) if the verb corresponds to a separate DEFINEd event entity (e.g. "signing" in "parties PERFORM signing"), attach `tau=` on that event's DEFINE line, e.g. DEFINE signing AS event [id=e2, tau=past]; (2) if the verb is instead a relation used DIRECTLY between subject and object with no separate event entity for the verb itself -- this covers STATIVE/EPISTEMIC relations (KNOWS, BELIEVES, POSSESSES, DOUBTS, ASSUMES, DISBELIEVES -- "the manager knew", "she believes", "it possessed") AND AFFECTIVE/REACTIVE relations (REACTS -- "employees were upset", "she is pleased") -- attach `tau=` directly on that RELATIONS or CONSTRAINTS line itself, e.g. CONSTRAINTS [ (NOT) manager KNOWS change [id=c1, tau=past] ] or RELATIONS [ (employees) REACTS layoffs [id=r3, valence=negative, affect=upset, tau=past] ]. The general rule: ANY relation line whose predicate IS the tensed verb (nothing else carries that tense) needs `tau=` on that same line if the source text marks a tense -- do not limit this to the handful of relations named here as examples, apply the same logic to any relation playing this role. Do not skip tau= just because there is no event entity to hang it on -- the relation/constraint line itself always accepts the same attribute. VOIDGUARD itself carries no tense information unless you attach it this way -- omitting `tau=` when the source text clearly marks a tense is a loss of information, the same class of omission as leaving out a `value=` or `manner=` that the source text clearly provides. If the source text is a tenseless general statement (a definition, a standing rule, "dogs are animals") with no single marked event tense, omit `tau=` entirely -- do not force a tense onto a timeless claim.
 
 Do not add prose, do not add a hashbang, do not add META. Output ONLY the DEFINE/RELATIONS/CONSTRAINTS blocks that are actually needed (omit a block entirely if the text needs none of it).
 
@@ -510,10 +510,10 @@ TEXT:
     return call_claude(prompt, max_tokens=500)
 
 
-def reconstruct_from_cstl(cstl_payload: str) -> str:
-    prompt = f"""You are given a CSTL payload (a structured semantic representation). You have NEVER seen the original text it came from.
+def reconstruct_from_voidguard(voidguard_payload: str) -> str:
+    prompt = f"""You are given a VOIDGUARD payload (a structured semantic representation). You have NEVER seen the original text it came from.
 
-Write a single, natural, standalone English sentence (or two, if needed) that expresses exactly what this payload states -- nothing more, nothing less. Do not mention CSTL, DEFINE, RELATIONS, CONSTRAINTS, or any formatting. Just the plain-English reconstruction.
+Write a single, natural, standalone English sentence (or two, if needed) that expresses exactly what this payload states -- nothing more, nothing less. Do not mention VOIDGUARD, DEFINE, RELATIONS, CONSTRAINTS, or any formatting. Just the plain-English reconstruction.
 
 Reading rules, important, do not default to the wrong one:
 - A CONSTRAINTS line with MODALITY=REQUIRE (or MUST) means that object is REQUIRED/obligatory.
@@ -535,8 +535,8 @@ Reading rules, important, do not default to the wrong one:
 
 IMPORTANT: the payload may contain tokens that look like LIT0QZK, LIT1QZK, etc. These are OPAQUE PLACEHOLDERS. Copy them EXACTLY, character-for-character, into your reconstruction wherever the meaning calls for that value -- never translate, paraphrase, explain, or guess what they might represent.
 
-CSTL PAYLOAD:
-{cstl_payload}"""
+VOIDGUARD PAYLOAD:
+{voidguard_payload}"""
     return call_claude(prompt, max_tokens=200)
 
 
@@ -556,9 +556,9 @@ def main():
             print(f"[AVERTISSEMENT] impossible de charger {RESULTS_FILE} existant ({exc}) -- redemarre a vide.")
             results = {}
     total_literals = 0
-    total_lost_cstl = 0
+    total_lost_voidguard = 0
     total_lost_reconstruction = 0
-    total_hallucinated_cstl = 0
+    total_hallucinated_voidguard = 0
     total_hallucinated_reconstruction = 0
     items_with_hallucination = []
 
@@ -575,36 +575,36 @@ def main():
         redacted_text, token_map = redact(original, spans)
         total_literals += len(token_map)
 
-        print("    encode -> CSTL (litteraux masques)...")
-        cstl = encode_to_cstl(redacted_text)
+        print("    encode -> VOIDGUARD (litteraux masques)...")
+        voidguard = encode_to_voidguard(redacted_text)
 
-        # Verification mecanique #1: les tokens ont-ils survecu jusqu'au CSTL ?
-        lost_in_cstl = [t for t in token_map if t not in cstl]
-        total_lost_cstl += len(lost_in_cstl)
-        if lost_in_cstl:
-            print(f"    [LITERAL_LOST @ CSTL] {lost_in_cstl}")
+        # Verification mecanique #1: les tokens ont-ils survecu jusqu'au VOIDGUARD ?
+        lost_in_voidguard = [t for t in token_map if t not in voidguard]
+        total_lost_voidguard += len(lost_in_voidguard)
+        if lost_in_voidguard:
+            print(f"    [LITERAL_LOST @ VOIDGUARD] {lost_in_voidguard}")
 
         # Verification mecanique #3a: le modele a-t-il INVENTE un token
         # LITnQZK sans antecedent (voir find_hallucinated_tokens ci-dessus) ?
-        hallucinated_in_cstl = find_hallucinated_tokens(cstl, token_map)
-        total_hallucinated_cstl += len(hallucinated_in_cstl)
-        if hallucinated_in_cstl:
-            print(f"    [LITERAL_HALLUCINATED @ CSTL] {hallucinated_in_cstl} -- token sans antecedent dans protected_spans")
+        hallucinated_in_voidguard = find_hallucinated_tokens(voidguard, token_map)
+        total_hallucinated_voidguard += len(hallucinated_in_voidguard)
+        if hallucinated_in_voidguard:
+            print(f"    [LITERAL_HALLUCINATED @ VOIDGUARD] {hallucinated_in_voidguard} -- token sans antecedent dans protected_spans")
 
-        print("    reconstruct <- CSTL (a l'aveugle)...")
-        reconstruction_redacted = reconstruct_from_cstl(cstl)
+        print("    reconstruct <- VOIDGUARD (a l'aveugle)...")
+        reconstruction_redacted = reconstruct_from_voidguard(voidguard)
 
         # Verification mecanique #3b: meme chose cote reconstruction, AVANT
         # restore() -- un token invente ici ne correspond a aucune cle de
         # token_map, restore() le laisse donc tel quel (non traduit) dans le
         # texte final, ce que #3a seul ne capturerait pas si le modele
-        # l'avait invente seulement a cette etape-ci plutot qu'au CSTL.
+        # l'avait invente seulement a cette etape-ci plutot qu'au VOIDGUARD.
         hallucinated_in_reconstruction = find_hallucinated_tokens(reconstruction_redacted, token_map)
         total_hallucinated_reconstruction += len(hallucinated_in_reconstruction)
         if hallucinated_in_reconstruction:
             print(f"    [LITERAL_HALLUCINATED @ reconstruction] {hallucinated_in_reconstruction} -- token sans antecedent dans protected_spans")
 
-        if hallucinated_in_cstl or hallucinated_in_reconstruction:
+        if hallucinated_in_voidguard or hallucinated_in_reconstruction:
             items_with_hallucination.append(text_id)
 
         # Verification mecanique #2 + restauration finale -- purement
@@ -619,12 +619,12 @@ def main():
             "original": original,
             "protected_spans": spans,
             "redacted_text": redacted_text,
-            "cstl_redacted": cstl,
+            "voidguard_redacted": voidguard,
             "reconstruction_redacted": reconstruction_redacted,
             "reconstruction": reconstruction,
-            "literal_lost_at_cstl": lost_in_cstl,
+            "literal_lost_at_voidguard": lost_in_voidguard,
             "literal_lost_at_reconstruction": lost_in_reconstruction,
-            "literal_hallucinated_at_cstl": hallucinated_in_cstl,
+            "literal_hallucinated_at_voidguard": hallucinated_in_voidguard,
             "literal_hallucinated_at_reconstruction": hallucinated_in_reconstruction,
         }
 
@@ -633,12 +633,12 @@ def main():
 
     # ===== metrique mecanique independante, calculee ICI, pas par un juge =====
     literal_preservation_rate = (
-        1.0 - (total_lost_cstl + total_lost_reconstruction) / (2 * total_literals)
+        1.0 - (total_lost_voidguard + total_lost_reconstruction) / (2 * total_literals)
         if total_literals > 0 else None
     )
     print("=" * 60)
     print(f"Litteraux proteges au total: {total_literals}")
-    print(f"Perdus a l'etape CSTL: {total_lost_cstl}")
+    print(f"Perdus a l'etape VOIDGUARD: {total_lost_voidguard}")
     print(f"Perdus a l'etape reconstruction: {total_lost_reconstruction}")
     if literal_preservation_rate is not None:
         print(f"Taux de preservation litterale (mecanique, independant des juges): {literal_preservation_rate:.1%}")
@@ -647,8 +647,8 @@ def main():
     # 0 littteral protege (c'est exactement le cas qui l'a revelee,
     # medium_002/haiku). Affichee meme si total_hallucinated est 0, pour
     # qu'un 0 explicite distingue "verifie, rien trouve" de "jamais verifie".
-    total_hallucinated = total_hallucinated_cstl + total_hallucinated_reconstruction
-    print(f"Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): {total_hallucinated} (CSTL: {total_hallucinated_cstl}, reconstruction: {total_hallucinated_reconstruction})")
+    total_hallucinated = total_hallucinated_voidguard + total_hallucinated_reconstruction
+    print(f"Tokens LITnQZK HALLUCINES (sans antecedent, verif #3): {total_hallucinated} (VOIDGUARD: {total_hallucinated_voidguard}, reconstruction: {total_hallucinated_reconstruction})")
     if items_with_hallucination:
         print(f"  -> items affectes: {items_with_hallucination}")
     print("=" * 60)

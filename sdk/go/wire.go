@@ -1,8 +1,8 @@
-// Package cstl is a Go client for the CSTL control layer: Ed25519 identity,
+// Package voidguard is a Go client for the VOIDGUARD control layer: Ed25519 identity,
 // signed authorization before acting, and token checks in the system that
-// executes (docs/CSTL_CONTROLE_SPEC_v1.md). It produces the same signed bytes
+// executes (docs/VOIDGUARD_CONTROLE_SPEC_v1.md). It produces the same signed bytes
 // as the Python, TypeScript and Rust implementations (conformance/vectors.json).
-package cstl
+package voidguard
 
 import (
 	"fmt"
@@ -11,10 +11,10 @@ import (
 	"strings"
 )
 
-// Fields are the attributes of one CSTL block.
+// Fields are the attributes of one VOIDGUARD block.
 type Fields map[string]string
 
-// Message is a CSTL message (spec sections 2 and 3).
+// Message is a VOIDGUARD message (spec sections 2 and 3).
 type Message struct {
 	Version   string
 	Mode      string
@@ -29,7 +29,7 @@ type Block struct {
 	Fields Fields
 }
 
-// WireError: a key or a value the CSTL wire cannot carry exactly.
+// WireError: a key or a value the VOIDGUARD wire cannot carry exactly.
 type WireError struct{ Msg string }
 
 func (e *WireError) Error() string { return e.Msg }
@@ -98,10 +98,10 @@ func block(name string, f Fields) (string, error) {
 	return name + " [" + strings.Join(parts, ", ") + "]\n", nil
 }
 
-// Render writes the message as CSTL text.
+// Render writes the message as VOIDGUARD text.
 func Render(m Message) (string, error) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "#!CSTL %s MODE=%s\n", m.Version, m.Mode)
+	fmt.Fprintf(&b, "#!VOIDGUARD %s MODE=%s\n", m.Version, m.Mode)
 	for _, part := range []struct {
 		name string
 		f    Fields

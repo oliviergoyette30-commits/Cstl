@@ -1,21 +1,21 @@
 //! src/server/otel.rs -- chaque decision de la couche 9 exportee en
 //! OpenTelemetry (2026-12-05).
 //!
-//! Avec `CSTL_OTEL_ENDPOINT` (ex. `http://127.0.0.1:4318`), le serveur envoie
-//! un span `cstl.decision` par `action_request` au collecteur, en OTLP/HTTP
-//! JSON (`POST <endpoint>/v1/traces`). Attributs : `cstl.agent`,
-//! `cstl.action`, `cstl.decision` (allowed|denied), `cstl.reason`,
-//! `cstl.rule`, `cstl.amount`, `cstl.audit_hash`.
+//! Avec `VOIDGUARD_OTEL_ENDPOINT` (ex. `http://127.0.0.1:4318`), le serveur envoie
+//! un span `voidguard.decision` par `action_request` au collecteur, en OTLP/HTTP
+//! JSON (`POST <endpoint>/v1/traces`). Attributs : `voidguard.agent`,
+//! `voidguard.action`, `voidguard.decision` (allowed|denied), `voidguard.reason`,
+//! `voidguard.rule`, `voidguard.amount`, `voidguard.audit_hash`.
 //!
-//! - `CSTL_OTEL_HEADERS="k=v,k2=v2"` : en-tetes envoyes (cle d'API du
-//!   collecteur) ; `CSTL_OTEL_SERVICE_NAME` (defaut `cstl`).
+//! - `VOIDGUARD_OTEL_HEADERS="k=v,k2=v2"` : en-tetes envoyes (cle d'API du
+//!   collecteur) ; `VOIDGUARD_OTEL_SERVICE_NAME` (defaut `voidguard`).
 //! - https, sauf vers la machine elle-meme : les noms d'agents et d'actions
 //!   ne partent pas en clair sur le reseau.
 //! - Jamais bloquant : une file bornee (`MAX_QUEUE`), envoyee par lots
 //!   toutes les secondes ; file pleine ou collecteur en panne -> le span est
 //!   perdu et compte, la decision n'attend jamais.
 //! - Ce n'est PAS la preuve : la chaine d'audit signee reste la reference.
-//!   `cstl.audit_hash` relie chaque span a son maillon.
+//!   `voidguard.audit_hash` relie chaque span a son maillon.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
@@ -46,16 +46,16 @@ fn local(host: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
 }
 
-/// `CSTL_OTEL_ENDPOINT` valide -> URL des traces ; `Err` si refuse.
+/// `VOIDGUARD_OTEL_ENDPOINT` valide -> URL des traces ; `Err` si refuse.
 pub fn traces_url(endpoint: &str) -> Result<String, String> {
     let e = endpoint.trim().trim_end_matches('/');
-    let (scheme, rest) = e.split_once("://").ok_or("CSTL_OTEL_ENDPOINT : URL attendue")?;
+    let (scheme, rest) = e.split_once("://").ok_or("VOIDGUARD_OTEL_ENDPOINT : URL attendue")?;
     let host = rest.split('/').next().unwrap_or("");
     let host = if host.starts_with('[') { host.split(']').next().map(|h| format!("{h}]")).unwrap_or_default() } else { host.split(':').next().unwrap_or("").to_string() };
     match scheme {
         "https" => {}
         "http" if local(&host) => {}
-        _ => return Err("CSTL_OTEL_ENDPOINT doit etre https (http seulement vers la machine elle-meme)".into()),
+        _ => return Err("VOIDGUARD_OTEL_ENDPOINT doit etre https (http seulement vers la machine elle-meme)".into()),
     }
     Ok(if e.ends_with("/v1/traces") { e.to_string() } else { format!("{e}/v1/traces") })
 }
@@ -79,20 +79,20 @@ pub fn span(d: &Decision) -> Value {
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut t);
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut s);
     let mut attrs = vec![
-        attr("cstl.agent", json!({"stringValue": d.agent})),
-        attr("cstl.action", json!({"stringValue": d.action})),
-        attr("cstl.decision", json!({"stringValue": if d.allowed { "allowed" } else { "denied" }})),
-        attr("cstl.reason", json!({"stringValue": d.reason})),
-        attr("cstl.audit_hash", json!({"stringValue": d.audit_hash})),
+        attr("voidguard.agent", json!({"stringValue": d.agent})),
+        attr("voidguard.action", json!({"stringValue": d.action})),
+        attr("voidguard.decision", json!({"stringValue": if d.allowed { "allowed" } else { "denied" }})),
+        attr("voidguard.reason", json!({"stringValue": d.reason})),
+        attr("voidguard.audit_hash", json!({"stringValue": d.audit_hash})),
     ];
     if let Some(r) = d.rule {
-        attrs.push(attr("cstl.rule", json!({"stringValue": r})));
+        attrs.push(attr("voidguard.rule", json!({"stringValue": r})));
     }
     if let Some(a) = d.amount {
-        attrs.push(attr("cstl.amount", json!({"doubleValue": a})));
+        attrs.push(attr("voidguard.amount", json!({"doubleValue": a})));
     }
     json!({
-        "traceId": hex::encode(t), "spanId": hex::encode(s), "name": "cstl.decision", "kind": 2,
+        "traceId": hex::encode(t), "spanId": hex::encode(s), "name": "voidguard.decision", "kind": 2,
         "startTimeUnixNano": d.start_ns.to_string(), "endTimeUnixNano": d.end_ns.to_string(),
         "attributes": attrs,
         // OK = 1 ; une decision refusee n'est pas une erreur du serveur, mais on la marque.
@@ -103,20 +103,20 @@ pub fn span(d: &Decision) -> Value {
 pub fn envelope(service: &str, spans: Vec<Value>) -> Value {
     json!({"resourceSpans": [{
         "resource": {"attributes": [attr("service.name", json!({"stringValue": service}))]},
-        "scopeSpans": [{"scope": {"name": "cstl.layer9", "version": env!("CARGO_PKG_VERSION")}, "spans": spans}],
+        "scopeSpans": [{"scope": {"name": "voidguard.layer9", "version": env!("CARGO_PKG_VERSION")}, "spans": spans}],
     }]})
 }
 
-/// Demarre l'exportateur si `CSTL_OTEL_ENDPOINT` est defini. A appeler une
+/// Demarre l'exportateur si `VOIDGUARD_OTEL_ENDPOINT` est defini. A appeler une
 /// fois, dans le runtime tokio. `Err` : reglage refuse (le serveur s'arrete).
 pub fn init_from_env() -> Result<(), String> {
-    let Ok(endpoint) = std::env::var("CSTL_OTEL_ENDPOINT") else { return Ok(()) };
+    let Ok(endpoint) = std::env::var("VOIDGUARD_OTEL_ENDPOINT") else { return Ok(()) };
     if endpoint.trim().is_empty() {
         return Ok(());
     }
     let url = traces_url(&endpoint)?;
-    let headers = parse_headers(&std::env::var("CSTL_OTEL_HEADERS").unwrap_or_default());
-    let service = std::env::var("CSTL_OTEL_SERVICE_NAME").unwrap_or_else(|_| "cstl".into());
+    let headers = parse_headers(&std::env::var("VOIDGUARD_OTEL_HEADERS").unwrap_or_default());
+    let service = std::env::var("VOIDGUARD_OTEL_SERVICE_NAME").unwrap_or_else(|_| "voidguard".into());
     let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
     let (tx, mut rx) = mpsc::channel::<Value>(MAX_QUEUE);
     if SENDER.set(tx).is_err() {
@@ -186,11 +186,11 @@ mod tests {
         let d = Decision { agent: "a", action: "x", allowed: false, reason: "r", rule: Some("k"), amount: Some(5.0),
                            audit_hash: "sha256:00", start_ns: 1, end_ns: 2 };
         let s = span(&d);
-        assert_eq!(s["name"], "cstl.decision");
+        assert_eq!(s["name"], "voidguard.decision");
         assert_eq!(s["traceId"].as_str().unwrap().len(), 32);
         assert_eq!(s["status"]["code"], 2);
         let keys: Vec<&str> = s["attributes"].as_array().unwrap().iter().map(|a| a["key"].as_str().unwrap()).collect();
-        assert!(keys.contains(&"cstl.rule") && keys.contains(&"cstl.amount"));
+        assert!(keys.contains(&"voidguard.rule") && keys.contains(&"voidguard.amount"));
         assert_eq!(parse_headers("a=1, b = 2,bad"), vec![("a".into(), "1".into()), ("b".into(), "2".into())]);
     }
 }

@@ -31,7 +31,7 @@ class DictionaryEntry:
 class DictionaryStore:
     """Registre de tous les concepts partagés dans CASTLE Mode B"""
 
-    def __init__(self, storage_path: str = "~/.cstl/dictionary.jsonl"):
+    def __init__(self, storage_path: str = "~/.voidguard/dictionary.jsonl"):
         self.path = Path(storage_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.concepts: Dict[str, DictionaryEntry] = {}  # token → entry

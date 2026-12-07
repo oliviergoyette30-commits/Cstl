@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl": {
+    "voidguard": {
       "cases": 12,
       "exact": 3,
       "unreadable": 0,
@@ -45,7 +45,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -99,7 +99,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -151,7 +151,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 1,
@@ -206,7 +206,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 1,
@@ -261,7 +261,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -313,7 +313,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -365,7 +365,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 5,
@@ -417,7 +417,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 0,
@@ -472,7 +472,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 7,
@@ -524,7 +524,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 7,
@@ -579,7 +579,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 17,
@@ -634,7 +634,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "unreadable": false,
       "missing": 8,

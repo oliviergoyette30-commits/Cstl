@@ -1,4 +1,4 @@
-# CSTL OS Kernel Architecture Complète
+# VOIDGUARD OS Kernel Architecture Complète
 
 **Date de dernière vérification:** 12 Septembre 2026 (audit multi-angle du repo, compression et graphify resynchronisés)
 **Version:** 5.0.0
@@ -20,7 +20,7 @@
 
 ## Philosophie fondamentale
 
-CSTL OS Kernel n'est pas un système qui gère de l'information. C'est un système qui gère des relations.
+VOIDGUARD OS Kernel n'est pas un système qui gère de l'information. C'est un système qui gère des relations.
 
 Les relations entre:
 - Agents et agents
@@ -43,7 +43,7 @@ serveur séparé ci-dessous serait une régression de cette réécriture.
 **État:** ✅ PROUVÉ
 **Fidelité:** 99.3% sur 12+ hops multimodel
 
-CSTL Wire Format avec hashbang `#!CSTL v5.0.0 MODE=A`, SHA-256 immutable, validation déterministe (`src/server/parser.rs`, `src/server/validator.rs`, `src/server/audit.rs`).
+VOIDGUARD Wire Format avec hashbang `#!VOIDGUARD v5.0.0 MODE=A`, SHA-256 immutable, validation déterministe (`src/server/parser.rs`, `src/server/validator.rs`, `src/server/audit.rs`).
 
 ### Couche 2: Gouvernance / Résilience
 **État:** 🟡 PARTIEL, observation seule — câblée live le 2026-09-03 (`src/governance.rs`)
@@ -71,7 +71,7 @@ pratique — demandé explicitement: rendre ça réellement utilisable à
 plusieurs. Deux choses distinctes ont dû changer, pas une seule:
 
 1. **Membres configurables**: `RestrictedCouncil::from_env()`
-   (`src/restricted_council.rs`) lit `CSTL_COUNCIL_MEMBERS` (noms séparés
+   (`src/restricted_council.rs`) lit `VOIDGUARD_COUNCIL_MEMBERS` (noms séparés
    par des virgules); absent → `single_member("Olivier")`, aucune
    régression sur la config par défaut.
 2. **Le vrai trou de sécurité, découvert en concevant (1)**: ajouter
@@ -183,8 +183,8 @@ création. Un redémarrage réel cassait donc silencieusement la continuité
 seq/parent_hash de la chaîne, une régression invisible de la garantie de
 "provenance immuable" (Couche 8) que rien ne signalait ni ne testait.
 
-Corrigé: `CstlNativeServer::with_data_path` (nouveau constructeur, `new()`
-l'appelle avec `"cstl_adn.db"`) ouvre `AuditStore` sur le MÊME fichier que
+Corrigé: `VoidguardNativeServer::with_data_path` (nouveau constructeur, `new()`
+l'appelle avec `"voidguard_adn.db"`) ouvre `AuditStore` sur le MÊME fichier que
 `adn_store` et charge la chaîne persistée au démarrage
 (`AuditStore::load_chain`); `server/handler.rs` appelle `audit_store.save()`
 juste après chaque `chain.append()`. `AuditStore::save` est passé de
@@ -199,7 +199,7 @@ production** (pas seulement une simulation in-process): le second processus
 affiche `[AuditStore] Loaded 2 entries from disk` et le payload suivant
 continue correctement à `seq=2` (au lieu de repartir à `seq=0`/`parent=root`)
 — confirmé aussi par un smoke-test dédié
-(`examples/audit_persistence_smoke_test.rs`, 2 instances `CstlNativeServer`
+(`examples/audit_persistence_smoke_test.rs`, 2 instances `VoidguardNativeServer`
 séquentielles pointées sur le même fichier réel).
 
 **Fusion complétée (2026-09-04, plus tard le même jour):** ce qui restait DEUX
@@ -233,7 +233,7 @@ contrainte `PRIMARY KEY` sur `seq` — perte silencieuse d'un payload jamais
 vu auparavant, plus grave que le bug corrigé plus haut (qui ne perdait
 qu'un doublon).
 
-Confirmé en direct sur `~/Cstl/cstl_adn.db` de l'utilisateur: un vrai
+Confirmé en direct sur `~/Voidguard/voidguard_adn.db` de l'utilisateur: un vrai
 redémarrage du binaire (kill + `cargo run`, nouveau PID confirmé, `[AuditStore]
 Loaded 2 entries from disk` confirmé), suivi de l'envoi d'un payload
 réellement nouveau (`x3/y3`, hash `sha256:8d7132bd...` jamais vu) — le
@@ -256,12 +256,12 @@ désormais `seq=3` au prochain append, jamais `seq=2`).
 ### Couche 6: Interface Humaine
 **État:** 🟡 PARTIEL
 
-Escalade Obsidian (`src/obsidian_escalation.rs`): réelle, câblée live, vérifiée end-to-end contre un vrai vault (contradiction détectée par `ExecutionLab` → écrite dans `CSTL_Restricted_Council.md`). Graphify: réel — l'outil (`graphifyy`, PyPI) a été installé et le graphe régénéré le 2026-09-05 (item #1 de la liste des choses à faire) : 842 nœuds, 1784 arêtes, 42 communautés, construit depuis le commit `d529d4d6`, via `graphify update .` (ré-extraction AST seulement -- aucune clé LLM/API disponible dans cet environnement, donc les noms de communautés sont des hubs structurels, pas les étiquettes sémantiques générées par LLM de la régénération précédente). Redevient stale après chaque nouveau commit tant que `graphify update .` n'est pas relancé -- pour retrouver un étiquetage sémantique par LLM, `graphify extract . --mode deep` avec une clé configurée.
+Escalade Obsidian (`src/obsidian_escalation.rs`): réelle, câblée live, vérifiée end-to-end contre un vrai vault (contradiction détectée par `ExecutionLab` → écrite dans `VOIDGUARD_Restricted_Council.md`). Graphify: réel — l'outil (`graphifyy`, PyPI) a été installé et le graphe régénéré le 2026-09-05 (item #1 de la liste des choses à faire) : 842 nœuds, 1784 arêtes, 42 communautés, construit depuis le commit `d529d4d6`, via `graphify update .` (ré-extraction AST seulement -- aucune clé LLM/API disponible dans cet environnement, donc les noms de communautés sont des hubs structurels, pas les étiquettes sémantiques générées par LLM de la régénération précédente). Redevient stale après chaque nouveau commit tant que `graphify update .` n'est pas relancé -- pour retrouver un étiquetage sémantique par LLM, `graphify extract . --mode deep` avec une clé configurée.
 
-### Couche 7: Agent Discovery & Routing (CSTL Natif)
+### Couche 7: Agent Discovery & Routing (VOIDGUARD Natif)
 **État:** ✅ CONSTRUITE ET CÂBLÉE LIVE — enregistrement désormais dynamique (2026-09-04)
 
-`src/agent_discovery.rs`: Agent Registry, zero external dependencies, utilisée par chaque requête reçue par le serveur. Jusqu'au 2026-09-04, le registre était figé à la compilation (alice/bob codés en dur dans `main.rs`, `Arc` immuable) — aucune inscription dynamique possible, contrairement aux Agent Cards d'A2A. Corrigé: `AgentRegistry` est maintenant `Arc<Mutex<_>>`, et `purpose=agent_register` (nouveau message wire, `server/handler.rs`) permet à un agent de s'enregistrer/se réenregistrer (upsert par nom) via une auto-signature Ed25519 (réutilise la vérification de la Couche 2 ci-dessus) — vérifié en direct (mêmes 6 scénarios que la signature). Un agent LLM réel (`sdk/python/cstl_llm_agent.py`, Ed25519 via `cryptography`) s'enregistre et signe ses messages avec cette voie — vérifié en direct contre le serveur Rust réel (enregistrement, rejet du non-signé, acceptation du signé) ; la génération de contenu par un vrai modèle Claude reste à vérifier par l'utilisateur (aucun paquet `anthropic` ni clé API dans ce sandbox).
+`src/agent_discovery.rs`: Agent Registry, zero external dependencies, utilisée par chaque requête reçue par le serveur. Jusqu'au 2026-09-04, le registre était figé à la compilation (alice/bob codés en dur dans `main.rs`, `Arc` immuable) — aucune inscription dynamique possible, contrairement aux Agent Cards d'A2A. Corrigé: `AgentRegistry` est maintenant `Arc<Mutex<_>>`, et `purpose=agent_register` (nouveau message wire, `server/handler.rs`) permet à un agent de s'enregistrer/se réenregistrer (upsert par nom) via une auto-signature Ed25519 (réutilise la vérification de la Couche 2 ci-dessus) — vérifié en direct (mêmes 6 scénarios que la signature). Un agent LLM réel (`sdk/python/voidguard_llm_agent.py`, Ed25519 via `cryptography`) s'enregistre et signe ses messages avec cette voie — vérifié en direct contre le serveur Rust réel (enregistrement, rejet du non-signé, acceptation du signé) ; la génération de contenu par un vrai modèle Claude reste à vérifier par l'utilisateur (aucun paquet `anthropic` ni clé API dans ce sandbox).
 
 ### Couche 8: Provenance Audit / Cryptographic Guarantee
 **État:** 🟡 Hash-chained audit trail câblée live ET persistée (2026-09-04) ; Deontic Modality Audit CONSTRUIT le même jour (deuxième passe)

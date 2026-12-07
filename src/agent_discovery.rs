@@ -1,4 +1,4 @@
-//! Layer 7: Agent Discovery & Routing (CSTL Native)
+//! Layer 7: Agent Discovery & Routing (VOIDGUARD Native)
 
 pub struct AgentCard {
     pub name: String,

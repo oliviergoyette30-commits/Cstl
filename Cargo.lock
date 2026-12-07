@@ -675,46 +675,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cstl_parser"
-version = "5.0.0"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "cedar-policy",
- "chrono",
- "criterion",
- "dashmap",
- "ed25519-dalek",
- "env_logger",
- "flate2",
- "governor",
- "hex",
- "lazy_static",
- "log",
- "lz4_flex",
- "proptest",
- "prost",
- "prost-derive",
- "rand 0.8.8",
- "rcgen",
- "reqwest",
- "ring",
- "rusqlite",
- "rustls",
- "rustls-pemfile",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "tokio-rustls",
- "unicode-normalization",
- "uuid",
- "wiremock",
- "x509-parser",
- "zstd",
-]
-
-[[package]]
 name = "curve25519-dalek"
 version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3612,6 +3572,46 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "voidguard_parser"
+version = "5.0.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "cedar-policy",
+ "chrono",
+ "criterion",
+ "dashmap",
+ "ed25519-dalek",
+ "env_logger",
+ "flate2",
+ "governor",
+ "hex",
+ "lazy_static",
+ "log",
+ "lz4_flex",
+ "proptest",
+ "prost",
+ "prost-derive",
+ "rand 0.8.8",
+ "rcgen",
+ "reqwest",
+ "ring",
+ "rusqlite",
+ "rustls",
+ "rustls-pemfile",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-rustls",
+ "unicode-normalization",
+ "uuid",
+ "wiremock",
+ "x509-parser",
+ "zstd",
+]
 
 [[package]]
 name = "wait-timeout"

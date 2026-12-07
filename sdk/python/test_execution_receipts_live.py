@@ -8,7 +8,7 @@ revocation en vol (2026-12-06, spec 7.11), sur le vrai serveur.
 - Une nouvelle tentative avec le meme request_id est refusee apres `ok`
   (already_executed) ou `unknown` (execution_unknown), permise apres `failed`.
 - Un mandat revoque arrete aussi le jeton deja delivre (token_status=revoked).
-- cstl-gate rend compte tout seul, et une seconde tentative du meme paiement
+- voidguard-gate rend compte tout seul, et une seconde tentative du meme paiement
   n'atteint jamais la base.
 """
 import io
@@ -28,7 +28,7 @@ from test_competitor_gaps_live import start, free_port  # noqa: E402
 
 @pytest.fixture(scope="module")
 def server():
-    proc, work, port = start({"CSTL_EXECUTORS": "gate_*", "CSTL_PRINCIPALS": "human_*"})
+    proc, work, port = start({"VOIDGUARD_EXECUTORS": "gate_*", "VOIDGUARD_PRINCIPALS": "human_*"})
     yield work, port
     proc.terminate()
     proc.wait(timeout=15)
@@ -38,12 +38,12 @@ def server():
 def env(server, monkeypatch):
     work, port = server
     monkeypatch.setenv("HOME", str(work))
-    import cstl_llm_agent as m
-    key = (work / "cstl_adn.db.server_key.pub").read_text().strip()
+    import voidguard_llm_agent as m
+    key = (work / "voidguard_adn.db.server_key.pub").read_text().strip()
 
     def make(prefix):
         with redirect_stdout(io.StringIO()):
-            a = m.CstlAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
+            a = m.VoidguardAgent(f"{prefix}_{uuid.uuid4().hex[:8]}", "none", port=port)
             assert a.register()
         return a
     owner = make("owner")
@@ -111,23 +111,23 @@ def test_unknown_blocks_retry_failed_allows_it(env):
 
 def test_revoked_mandate_stops_an_issued_token(env):
     m, key, make, owner, _, port = env
-    import cstl_guard
+    import voidguard_guard
     human, bot = make("human"), make("bot")
     allow(owner, bot, "wire_transfer")
     with redirect_stdout(io.StringIO()):
         mid = human.grant_mandate(bot.name, ["wire_transfer"], max_amount=500)
         tok = bot.authorize("wire_transfer", amount=500, mandate=mid)
-    guard = cstl_guard.CstlGuard(key, online=("127.0.0.1", port))
+    guard = voidguard_guard.VoidguardGuard(key, online=("127.0.0.1", port))
     guard.check(tok, "wire_transfer", amount=500)
     with redirect_stdout(io.StringIO()):
         human.revoke_mandate(mid)
-    with pytest.raises(cstl_guard.Unauthorized, match="revoked"):
+    with pytest.raises(voidguard_guard.Unauthorized, match="revoked"):
         guard.check(tok, "wire_transfer", amount=500)
 
 
 def test_gate_reports_and_a_retry_never_reaches_the_database(env, tmp_path):
     m, key, make, owner, work, port = env
-    import cstl_gate
+    import voidguard_gate
     db = tmp_path / "billing.db"
     con = sqlite3.connect(db)
     con.execute("CREATE TABLE refunds (order_id INTEGER, amount REAL)")
@@ -140,9 +140,9 @@ def test_gate_reports_and_a_retry_never_reaches_the_database(env, tmp_path):
                                               "sql": "INSERT INTO refunds VALUES (:order_id, :amount)",
                                               "params": {"order_id": "int", "amount": "num"}}}}
     (tmp_path / "gate.json").write_text(json.dumps(config))
-    config = cstl_gate.load_config(tmp_path / "gate.json")
+    config = voidguard_gate.load_config(tmp_path / "gate.json")
     gate_port = free_port()
-    httpd = cstl_gate.serve(f"127.0.0.1:{gate_port}", config, key, None)
+    httpd = voidguard_gate.serve(f"127.0.0.1:{gate_port}", config, key, None)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         bot = make("bot")
@@ -150,12 +150,12 @@ def test_gate_reports_and_a_retry_never_reaches_the_database(env, tmp_path):
         rid = "r" + uuid.uuid4().hex
         url = f"http://127.0.0.1:{gate_port}"
         with redirect_stdout(io.StringIO()):
-            code, out = cstl_gate.call(bot, url, "refund_order", {"order_id": 42, "amount": 80}, amount=80, request_id=rid)
+            code, out = voidguard_gate.call(bot, url, "refund_order", {"order_id": 42, "amount": 80}, amount=80, request_id=rid)
             assert code == 200 and out["receipt_hash"].startswith("sha256:")
             st = bot.execution_status(request_id=rid, server_key=key)
             assert st["status"] == "ok" and st["executor"] == gname
             with pytest.raises(m.ActionDenied, match="already_executed"):
-                cstl_gate.call(bot, url, "refund_order", {"order_id": 42, "amount": 80}, amount=80, request_id=rid)
+                voidguard_gate.call(bot, url, "refund_order", {"order_id": 42, "amount": 80}, amount=80, request_id=rid)
         rows = sqlite3.connect(db).execute("SELECT order_id, amount FROM refunds").fetchall()
         assert rows == [(42, 80.0)]
     finally:

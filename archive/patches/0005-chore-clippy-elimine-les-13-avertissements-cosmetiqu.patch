@@ -52,8 +52,8 @@ index c7255a9..2a3dcbd 100644
 --- a/src/agent_discovery.rs
 +++ b/src/agent_discovery.rs
 @@ -1,4 +1,4 @@
--/// Layer 7: Agent Discovery & Routing (CSTL Native)
-+//! Layer 7: Agent Discovery & Routing (CSTL Native)
+-/// Layer 7: Agent Discovery & Routing (VOIDGUARD Native)
++//! Layer 7: Agent Discovery & Routing (VOIDGUARD Native)
  
  pub struct AgentCard {
      pub name: String,
@@ -82,7 +82,7 @@ index f0a2457..c4e672e 100644
 +        (2 * n).div_ceil(3)
      }
  
-     /// Charge la liste des membres autorisés depuis `CSTL_COUNCIL_MEMBERS`
+     /// Charge la liste des membres autorisés depuis `VOIDGUARD_COUNCIL_MEMBERS`
 diff --git a/src/server/audit.rs b/src/server/audit.rs
 index 662f6c2..ba7b0c6 100644
 --- a/src/server/audit.rs
@@ -102,12 +102,12 @@ index 662f6c2..ba7b0c6 100644
 -/// server/handler.rs pour chaque payload recu -- c'est la cle primaire de
 -/// adn_store). src/canonical.rs implemente un algorithme DIFFERENT
 -/// (canonicalisation de texte brut, documente comme normatif dans
--/// CSTL_SPEC_v5_0.md section 15) mais n'est appele NULLE PART dans ce
+-/// VOIDGUARD_SPEC_v5_0.md section 15) mais n'est appele NULLE PART dans ce
 -/// depot -- corriger canonical.rs (fait plus tot dans cette session, ajout
 -/// de la normalisation NFC) n'avait donc AUCUN effet sur le hash reel
 -/// produit par le serveur qui tourne. Les deux fonctions partagent le nom
 -/// canonical_hash et l'intention (determinisme, immutabilite) mais
--/// operent sur des donnees differentes (texte brut CSTL vs CstlPayload
+-/// operent sur des donnees differentes (texte brut VOIDGUARD vs VoidguardPayload
 -/// deja parse) et ne sont PAS interchangeables -- corriger celle-ci ne
 -/// dispense pas de garder canonical.rs a jour si un jour un appelant
 -/// reel apparait pour elle.
@@ -121,7 +121,7 @@ index 662f6c2..ba7b0c6 100644
 +//! Mise a jour honnete (2026-09-04, audit du repo): `src/canonical.rs`,
 +//! mentionne ci-dessous dans une note plus ancienne, a ete supprime --
 +//! il implementait un second algorithme de hachage (canonicalisation de
-+//! texte brut CSTL, documente comme normatif dans CSTL_SPEC_v5_0.md
++//! texte brut VOIDGUARD, documente comme normatif dans VOIDGUARD_SPEC_v5_0.md
 +//! section 15) qui n'avait JAMAIS eu d'appelant reel dans ce depot. CE
 +//! `canonical_hash()` ci-dessous est et reste le seul qui existe: c'est
 +//! lui qui est reellement utilise par le serveur TCP en production (via
@@ -140,7 +140,7 @@ index 054e8bc..978e200 100644
 -/// 
 -/// Flow:
 -/// 1. Receive TCP payload
--/// 2. Parse as CSTL
+-/// 2. Parse as VOIDGUARD
 -/// 3. Validate constraints
 -/// 4. Route to destination agent
 -/// 5. Record audit trail
@@ -149,7 +149,7 @@ index 054e8bc..978e200 100644
 +//!
 +//! Flow:
 +//! 1. Receive TCP payload
-+//! 2. Parse as CSTL
++//! 2. Parse as VOIDGUARD
 +//! 3. Validate constraints
 +//! 4. Route to destination agent
 +//! 5. Record audit trail
@@ -188,8 +188,8 @@ index ae6a6ba..6ce565d 100644
 --- a/src/server/validator.rs
 +++ b/src/server/validator.rs
 @@ -1,12 +1,12 @@
--/// CSTL Semantic Validator
--/// Validates CSTL payloads against deontic constraints
+-/// VOIDGUARD Semantic Validator
+-/// Validates VOIDGUARD payloads against deontic constraints
 -/// 
 -/// Rules:
 -/// - META must have encoder + produced_by
@@ -197,8 +197,8 @@ index ae6a6ba..6ce565d 100644
 -/// - RELATIONS must have type + subject + object
 -/// - MUST constraints cannot be violated
 -/// - No circular dependencies
-+//! CSTL Semantic Validator
-+//! Validates CSTL payloads against deontic constraints
++//! VOIDGUARD Semantic Validator
++//! Validates VOIDGUARD payloads against deontic constraints
 +//!
 +//! Rules:
 +//! - META must have encoder + produced_by
@@ -207,7 +207,7 @@ index ae6a6ba..6ce565d 100644
 +//! - MUST constraints cannot be violated
 +//! - No circular dependencies
  
- use super::parser::CstlPayload;
+ use super::parser::VoidguardPayload;
  use crate::ast::Relation as AstRelation;
 -- 
 2.43.0

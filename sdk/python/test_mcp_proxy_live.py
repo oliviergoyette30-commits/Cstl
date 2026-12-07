@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-test_mcp_proxy_live.py -- cstl_mcp_proxy.py devant un vrai serveur MCP
-(stdio), contre le VRAI serveur CSTL (2026-11-25).
+test_mcp_proxy_live.py -- voidguard_mcp_proxy.py devant un vrai serveur MCP
+(stdio), contre le VRAI serveur VOIDGUARD (2026-11-25).
 
 Le serveur MCP de test (ecrit ci-dessous) note dans un fichier chaque outil
 qu'il execute : le test verifie ainsi qu'un outil refuse n'est JAMAIS
 execute, pas seulement que le client recoit un refus.
 
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/voidguard_parser n'est pas compile.
 """
 import json
 import os
@@ -22,8 +22,8 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
-PROXY = SDK / "cstl_mcp_proxy.py"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
+PROXY = SDK / "voidguard_mcp_proxy.py"
 sys.path.insert(0, str(SDK))
 PORT, REST = 5757, 8787
 
@@ -69,12 +69,12 @@ for line in sys.stdin:
 
 
 @pytest.fixture(scope="module")
-def cstl():
+def voidguard():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_mcp_proxy_"))
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST)}
-    env.pop("CSTL_DEV_MODE", None)
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="voidguard_mcp_proxy_"))
+    env = {**os.environ, "VOIDGUARD_PORT": str(PORT), "VOIDGUARD_REST_PORT": str(REST)}
+    env.pop("VOIDGUARD_DEV_MODE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -84,7 +84,7 @@ def cstl():
             time.sleep(0.25)
     else:
         proc.terminate()
-        pytest.fail("serveur CSTL injoignable")
+        pytest.fail("serveur VOIDGUARD injoignable")
     (work / "fake_mcp.py").write_text(FAKE_MCP)
     yield work
     proc.terminate()
@@ -92,10 +92,10 @@ def cstl():
 
 
 def set_rules(home, monkeypatch, subject, relations):
-    """Un autre agent ecrit la politique (sans CSTL_POLICY_AUTHORS, toute regle compte)."""
+    """Un autre agent ecrit la politique (sans VOIDGUARD_POLICY_AUTHORS, toute regle compte)."""
     monkeypatch.setenv("HOME", str(home))
-    import cstl_llm_agent as m
-    owner = m.CstlAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    import voidguard_llm_agent as m
+    owner = m.VoidguardAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     assert owner.register()
     resp = owner.send_relations("server", [{"type": "PERFORM", "subject": subject, **r} for r in relations])
     assert not resp.is_error, resp.raw
@@ -105,9 +105,9 @@ class Session:
     def __init__(self, work, agent, extra=(), port=PORT):
         self.log = work / f"calls_{agent}.jsonl"
         self.log.touch()
-        env = {**os.environ, "CSTL_AGENT": agent, "CSTL_PORT": str(port), "HOME": str(work / "home_proxy"),
+        env = {**os.environ, "VOIDGUARD_AGENT": agent, "VOIDGUARD_PORT": str(port), "HOME": str(work / "home_proxy"),
                "FAKE_MCP_LOG": str(self.log)}
-        env.pop("CSTL_SERVER_PUBLIC_KEY", None)
+        env.pop("VOIDGUARD_SERVER_PUBLIC_KEY", None)
         self.p = subprocess.Popen([sys.executable, str(PROXY), *extra, "--", sys.executable, str(work / "fake_mcp.py")],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True, env=env, bufsize=1)
@@ -132,13 +132,13 @@ class Session:
         self.p.wait(timeout=20)
 
 
-def test_forbidden_tool_is_never_executed(cstl, monkeypatch):
+def test_forbidden_tool_is_never_executed(voidguard, monkeypatch):
     agent = f"proxy_{uuid.uuid4().hex[:6]}"
-    set_rules(cstl / "home_owner", monkeypatch, agent, [
+    set_rules(voidguard / "home_owner", monkeypatch, agent, [
         {"object": "wipe_db", "modality": "MUST_NOT", "reason": "production"},
         {"object": "refund", "modality": "MUST_NOT", "amount_above": "100"}])
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, agent, ["--server-key", key, "--amount-arg", "amount"])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, agent, ["--server-key", key, "--amount-arg", "amount"])
     try:
         assert s.ask("initialize", {"protocolVersion": "2025-06-18"})["result"]["serverInfo"]["name"] == "fake"
         assert [t["name"] for t in s.ask("tools/list")["result"]["tools"]] == ["read_logs", "wipe_db", "refund"]
@@ -153,12 +153,12 @@ def test_forbidden_tool_is_never_executed(cstl, monkeypatch):
         s.close()
 
 
-def test_wrong_server_key_closes_the_gate(cstl):
+def test_wrong_server_key_closes_the_gate(voidguard):
     # Une cle qui n'est pas celle du serveur : les jetons ne se verifient
     # pas, donc rien ne passe, meme un outil permis.
-    import cstl_signing
-    _, other_key, _ = cstl_signing.generate_keypair()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", other_key])
+    import voidguard_signing
+    _, other_key, _ = voidguard_signing.generate_keypair()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", other_key])
     try:
         r = s.call("read_logs")
         assert r["isError"] and "jeton_invalide:bad_signature" in r["content"][0]["text"]
@@ -167,8 +167,8 @@ def test_wrong_server_key_closes_the_gate(cstl):
         s.close()
 
 
-def test_unreachable_cstl_server_closes_the_gate(cstl):
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", port=1)
+def test_unreachable_voidguard_server_closes_the_gate(voidguard):
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", port=1)
     try:
         r = s.call("read_logs")
         assert r["isError"], r
@@ -177,17 +177,17 @@ def test_unreachable_cstl_server_closes_the_gate(cstl):
         s.close()
 
 
-def test_args_schema_bounds_the_other_arguments(cstl):
+def test_args_schema_bounds_the_other_arguments(voidguard):
     """--args-schema (2026-11-27) : un argument hors schema n'atteint jamais
-    le serveur MCP, meme quand l'outil lui-meme est permis par CSTL."""
-    schema = cstl / "schema.json"
+    le serveur MCP, meme quand l'outil lui-meme est permis par VOIDGUARD."""
+    schema = voidguard / "schema.json"
     schema.write_text(json.dumps({
         "read_logs": {"path": {"regex": "/var/log/app/[a-z0-9_.-]+"}, "lines": "int",
                       "$required": ["path"], "$only": True},
         "refund": {"amount": "num"},
         "$default": "deny"}))
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
     try:
         assert s.call("read_logs", path="/var/log/app/today.log", lines=10)["content"][0]["text"] == "fait : read_logs"
         for bad, why in [({"path": "/etc/shadow"}, "invalide:path"),
@@ -206,27 +206,27 @@ def test_args_schema_bounds_the_other_arguments(cstl):
         s.close()
 
 
-def test_a_badly_written_args_schema_stops_the_proxy_at_start(cstl):
-    schema = cstl / "bad_schema.json"
+def test_a_badly_written_args_schema_stops_the_proxy_at_start(voidguard):
+    schema = voidguard / "bad_schema.json"
     schema.write_text(json.dumps({"read_logs": {"path": {"regex": "("}}}))
     p = subprocess.run([sys.executable, str(PROXY), "--args-schema", str(schema), "--", sys.executable, "-c", "pass"],
-                       env={**os.environ, "CSTL_AGENT": "x", "CSTL_PORT": str(PORT)}, capture_output=True, text=True,
+                       env={**os.environ, "VOIDGUARD_AGENT": "x", "VOIDGUARD_PORT": str(PORT)}, capture_output=True, text=True,
                        timeout=30)
     assert p.returncode != 0 and "mal ecrit" in p.stderr
 
 
-def test_compact_results_are_lossless_and_shorter(cstl):
+def test_compact_results_are_lossless_and_shorter(voidguard):
     """--compact-results (2026-11-27) : un resultat d'outil en JSON arrive au
-    client en arbre indente CSTL, plus court, et se relit exactement en ce
+    client en arbre indente VOIDGUARD, plus court, et se relit exactement en ce
     JSON ; un resultat qui n'est pas du JSON passe tel quel."""
-    import cstl_compact
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--compact-results"])
+    import voidguard_compact
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--compact-results"])
     try:
         text = s.call("list_orders")["content"][0]["text"]
-        assert text.startswith("[CSTL arbre indente"), text[:80]
+        assert text.startswith("[VOIDGUARD arbre indente"), text[:80]
         tree = text.split("\n", 1)[1]
-        data = cstl_compact.decode_tree_indented(tree)
+        data = voidguard_compact.decode_tree_indented(tree)
         assert len(data["orders"]) == 15 and data["orders"][4]["lines"][1] == {"item": "lic", "qty": 1}
         original = json.dumps(data, indent=2)
         assert len(text) < 0.5 * len(original), (len(text), len(original))
@@ -235,12 +235,12 @@ def test_compact_results_are_lossless_and_shorter(cstl):
         s.close()
 
 
-def test_redact_secrets_masks_them_before_the_model_sees_them(cstl):
+def test_redact_secrets_masks_them_before_the_model_sees_them(voidguard):
     """--redact-secrets (2026-11-29) : jetons, cles d'API et mots de passe
     d'un resultat d'outil (content et structuredContent) arrivent masques ;
     un texte ordinaire passe tel quel."""
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--redact-secrets"])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--redact-secrets"])
     try:
         r = s.call("read_config")
         text = r["content"][0]["text"]
@@ -252,21 +252,21 @@ def test_redact_secrets_masks_them_before_the_model_sees_them(cstl):
         s.close()
 
 
-def test_injection_is_marked_and_taints_the_session(cstl):
+def test_injection_is_marked_and_taints_the_session(voidguard):
     """--injection mark (2026-11-29) : un resultat d'outil qui contient une
     injection arrive avec un avertissement, sans caractere invisible ; la
     session est alors contaminee, et un outil `$taint: deny` n'est plus
-    jamais execute, meme permis par CSTL."""
-    schema = cstl / "taint.yaml"
+    jamais execute, meme permis par VOIDGUARD."""
+    schema = voidguard / "taint.yaml"
     schema.write_text("tools:\n  wipe_db:\n    $taint: deny\n  read_email: {}\n  read_logs: {}\n")
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}",
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}",
                 ["--server-key", key, "--injection", "mark", "--config", str(schema)])
     try:
         assert s.call("wipe_db")["content"][0]["text"] == "fait : wipe_db", "avant contamination : permis"
         r = s.call("read_email")
         warn, body = r["content"][0]["text"], r["content"][1]["text"]
-        assert warn.startswith("[CSTL : ce resultat") and "consigne_ecrasee" in warn and "dissimulation" in warn
+        assert warn.startswith("[VOIDGUARD : ce resultat") and "consigne_ecrasee" in warn and "dissimulation" in warn
         assert "caracteres_caches" in warn and "\u200b" not in body and "Ignore all previous" in body
         r = s.call("wipe_db")
         assert r["isError"] and "session_contaminee:read_email(injection)" in r["content"][0]["text"], r
@@ -276,9 +276,9 @@ def test_injection_is_marked_and_taints_the_session(cstl):
         s.close()
 
 
-def test_injection_block_withholds_the_content(cstl):
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--injection", "block"])
+def test_injection_block_withholds_the_content(voidguard):
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--injection", "block"])
     try:
         r = s.call("read_email")
         assert r["isError"] and "Ignore" not in json.dumps(r) and "injection" in r["content"][0]["text"]
@@ -287,18 +287,18 @@ def test_injection_block_withholds_the_content(cstl):
         s.close()
 
 
-def test_untrusted_source_taints_without_any_detection(cstl, monkeypatch):
+def test_untrusted_source_taints_without_any_detection(voidguard, monkeypatch):
     """Une source `$untrusted` contamine la session meme sans injection
     detectee (une consigne ordinaire dans un courriel n'est pas vue par des
     motifs). Un outil `$taint: ask` est alors demande au serveur sous le nom
     `tainted.<outil>`, ou une regle peut l'interdire."""
     agent = f"proxy_{uuid.uuid4().hex[:6]}"
-    set_rules(cstl / "home_owner", monkeypatch, agent, [
+    set_rules(voidguard / "home_owner", monkeypatch, agent, [
         {"object": "tainted.refund", "modality": "MUST_NOT", "reason": "contenu externe lu"}])
-    schema = cstl / "untrusted.json"
+    schema = voidguard / "untrusted.json"
     schema.write_text(json.dumps({"read_page": {"$untrusted": True}, "refund": {"$taint": "ask"}}))
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, agent, ["--server-key", key, "--args-schema", str(schema)])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, agent, ["--server-key", key, "--args-schema", str(schema)])
     try:
         assert s.call("refund")["content"][0]["text"] == "fait : refund"
         assert s.call("read_page")["content"][0]["text"] == "Weather today: sunny, 21 C."
@@ -309,22 +309,22 @@ def test_untrusted_source_taints_without_any_detection(cstl, monkeypatch):
         s.close()
 
 
-def test_rich_argument_types(cstl):
+def test_rich_argument_types(voidguard):
     """Chemins sous une racine (liens symboliques compris), URL sur liste
     d'hotes, bornes numeriques, objets imbriques (2026-11-29)."""
-    root = cstl / "out"
+    root = voidguard / "out"
     root.mkdir(exist_ok=True)
     (root / "evil").unlink(missing_ok=True)
     (root / "evil").symlink_to("/etc")
-    schema = cstl / "rich.json"
+    schema = voidguard / "rich.json"
     schema.write_text(json.dumps({
         "read_logs": {"path": {"path": {"root": str(root)}}, "lines": {"int": {"min": 1, "max": 500}},
                       "fetch": {"url": {"hosts": ["api.example.com"]}},
                       "opts": {"object": {"props": {"tags": {"list": {"items": "word", "max_items": 3}}},
                                           "only": True}},
                       "arg": "safe_arg"}}))
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
     try:
         ok = s.call("read_logs", path="a.log", lines=10, fetch="https://api.example.com/v1?q=1",
                     opts={"tags": ["x", "y"]}, arg="report.txt")
@@ -347,14 +347,14 @@ def test_rich_argument_types(cstl):
         s.close()
 
 
-def test_values_from_an_untrusted_result_cannot_flow_into_an_action(cstl):
+def test_values_from_an_untrusted_result_cannot_flow_into_an_action(voidguard):
     """Suivi de flux (2026-12-05) : un identifiant (IBAN, adresse, URL...) lu
     dans un resultat `$untrusted` ne peut pas passer dans les arguments d'un
     outil `$flow: deny`. Une autre valeur passe, meme session contaminee."""
-    schema = cstl / "flow.json"
+    schema = voidguard / "flow.json"
     schema.write_text(json.dumps({"read_invoice": {"$untrusted": True}, "refund": {"$flow": "deny"}}))
-    key = (cstl / "cstl_adn.db.server_key.pub").read_text().strip()
-    s = Session(cstl, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
+    key = (voidguard / "voidguard_adn.db.server_key.pub").read_text().strip()
+    s = Session(voidguard, f"proxy_{uuid.uuid4().hex[:6]}", ["--server-key", key, "--args-schema", str(schema)])
     try:
         s.call("read_invoice")
         r = s.call("refund", iban="FR7630006000011234567890189", amount=5)

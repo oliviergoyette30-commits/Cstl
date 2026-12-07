@@ -1,4 +1,4 @@
-//! CSTL v5.0.0 — AST node types
+//! VOIDGUARD v5.0.0 — AST node types
 //!
 //! Field/Relation sont reellement utilises par semantic.rs (branches sur le
 //! pipeline TCP reel depuis l'audit multi-angle du 2026-09-03, voir
@@ -22,9 +22,9 @@
 //! le brancher aurait exige d'ecrire le vrai parser tokens->Block qui n'a
 //! jamais existe (risque eleve de dupliquer, avec un modele de donnees
 //! different, le travail que fait deja server/parser.rs -- meme raisonnement
-//! que pour CstlDocument ci-dessous).
+//! que pour VoidguardDocument ci-dessous).
 //!
-//! CstlDocument (le type produit par une fonction `crate::parse()` qui
+//! VoidguardDocument (le type produit par une fonction `crate::parse()` qui
 //! n'a jamais existe) a ete retire le 2026-09-03 pour la meme raison: son
 //! seul et unique consommateur etait src/tests.rs, un fichier de 796 lignes
 //! de tests jamais declare comme module dans lib.rs (aucun `mod tests;`),

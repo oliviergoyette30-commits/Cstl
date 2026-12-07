@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-load_benchmark.py -- combien de decisions par seconde tient UN serveur CSTL,
+load_benchmark.py -- combien de decisions par seconde tient UN serveur VOIDGUARD,
 et avec quelle latence (2026-11-29).
 
-Ce qui est mesure, contre le vrai serveur (`target/release/cstl_parser` de
+Ce qui est mesure, contre le vrai serveur (`target/release/voidguard_parser` de
 preference) :
 - des agents enregistres, chacun dans son processus, envoient en boucle des
   `action_request` SIGNES (80 % permises, 20 % interdites par une regle d'un
   auteur de politique), pendant une duree fixe ;
 - chaque reponse est lue en entier ; avec `--guard`, le jeton de chaque
-  autorisation est aussi verifie par `CstlGuard` (signature, action, agent,
+  autorisation est aussi verifie par `VoidguardGuard` (signature, action, agent,
   usage unique), comme le ferait le systeme qui execute ;
 - debit, latence (p50, p95, p99), erreurs, taille de la base et de l'audit ;
 - puis le serveur est redemarre : au demarrage, il reverifie TOUTE la chaine
@@ -20,7 +20,7 @@ preference) :
 Limite : les clients (Python) et le serveur tournent sur la meme machine et
 se partagent ses coeurs. Le debit mesure est donc un plancher. Chaque
 demande ouvre une connexion TCP, comme le SDK ; la limite de debit par IP
-du serveur est relevee pour le banc (`CSTL_RATE_LIMIT_PER_IP_PER_MIN`).
+du serveur est relevee pour le banc (`VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN`).
 """
 import argparse
 import json
@@ -54,10 +54,10 @@ def wait_port(port, timeout=120):
 
 
 def start(binary, work, port, rest):
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(rest), "HOME": str(work / "home"),
-           "CSTL_POLICY_AUTHORS": OWNER, "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "10000000",
-           "CSTL_MAX_CONNECTIONS": "4096"}
-    env.pop("CSTL_DEV_MODE", None)
+    env = {**os.environ, "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(rest), "HOME": str(work / "home"),
+           "VOIDGUARD_POLICY_AUTHORS": OWNER, "VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN": "10000000",
+           "VOIDGUARD_MAX_CONNECTIONS": "4096"}
+    env.pop("VOIDGUARD_DEV_MODE", None)
     t0 = time.time()
     p = subprocess.Popen([str(binary)], cwd=work, env=env, stdout=subprocess.DEVNULL,
                          stderr=open(work / "server.log", "a"))
@@ -79,13 +79,13 @@ def rss_mb(pid):
 
 def worker(i, port, seconds, guard_key, home, out):
     os.environ["HOME"] = home
-    import cstl_llm_agent as m
-    from cstl_guard import AuthorizationToken, CstlGuard, Unauthorized
-    agent = m.CstlAgent(f"bench_{i}", "none", port=port)
+    import voidguard_llm_agent as m
+    from voidguard_guard import AuthorizationToken, VoidguardGuard, Unauthorized
+    agent = m.VoidguardAgent(f"bench_{i}", "none", port=port)
     if not agent.register():
         out.put({"error": "register"})
         return
-    guard = CstlGuard(guard_key) if guard_key else None
+    guard = VoidguardGuard(guard_key) if guard_key else None
     lat, allowed, denied, errors, guard_ok = [], 0, 0, 0, 0
     end = time.time() + seconds
     n = 0
@@ -123,24 +123,24 @@ def main():
     ap.add_argument("--binary", default=None)
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 4)
-    ap.add_argument("--guard", action="store_true", help="verifier aussi chaque jeton (CstlGuard)")
+    ap.add_argument("--guard", action="store_true", help="verifier aussi chaque jeton (VoidguardGuard)")
     ap.add_argument("--port", type=int, default=5911)
     ap.add_argument("--out", default=None, help="fichier JSON des resultats")
     args = ap.parse_args()
-    binary = Path(args.binary).resolve() if args.binary else ROOT / "target" / "release" / "cstl_parser"
+    binary = Path(args.binary).resolve() if args.binary else ROOT / "target" / "release" / "voidguard_parser"
     if not binary.exists():
-        binary = ROOT / "target" / "debug" / "cstl_parser"
+        binary = ROOT / "target" / "debug" / "voidguard_parser"
     if not binary.exists():
-        raise SystemExit("cargo build --release --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_load_"))
+        raise SystemExit("cargo build --release --bin voidguard_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="voidguard_load_"))
     (work / "home").mkdir()
     port, rest = args.port, args.port + 1
     try:
         server, _ = start(binary, work, port, rest)
         os.environ["HOME"] = str(work / "home")
-        import cstl_llm_agent as m
-        key = (work / "cstl_adn.db.server_key.pub").read_text().strip()
-        owner = m.CstlAgent(OWNER, "none", port=port)
+        import voidguard_llm_agent as m
+        key = (work / "voidguard_adn.db.server_key.pub").read_text().strip()
+        owner = m.VoidguardAgent(OWNER, "none", port=port)
         assert owner.register()
         owner.publish_policy([
             {"type": "PERFORM", "subject": f"bench_{i}", "object": "wipe_db", "modality": "MUST_NOT",
@@ -166,7 +166,7 @@ def main():
             raise SystemExit(f"echec d'un client : {bad}")
         lat = [x for r in results for x in r["lat"]]
         total = len(lat)
-        db = work / "cstl_adn.db"
+        db = work / "voidguard_adn.db"
         db_mb = db.stat().st_size / 1e6 if db.exists() else None
 
         server2, startup = start(binary, work, port, rest)        # reverifie toute la chaine signee

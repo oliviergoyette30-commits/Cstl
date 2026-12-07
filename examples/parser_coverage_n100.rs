@@ -1,7 +1,7 @@
 /// examples/parser_coverage_n100.rs -- reponse directe a la demande d'Olivier
 /// (2026-11-03) "regle tout jusqu'a ce que ce soit regle", item #3 de la
-/// liste identifiee dans ANALYSE_COMPLETE_FRANCHE_CSTL_2026-10-11.md /
-/// AUDIT_COMPLET_CSTL_2026-09-26.md (LANG-1, PUB-1) : "refaire la premiere
+/// liste identifiee dans ANALYSE_COMPLETE_FRANCHE_VOIDGUARD_2026-10-11.md /
+/// AUDIT_COMPLET_VOIDGUARD_2026-09-26.md (LANG-1, PUB-1) : "refaire la premiere
 /// vraie experience de la these a N>=100, encodeur contraint au catalogue
 /// officiel, valide par le vrai parser".
 ///
@@ -17,8 +17,8 @@
 /// des payloads structurellement valides", pas "un LLM choisit-il les bons
 /// operateurs depuis un texte en langage naturel". Le volet kappa (juges
 /// externes, conversations videes) reste l'instrument KAPPA_V2.
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::semantic::official_operators as official_operators_fn;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::semantic::official_operators as official_operators_fn;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use serde::Serialize;
@@ -90,7 +90,7 @@ fn build_item(seed: usize) -> (String, Vec<String>, Vec<String>, JsonItem, Strin
 
     let subject_topic = subjects[seed % subjects.len()];
     let payload = format!(
-        "#!CSTL v5.0.0 MODE=A
+        "#!VOIDGUARD v5.0.0 MODE=A
          META [encoder=ParserCoverageN100, produced_by=ParserCoverageN100]
          INTENT_PAYLOAD [purpose=inform, sender=coverage_agent_{seed}, receiver=server, subject={subject_topic}]
          {define_lines}         RELATIONS [
@@ -142,20 +142,20 @@ fn main() {
     let mut total_relations_extracted = 0usize;
     let mut total_defines_extracted = 0usize;
 
-    let mut total_cstl_bytes = 0usize;
+    let mut total_voidguard_bytes = 0usize;
     let mut total_json_bytes = 0usize;
     let mut total_natural_bytes = 0usize;
-    let mut total_cstl_gz = 0usize;
+    let mut total_voidguard_gz = 0usize;
     let mut total_json_gz = 0usize;
     let mut total_natural_gz = 0usize;
 
     for seed in 0..N {
-        let (cstl_payload, ops_used, defines, json_item, natural_text) = build_item(seed);
+        let (voidguard_payload, ops_used, defines, json_item, natural_text) = build_item(seed);
         for op in &ops_used {
             operators_seen.insert(op.clone());
         }
 
-        match parse_payload(&cstl_payload) {
+        match parse_payload(&voidguard_payload) {
             Ok(parsed) => {
                 n_parsed_ok += 1;
                 total_defines_extracted += parsed.defines.len();
@@ -175,8 +175,8 @@ fn main() {
             }
         }
 
-        total_cstl_bytes += cstl_payload.len();
-        total_cstl_gz += gzip_size(cstl_payload.as_bytes());
+        total_voidguard_bytes += voidguard_payload.len();
+        total_voidguard_gz += gzip_size(voidguard_payload.as_bytes());
         let json_bytes = serde_json::to_vec(&json_item).unwrap();
         total_json_bytes += json_bytes.len();
         total_json_gz += gzip_size(&json_bytes);
@@ -209,14 +209,14 @@ Total DEFINE extraits par le vrai parser: {total_defines_extracted}");
     println!("Total RELATIONS/CONSTRAINTS extraits par le vrai parser: {total_relations_extracted}");
 
     println!("
---- Tailles agregees sur les {N} items (CSTL vs JSON vs texte naturel, meme contenu) ---");
-    println!("  CSTL          : {total_cstl_bytes:>8}o brut, {total_cstl_gz:>7}o gzip");
+--- Tailles agregees sur les {N} items (VOIDGUARD vs JSON vs texte naturel, meme contenu) ---");
+    println!("  VOIDGUARD          : {total_voidguard_bytes:>8}o brut, {total_voidguard_gz:>7}o gzip");
     println!("  JSON          : {total_json_bytes:>8}o brut, {total_json_gz:>7}o gzip");
     println!("  Texte naturel : {total_natural_bytes:>8}o brut, {total_natural_gz:>7}o gzip");
     println!("
-  CSTL vs JSON (brut)   : {:+.1}%", 100.0 * (total_cstl_bytes as f64 / total_json_bytes as f64 - 1.0));
-    println!("  CSTL vs JSON (gzip)   : {:+.1}%", 100.0 * (total_cstl_gz as f64 / total_json_gz as f64 - 1.0));
-    println!("  CSTL vs naturel (brut): {:+.1}%", 100.0 * (total_cstl_bytes as f64 / total_natural_bytes as f64 - 1.0));
+  VOIDGUARD vs JSON (brut)   : {:+.1}%", 100.0 * (total_voidguard_bytes as f64 / total_json_bytes as f64 - 1.0));
+    println!("  VOIDGUARD vs JSON (gzip)   : {:+.1}%", 100.0 * (total_voidguard_gz as f64 / total_json_gz as f64 - 1.0));
+    println!("  VOIDGUARD vs naturel (brut): {:+.1}%", 100.0 * (total_voidguard_bytes as f64 / total_natural_bytes as f64 - 1.0));
 
     if n_parse_failed > 0 {
         std::process::exit(1);

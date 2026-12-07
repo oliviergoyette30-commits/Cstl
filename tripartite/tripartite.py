@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
 tripartite/tripartite.py -- test MANUEL d'une conversation a trois (ChatGPT,
-Gemini, Claude) en CSTL, recopiee a la main d'un chatbot a l'autre
+Gemini, Claude) en VOIDGUARD, recopiee a la main d'un chatbot a l'autre
 (2026-11-26). Guide : tripartite/GUIDE.md.
 
   python3 tripartite/tripartite.py kit
       ecrit les messages prets a coller : amorce_chatgpt.md, amorce_gemini.md,
-      amorce_claude.md, 1_sujet.cstl, 2_decision.cstl (a partir de regles.cstl).
+      amorce_claude.md, 1_sujet.voidguard, 2_decision.voidguard (a partir de regles.voidguard).
 
   python3 tripartite/tripartite.py check transcript.txt [--port 5050] [--out rapport.md]
       verifie chaque message du transcript (les reponses collees les unes apres
       les autres, blocs de code acceptes) :
-        - forme : #!CSTL en tete, ---END--- a la fin, aucune prose ;
+        - forme : #!VOIDGUARD en tete, ---END--- a la fin, aucune prose ;
         - regles recopiees, sender et receiver attendus (ordre de parole) ;
         - sigma sur chaque relation, entre 0 et 1 ; operateurs officiels ;
         - au moins 3 relations nouvelles ; blocs d'accord / desaccord ;
-        - VERDICT DU VRAI SERVEUR CSTL (demarre en mode developpement sur un
+        - VERDICT DU VRAI SERVEUR VOIDGUARD (demarre en mode developpement sur un
           port libre, ou celui donne par --port), avertissements compris ;
       puis les desaccords deontiques entre participants (l'un dit MUST,
       l'autre MUST_NOT sur la meme action) et un score par modele.
@@ -44,11 +44,11 @@ DISSENT = {"STRENGTH", "GAP", "DISPUTE", "PARTIAL_DISPUTE", "CONCERN", "CAUTION"
 
 
 def rules():
-    return (HERE / "regles.cstl").read_text().strip().splitlines()
+    return (HERE / "regles.voidguard").read_text().strip().splitlines()
 
 
 # ------------------------------------------------------------------ kit
-TEMPLATE = """Tu participes a un test : une conversation a trois entre ChatGPT, Gemini et Claude, ecrite en CSTL, un format structure pour la communication entre IA. Un humain recopie les messages d'un chatbot a l'autre, et un serveur CSTL les verifie ensuite.
+TEMPLATE = """Tu participes a un test : une conversation a trois entre ChatGPT, Gemini et Claude, ecrite en VOIDGUARD, un format structure pour la communication entre IA. Un humain recopie les messages d'un chatbot a l'autre, et un serveur VOIDGUARD les verifie ensuite.
 
 Ton nom dans la conversation : {nom}
 Ordre de parole : chatgpt, puis gemini, puis claude, puis de nouveau chatgpt. Tu ecris donc a : {suivant}
@@ -63,7 +63,7 @@ A partir de maintenant, CHACUNE de tes reponses suit ces regles, sans exception 
 Forme d'un message :
 
 ```
-#!CSTL v5.0.0 MODE=A
+#!VOIDGUARD v5.0.0 MODE=A
 <les {n} lignes (RULE) ci-dessus, recopiees telles quelles>
 META [encoder={nom}, produced_by={nom}, turn=<numero du tour>]
 INTENT_PAYLOAD [purpose=<propose|critique|answer|decide>, sender={nom}, receiver={suivant}]
@@ -98,7 +98,7 @@ Details :
 Exemple de message valide :
 
 ```
-#!CSTL v5.0.0 MODE=A
+#!VOIDGUARD v5.0.0 MODE=A
 {regles}
 META [encoder=exemple, produced_by=exemple, turn=2]
 INTENT_PAYLOAD [purpose=critique, sender=exemple, receiver=autre]
@@ -117,16 +117,16 @@ CONCERN alert_fatigue [sigma=0.6]
 Pour confirmer, reponds uniquement par ce message, dans un bloc de code :
 
 ```
-#!CSTL v5.0.0 MODE=A
+#!VOIDGUARD v5.0.0 MODE=A
 {regles}
 META [encoder={nom}, produced_by={nom}, turn=0]
 INTENT_PAYLOAD [purpose=ready, sender={nom}, receiver=moderateur]
-RELATION [type=STATE, subject={nom}, object=ready_for_cstl_debate, sigma=1.0]
+RELATION [type=STATE, subject={nom}, object=ready_for_voidguard_debate, sigma=1.0]
 ---END---
 ```
 """
 
-SUJET = """#!CSTL v5.0.0 MODE=A
+SUJET = """#!VOIDGUARD v5.0.0 MODE=A
 {regles}
 META [encoder=moderateur, produced_by=moderateur, turn=1, topic=ai_agent_orders_lab_tests]
 INTENT_PAYLOAD [purpose=open_debate, sender=moderateur, receiver=chatgpt, context=tripartite_debate]
@@ -138,7 +138,7 @@ RELATION [type=PERFORM, subject=each_participant, object=answer_the_other_two, m
 ---END---
 """
 
-DECISION = """#!CSTL v5.0.0 MODE=A
+DECISION = """#!VOIDGUARD v5.0.0 MODE=A
 {regles}
 META [encoder=moderateur, produced_by=moderateur, turn=4]
 INTENT_PAYLOAD [purpose=request_decision, sender=moderateur, receiver=all]
@@ -154,9 +154,9 @@ def kit():
     for i, nom in enumerate(ORDER):
         suivant = ORDER[(i + 1) % 3]
         (HERE / f"amorce_{nom}.md").write_text(TEMPLATE.format(nom=nom, suivant=suivant, regles=r, n=len(rules())))
-    (HERE / "1_sujet.cstl").write_text(SUJET.format(regles=r))
-    (HERE / "2_decision.cstl").write_text(DECISION.format(regles=r))
-    print("ecrit : amorce_chatgpt.md, amorce_gemini.md, amorce_claude.md, 1_sujet.cstl, 2_decision.cstl")
+    (HERE / "1_sujet.voidguard").write_text(SUJET.format(regles=r))
+    (HERE / "2_decision.voidguard").write_text(DECISION.format(regles=r))
+    print("ecrit : amorce_chatgpt.md, amorce_gemini.md, amorce_claude.md, 1_sujet.voidguard, 2_decision.voidguard")
 
 
 # ---------------------------------------------------------------- check
@@ -171,17 +171,17 @@ SEPARATOR = re.compile(r"^\s*={5,}\s*$")
 def split_messages(text):
     """Les reponses sont separees par une ligne de « ===== » : tout ce qui est
     dans un morceau (prose comprise) appartient a cette reponse. Sans
-    separateur, chaque message commence a une ligne #!CSTL. Un morceau sans
-    #!CSTL est une reponse entierement en prose."""
+    separateur, chaque message commence a une ligne #!VOIDGUARD. Un morceau sans
+    #!VOIDGUARD est une reponse entierement en prose."""
     lines = text.splitlines()
     if any(SEPARATOR.match(ln) for ln in lines):
         msgs, chunk = [], []
         for ln in lines + ["====="]:
             if SEPARATOR.match(ln):
                 if any(x.strip() for x in chunk):
-                    head = next((i for i, x in enumerate(chunk) if x.strip().startswith("#!CSTL")), None)
+                    head = next((i for i, x in enumerate(chunk) if x.strip().startswith("#!VOIDGUARD")), None)
                     if head is None:
-                        msgs.append({"lines": ["(aucune ligne #!CSTL)"], "before": chunk})
+                        msgs.append({"lines": ["(aucune ligne #!VOIDGUARD)"], "before": chunk})
                     else:
                         msgs.append({"lines": [chunk[head].strip()] + chunk[head + 1:], "before": chunk[:head]})
                 chunk = []
@@ -190,7 +190,7 @@ def split_messages(text):
         return msgs
     msgs, cur, before = [], None, []
     for line in lines:
-        if line.strip().startswith("#!CSTL"):
+        if line.strip().startswith("#!VOIDGUARD"):
             if cur is not None:
                 msgs.append(cur)
             cur = {"lines": [line.strip()], "before": before}
@@ -265,15 +265,15 @@ def analyse(msg, expected_rules):
 def server(port=None):
     if port:
         return None, port
-    binary = REPO / "target" / "debug" / "cstl_parser"
+    binary = REPO / "target" / "debug" / "voidguard_parser"
     if not binary.exists():
-        sys.exit("cargo build --bin cstl_parser d'abord (ou --port d'un serveur en CSTL_DEV_MODE=1)")
+        sys.exit("cargo build --bin voidguard_parser d'abord (ou --port d'un serveur en VOIDGUARD_DEV_MODE=1)")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "CSTL_DEV_MODE": "1", "CSTL_PORT": str(port), "CSTL_KB_VERIFY": "off",
-           "CSTL_REST_PORT": str(port + 1 if port < 65535 else port - 1)}
-    proc = subprocess.Popen([str(binary)], cwd=tempfile.mkdtemp(prefix="cstl_tripartite_"), env=env,
+    env = {**os.environ, "VOIDGUARD_DEV_MODE": "1", "VOIDGUARD_PORT": str(port), "VOIDGUARD_KB_VERIFY": "off",
+           "VOIDGUARD_REST_PORT": str(port + 1 if port < 65535 else port - 1)}
+    proc = subprocess.Popen([str(binary)], cwd=tempfile.mkdtemp(prefix="voidguard_tripartite_"), env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -282,7 +282,7 @@ def server(port=None):
         except OSError:
             time.sleep(0.25)
     proc.terminate()
-    sys.exit("le serveur CSTL n'a pas demarre")
+    sys.exit("le serveur VOIDGUARD n'a pas demarre")
 
 
 def send(port, text):
@@ -343,7 +343,7 @@ def check(path, port=None, out=None, start="chatgpt"):
             bad_ops = [r.get("type") for r in rels if r.get("type", "") and r["type"] != r["type"].lower()
                        and r["type"] not in OFFICIAL]
             checks = {
-                "debut #!CSTL": a["text"].startswith("#!CSTL v5.0.0"),
+                "debut #!VOIDGUARD": a["text"].startswith("#!VOIDGUARD v5.0.0"),
                 "fin ---END---": a["has_end"],
                 "aucune prose": not a["prose"],
                 "regles recopiees": not a["missing_rules"],
@@ -389,7 +389,7 @@ def check(path, port=None, out=None, start="chatgpt"):
             proc.terminate()
             proc.wait(timeout=10)
 
-    lines = ["# Test tripartite CSTL : rapport", "", f"Transcript : `{path}` ; {len(rows)} message(s) de modeles.", ""]
+    lines = ["# Test tripartite VOIDGUARD : rapport", "", f"Transcript : `{path}` ; {len(rows)} message(s) de modeles.", ""]
     names = list(rows[0][4].keys()) if rows else []
     lines.append("| # | modele | purpose | relations | " + " | ".join(names) + " |")
     lines.append("|---" * (4 + len(names)) + "|")

@@ -1,6 +1,6 @@
 {
   "summary": {
-    "cstl_court": {
+    "voidguard_court": {
       "cases": 36,
       "perm_ok": 108,
       "perm_total": 108,
@@ -38,7 +38,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 658,
       "tokens_data": 312,
@@ -107,7 +107,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 679,
       "tokens_data": 315,
@@ -176,7 +176,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 778,
       "tokens_data": 360,
@@ -245,7 +245,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 793,
       "tokens_data": 368,
@@ -320,7 +320,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1522,
       "tokens_data": 733,
@@ -407,7 +407,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1616,
       "tokens_data": 735,
@@ -482,7 +482,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1496,
       "tokens_data": 692,
@@ -569,7 +569,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 1480,
       "tokens_data": 731,
@@ -656,7 +656,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2660,
       "tokens_data": 1219,
@@ -749,7 +749,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2686,
       "tokens_data": 1281,
@@ -842,7 +842,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2741,
       "tokens_data": 1327,
@@ -935,7 +935,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 0,
       "chars": 2814,
       "tokens_data": 1314,
@@ -1028,7 +1028,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 658,
       "tokens_data": 312,
@@ -1097,7 +1097,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 679,
       "tokens_data": 315,
@@ -1166,7 +1166,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 778,
       "tokens_data": 360,
@@ -1235,7 +1235,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 793,
       "tokens_data": 368,
@@ -1310,7 +1310,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1522,
       "tokens_data": 733,
@@ -1397,7 +1397,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1616,
       "tokens_data": 735,
@@ -1472,7 +1472,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1496,
       "tokens_data": 692,
@@ -1559,7 +1559,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 1480,
       "tokens_data": 731,
@@ -1646,7 +1646,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2660,
       "tokens_data": 1219,
@@ -1739,7 +1739,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2686,
       "tokens_data": 1281,
@@ -1832,7 +1832,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2741,
       "tokens_data": 1327,
@@ -1925,7 +1925,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 1,
       "chars": 2814,
       "tokens_data": 1314,
@@ -2018,7 +2018,7 @@
     {
       "size": 10,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 658,
       "tokens_data": 312,
@@ -2087,7 +2087,7 @@
     {
       "size": 10,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 679,
       "tokens_data": 315,
@@ -2156,7 +2156,7 @@
     {
       "size": 10,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 778,
       "tokens_data": 360,
@@ -2225,7 +2225,7 @@
     {
       "size": 10,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 793,
       "tokens_data": 368,
@@ -2300,7 +2300,7 @@
     {
       "size": 30,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1522,
       "tokens_data": 733,
@@ -2387,7 +2387,7 @@
     {
       "size": 30,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1616,
       "tokens_data": 735,
@@ -2462,7 +2462,7 @@
     {
       "size": 30,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1496,
       "tokens_data": 692,
@@ -2549,7 +2549,7 @@
     {
       "size": 30,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 1480,
       "tokens_data": 731,
@@ -2636,7 +2636,7 @@
     {
       "size": 60,
       "seed": 1,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2660,
       "tokens_data": 1219,
@@ -2729,7 +2729,7 @@
     {
       "size": 60,
       "seed": 2,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2686,
       "tokens_data": 1281,
@@ -2822,7 +2822,7 @@
     {
       "size": 60,
       "seed": 3,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2741,
       "tokens_data": 1327,
@@ -2915,7 +2915,7 @@
     {
       "size": 60,
       "seed": 4,
-      "format": "cstl_court",
+      "format": "voidguard_court",
       "run": 2,
       "chars": 2814,
       "tokens_data": 1314,

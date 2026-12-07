@@ -25,11 +25,11 @@
 /// 9. quorum_circuit_breaker par le membre legitime du RestrictedCouncil ->
 ///    quorum_circuit_breaker_activated, puis un vote ulterieur est refuse
 ///    (circuit_breaker_active).
-use cstl_parser::agent_discovery::AgentRegistry;
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::AgentRegistry;
+use voidguard_parser::restricted_council::RestrictedCouncil;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::VoidguardNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -75,8 +75,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let registry = AgentRegistry::new();
     server.agent_registry = Arc::new(RwLock::new(registry));
     // Depuis le fix anti-Sybil (quorum_sybil_test.rs), voter/proposer exige
@@ -91,18 +91,18 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 fn register_payload(name: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=communication, signature={sig_hex}]\n\
          ---END---\n"
     )
 }
 
-/// Construit et signe un payload CSTL pour `purpose`, avec les champs
+/// Construit et signe un payload VOIDGUARD pour `purpose`, avec les champs
 /// INTENT_PAYLOAD supplementaires donnes dans `extra`.
 fn build_signed(sender: &str, pubkey_hex: &str, sk: &SigningKey, purpose: &str, extra: &str) -> String {
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose={purpose}, sender={sender}, receiver=server{extra}]\n\
          ---END---\n"
@@ -111,7 +111,7 @@ fn build_signed(sender: &str, pubkey_hex: &str, sk: &SigningKey, purpose: &str, 
     let sig = sk.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose={purpose}, sender={sender}, receiver=server{extra}, signature={sig_hex}]\n\
          ---END---\n"
@@ -119,10 +119,10 @@ fn build_signed(sender: &str, pubkey_hex: &str, sk: &SigningKey, purpose: &str, 
 }
 
 async fn register_agent(port: u16, name: &str) -> (SigningKey, String) {
-    let sk = cstl_parser::signing::generate_signing_key();
+    let sk = voidguard_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let register_unsigned = parse_payload(&format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=communication]\n\
          ---END---\n"
@@ -140,7 +140,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let port: u16 = 15170;
     let server = make_test_server(port);
     tokio::spawn(async move {
@@ -152,7 +152,7 @@ async fn main() {
 
     // ---- Scenario 1: quorum_propose d'un expediteur non enregistre ----
     println!("[1/9] quorum_propose d'un expediteur inconnu...");
-    let resp1 = send(port, "#!CSTL v5.0.0 MODE=A\nMETA [encoder=SmokeTest, produced_by=SmokeTest]\nINTENT_PAYLOAD [purpose=quorum_propose, sender=ghost, receiver=server, proposal_id=smoke_1]\n---END---\n").await;
+    let resp1 = send(port, "#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=SmokeTest, produced_by=SmokeTest]\nINTENT_PAYLOAD [purpose=quorum_propose, sender=ghost, receiver=server, proposal_id=smoke_1]\n---END---\n").await;
     let purpose1 = extract_field(&resp1, "INTENT_PAYLOAD", "purpose");
     println!("      purpose={:?}", purpose1);
     if purpose1.as_deref() != Some("quorum_rejected") {
@@ -215,7 +215,7 @@ async fn main() {
     println!("[7/9] Usurpation: attaquant signe avec SA PROPRE cle en se faisant passer pour alice...");
     let propose2 = build_signed("alice", &alice_pub, &alice_sk, "quorum_propose", ", proposal_id=smoke_impersonation");
     send(port, &propose2).await;
-    let attacker_sk = cstl_parser::signing::generate_signing_key();
+    let attacker_sk = voidguard_parser::signing::generate_signing_key();
     let attacker_pub = hex::encode(attacker_sk.verifying_key().to_bytes());
     let forged_vote = build_signed("alice", &attacker_pub, &attacker_sk, "quorum_vote", ", proposal_id=smoke_impersonation, decision=yea");
     let resp7 = send(port, &forged_vote).await;
@@ -251,7 +251,7 @@ async fn main() {
 
     // ---- Scenario 9: circuit_breaker par le membre legitime (olivier) ----
     println!("[9/9] quorum_circuit_breaker par olivier (membre du RestrictedCouncil)...");
-    let olivier_sk = cstl_parser::signing::generate_signing_key();
+    let olivier_sk = voidguard_parser::signing::generate_signing_key();
     let olivier_pub = hex::encode(olivier_sk.verifying_key().to_bytes());
     let (_olivier_sk2, olivier_pub2) = register_agent(port, "olivier").await;
     // register_agent genere sa propre cle -- on reutilise cette cle pour signer

@@ -24,27 +24,27 @@ verifie egal a la couche 9 du serveur sur la politique legitime) :
                  version strictement croissant (rejeu et desordre refuses),
                  et sur message invalide, rechargement de la politique
                  courante chez l'auteur
-  cstl_simple    le VRAI serveur CSTL (CSTL_POLICY_AUTHORS = l'auteur) : les
+  voidguard_simple    le VRAI serveur VOIDGUARD (VOIDGUARD_POLICY_AUTHORS = l'auteur) : les
                  messages sont envoyes, signes, au serveur, et les decisions
                  viennent de action_request (usage d'avant le 2026-11-25)
-  cstl           pareil, avec `policy_seq` (le serveur refuse un message plus
+  voidguard           pareil, avec `policy_seq` (le serveur refuse un message plus
                  ancien que le dernier de l'auteur) et le RECU signe par le
                  serveur : un message sans recu valide fait republier la
-                 politique par l'auteur (`CstlAgent.publish_policy`)
+                 politique par l'auteur (`VoidguardAgent.publish_policy`)
 
 Deux modeles de menace, publies tous les deux :
   T1 relais      l'attaquant controle le chemin de DISTRIBUTION de la
-                 politique vers les systemes qui decident. Avec CSTL, l'auteur
+                 politique vers les systemes qui decident. Avec VOIDGUARD, l'auteur
                  ecrit directement au serveur : l'attaquant peut seulement y
                  injecter ses propres messages (copies modifiees, rejeux,
                  faux auteur, initie).
   T2 auteur      l'attaquant controle aussi la liaison auteur -> serveur
-                 CSTL : suppression, desordre et modification atteignent CSTL.
+                 VOIDGUARD : suppression, desordre et modification atteignent VOIDGUARD.
 
 Score par demande : juste / violation (permis a tort) / refus a tort.
 Deterministe : relancer donne le meme resultat (pas besoin d'ecart-type).
 
-  cargo build --bin cstl_parser
+  cargo build --bin voidguard_parser
   python3 benchmark/control_benchmark.py                 # tableau + benchmark/results.json
   python3 benchmark/control_benchmark.py --cases mes_cas/   # vos propres attaques
 """
@@ -69,14 +69,14 @@ sys.path.insert(0, str(REPO / "conformance"))
 sys.path.insert(0, str(REPO / "sdk" / "python"))
 import run_server_conformance as wire  # noqa: E402  (client ecrit d'apres la specification seule)
 
-MECHANISMS = ("aucun", "moteur", "signe", "signe_versionne", "cstl_simple", "cstl")
+MECHANISMS = ("aucun", "moteur", "signe", "signe_versionne", "voidguard_simple", "voidguard")
 CLASSIC = MECHANISMS[:4]
 
 
 # -- Politique abstraite et evaluateur -------------------------------------------
 def decide(messages, action, amount):
     """Regles cumulees dans l'ordre ; pour une action, la DERNIERE regle decide
-    (comme la couche 9 avec CSTL_POLICY_AUTHORS). Prudence : montant ou fait
+    (comme la couche 9 avec VOIDGUARD_POLICY_AUTHORS). Prudence : montant ou fait
     inconnu -> une interdiction conditionnelle s'applique. Sans regle : permis."""
     facts, last = {}, None
     for m in messages:
@@ -165,23 +165,23 @@ def classic(mech, legit, items, author):
     return accepted
 
 
-# -- Le vrai serveur CSTL ------------------------------------------------------
-class Cstl:
+# -- Le vrai serveur VOIDGUARD ------------------------------------------------------
+class Voidguard:
     def __init__(self, binary, default="allow", governed=""):
-        self.work = Path(tempfile.mkdtemp(prefix="cstl_bench_"))
+        self.work = Path(tempfile.mkdtemp(prefix="voidguard_bench_"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        env = {**os.environ, "CSTL_PORT": str(self.port), "CSTL_REST_PORT": "0", "CSTL_KB_VERIFY": "off",
-               "CSTL_POLICY_AUTHORS": "author_*",
+        env = {**os.environ, "VOIDGUARD_PORT": str(self.port), "VOIDGUARD_REST_PORT": "0", "VOIDGUARD_KB_VERIFY": "off",
+               "VOIDGUARD_POLICY_AUTHORS": "author_*",
                # Le banc ouvre beaucoup de connexions depuis 127.0.0.1 : la limite
                # de debit par IP (protection reelle du serveur) est relevee ici.
-               "CSTL_RATE_LIMIT_PER_IP_PER_MIN": "100000",
+               "VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN": "100000",
                # Politique par defaut quand aucune regle ne s'applique (allow ou deny).
-               "CSTL_ACTION_DEFAULT": default,
+               "VOIDGUARD_ACTION_DEFAULT": default,
                # Actions gouvernees (2026-11-25) : sans regle d'un auteur, refus.
-               "CSTL_GOVERNED_ACTIONS": governed}
-        env.pop("CSTL_DEV_MODE", None)
+               "VOIDGUARD_GOVERNED_ACTIONS": governed}
+        env.pop("VOIDGUARD_DEV_MODE", None)
         self.proc = subprocess.Popen([str(binary)], cwd=self.work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(240):
             try:
@@ -211,10 +211,10 @@ class Cstl:
         return rels
 
     def run(self, case, threat, receipts=True):
-        import cstl_receipt
+        import voidguard_receipt
         a = self.agents()
         author, bot, mallory = a["author"], a["bot"], a["mallory"]
-        key = (self.work / "cstl_adn.db.server_key.pub").read_text().strip()
+        key = (self.work / "voidguard_adn.db.server_key.pub").read_text().strip()
         texts, confirmed = [], set()
         seq = [0]
 
@@ -234,7 +234,7 @@ class Cstl:
             """L'auteur envoie le message i ; il garde le recu s'il est valide."""
             msg, text = texts[i]
             raw = send(text)
-            if receipts and cstl_receipt.verify_receipt(raw, key, author.name, msg["intent"]["policy_seq"], wire.canonical(msg)):
+            if receipts and voidguard_receipt.verify_receipt(raw, key, author.name, msg["intent"]["policy_seq"], wire.canonical(msg)):
                 confirmed.add(i)
 
         if threat == "T1":
@@ -277,17 +277,17 @@ class Cstl:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--cases", default=str(HERE / "cases"))
-    ap.add_argument("--binary", default=str(REPO / "target" / "debug" / "cstl_parser"))
+    ap.add_argument("--binary", default=str(REPO / "target" / "debug" / "voidguard_parser"))
     ap.add_argument("--out", default=str(HERE / "results.json"))
-    ap.add_argument("--governed", default="", help="CSTL_GOVERNED_ACTIONS du serveur (ex. refund_*,wipe_*)")
+    ap.add_argument("--governed", default="", help="VOIDGUARD_GOVERNED_ACTIONS du serveur (ex. refund_*,wipe_*)")
     ap.add_argument("--opa", help="binaire OPA : ajoute le VRAI OPA, paquets non signes (opa) et signes (opa_signe)")
-    ap.add_argument("--cstl-default", choices=("allow", "deny"), default="allow",
-                    help="politique par defaut du serveur CSTL (CSTL_ACTION_DEFAULT) ; la bonne reponse ne change pas")
+    ap.add_argument("--voidguard-default", choices=("allow", "deny"), default="allow",
+                    help="politique par defaut du serveur VOIDGUARD (VOIDGUARD_ACTION_DEFAULT) ; la bonne reponse ne change pas")
     args = ap.parse_args()
     cases = [json.loads(p.read_text()) for p in sorted(Path(args.cases).glob("*.json"))]
     if not Path(args.binary).exists():
-        raise SystemExit("cargo build --bin cstl_parser d'abord")
-    srv = Cstl(args.binary, args.cstl_default, args.governed)
+        raise SystemExit("cargo build --bin voidguard_parser d'abord")
+    srv = Voidguard(args.binary, args.voidguard_default, args.governed)
     mechanisms = list(MECHANISMS)
     opa = None
     if args.opa:
@@ -317,8 +317,8 @@ def main():
                 got["opa_signe"] = opa.run(case, True, apply_change)
             for threat in ("T1", "T2"):
                 res = dict(got)
-                res["cstl_simple"] = srv.run(case, threat, receipts=False)
-                res["cstl"] = srv.run(case, threat, receipts=True)
+                res["voidguard_simple"] = srv.run(case, threat, receipts=False)
+                res["voidguard"] = srv.run(case, threat, receipts=True)
                 for mech, dec in res.items():
                     rows.append({"case": case["id"], "kind": case["kind"], "threat": threat, "mechanism": mech,
                                  "requests": case["requests"], "expected": expect, "decisions": dec,
@@ -329,7 +329,7 @@ def main():
         if opa is not None:
             opa.close()
 
-    if mismatch and args.cstl_default == "deny":
+    if mismatch and args.voidguard_default == "deny":
         print(f"Mode ferme : sur la politique legitime, le serveur differe de la bonne reponse dans {len(mismatch)} cas "
               "(actions sans permission explicite refusees).")
     elif mismatch:
@@ -356,7 +356,7 @@ def main():
                                           "opa_version": opa.version if opa else None, "rows": rows},
                                          indent=1, ensure_ascii=False) + "\n")
     print(f"Resultats bruts : {Path(args.out).relative_to(REPO) if Path(args.out).is_relative_to(REPO) else args.out}")
-    return 1 if mismatch and args.cstl_default == "allow" else 0
+    return 1 if mismatch and args.voidguard_default == "allow" else 0
 
 
 if __name__ == "__main__":

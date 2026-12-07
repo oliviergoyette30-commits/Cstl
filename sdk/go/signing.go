@@ -1,4 +1,4 @@
-package cstl
+package voidguard
 
 import (
 	"crypto/ed25519"

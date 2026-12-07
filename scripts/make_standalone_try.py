@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-scripts/make_standalone_try.py -- fabrique `scripts/cstl_essai_tout_en_un.py`,
+scripts/make_standalone_try.py -- fabrique `scripts/voidguard_essai_tout_en_un.py`,
 un SEUL fichier Python, sans dependance (ni le depot, ni pip), pour essayer
-l'arbre indente CSTL avec n'importe quel modele par copier-coller (2026-11-22).
+l'arbre indente VOIDGUARD avec n'importe quel modele par copier-coller (2026-11-22).
 
-Le fichier produit contient : les vrais decodeurs (`sdk/python/cstl_compact.py`
+Le fichier produit contient : les vrais decodeurs (`sdk/python/voidguard_compact.py`
 et `scripts/toon_lite.py`, inclus tels quels), les jeux de donnees et les
 questions de `nested_benchmark.py`, et les consignes de
 `nested_writing_benchmark.py`. Il est regenere a partir du depot : relancer
@@ -21,8 +21,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 import nested_benchmark as nb  # noqa: E402
 import nested_writing_benchmark as nw  # noqa: E402
 
-OUT = REPO / "scripts" / "cstl_essai_tout_en_un.py"
-FORMATS = ("cstl_indent", "cstl_indent_fin", "toon", "json")
+OUT = REPO / "scripts" / "voidguard_essai_tout_en_un.py"
+FORMATS = ("voidguard_indent", "voidguard_indent_fin", "toon", "json")
 
 
 def embedded(name, path):
@@ -36,29 +36,29 @@ def main():
     parts = [
         '''#!/usr/bin/env python3
 """
-cstl_essai_tout_en_un.py -- essayer l'arbre indente CSTL avec N'IMPORTE QUEL
+voidguard_essai_tout_en_un.py -- essayer l'arbre indente VOIDGUARD avec N'IMPORTE QUEL
 modele (ChatGPT, Claude.ai, Gemini, Mistral, modele local), par copier-coller.
 Un seul fichier, Python 3.8+, aucune installation.
 
-FICHIER GENERE par scripts/make_standalone_try.py (depot CSTL) : ne pas
-modifier a la main. Les decodeurs inclus sont les vrais (cstl_compact.py,
+FICHIER GENERE par scripts/make_standalone_try.py (depot VOIDGUARD) : ne pas
+modifier a la main. Les decodeurs inclus sont les vrais (voidguard_compact.py,
 toon_lite.py) : rien n'est devine.
 
 1. Ecrire toutes les consignes d'un coup dans un dossier :
-     python3 cstl_essai_tout_en_un.py consignes essais/
+     python3 voidguard_essai_tout_en_un.py consignes essais/
    -> un fichier par test ; coller chacun dans une NOUVELLE conversation.
 2. Enregistrer chaque reponse du modele dans le meme dossier, sous le meme
    nom avec .reponse.txt a la place de .txt
-   (ex. ecriture_cstl_indent.reponse.txt).
+   (ex. ecriture_voidguard_indent.reponse.txt).
 3. Tout verifier d'un coup :
-     python3 cstl_essai_tout_en_un.py verifier essais/
+     python3 voidguard_essai_tout_en_un.py verifier essais/
 
 Tests :
   ecriture_<format>  le modele convertit un JSON imbrique (24 contrats) dans
                      le format ; verifie : relu ? identique ? (strict, puis
                      tolerant) ; % de valeurs justes
   lecture_<format>   3 questions sur les memes donnees ; bonnes reponses
-Formats : cstl_indent (comptes en tete), cstl_indent_fin (comptes a la fin,
+Formats : voidguard_indent (comptes en tete), voidguard_indent_fin (comptes a la fin,
 @end), toon, json (reference).
 Option : --kind commandes|organisation|contrats --size 8|24 --seed 1|2
 (les memes pour consignes et verifier).
@@ -80,7 +80,7 @@ def _module(name, src):
 
 
 ''',
-        embedded("cstl_compact", REPO / "sdk" / "python" / "cstl_compact.py"),
+        embedded("voidguard_compact", REPO / "sdk" / "python" / "voidguard_compact.py"),
         embedded("toon_lite", REPO / "scripts" / "toon_lite.py"),
         f"\nKINDS = {nb.KINDS!r}\nNOTES = {notes!r}\n\n\n",
         inspect.getsource(nb.gen), "\n\n", inspect.getsource(nb.questions), "\n\n", inspect.getsource(nb.same), "\n\n",
@@ -90,7 +90,7 @@ def _module(name, src):
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if fmt == "toon":
         return toon_lite.encode_nested(data)
-    return cstl_compact.encode_tree_indented(data, counts="end" if fmt == "cstl_indent_fin" else "head")
+    return voidguard_compact.encode_tree_indented(data, counts="end" if fmt == "voidguard_indent_fin" else "head")
 
 
 def decode(fmt, text, lenient=False):
@@ -98,7 +98,7 @@ def decode(fmt, text, lenient=False):
         return json.loads(text)
     if fmt == "toon":
         return toon_lite.decode_nested(text)
-    return cstl_compact.decode_tree_indented(text, lenient=lenient)
+    return voidguard_compact.decode_tree_indented(text, lenient=lenient)
 
 
 def prompt_ecriture(fmt, data, kind):
@@ -124,10 +124,10 @@ def check_ecriture(fmt, data, raw):
         back, err = decode(fmt, text), None
     except Exception as e:  # noqa: BLE001 -- toute erreur du decodeur = illisible
         back, err = None, f"{type(e).__name__}: {e}"
-    if err and fmt.startswith("cstl_indent"):
+    if err and fmt.startswith("voidguard_indent"):
         warn = []
         try:
-            soft = cstl_compact.decode_tree_indented(text, lenient=True, warnings=warn)
+            soft = voidguard_compact.decode_tree_indented(text, lenient=True, warnings=warn)
         except Exception:  # noqa: BLE001
             soft = None
         if soft == data:
@@ -166,8 +166,8 @@ def check_lecture(data, kind, seed, raw):
     return out, ok
 
 
-TESTS = [f"ecriture_{f}" for f in ("cstl_indent", "cstl_indent_fin", "toon", "json")] + \\
-        [f"lecture_{f}" for f in ("cstl_indent", "toon", "json")]
+TESTS = [f"ecriture_{f}" for f in ("voidguard_indent", "voidguard_indent_fin", "toon", "json")] + \\
+        [f"lecture_{f}" for f in ("voidguard_indent", "toon", "json")]
 
 
 def main():
@@ -189,7 +189,7 @@ def main():
         print(f"{len(TESTS)} consignes ecrites dans {d}/ :")
         for t in TESTS:
             print(f"  {t}.txt  ->  reponse attendue dans {t}.reponse.txt")
-        print("Une NOUVELLE conversation par consigne. Puis : python3 cstl_essai_tout_en_un.py verifier", d)
+        print("Une NOUVELLE conversation par consigne. Puis : python3 voidguard_essai_tout_en_un.py verifier", d)
         return
     rows = []
     for t in TESTS:

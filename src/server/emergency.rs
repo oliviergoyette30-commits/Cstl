@@ -3,13 +3,13 @@
 //! Arret d'urgence : tant qu'il est en vigueur, toute `action_request` qu'il
 //! couvre est refusee (`reason=emergency_stop`), quelles que soient les
 //! regles. Deux sources :
-//!   - un auteur de politique (`CSTL_POLICY_AUTHORS`), par un message signe
+//!   - un auteur de politique (`VOIDGUARD_POLICY_AUTHORS`), par un message signe
 //!     `purpose=emergency_stop, scope=..., state=on|off, policy_seq=...` ;
 //!     portee `all`, `agent:<nom>` ou `action:<motif>` (`refund_*`) ;
 //!   - l'operateur de la machine, par un FICHIER : s'il existe, tout est
 //!     arrete. Aucun agent ne peut le lever, meme avec une cle d'auteur volee.
 //!     Par defaut `<base>.emergency_stop` (a cote de `<base>.server_key`), ou
-//!     `CSTL_EMERGENCY_STOP_FILE`.
+//!     `VOIDGUARD_EMERGENCY_STOP_FILE`.
 //!
 //! Revocation : voir `handler.rs` (`purpose=key_revoke`, `key_enroll`).
 
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// Fichier d'arret de l'operateur.
 pub fn stop_file(server_key_path: Option<&Path>) -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("CSTL_EMERGENCY_STOP_FILE") {
+    if let Ok(p) = std::env::var("VOIDGUARD_EMERGENCY_STOP_FILE") {
         if !p.is_empty() {
             return Some(PathBuf::from(p));
         }
@@ -82,11 +82,11 @@ pub fn applies(scope: &str, agent: &str, action: Option<&str>) -> bool {
 }
 
 /// Detection de comportement anormal (2026-11-25) : plus de
-/// `CSTL_ANOMALY_MAX_PER_MIN` demandes d'action d'un MEME agent en 60 s
+/// `VOIDGUARD_ANOMALY_MAX_PER_MIN` demandes d'action d'un MEME agent en 60 s
 /// declenchent un arret d'urgence `agent:<nom>`, pose par
 /// `anomaly_detector` et persiste. Seul un auteur de politique le leve.
 pub fn anomaly_max_per_min() -> Option<usize> {
-    std::env::var("CSTL_ANOMALY_MAX_PER_MIN").ok().and_then(|v| v.parse().ok()).filter(|v: &usize| *v > 0)
+    std::env::var("VOIDGUARD_ANOMALY_MAX_PER_MIN").ok().and_then(|v| v.parse().ok()).filter(|v: &usize| *v > 0)
 }
 
 static WINDOWS: std::sync::Mutex<Option<std::collections::HashMap<String, std::collections::VecDeque<i64>>>> =
@@ -150,11 +150,11 @@ mod tests {
 
     #[test]
     fn operator_file_stops_everything_and_gives_its_reason() {
-        let dir = std::env::temp_dir().join(format!("cstl_stop_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("voidguard_stop_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let key = dir.join("cstl_adn.db.server_key");
+        let key = dir.join("voidguard_adn.db.server_key");
         let file = stop_file(Some(&key)).unwrap();
-        assert_eq!(file, dir.join("cstl_adn.db.emergency_stop"));
+        assert_eq!(file, dir.join("voidguard_adn.db.emergency_stop"));
         assert_eq!(operator_stop(Some(&file)), None);
         std::fs::write(&file, "incident_42, \"quote\"]\nautre ligne").unwrap();
         assert_eq!(operator_stop(Some(&file)).as_deref(), Some("incident_42 quote"));

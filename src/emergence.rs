@@ -1,13 +1,13 @@
-//! src/emergence.rs — Port Rust de `RevisionOrchestrator` (cstl_adn_store.py,
+//! src/emergence.rs — Port Rust de `RevisionOrchestrator` (voidguard_adn_store.py,
 //! jamais porte avant cette passe). Detecte automatiquement les revisions de
 //! position entre les runs SOLO de chaque agent et le run TRIPARTITE final --
 //! a partir de payloads DEJA stockes dans l'adn_store.
 //!
 //! Portee honnete, fidele au design documente du projet
-//! (CSTL_v4_9_1_REFERENCE_DEMO: "You (the human) control the dialogue flow"):
+//! (VOIDGUARD_v4_9_1_REFERENCE_DEMO: "You (the human) control the dialogue flow"):
 //! ce module ne fait AUCUN appel API externe. Un humain envoie le meme sujet a
 //! plusieurs LLM (chacun dans son interface), relaie les reponses entre eux, et
-//! chaque reponse arrive au serveur CSTL comme un payload normal -- exactement
+//! chaque reponse arrive au serveur VOIDGUARD comme un payload normal -- exactement
 //! comme n'importe quel autre agent deja cable dans ce serveur. Ce module lit
 //! ces payloads deja stockes et remplit emergence_proofs, rien de plus.
 //!
@@ -32,7 +32,7 @@ pub struct RevisionReport {
     pub proof_id: Option<i64>,
 }
 
-/// Extrait la "decision" d'un payload CSTL brut. Port fidele des deux styles
+/// Extrait la "decision" d'un payload VOIDGUARD brut. Port fidele des deux styles
 /// que reconnaissait la version Python: "DECISION: <valeur>" jusqu'a la fin de
 /// ligne ou un `[`, ou un bloc "DECISION [ ... ]".
 ///

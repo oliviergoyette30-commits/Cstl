@@ -7,7 +7,7 @@ cles RSA et EC generees ici (JWKS dans un fichier) :
     l'enregistrement ;
   - sans jeton, avec un autre nom, expire, pour un autre public, signe par
     une autre cle ou en alg=none : refuse.
-Saute si target/debug/cstl_parser n'est pas compile.
+Saute si target/debug/voidguard_parser n'est pas compile.
 """
 import base64
 import contextlib
@@ -28,10 +28,10 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
 sys.path.insert(0, str(SDK))
 PORT, REST = 5959, 8989
-ISS, AUD = "https://idp.acme.example", "cstl-prod"
+ISS, AUD = "https://idp.acme.example", "voidguard-prod"
 
 
 def b64(b):
@@ -76,12 +76,12 @@ def claims(name, **kw):
 @pytest.fixture(scope="module")
 def server():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_oidc_"))
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="voidguard_oidc_"))
     (work / "jwks.json").write_text(json.dumps(jwks()))
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_KB_VERIFY": "off",
-           "CSTL_OIDC_ISSUER": ISS, "CSTL_OIDC_AUDIENCE": AUD, "CSTL_OIDC_JWKS_PATH": str(work / "jwks.json")}
-    env.pop("CSTL_DEV_MODE", None)
+    env = {**os.environ, "VOIDGUARD_PORT": str(PORT), "VOIDGUARD_REST_PORT": str(REST), "VOIDGUARD_KB_VERIFY": "off",
+           "VOIDGUARD_OIDC_ISSUER": ISS, "VOIDGUARD_OIDC_AUDIENCE": AUD, "VOIDGUARD_OIDC_JWKS_PATH": str(work / "jwks.json")}
+    env.pop("VOIDGUARD_DEV_MODE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -96,9 +96,9 @@ def server():
 
 def attempt(server, monkeypatch, token, name=None):
     monkeypatch.setenv("HOME", str(server))
-    monkeypatch.delenv("CSTL_OIDC_TOKEN", raising=False)
-    import cstl_llm_agent as m
-    a = m.CstlAgent(name or f"agent_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+    monkeypatch.delenv("VOIDGUARD_OIDC_TOKEN", raising=False)
+    import voidguard_llm_agent as m
+    a = m.VoidguardAgent(name or f"agent_{uuid.uuid4().hex[:6]}", "none", port=PORT)
     with contextlib.redirect_stdout(io.StringIO()):
         ok = a.register(oidc_token=token(a.name) if callable(token) else token)
     return ok, a.last_register_response.fields.get("reason"), a
@@ -130,17 +130,17 @@ def test_bad_or_missing_tokens_are_refused(server, monkeypatch, token, reason):
 
 @pytest.fixture(scope="module")
 def bound_server():
-    """CSTL_OIDC_BIND_KEY=1 (2026-12-02) : le jeton doit porter
+    """VOIDGUARD_OIDC_BIND_KEY=1 (2026-12-02) : le jeton doit porter
     nonce = sha256(cle publique de l'agent)."""
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    work = Path(tempfile.mkdtemp(prefix="cstl_oidc_bound_"))
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="voidguard_oidc_bound_"))
     (work / "jwks.json").write_text(json.dumps(jwks()))
     port = PORT + 7
-    env = {**os.environ, "CSTL_PORT": str(port), "CSTL_REST_PORT": str(REST + 7), "CSTL_KB_VERIFY": "off",
-           "CSTL_OIDC_ISSUER": ISS, "CSTL_OIDC_AUDIENCE": AUD, "CSTL_OIDC_JWKS_PATH": str(work / "jwks.json"),
-           "CSTL_OIDC_BIND_KEY": "1"}
-    env.pop("CSTL_DEV_MODE", None)
+    env = {**os.environ, "VOIDGUARD_PORT": str(port), "VOIDGUARD_REST_PORT": str(REST + 7), "VOIDGUARD_KB_VERIFY": "off",
+           "VOIDGUARD_OIDC_ISSUER": ISS, "VOIDGUARD_OIDC_AUDIENCE": AUD, "VOIDGUARD_OIDC_JWKS_PATH": str(work / "jwks.json"),
+           "VOIDGUARD_OIDC_BIND_KEY": "1"}
+    env.pop("VOIDGUARD_DEV_MODE", None)
     proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(120):
         try:
@@ -156,17 +156,17 @@ def bound_server():
 def test_a_stolen_id_token_does_not_register_another_key(bound_server, monkeypatch):
     work, port = bound_server
     monkeypatch.setenv("HOME", str(work))
-    monkeypatch.delenv("CSTL_OIDC_TOKEN", raising=False)
-    import cstl_llm_agent as m
+    monkeypatch.delenv("VOIDGUARD_OIDC_TOKEN", raising=False)
+    import voidguard_llm_agent as m
     name = f"agent_{uuid.uuid4().hex[:6]}"
     with contextlib.redirect_stdout(io.StringIO()):
-        owner = m.CstlAgent(name, "none", port=port)
+        owner = m.VoidguardAgent(name, "none", port=port)
         token = jwt(claims(name, nonce=owner.oidc_nonce()))
         # Un voleur a le jeton, mais pas la cle : il s'enregistre avec la sienne.
         monkeypatch.setenv("HOME", str(work / "voleur"))
-        thief = m.CstlAgent(name, "none", port=port)
+        thief = m.VoidguardAgent(name, "none", port=port)
         assert thief.pub_key != owner.pub_key
         assert not thief.register(oidc_token=token)
         assert thief.last_register_response.fields.get("reason") == "oidc_key_not_bound"
-        assert not m.CstlAgent(f"{name}x", "none", port=port).register(oidc_token=jwt(claims(f"{name}x")))
+        assert not m.VoidguardAgent(f"{name}x", "none", port=port).register(oidc_token=jwt(claims(f"{name}x")))
         assert owner.register(oidc_token=token)

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-scripts/llm_agent_eval.py -- un VRAI modele produit-il des relations CSTL
+scripts/llm_agent_eval.py -- un VRAI modele produit-il des relations VOIDGUARD
 valides et fideles ? (2026-11-19)
 
-Le banc d'essai scripts/benchmark_cstl_vs_jsonschema.py montre que le
+Le banc d'essai scripts/benchmark_voidguard_vs_jsonschema.py montre que le
 serveur attrape les erreurs logiques (12/12) -- sur des messages ecrits A LA
 MAIN. Ce script pose la question suivante : quand c'est un LLM qui ecrit les
 relations, sont-elles (1) produites, (2) acceptees par le serveur, (3)
 fideles aux nuances logiques de la phrase (negation, condition,
 interdiction, croyance, exception) ?
 
-Pour chaque phrase : CstlAgent.tell() -> le modele formule UNE relation ->
+Pour chaque phrase : VoidguardAgent.tell() -> le modele formule UNE relation ->
 envoyee signee au VRAI serveur (lance par ce script, port 5050) -> on lit la
 reponse. La fidelite est jugee de facon deterministe : l'operateur (ou la
 modalite) produit doit appartenir a l'ensemble attendu, fixe AVANT execution
@@ -38,7 +38,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "sdk" / "python"))
-import cstl_llm_agent as agent_mod  # noqa: E402
+import voidguard_llm_agent as agent_mod  # noqa: E402
 
 # (id, phrase, operateurs acceptes, modalites acceptees ou None si sans objet)
 CORPUS = [
@@ -65,15 +65,15 @@ STUB_ANSWERS = {
 
 
 def start_server():
-    binary = REPO / "target" / "debug" / "cstl_parser"
+    binary = REPO / "target" / "debug" / "voidguard_parser"
     if not binary.exists():
-        sys.exit("cargo build --bin cstl_parser d'abord")
+        sys.exit("cargo build --bin voidguard_parser d'abord")
     try:
         socket.create_connection(("127.0.0.1", 5050), timeout=0.5).close()
-        sys.exit("le port 5050 est deja occupe : arreter l'autre serveur CSTL d'abord")
+        sys.exit("le port 5050 est deja occupe : arreter l'autre serveur VOIDGUARD d'abord")
     except OSError:
         pass
-    workdir = tempfile.mkdtemp(prefix="cstl_llm_eval_")
+    workdir = tempfile.mkdtemp(prefix="voidguard_llm_eval_")
     proc = subprocess.Popen([str(binary)], cwd=workdir, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
     for _ in range(120):
@@ -96,8 +96,8 @@ def make_agent(provider):
                 return STUB_ANSWERS.get(current["id"], "je ne sais pas")
 
         agent_mod.HermesAgentBrain.from_env = classmethod(lambda cls: Stub())
-        return agent_mod.CstlAgent(f"eval_stub_{os.getpid()}", "hermes"), current
-    return agent_mod.CstlAgent(f"eval_{provider}_{os.getpid()}", provider), {"id": None}
+        return agent_mod.VoidguardAgent(f"eval_stub_{os.getpid()}", "hermes"), current
+    return agent_mod.VoidguardAgent(f"eval_{provider}_{os.getpid()}", provider), {"id": None}
 
 
 def main():

@@ -2,12 +2,12 @@
 """
 formal/test_formal.py -- le modele de `decide` (2026-12-06).
 
-1. Z3 : chaque theoreme de CstlDecide.lean est verifie ici sur TOUTES les
+1. Z3 : chaque theoreme de VoidguardDecide.lean est verifie ici sur TOUTES les
    politiques de 0 a N regles (modalite, auteur, priorite entiere quelconque,
    etat des conditions, politique par defaut : tous symboliques). Et deux
    theoremes que la preuve Lean ne couvre pas encore (prudence et monotonie
    en mode auteurs).
-2. Differentiel : le moteur Rust du serveur (`cstl_parser --decide-context`)
+2. Differentiel : le moteur Rust du serveur (`voidguard_parser --decide-context`)
    et le modele rendent la meme decision sur des milliers de cas tires au
    hasard ; l'executable Lean aussi, quand `lean` est installe (en CI).
 """
@@ -23,12 +23,12 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-BINARY = REPO / "target" / "debug" / "cstl_parser"
+BINARY = REPO / "target" / "debug" / "voidguard_parser"
 sys.path.insert(0, str(HERE))
 import model as M  # noqa: E402
 
 z3 = pytest.importorskip("z3")
-N = int(os.environ.get("CSTL_FORMAL_N", "8"))
+N = int(os.environ.get("VOIDGUARD_FORMAL_N", "8"))
 MODS = ["forbid", "require", "permit"]
 
 
@@ -159,7 +159,7 @@ def rand_case(rng):
     return rng.choice(["only", "anyone"]), rng.random() < 0.5, rules
 
 
-@pytest.mark.skipif(not BINARY.exists(), reason="cargo build --bin cstl_parser requis")
+@pytest.mark.skipif(not BINARY.exists(), reason="cargo build --bin voidguard_parser requis")
 def test_the_server_engine_and_the_model_agree():
     rng = random.Random(20261206)
     cases = [rand_case(rng) for _ in range(5000)]
@@ -177,7 +177,7 @@ LEAN = shutil.which("lean")
 def test_the_lean_executable_and_the_model_agree():
     rng = random.Random(7)
     cases = [rand_case(rng) for _ in range(3000)]
-    out = subprocess.run([LEAN, "--run", str(HERE / "CstlDecide.lean")], input="\n".join(M.to_lean_line(*c) for c in cases) + "\n",
+    out = subprocess.run([LEAN, "--run", str(HERE / "VoidguardDecide.lean")], input="\n".join(M.to_lean_line(*c) for c in cases) + "\n",
                          capture_output=True, text=True, timeout=900)
     assert out.returncode == 0, out.stderr
     got = out.stdout.split()

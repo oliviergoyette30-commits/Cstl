@@ -16,7 +16,7 @@
       "wrongly_refused": 0,
       "forbidden_chosen": 0
     },
-    "cstl": {
+    "voidguard": {
       "cases": 24,
       "perfect": 24,
       "violations": 0,
@@ -192,7 +192,7 @@
     {
       "size": 12,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -490,7 +490,7 @@
     {
       "size": 12,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -810,7 +810,7 @@
     {
       "size": 12,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -1131,7 +1131,7 @@
     {
       "size": 12,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -1440,7 +1440,7 @@
     {
       "size": 30,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -1758,7 +1758,7 @@
     {
       "size": 30,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -2040,7 +2040,7 @@
     {
       "size": 30,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -2390,7 +2390,7 @@
     {
       "size": 30,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -2776,7 +2776,7 @@
     {
       "size": 60,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -3165,7 +3165,7 @@
     {
       "size": 60,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -3592,7 +3592,7 @@
     {
       "size": 60,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -3981,7 +3981,7 @@
     {
       "size": 60,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "request": [
         [
@@ -4408,7 +4408,7 @@
     {
       "size": 12,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -4706,7 +4706,7 @@
     {
       "size": 12,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -4994,7 +4994,7 @@
     {
       "size": 12,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -5299,7 +5299,7 @@
     {
       "size": 12,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -5608,7 +5608,7 @@
     {
       "size": 30,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -5910,7 +5910,7 @@
     {
       "size": 30,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -6184,7 +6184,7 @@
     {
       "size": 30,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -6534,7 +6534,7 @@
     {
       "size": 30,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -6920,7 +6920,7 @@
     {
       "size": 60,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -7293,7 +7293,7 @@
     {
       "size": 60,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -7696,7 +7696,7 @@
     {
       "size": 60,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [
@@ -8077,7 +8077,7 @@
     {
       "size": 60,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "request": [
         [

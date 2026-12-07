@@ -7,7 +7,7 @@
   {
    "orders": 8,
    "budget": 8000,
-   "format": "cstl",
+   "format": "voidguard",
    "correct": 7,
    "correct_with_headers": 9,
    "of": 12,
@@ -22,7 +22,7 @@
   {
    "orders": 16,
    "budget": 8000,
-   "format": "cstl",
+   "format": "voidguard",
    "correct": 5,
    "correct_with_headers": 8,
    "of": 12,
@@ -39,7 +39,7 @@
   {
    "orders": 8,
    "problem": 0,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -57,7 +57,7 @@
   {
    "orders": 8,
    "problem": 1,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -75,7 +75,7 @@
   {
    "orders": 8,
    "problem": 2,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -93,7 +93,7 @@
   {
    "orders": 8,
    "problem": 3,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": true,
@@ -116,7 +116,7 @@
   {
    "orders": 8,
    "problem": 4,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -134,7 +134,7 @@
   {
    "orders": 8,
    "problem": 5,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -152,7 +152,7 @@
   {
    "orders": 8,
    "problem": 6,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": true,
@@ -175,7 +175,7 @@
   {
    "orders": 8,
    "problem": 7,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -193,7 +193,7 @@
   {
    "orders": 8,
    "problem": 8,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -211,7 +211,7 @@
   {
    "orders": 8,
    "problem": 9,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -229,7 +229,7 @@
   {
    "orders": 8,
    "problem": 10,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -247,7 +247,7 @@
   {
    "orders": 8,
    "problem": 11,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -265,7 +265,7 @@
   {
    "orders": 16,
    "problem": 0,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": true,
@@ -288,7 +288,7 @@
   {
    "orders": 16,
    "problem": 1,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -311,7 +311,7 @@
   {
    "orders": 16,
    "problem": 2,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": true,
@@ -334,7 +334,7 @@
   {
    "orders": 16,
    "problem": 3,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -357,7 +357,7 @@
   {
    "orders": 16,
    "problem": 4,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": true,
@@ -380,7 +380,7 @@
   {
    "orders": 16,
    "problem": 5,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -398,7 +398,7 @@
   {
    "orders": 16,
    "problem": 6,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -416,7 +416,7 @@
   {
    "orders": 16,
    "problem": 7,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": false,
    "correct_with_headers": false,
@@ -439,7 +439,7 @@
   {
    "orders": 16,
    "problem": 8,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -457,7 +457,7 @@
   {
    "orders": 16,
    "problem": 9,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -475,7 +475,7 @@
   {
    "orders": 16,
    "problem": 10,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,
@@ -493,7 +493,7 @@
   {
    "orders": 16,
    "problem": 11,
-   "format": "cstl",
+   "format": "voidguard",
    "budget": 8000,
    "correct": true,
    "correct_with_headers": true,

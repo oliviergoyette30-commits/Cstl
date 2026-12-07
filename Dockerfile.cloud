@@ -1,33 +1,33 @@
 # syntax=docker/dockerfile:1
-# CSTL chez un hebergeur (Render, Fly, Railway...), en UN conteneur :
-# serveur CSTL en local + politique (CSTL_POLICY) + connecteur MCP distant
+# VOIDGUARD chez un hebergeur (Render, Fly, Railway...), en UN conteneur :
+# serveur VOIDGUARD en local + politique (VOIDGUARD_POLICY) + connecteur MCP distant
 # pour claude.ai sur le port public (PORT). Voir docs/CLAUDE_AI.md.
 #
 # Reglages (variables d'environnement de l'hebergeur) :
-#   CSTL_MCP_TOKEN   obligatoire, 32 caracteres au moins (render.yaml le genere)
-#   CSTL_POLICY      vos regles en CSTL compact, une par ligne (ou separees par \n)
-#   CSTL_MCP_AGENT   l'agent CSTL de Claude (agent_claude)
-#   CSTL_MCP_BILLING_DB / CSTL_STRIPE_WEBHOOK_SECRET  acces payant (cstl_billing)
+#   VOIDGUARD_MCP_TOKEN   obligatoire, 32 caracteres au moins (render.yaml le genere)
+#   VOIDGUARD_POLICY      vos regles en VOIDGUARD compact, une par ligne (ou separees par \n)
+#   VOIDGUARD_MCP_AGENT   l'agent VOIDGUARD de Claude (agent_claude)
+#   VOIDGUARD_MCP_BILLING_DB / VOIDGUARD_STRIPE_WEBHOOK_SECRET  acces payant (voidguard_billing)
 # Sans disque persistant monte sur /data, la base, les cles (clients compris)
 # et l'audit repartent de zero a chaque redemarrage : bien pour essayer, pas
 # pour la production.
 FROM rust:1.97-bookworm AS build
 WORKDIR /src
 COPY . .
-RUN cargo build --release --bin cstl_parser && strip target/release/cstl_parser
+RUN cargo build --release --bin voidguard_parser && strip target/release/voidguard_parser
 
 FROM python:3.13-slim-bookworm
-COPY --from=build /src/target/release/cstl_parser /usr/local/bin/cstl_parser
-COPY sdk/python /opt/cstl-sdk
-RUN pip install --no-cache-dir /opt/cstl-sdk && mkdir -p /data
-# HOME sur /data : les cles des agents (~/.cstl) survivent avec la base. Sans
+COPY --from=build /src/target/release/voidguard_parser /usr/local/bin/voidguard_parser
+COPY sdk/python /opt/voidguard-sdk
+RUN pip install --no-cache-dir /opt/voidguard-sdk && mkdir -p /data
+# HOME sur /data : les cles des agents (~/.voidguard) survivent avec la base. Sans
 # cela, un agent revenait apres un redemarrage avec une nouvelle cle, que le
 # serveur (dont la base, elle, est gardee) refusait.
 ENV HOME=/data/home \
-    CSTL_BINARY=/usr/local/bin/cstl_parser \
-    CSTL_DATA=/data \
-    CSTL_KB_VERIFY=off \
+    VOIDGUARD_BINARY=/usr/local/bin/voidguard_parser \
+    VOIDGUARD_DATA=/data \
+    VOIDGUARD_KB_VERIFY=off \
     PYTHONUNBUFFERED=1
 WORKDIR /data
 EXPOSE 10000
-ENTRYPOINT ["cstl", "cloud"]
+ENTRYPOINT ["voidguard", "cloud"]

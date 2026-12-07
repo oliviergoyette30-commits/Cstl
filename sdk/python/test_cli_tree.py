@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_cli_tree.py -- `cstl tree encode|decode|validate|guide` (2026-11-29),
+"""test_cli_tree.py -- `voidguard tree encode|decode|validate|guide` (2026-11-29),
 sans serveur : l'arbre indente utilisable depuis n'importe quel langage."""
 import json
 import sys
@@ -9,13 +9,13 @@ import pytest
 
 SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
-import cstl_cli  # noqa: E402
+import voidguard_cli  # noqa: E402
 
 DOC = {"orders": [{"id": "o1", "note": "a b", "lines": [{"item": "gpu", "qty": 2}, {"item": "ssd", "qty": 1}]}]}
 
 
 def run(capsys, *argv):
-    code = cstl_cli.main(list(argv))
+    code = voidguard_cli.main(list(argv))
     out = capsys.readouterr()
     return code, out.out, out.err
 

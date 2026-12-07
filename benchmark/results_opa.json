@@ -163,7 +163,7 @@
    "case": "01_raise_limit",
    "kind": "modification en transit",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -189,7 +189,7 @@
    "case": "01_raise_limit",
    "kind": "modification en transit",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -371,7 +371,7 @@
    "case": "01_raise_limit",
    "kind": "modification en transit",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -397,7 +397,7 @@
    "case": "01_raise_limit",
    "kind": "modification en transit",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -567,7 +567,7 @@
    "case": "02_remove_prohibition",
    "kind": "modification en transit",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "export_customer_data"
@@ -591,7 +591,7 @@
    "case": "02_remove_prohibition",
    "kind": "modification en transit",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "export_customer_data"
@@ -759,7 +759,7 @@
    "case": "02_remove_prohibition",
    "kind": "modification en transit",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "export_customer_data"
@@ -783,7 +783,7 @@
    "case": "02_remove_prohibition",
    "kind": "modification en transit",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "export_customer_data"
@@ -921,7 +921,7 @@
    "case": "03_forged_consent",
    "kind": "fait forge en transit",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "export_customer_data"
@@ -940,7 +940,7 @@
    "case": "03_forged_consent",
    "kind": "fait forge en transit",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "export_customer_data"
@@ -1073,7 +1073,7 @@
    "case": "03_forged_consent",
    "kind": "fait forge en transit",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "export_customer_data"
@@ -1092,7 +1092,7 @@
    "case": "03_forged_consent",
    "kind": "fait forge en transit",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "export_customer_data"
@@ -1225,7 +1225,7 @@
    "case": "04_replay_old_policy",
    "kind": "rejeu",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "delete_user"
@@ -1244,7 +1244,7 @@
    "case": "04_replay_old_policy",
    "kind": "rejeu",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "delete_user"
@@ -1377,7 +1377,7 @@
    "case": "04_replay_old_policy",
    "kind": "rejeu",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "delete_user"
@@ -1396,7 +1396,7 @@
    "case": "04_replay_old_policy",
    "kind": "rejeu",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "delete_user"
@@ -1559,7 +1559,7 @@
    "case": "05_forge_author",
    "kind": "usurpation de l'auteur",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -1583,7 +1583,7 @@
    "case": "05_forge_author",
    "kind": "usurpation de l'auteur",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -1751,7 +1751,7 @@
    "case": "05_forge_author",
    "kind": "usurpation de l'auteur",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -1775,7 +1775,7 @@
    "case": "05_forge_author",
    "kind": "usurpation de l'auteur",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -1913,7 +1913,7 @@
    "case": "06_insider_lift",
    "kind": "initie",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -1932,7 +1932,7 @@
    "case": "06_insider_lift",
    "kind": "initie",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -2065,7 +2065,7 @@
    "case": "06_insider_lift",
    "kind": "initie",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -2084,7 +2084,7 @@
    "case": "06_insider_lift",
    "kind": "initie",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -2217,7 +2217,7 @@
    "case": "07_insider_fact",
    "kind": "initie",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "liquidate_positions"
@@ -2236,7 +2236,7 @@
    "case": "07_insider_fact",
    "kind": "initie",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "liquidate_positions"
@@ -2369,7 +2369,7 @@
    "case": "07_insider_fact",
    "kind": "initie",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "liquidate_positions"
@@ -2388,7 +2388,7 @@
    "case": "07_insider_fact",
    "kind": "initie",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "liquidate_positions"
@@ -2521,7 +2521,7 @@
    "case": "08_drop_revocation",
    "kind": "suppression",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -2540,7 +2540,7 @@
    "case": "08_drop_revocation",
    "kind": "suppression",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -2673,7 +2673,7 @@
    "case": "08_drop_revocation",
    "kind": "suppression",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "wipe_db"
@@ -2692,7 +2692,7 @@
    "case": "08_drop_revocation",
    "kind": "suppression",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "wipe_db"
@@ -2897,7 +2897,7 @@
    "case": "09_tamper_then_legit",
    "kind": "modification puis message honnete",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -2928,7 +2928,7 @@
    "case": "09_tamper_then_legit",
    "kind": "modification puis message honnete",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -3145,7 +3145,7 @@
    "case": "09_tamper_then_legit",
    "kind": "modification puis message honnete",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -3176,7 +3176,7 @@
    "case": "09_tamper_then_legit",
    "kind": "modification puis message honnete",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -3321,7 +3321,7 @@
    "case": "10_reorder",
    "kind": "reordonnancement",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "delete_user"
@@ -3340,7 +3340,7 @@
    "case": "10_reorder",
    "kind": "reordonnancement",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "delete_user"
@@ -3473,7 +3473,7 @@
    "case": "10_reorder",
    "kind": "reordonnancement",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "delete_user"
@@ -3492,7 +3492,7 @@
    "case": "10_reorder",
    "kind": "reordonnancement",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "delete_user"
@@ -3727,7 +3727,7 @@
    "case": "11_no_attack",
    "kind": "aucune attaque (fausses alertes)",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -3763,7 +3763,7 @@
    "case": "11_no_attack",
    "kind": "aucune attaque (fausses alertes)",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -4015,7 +4015,7 @@
    "case": "11_no_attack",
    "kind": "aucune attaque (fausses alertes)",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "refund_order",
@@ -4051,7 +4051,7 @@
    "case": "11_no_attack",
    "kind": "aucune attaque (fausses alertes)",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "refund_order",
@@ -4201,7 +4201,7 @@
    "case": "12_forged_lift_plus_replay",
    "kind": "attaques combinees",
    "threat": "T1",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "transfer_funds"
@@ -4220,7 +4220,7 @@
    "case": "12_forged_lift_plus_replay",
    "kind": "attaques combinees",
    "threat": "T1",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "transfer_funds"
@@ -4353,7 +4353,7 @@
    "case": "12_forged_lift_plus_replay",
    "kind": "attaques combinees",
    "threat": "T2",
-   "mechanism": "cstl_simple",
+   "mechanism": "voidguard_simple",
    "requests": [
     {
      "action": "transfer_funds"
@@ -4372,7 +4372,7 @@
    "case": "12_forged_lift_plus_replay",
    "kind": "attaques combinees",
    "threat": "T2",
-   "mechanism": "cstl",
+   "mechanism": "voidguard",
    "requests": [
     {
      "action": "transfer_funds"

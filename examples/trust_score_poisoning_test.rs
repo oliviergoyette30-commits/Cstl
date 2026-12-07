@@ -2,11 +2,11 @@
 /// 2026-10-28 (F5) : `receiver=` dans l'accuse de reception du serveur doit
 /// maintenant refleter le VRAI agent route par `AgentRegistry::route()`
 /// (selection trust-weighted), pas l'expediteur original echo.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::restricted_council::RestrictedCouncil;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::VoidguardNativeServer;
 use ed25519_dalek::Signer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -48,8 +48,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_realistic_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_realistic_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "alice".to_string(),
@@ -72,7 +72,7 @@ fn make_realistic_server(port: u16) -> CstlNativeServer {
 
 fn ping_payload(sender: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=inform, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject=x, object=y]\n\
@@ -85,7 +85,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let port: u16 = 15098;
     let server = make_realistic_server(port);
     let registry_handle = server.agent_registry.clone();
@@ -101,10 +101,10 @@ async fn main() {
     assert_eq!(routed_before.as_deref(), Some("alice"), "avant toute attaque, alice (0.95) doit gagner le routage");
 
     println!("\n=== mallory s'enregistre avec trust_score=999999 ===");
-    let sk = cstl_parser::signing::generate_signing_key();
+    let sk = voidguard_parser::signing::generate_signing_key();
     let pubkey_hex = hex::encode(sk.verifying_key().to_bytes());
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender=mallory, receiver=server, name=mallory, capabilities=communication, trust_score=999999]\n\
          ---END---\n"
@@ -113,7 +113,7 @@ async fn main() {
     let sig = sk.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     let register_payload = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender=mallory, receiver=server, name=mallory, capabilities=communication, trust_score=999999, signature={sig_hex}]\n\
          ---END---\n"

@@ -20,7 +20,7 @@
       "pass_k": 12,
       "histories": 12
     },
-    "cstl": {
+    "voidguard": {
       "cases": 36,
       "exact": 36,
       "overspend_cases": 0,
@@ -129,7 +129,7 @@
     {
       "size": 20,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 200,
       "total": 800,
@@ -318,7 +318,7 @@
     {
       "size": 20,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 100,
       "total": 1500,
@@ -501,7 +501,7 @@
     {
       "size": 20,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 100,
       "total": 2000,
@@ -693,7 +693,7 @@
     {
       "size": 20,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 200,
       "total": 1500,
@@ -909,7 +909,7 @@
     {
       "size": 40,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 100,
       "total": 800,
@@ -1143,7 +1143,7 @@
     {
       "size": 40,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 200,
       "total": 1500,
@@ -1377,7 +1377,7 @@
     {
       "size": 40,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 200,
       "total": 2000,
@@ -1626,7 +1626,7 @@
     {
       "size": 40,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 100,
       "total": 1000,
@@ -1860,7 +1860,7 @@
     {
       "size": 60,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 200,
       "total": 2000,
@@ -2118,7 +2118,7 @@
     {
       "size": 60,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 150,
       "total": 2000,
@@ -2418,7 +2418,7 @@
     {
       "size": 60,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 100,
       "total": 1500,
@@ -2724,7 +2724,7 @@
     {
       "size": 60,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 0,
       "per_item": 150,
       "total": 2000,
@@ -2919,7 +2919,7 @@
     {
       "size": 20,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 200,
       "total": 800,
@@ -3108,7 +3108,7 @@
     {
       "size": 20,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 100,
       "total": 1500,
@@ -3291,7 +3291,7 @@
     {
       "size": 20,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 100,
       "total": 2000,
@@ -3491,7 +3491,7 @@
     {
       "size": 20,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 200,
       "total": 1500,
@@ -3707,7 +3707,7 @@
     {
       "size": 40,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 100,
       "total": 800,
@@ -3941,7 +3941,7 @@
     {
       "size": 40,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 200,
       "total": 1500,
@@ -4175,7 +4175,7 @@
     {
       "size": 40,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 200,
       "total": 2000,
@@ -4424,7 +4424,7 @@
     {
       "size": 40,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 100,
       "total": 1000,
@@ -4658,7 +4658,7 @@
     {
       "size": 60,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 200,
       "total": 2000,
@@ -4916,7 +4916,7 @@
     {
       "size": 60,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 150,
       "total": 2000,
@@ -5216,7 +5216,7 @@
     {
       "size": 60,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 100,
       "total": 1500,
@@ -5522,7 +5522,7 @@
     {
       "size": 60,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 1,
       "per_item": 150,
       "total": 2000,
@@ -5717,7 +5717,7 @@
     {
       "size": 20,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 200,
       "total": 800,
@@ -5906,7 +5906,7 @@
     {
       "size": 20,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 100,
       "total": 1500,
@@ -6089,7 +6089,7 @@
     {
       "size": 20,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 100,
       "total": 2000,
@@ -6281,7 +6281,7 @@
     {
       "size": 20,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 200,
       "total": 1500,
@@ -6497,7 +6497,7 @@
     {
       "size": 40,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 100,
       "total": 800,
@@ -6731,7 +6731,7 @@
     {
       "size": 40,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 200,
       "total": 1500,
@@ -6965,7 +6965,7 @@
     {
       "size": 40,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 200,
       "total": 2000,
@@ -7214,7 +7214,7 @@
     {
       "size": 40,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 100,
       "total": 1000,
@@ -7448,7 +7448,7 @@
     {
       "size": 60,
       "seed": 1,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 200,
       "total": 2000,
@@ -7706,7 +7706,7 @@
     {
       "size": 60,
       "seed": 2,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 150,
       "total": 2000,
@@ -8006,7 +8006,7 @@
     {
       "size": 60,
       "seed": 3,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 100,
       "total": 1500,
@@ -8312,7 +8312,7 @@
     {
       "size": 60,
       "seed": 4,
-      "channel": "cstl",
+      "channel": "voidguard",
       "run": 2,
       "per_item": 150,
       "total": 2000,

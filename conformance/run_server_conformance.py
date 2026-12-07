@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-conformance/run_server_conformance.py -- un serveur est-il conforme a CSTL
+conformance/run_server_conformance.py -- un serveur est-il conforme a VOIDGUARD
 controle v1 ? (2026-11-25)
 
 Testeur « boite noire » : il ne parle au serveur que par TCP, et il est
-ecrit UNIQUEMENT a partir de la specification (docs/CSTL_CONTROLE_SPEC_v1.md) :
+ecrit UNIQUEMENT a partir de la specification (docs/VOIDGUARD_CONTROLE_SPEC_v1.md) :
 son propre format texte, ses propres octets canoniques, sa propre
-verification de jeton. Il n'importe pas le SDK CSTL. Seule dependance :
+verification de jeton. Il n'importe pas le SDK VOIDGUARD. Seule dependance :
 `cryptography` (Ed25519). Il verifie d'abord sa propre signature sur
 conformance/vectors.json.
 
   python3 conformance/run_server_conformance.py --port 5050 \\
-      --server-key cstl_adn.db.server_key.pub
+      --server-key voidguard_adn.db.server_key.pub
 
-Le serveur doit tourner SANS mode developpement, et SANS CSTL_POLICY_AUTHORS
+Le serveur doit tourner SANS mode developpement, et SANS VOIDGUARD_POLICY_AUTHORS
 (les regles de n'importe quel agent enregistre comptent : section 6.3). Les
 agents de test ont des noms aleatoires ; rien d'autre n'est touche.
 Code de sortie : 0 si tout est conforme.
@@ -43,7 +43,7 @@ def wire_value(v):
 def render(msg):
     def block(name, d):
         return f"{name} [" + ", ".join(f"{k}={wire_value(str(v))}" for k, v in d.items()) + "]\n"
-    out = f"#!CSTL {msg['version']} MODE={msg['mode']}\n" + block("META", msg["meta"]) + block("INTENT_PAYLOAD", msg["intent"])
+    out = f"#!VOIDGUARD {msg['version']} MODE={msg['mode']}\n" + block("META", msg["meta"]) + block("INTENT_PAYLOAD", msg["intent"])
     out += "".join(block("RELATION", r) for r in msg.get("relations", []))
     return out + "---END---\n"
 
@@ -151,7 +151,7 @@ class Agent:
 
 # -- Section 7.3 : verification d'un jeton --------------------------------------
 def check_token(server_key_hex, f, action, agent, amount, now, skew=5):
-    msg = (f"cstl-authz-v1\nagent={f['receiver']}\naction={f['action']}\nrequest_id={f['request_id']}\n"
+    msg = (f"voidguard-authz-v1\nagent={f['receiver']}\naction={f['action']}\nrequest_id={f['request_id']}\n"
            f"issued_at={f['issued_at']}\nexpires_at={f['expires_at']}\naudit_hash={f['audit_hash']}")
     if f.get("amount") is not None:
         msg += f"\namount={f['amount']}"
@@ -285,7 +285,7 @@ def main():
           and first(bot.ask("delete_user"), "INTENT_PAYLOAD").get("decision") == "denied", i1)
     rc = first(parse(raw2), "RECEIPT")
     want = "sha256:" + __import__("hashlib").sha256(canonical(v2)).hexdigest()
-    msg = (f"cstl-receipt-v1\nsender={owner.name}\npolicy_seq=2\nrequest_hash={want}\naudit_hash={rc.get('audit_hash')}")
+    msg = (f"voidguard-receipt-v1\nsender={owner.name}\npolicy_seq=2\nrequest_hash={want}\naudit_hash={rc.get('audit_hash')}")
     try:
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(bytes.fromhex(rc.get("signature", "")), msg.encode())
         receipt_ok = rc.get("request_hash") == want and rc.get("sender") == owner.name and rc.get("audit_hash") == first(parse(raw2), "AUDIT").get("hash")
@@ -308,7 +308,7 @@ def main():
     any_agent = Agent(c)
     any_agent.send("agent_register", name=any_agent.name, capabilities="communication")
     es = first(any_agent.send("emergency_stop", scope="all", state="on", policy_seq="1"), "INTENT_PAYLOAD")
-    check("C18", "emergency_stop sans CSTL_POLICY_AUTHORS -> control_denied policy_authors_required, l'action reste permise",
+    check("C18", "emergency_stop sans VOIDGUARD_POLICY_AUTHORS -> control_denied policy_authors_required, l'action reste permise",
           es.get("purpose") == "control_denied" and es.get("reason") == "policy_authors_required"
           and first(any_agent.ask("read_logs"), "INTENT_PAYLOAD").get("decision") == "allowed", es)
 
@@ -353,7 +353,7 @@ def main():
           and replayed.get("reason") == "replay" and replayed.get("replay") == "true"
           and not replayed.get("authorization"), (first_answer, replayed))
 
-    r = parse(c.send("#!CSTL v5.0.0 MODE=A\nMETA [encoder=x]\nINTENT_PAYLOAD [purpose=inform]\n---END---\n"))
+    r = parse(c.send("#!VOIDGUARD v5.0.0 MODE=A\nMETA [encoder=x]\nINTENT_PAYLOAD [purpose=inform]\n---END---\n"))
     check("C13", "message incomplet -> status=error, pas d'audit",
           first(r, "META").get("status") == "error" and not first(r, "AUDIT"), r)
 

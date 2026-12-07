@@ -30,8 +30,8 @@
 //!    `SOCKET_READ_TIMEOUT`/`MAX_PAYLOAD_SIZE` dans `handler.rs`).
 //!
 //! Les deux seuils sont configurables par variable d'environnement, lues
-//! UNE SEULE FOIS au demarrage (meme discipline que `CSTL_TLS_*`/
-//! `CSTL_COLLECT_RESPONSE_CORPUS` dans `server/mod.rs::start`) -- jamais
+//! UNE SEULE FOIS au demarrage (meme discipline que `VOIDGUARD_TLS_*`/
+//! `VOIDGUARD_COLLECT_RESPONSE_CORPUS` dans `server/mod.rs::start`) -- jamais
 //! relues en cours de route.
 
 use std::net::IpAddr;
@@ -74,18 +74,18 @@ pub enum RejectionReason {
 }
 
 impl ConnectionLimits {
-    /// Lit `CSTL_MAX_CONNECTIONS` et `CSTL_RATE_LIMIT_PER_IP_PER_MIN`
+    /// Lit `VOIDGUARD_MAX_CONNECTIONS` et `VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN`
     /// (valeurs par defaut ci-dessus si absentes ou invalides -- jamais un
     /// echec de demarrage pour une variable d'environnement mal formee,
     /// meme choix que le reste de `server/mod.rs::start`).
     pub fn from_env() -> Self {
-        let max_concurrent = std::env::var("CSTL_MAX_CONNECTIONS")
+        let max_concurrent = std::env::var("VOIDGUARD_MAX_CONNECTIONS")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
             .filter(|&v| v > 0)
             .unwrap_or(DEFAULT_MAX_CONCURRENT_CONNECTIONS);
 
-        let per_ip_per_minute = std::env::var("CSTL_RATE_LIMIT_PER_IP_PER_MIN")
+        let per_ip_per_minute = std::env::var("VOIDGUARD_RATE_LIMIT_PER_IP_PER_MIN")
             .ok()
             .and_then(|v| v.parse::<u32>().ok())
             .and_then(NonZeroU32::new)

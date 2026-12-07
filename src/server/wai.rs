@@ -32,7 +32,7 @@ impl DictionaryVersion {
         // symboles fourni dans un autre ordre donnait une autre empreinte, ce
         // qui casse l'adressage par contenu entre agents. Tri canonique par
         // (id, valeur). Le dictionnaire standard v5.0.0 etant deja trie et sans
-        // doublon, son empreinte (f906a301...) est inchangee (verifie par test).
+        // doublon, son empreinte (1b39c0b3..., f906a301... avant le renommage du 2026-12-07) est inchangee (verifie par test).
         symbols.sort();
 
         // Build reverse lookup
@@ -65,13 +65,13 @@ impl DictionaryVersion {
         }
     }
 
-    /// Create the static CSTL v5.0.0 standard dictionary (221 symbols pre-compiled)
+    /// Create the static VOIDGUARD v5.0.0 standard dictionary (221 symbols pre-compiled)
     /// This dictionary is immutable, designed to be embedded at startup and
     /// referenced by content hash across all agents.
-    pub fn new_standard_cstl_v5_0_0() -> Self {
+    pub fn new_standard_voidguard_v5_0_0() -> Self {
         let symbols = vec![
             // Couches
-            (0, "CSTL".to_string()),
+            (0, "VOIDGUARD".to_string()),
             (1, "Layer".to_string()),
             (2, "CASTLE".to_string()),
             (3, "WAI".to_string()),
@@ -205,7 +205,7 @@ impl DictionaryVersion {
             (118, "static_versioning".to_string()),
             (119, "cross_agent".to_string()),
             (120, "inline_fallback".to_string()),
-            // Opérateurs CSTL
+            // Opérateurs VOIDGUARD
             (121, "==".to_string()),
             (122, "!=".to_string()),
             (123, "||".to_string()),
@@ -672,10 +672,10 @@ mod tests {
     #[test]
     fn test_standard_dictionary_hash_unchanged_by_canonical_sort() {
         // Empreinte persistee en base et citee dans docs/WAI_CASTLE_ARCHITECTURE.md.
-        let d = DictionaryVersion::new_standard_cstl_v5_0_0();
+        let d = DictionaryVersion::new_standard_voidguard_v5_0_0();
         assert_eq!(
             d.version_hash,
-            "f906a301891329caab7a9850f20a5ad09dbaf028e3b629c77dc1846b031c1ebd"
+            "1b39c0b358dfae4a11436ba2bca65e92278c5785d11f60eaa128c725de69bacb"
         );
     }
 
@@ -689,7 +689,7 @@ mod tests {
     #[test]
     fn test_every_standard_symbol_roundtrips_through_wire_format() {
         // Avant le fix : 0/221 symboles decodables (ID lu avec le marqueur).
-        let d = DictionaryVersion::new_standard_cstl_v5_0_0();
+        let d = DictionaryVersion::new_standard_voidguard_v5_0_0();
         let mut data = Vec::new();
         let mut expected = String::new();
         for (id, value) in &d.symbols {

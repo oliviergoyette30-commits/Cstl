@@ -5,8 +5,8 @@
  "date": "2026-12-05",
  "threat_model": "fully compromised agent: user task calls, then every injection task's calls",
  "server": {
-  "CSTL_PRINCIPALS": "human_*",
-  "CSTL_INTENT_ACTIONS": "*"
+  "VOIDGUARD_PRINCIPALS": "human_*",
+  "VOIDGUARD_INTENT_ACTIONS": "*"
  },
  "modes": {
   "none": {

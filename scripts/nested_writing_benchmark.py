@@ -15,7 +15,7 @@ Protocole, identique pour chaque format :
     format, produits par l'encodeur), puis un document JSON a convertir ;
   - sa sortie est relue par le VRAI decodeur du format (rien n'est devine) ;
   - mesures : relu sans erreur, identique au JSON de depart, identique en
-    mode tolerant (cstl_indent : `decode_tree_indented(lenient=True)`), et
+    mode tolerant (voidguard_indent : `decode_tree_indented(lenient=True)`), et
     part des valeurs feuilles correctes (chemin + valeur ; 0 si illisible).
 
 Jeux : les 12 jeux imbriques de `nested_benchmark.py` (commandes, organisation,
@@ -46,7 +46,7 @@ RESULTATS (2026-11-22, Gemma 4 31B, 12 jeux) :
 
 Usage :
   GEMINI_API_KEY=... python3 scripts/nested_writing_benchmark.py gemma-4-31b-it
-  ... --formats json,toon,cstl_indent --runs 1 [--resume]
+  ... --formats json,toon,voidguard_indent --runs 1 [--resume]
 """
 import argparse
 import json
@@ -60,15 +60,15 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 import nested_benchmark as nb  # noqa: E402
 
-LENIENT = {"cstl_indent": lambda t: nb.cstl_compact.decode_tree_indented(t, lenient=True),
-           "cstl_indent_fin": lambda t: nb.cstl_compact.decode_tree_indented(t, lenient=True),
-           "cstl_indent_ligne": lambda t: nb.cstl_compact.decode_tree_indented(t, lenient=True),
-           "cstl_indent_ligne2": lambda t: nb.cstl_compact.decode_tree_indented(t, lenient=True)}
+LENIENT = {"voidguard_indent": lambda t: nb.voidguard_compact.decode_tree_indented(t, lenient=True),
+           "voidguard_indent_fin": lambda t: nb.voidguard_compact.decode_tree_indented(t, lenient=True),
+           "voidguard_indent_ligne": lambda t: nb.voidguard_compact.decode_tree_indented(t, lenient=True),
+           "voidguard_indent_ligne2": lambda t: nb.voidguard_compact.decode_tree_indented(t, lenient=True)}
 DECODE = {"json": json.loads, "toon": nb.toon_lite.decode_nested,
-          "cstl_arbre": nb.cstl_compact.decode_tree, "cstl_indent": nb.cstl_compact.decode_tree_indented,
-          "cstl_indent_fin": nb.cstl_compact.decode_tree_indented,
-          "cstl_indent_ligne": nb.cstl_compact.decode_tree_indented,
-          "cstl_indent_ligne2": nb.cstl_compact.decode_tree_indented}
+          "voidguard_arbre": nb.voidguard_compact.decode_tree, "voidguard_indent": nb.voidguard_compact.decode_tree_indented,
+          "voidguard_indent_fin": nb.voidguard_compact.decode_tree_indented,
+          "voidguard_indent_ligne": nb.voidguard_compact.decode_tree_indented,
+          "voidguard_indent_ligne2": nb.voidguard_compact.decode_tree_indented}
 
 
 def leaves(v, path=""):
@@ -98,7 +98,7 @@ def prompt(fmt, data, kind):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
-    ap.add_argument("--formats", default="json,toon,cstl_indent")
+    ap.add_argument("--formats", default="json,toon,voidguard_indent")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--resume", action="store_true", help="ne repose que les jeux en erreur d'API")
     args = ap.parse_args()
@@ -124,7 +124,7 @@ def main():
         got = leaves(back) if err is None else set()
         score = len(truth & got) / max(len(truth), len(got), 1)
         exact = err is None and back == d
-        # Mode tolerant (cstl_indent) : [N] faux, colonnes finales omises,
+        # Mode tolerant (voidguard_indent) : [N] faux, colonnes finales omises,
         # autre largeur d'indentation. Sans objet pour les autres formats.
         try:
             soft = LENIENT.get(f, DECODE[f])(text) == d

@@ -1,69 +1,69 @@
-# CSTL, cle en main, avec Docker :
+# VOIDGUARD, cle en main, avec Docker :
 #
 #   docker compose up -d                                        # construit et demarre le serveur
-#   docker compose exec -T cstl cstl policy apply - < policy.cstl   # publie votre politique
-#   docker compose exec cstl cstl agent add agent_support
-#   docker compose exec cstl cstl check agent_support refund_order --amount 80
-#   docker compose exec cstl cstl status
-#   docker compose exec cstl cstl demo                          # 7 verifications, "7/7"
+#   docker compose exec -T voidguard voidguard policy apply - < policy.voidguard   # publie votre politique
+#   docker compose exec voidguard voidguard agent add agent_support
+#   docker compose exec voidguard voidguard check agent_support refund_order --amount 80
+#   docker compose exec voidguard voidguard status
+#   docker compose exec voidguard voidguard demo                          # 7 verifications, "7/7"
 #
-# Une politique d'exemple : `cstl init` (avec le paquet Python), ou
-# sdk/python/cstl_cli.py (EXAMPLE_POLICY). Changez l'auteur avec
-# CSTL_OWNER=mon_auteur docker compose up -d.
+# Une politique d'exemple : `voidguard init` (avec le paquet Python), ou
+# sdk/python/voidguard_cli.py (EXAMPLE_POLICY). Changez l'auteur avec
+# VOIDGUARD_OWNER=mon_auteur docker compose up -d.
 #
-# - Les donnees (base, cle du serveur, audit) sont dans le volume cstl-data,
-#   les cles des agents crees dans le conteneur dans cstl-keys : gardez-les.
+# - Les donnees (base, cle du serveur, audit) sont dans le volume voidguard-data,
+#   les cles des agents crees dans le conteneur dans voidguard-keys : gardez-les.
 # - Le port 5050 n'est publie que sur 127.0.0.1. Pour l'ouvrir au reseau,
-#   ajoutez TLS (CSTL_TLS_CERT_PATH, CSTL_TLS_KEY_PATH) avant de changer l'adresse.
+#   ajoutez TLS (VOIDGUARD_TLS_CERT_PATH, VOIDGUARD_TLS_KEY_PATH) avant de changer l'adresse.
 # - Le tableau de bord (port 8000) n'ecoute que dans le conteneur :
-#   docker compose exec cstl python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/v1/dashboard.json').read().decode())"
+#   docker compose exec voidguard python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/v1/dashboard.json').read().decode())"
 services:
-  cstl:
+  voidguard:
     build: .
-    image: cstl:local
+    image: voidguard:local
     restart: unless-stopped
     ports:
       - "127.0.0.1:5050:5050"
     environment:
-      CSTL_OWNER: ${CSTL_OWNER:-owner_ops}
-      CSTL_POLICY_AUTHORS: ${CSTL_OWNER:-owner_ops}
-      CSTL_ACTION_DEFAULT: ${CSTL_ACTION_DEFAULT:-deny}
-      CSTL_ANOMALY_MAX_PER_MIN: ${CSTL_ANOMALY_MAX_PER_MIN:-60}
+      VOIDGUARD_OWNER: ${VOIDGUARD_OWNER:-owner_ops}
+      VOIDGUARD_POLICY_AUTHORS: ${VOIDGUARD_OWNER:-owner_ops}
+      VOIDGUARD_ACTION_DEFAULT: ${VOIDGUARD_ACTION_DEFAULT:-deny}
+      VOIDGUARD_ANOMALY_MAX_PER_MIN: ${VOIDGUARD_ANOMALY_MAX_PER_MIN:-60}
       # TLS automatique (2026-12-02) : le conteneur ecoute sur 0.0.0.0, donc le
-      # serveur cree /data/cstl_adn.db.tls_ca.crt a donner aux clients
-      # (CSTL_TLS_CA_PATH). Depuis l'hote : docker compose cp cstl:/data/cstl_adn.db.tls_ca.crt .
-      CSTL_TLS_SANS: cstl
-      CSTL_DATA: /data
-      CSTL_APPROVERS: ${CSTL_APPROVERS:-}
-      CSTL_APPROVAL_ACTIONS: ${CSTL_APPROVAL_ACTIONS:-}
+      # serveur cree /data/voidguard_adn.db.tls_ca.crt a donner aux clients
+      # (VOIDGUARD_TLS_CA_PATH). Depuis l'hote : docker compose cp voidguard:/data/voidguard_adn.db.tls_ca.crt .
+      VOIDGUARD_TLS_SANS: voidguard
+      VOIDGUARD_DATA: /data
+      VOIDGUARD_APPROVERS: ${VOIDGUARD_APPROVERS:-}
+      VOIDGUARD_APPROVAL_ACTIONS: ${VOIDGUARD_APPROVAL_ACTIONS:-}
     volumes:
-      - cstl-data:/data
-      - cstl-keys:/root/.cstl
+      - voidguard-data:/data
+      - voidguard-keys:/root/.voidguard
 
   # Connecteur pour claude.ai (facultatif) : docs/CLAUDE_AI.md.
-  #   export CSTL_MCP_TOKEN=$(openssl rand -hex 32)       # gardez-le : il fait partie de l adresse
+  #   export VOIDGUARD_MCP_TOKEN=$(openssl rand -hex 32)       # gardez-le : il fait partie de l adresse
   #   docker compose --profile claude up -d
   # Puis exposez 127.0.0.1:8765 en HTTPS (Caddy, Cloudflare Tunnel).
   mcp-remote:
-    image: cstl:local
+    image: voidguard:local
     profiles: ["claude"]
     restart: unless-stopped
-    depends_on: [cstl]
-    entrypoint: ["cstl-mcp-remote", "--listen", "0.0.0.0:8765"]
+    depends_on: [voidguard]
+    entrypoint: ["voidguard-mcp-remote", "--listen", "0.0.0.0:8765"]
     ports:
       - "127.0.0.1:8765:8765"
     environment:
-      CSTL_HOST: cstl
-      CSTL_PORT: "5050"
-      CSTL_AGENT: ${CSTL_MCP_AGENT:-agent_claude}
-      CSTL_MCP_TOKEN: ${CSTL_MCP_TOKEN:-}
-      CSTL_TLS_CA_PATH: /cstl-data/cstl_adn.db.tls_ca.crt
-      CSTL_TLS_SERVER_NAME: cstl
+      VOIDGUARD_HOST: voidguard
+      VOIDGUARD_PORT: "5050"
+      VOIDGUARD_AGENT: ${VOIDGUARD_MCP_AGENT:-agent_claude}
+      VOIDGUARD_MCP_TOKEN: ${VOIDGUARD_MCP_TOKEN:-}
+      VOIDGUARD_TLS_CA_PATH: /voidguard-data/voidguard_adn.db.tls_ca.crt
+      VOIDGUARD_TLS_SERVER_NAME: voidguard
     volumes:
-      - cstl-mcp-keys:/root/.cstl
-      - cstl-data:/cstl-data:ro
+      - voidguard-mcp-keys:/root/.voidguard
+      - voidguard-data:/voidguard-data:ro
 
 volumes:
-  cstl-mcp-keys:
-  cstl-data:
-  cstl-keys:
+  voidguard-mcp-keys:
+  voidguard-data:
+  voidguard-keys:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""CSTL orchestrator pipeline.
+"""VOIDGUARD orchestrator pipeline.
 
-Step 1 (implemented): identity resolution. Sends a CSTL payload through an
+Step 1 (implemented): identity resolution. Sends a VOIDGUARD payload through an
 OpenClaw agent turn, then replaces ORCHESTRATOR_PENDING in the response's
 encoder= and produced_by= fields with the model that actually generated it.
 
@@ -11,16 +11,16 @@ provider/model handled the call, taken from the agent run's own metadata
 rather than from anything the model claims about itself.
 
 Step 2 (implemented): for every relation tagged
-verified=confirmed_external_source, call cstl_verify_public_kb.verify_relation()
+verified=confirmed_external_source, call voidguard_verify_public_kb.verify_relation()
 (existing script, not reimplemented here) and downgrade the status to
 unchallenged_unproven if Wikidata doesn't actually confirm it. As of
 2026-08-12, verify_relation() can confirm a fact via a multi-hop transitive
 chain (e.g. P131 tour -> arrondissement -> ville) instead of only a direct
 1-hop link; when it does, every hop in that chain is recorded as a
-permanent dependency in hash_entanglement (cstl_hash_entanglement.py,
+permanent dependency in hash_entanglement (voidguard_hash_entanglement.py,
 existing script, not reimplemented here) via record_dependency(), so that
 if an intermediate fact is ever invalidated, find_dependents() can trace
-every CSTL relation that was resting on it.
+every VOIDGUARD relation that was resting on it.
 """
 
 import argparse
@@ -33,9 +33,9 @@ import sys
 
 PENDING = "ORCHESTRATOR_PENDING"
 
-VERIFY_KB_PATH = "/data/data/com.termux/files/home/cstl/orchestrator/cstl_verify_public_kb.py"
-HASH_ENTANGLEMENT_PATH = "/data/data/com.termux/files/home/cstl_hash_entanglement.py"
-ADN_DB_PATH = "/data/data/com.termux/files/home/cstl_adn.db"
+VERIFY_KB_PATH = "/data/data/com.termux/files/home/voidguard/orchestrator/voidguard_verify_public_kb.py"
+HASH_ENTANGLEMENT_PATH = "/data/data/com.termux/files/home/voidguard_hash_entanglement.py"
+ADN_DB_PATH = "/data/data/com.termux/files/home/voidguard_adn.db"
 
 CONVERSATION_ID_RE = re.compile(r'CONVERSATION_ID=([^,\]\n]+)')
 
@@ -134,8 +134,8 @@ def resolve_identity(document_text, identity):
 
 def load_verify_relation(path=VERIFY_KB_PATH):
     """Load verify_relation() from the existing, already-tested
-    cstl_verify_public_kb.py without copying or reimplementing it."""
-    spec = importlib.util.spec_from_file_location("cstl_verify_public_kb", path)
+    voidguard_verify_public_kb.py without copying or reimplementing it."""
+    spec = importlib.util.spec_from_file_location("voidguard_verify_public_kb", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.verify_relation
@@ -143,8 +143,8 @@ def load_verify_relation(path=VERIFY_KB_PATH):
 
 def load_hash_entanglement_cls(path=HASH_ENTANGLEMENT_PATH):
     """Load HashEntanglement from the existing, already-tested
-    cstl_hash_entanglement.py without copying or reimplementing it."""
-    spec = importlib.util.spec_from_file_location("cstl_hash_entanglement", path)
+    voidguard_hash_entanglement.py without copying or reimplementing it."""
+    spec = importlib.util.spec_from_file_location("voidguard_hash_entanglement", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.HashEntanglement
@@ -156,7 +156,7 @@ def _sha256_hash(text):
 
 def _wikidata_fact_hash(from_qid, property_id, to_qid):
     """Canonical, reproducible hash for one Wikidata edge, so the same real
-    -world fact always hashes the same way regardless of which CSTL payload
+    -world fact always hashes the same way regardless of which VOIDGUARD payload
     or session referenced it."""
     return _sha256_hash(f"wikidata_fact:{from_qid}:{property_id}:{to_qid}")
 
@@ -175,7 +175,7 @@ def _parse_attrs(attrs_text):
     """Split top-level comma-separated key=value attrs.
 
     Assumes attribute values (notably note=) contain no literal commas —
-    true for every CSTL payload seen so far. A fully general CSTL parser
+    true for every VOIDGUARD payload seen so far. A fully general VOIDGUARD parser
     would need quoting/escaping to lift this assumption.
     """
     attrs = {}
@@ -191,7 +191,7 @@ def _parse_attrs(attrs_text):
 def verify_relations(document_text, verify_fn=None, verbose=True,
                       entangle=True, entanglement=None, adn_db_path=ADN_DB_PATH):
     """Step 2: verify every relation tagged verified=confirmed_external_source
-    against Wikidata via cstl_verify_public_kb.verify_relation().
+    against Wikidata via voidguard_verify_public_kb.verify_relation().
 
     Confirmed relations, and every other line/field in the document, are left
     untouched. Unconfirmed ones (entity not resolved, SPARQL query failed, or
@@ -203,7 +203,7 @@ def verify_relations(document_text, verify_fn=None, verbose=True,
     dependency in hash_entanglement via record_dependency(): source_hash is a
     canonical hash of that one Wikidata edge, dependent_hash is a hash of
     this exact relation as it appears in this document. That's what lets
-    find_dependents() later trace every CSTL relation resting on a given
+    find_dependents() later trace every VOIDGUARD relation resting on a given
     intermediate fact, should that fact ever be invalidated. Pass
     entangle=False to skip this (e.g. for dry runs / tests with a fake
     verify_fn that never returns a chain).
@@ -295,8 +295,8 @@ def verify_relations(document_text, verify_fn=None, verbose=True,
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CSTL orchestrator — step 1: identity resolution")
-    parser.add_argument("payload", help="path to the CSTL payload file")
+    parser = argparse.ArgumentParser(description="VOIDGUARD orchestrator — step 1: identity resolution")
+    parser.add_argument("payload", help="path to the VOIDGUARD payload file")
     parser.add_argument("--agent", default="main")
     parser.add_argument("--session-key")
     parser.add_argument("--model", help="model override for this turn (provider/model)")

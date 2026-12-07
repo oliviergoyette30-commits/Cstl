@@ -7,7 +7,7 @@ Scenario : le serveur ecrit 1 maillon, on copie la base ET son marqueur
 signe (la sauvegarde d'un attaquant), il en ecrit 2 de plus, puis on remet
 la copie. Sans temoin, le serveur redemarre sur l'etat ancien sans rien voir
 (le trou, fige ici). Avec temoin, il refuse de demarrer. Le temoin lui-meme
-refuse aussi qu'on le fasse reculer. Saute si target/debug/cstl_parser n'est
+refuse aussi qu'on le fasse reculer. Saute si target/debug/voidguard_parser n'est
 pas compile.
 """
 import json
@@ -25,12 +25,12 @@ from pathlib import Path
 import pytest
 
 SDK = Path(__file__).resolve().parent
-BINARY = SDK.parent.parent / "target" / "debug" / "cstl_parser"
+BINARY = SDK.parent.parent / "target" / "debug" / "voidguard_parser"
 PORT, REST, WPORT = 5959, 8989, 8191
 # Avec le journal WAL (2026-11-29), une copie de la base comprend aussi ses
 # fichiers -wal et -shm : une copie ancienne les remet tous, et retire ceux
 # qui n'existaient pas encore.
-FILES = ("cstl_adn.db", "cstl_adn.db-wal", "cstl_adn.db-shm", "cstl_adn.db.server_key.audit_since")
+FILES = ("voidguard_adn.db", "voidguard_adn.db-wal", "voidguard_adn.db-shm", "voidguard_adn.db.server_key.audit_since")
 
 
 def wait_port(port, proc=None, tries=120):
@@ -47,10 +47,10 @@ def wait_port(port, proc=None, tries=120):
 
 def start_server(workdir, witness=True):
     # Messages de demonstration non signes (alice) : mode developpement.
-    env = {**os.environ, "CSTL_PORT": str(PORT), "CSTL_REST_PORT": str(REST), "CSTL_DEV_MODE": "1"}
-    env.pop("CSTL_WITNESS_URL", None)
+    env = {**os.environ, "VOIDGUARD_PORT": str(PORT), "VOIDGUARD_REST_PORT": str(REST), "VOIDGUARD_DEV_MODE": "1"}
+    env.pop("VOIDGUARD_WITNESS_URL", None)
     if witness:
-        env["CSTL_WITNESS_URL"] = f"http://127.0.0.1:{WPORT}"
+        env["VOIDGUARD_WITNESS_URL"] = f"http://127.0.0.1:{WPORT}"
     log = open(workdir / "server.log", "a")
     proc = subprocess.Popen([str(BINARY)], cwd=workdir, env=env, stdout=log, stderr=subprocess.STDOUT)
     return proc, wait_port(PORT, proc)
@@ -63,8 +63,8 @@ def stop(proc):
 
 def send(i):
     sys.path.insert(0, str(SDK))
-    from cstl_client import CstlClient
-    c = CstlClient(port=PORT, timeout=20.0)
+    from voidguard_client import VoidguardClient
+    c = VoidguardClient(port=PORT, timeout=20.0)
     resp = c.send_raw(c.build_payload(encoder="t", produced_by="t", purpose="inform", sender="alice", receiver="server",
                                       relations=[{"type": "STATE", "subject": f"fact_{i}", "object": "ok"}]))
     assert resp.audit_seq is not None, resp.raw
@@ -95,7 +95,7 @@ def run_scenario(workdir, witness):
     try:
         send(1)
         send(2)
-        key = (workdir / "cstl_adn.db.server_key.pub").read_text().strip()
+        key = (workdir / "voidguard_adn.db.server_key.pub").read_text().strip()
         if witness:
             for _ in range(40):
                 if witnessed_seq(key) == 2:
@@ -116,14 +116,14 @@ def run_scenario(workdir, witness):
 @pytest.fixture
 def witness(tmp_path):
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
+        pytest.skip("cargo build --bin voidguard_parser requis")
     for port in (PORT, WPORT):
         try:
             socket.create_connection(("127.0.0.1", port), timeout=0.3).close()
             pytest.fail(f"port {port} deja occupe")
         except OSError:
             pass
-    proc = subprocess.Popen([sys.executable, str(SDK / "cstl_witness.py"), "--port", str(WPORT),
+    proc = subprocess.Popen([sys.executable, str(SDK / "voidguard_witness.py"), "--port", str(WPORT),
                              "--store", str(tmp_path / "witness.json"), "--trust-first-key"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert wait_port(WPORT, proc)
@@ -133,15 +133,15 @@ def witness(tmp_path):
 
 def test_without_witness_a_restored_copy_goes_unnoticed():
     if not BINARY.exists():
-        pytest.skip("cargo build --bin cstl_parser requis")
-    workdir = Path(tempfile.mkdtemp(prefix="cstl_rollback_nowit_"))
+        pytest.skip("cargo build --bin voidguard_parser requis")
+    workdir = Path(tempfile.mkdtemp(prefix="voidguard_rollback_nowit_"))
     proc, up, _ = run_scenario(workdir, witness=False)
     assert up, "sans temoin, l'etat ancien redemarre sans alerte (limite figee)"
     stop(proc)
 
 
 def test_with_witness_a_restored_copy_is_refused(witness):
-    workdir = Path(tempfile.mkdtemp(prefix="cstl_rollback_wit_"))
+    workdir = Path(tempfile.mkdtemp(prefix="voidguard_rollback_wit_"))
     proc, up, key = run_scenario(workdir, witness=True)
     if up:
         stop(proc)
@@ -156,7 +156,7 @@ def test_witness_refuses_to_move_backwards_or_fork(witness):
     sys.path.insert(0, str(SDK))
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-    from cstl_witness import audit_message
+    from voidguard_witness import audit_message
     priv = Ed25519PrivateKey.generate()
     key = priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
 

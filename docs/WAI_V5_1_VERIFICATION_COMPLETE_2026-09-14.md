@@ -15,7 +15,7 @@ WAI v5.1 (Couche 10) compression layer fully implemented and verified. Four core
 ## Architecture
 
 ```
-CSTL Payload
+Voidguard Payload
     ↓
 tokenize_to_symbols() [split on whitespace/punctuation, map to WAI_SYMBOLS]
     ↓
@@ -126,7 +126,7 @@ Offset   Bytes   Field
 
 **Result:** 408/408 passing (zero regressions)
 - 21 WAI-specific tests (10 unit + 9 E2E + 2 integration)
-- 387 existing CSTL tests (all still passing)
+- 387 existing Voidguard tests (all still passing)
 
 ## Performance Metrics
 
@@ -173,7 +173,7 @@ for i in 0..bytes_to_emit {
 - **Backward compat:** Magic byte 0x57 0x41 0x49 distinct from legacy compression
 - **Forward compat:** Version byte (0x01) allows future extensions without breaking decoders
 
-## Integration with CSTL
+## Integration with Voidguard
 
 - **Couche 10 status:** ✅ COMPLETE
 - **Dependency:** Optional (applied only to payloads > 10KB)

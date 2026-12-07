@@ -28,11 +28,11 @@
 ///    la nouvelle (verifie indirectement: un payload ordinaire signe avec
 ///    la NOUVELLE cle est desormais accepte, un payload signe avec
 ///    l'ANCIENNE cle est desormais rejete).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::restricted_council::RestrictedCouncil;
-use cstl_parser::server::audit::signing_bytes;
-use cstl_parser::server::parser::parse_payload;
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::restricted_council::RestrictedCouncil;
+use voidguard_parser::server::audit::signing_bytes;
+use voidguard_parser::server::parser::parse_payload;
+use voidguard_parser::server::VoidguardNativeServer;
 use ed25519_dalek::{Signer, SigningKey};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -74,8 +74,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -103,7 +103,7 @@ fn agent_register_payload(
         .map(|s| format!(", rotation_signature={}", s))
         .unwrap_or_default();
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=communication{rotation_field}]\n\
          ---END---\n"
@@ -115,7 +115,7 @@ fn agent_register_payload(
     let sig = signing_key.sign(&signing_bytes(&parsed));
     let sig_hex = hex::encode(sig.to_bytes());
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={name}, receiver=server, name={name}, capabilities=communication{rotation_field}, signature={sig_hex}]\n\
          ---END---\n"
@@ -124,7 +124,7 @@ fn agent_register_payload(
 
 fn born_in_payload(sender: &str, subject: &str, city: &str, pubkey_hex: &str, sig_hex: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=key_rotation_smoke, sender={sender}, receiver=server, signature={sig_hex}]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -134,7 +134,7 @@ fn born_in_payload(sender: &str, subject: &str, city: &str, pubkey_hex: &str, si
 
 fn sign_ordinary_payload(sk: &SigningKey, sender: &str, subject: &str, city: &str, pubkey_hex: &str) -> String {
     let unsigned = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=key_rotation_smoke, sender={sender}, receiver=server]\n\
          RELATION [type=born_in, subject={subject}, object={city}]\n\
@@ -157,11 +157,11 @@ async fn main() {
     let mut failures = Vec::new();
     let agent_name = "rotating_agent";
 
-    let old_key = cstl_parser::signing::generate_signing_key();
+    let old_key = voidguard_parser::signing::generate_signing_key();
     let old_pubkey_hex = hex::encode(old_key.verifying_key().to_bytes());
-    let new_key = cstl_parser::signing::generate_signing_key();
+    let new_key = voidguard_parser::signing::generate_signing_key();
     let new_pubkey_hex = hex::encode(new_key.verifying_key().to_bytes());
-    let impostor_key = cstl_parser::signing::generate_signing_key();
+    let impostor_key = voidguard_parser::signing::generate_signing_key();
 
     // ---- Scenario 1: premier enregistrement (aucune cle existante) ----
     println!("[1/5] Premier enregistrement (aucune cle existante, aucune rotation requise)...");
@@ -194,7 +194,7 @@ async fn main() {
     // ---- Scenario 4: NOUVELLE cle, rotation_signature signee par un IMPOSTEUR ----
     println!("[4/5] Re-enregistrement avec une NOUVELLE cle, rotation_signature d'un IMPOSTEUR...");
     let unsigned_for_rotation = format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest, public_key={new_pubkey_hex}]\n\
          INTENT_PAYLOAD [purpose=agent_register, sender={agent_name}, receiver=server, name={agent_name}, capabilities=communication]\n\
          ---END---\n"

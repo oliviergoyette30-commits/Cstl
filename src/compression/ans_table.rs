@@ -91,11 +91,11 @@ impl ANSTable {
         }
     }
 
-    /// Construire depuis fréquences de symboles spécifiques (par défaut CSTL)
-    pub fn build_cstl_default() -> Self {
+    /// Construire depuis fréquences de symboles spécifiques (par défaut VOIDGUARD)
+    pub fn build_voidguard_default() -> Self {
         let mut freqs = [0u32; 256];
 
-        // Métastructure CSTL (tokens 0x01-0x20): 50% de la distribution
+        // Métastructure VOIDGUARD (tokens 0x01-0x20): 50% de la distribution
         // Zipfienne: 0x01 >> 0x10 >> 0x03
         let meta_freqs = vec![
             (0x01, 300),  // encoder, très fréquent
@@ -201,10 +201,10 @@ mod tests {
     }
 
     #[test]
-    fn test_cstl_default_table() {
-        let table = ANSTable::build_cstl_default();
+    fn test_voidguard_default_table() {
+        let table = ANSTable::build_voidguard_default();
 
-        // Vérifier que les symboles CSTL importants sont présents
+        // Vérifier que les symboles VOIDGUARD importants sont présents
         assert!(table.symbols.contains(&0x01));  // encoder
         assert!(table.symbols.contains(&0x21));  // define
         assert!(table.symbols.contains(&0x40));  // purpose
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn test_decode_table_covers_range() {
-        let table = ANSTable::build_cstl_default();
+        let table = ANSTable::build_voidguard_default();
 
         // Chaque position dans [0, Ns) doit avoir un symbole
         for x in 0..ANS_RANGE_START {

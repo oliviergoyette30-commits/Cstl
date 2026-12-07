@@ -18,8 +18,8 @@
 /// 2. MAINTAIN avec tau=p -> SEMANTIC_WARNING W502.
 /// 3. Payload "propre" (aucun operateur/attribut suspect) -> aucun
 ///    SEMANTIC_WARNING de ce nouveau bloc.
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::server::VoidguardNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -60,8 +60,8 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
     None
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -76,7 +76,7 @@ fn make_test_server(port: u16) -> CstlNativeServer {
 
 fn payload(sender: &str, relation_line: &str) -> String {
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=SmokeTest, produced_by=SmokeTest]\n\
          INTENT_PAYLOAD [purpose=extended_semantic_smoke, sender={sender}, receiver=server]\n\
          {relation_line}\n\
@@ -89,7 +89,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let port: u16 = 15200;
     let server = make_test_server(port);
     tokio::spawn(async move {

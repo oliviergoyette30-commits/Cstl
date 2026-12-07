@@ -10,7 +10,7 @@
 //! - Un seul recu par jeton (`receipt_exists`) ; `unknown` (delai depasse,
 //!   coupure en cours d'appel) peut etre complete une fois par le meme
 //!   executant.
-//! - Qui peut rendre compte : `CSTL_EXECUTORS` (motifs). Sans ce reglage,
+//! - Qui peut rendre compte : `VOIDGUARD_EXECUTORS` (motifs). Sans ce reglage,
 //!   tout agent enregistre SAUF l'agent du jeton (`self_receipt`) : un agent
 //!   ne certifie pas lui-meme ce qu'il a fait.
 //! - Idempotence : une demande (`request_id`) dont un recu dit `ok` ou
@@ -37,7 +37,7 @@ impl Receipt<'_> {
     /// Octets signes par le serveur. Une ligne par champ, dans cet ordre ;
     /// un champ absent n'a pas de ligne.
     pub fn message(&self) -> String {
-        let mut m = format!("cstl-execution-receipt-v1\naudit_hash={}\nagent={}\naction={}", self.audit_hash, self.agent, self.action);
+        let mut m = format!("voidguard-execution-receipt-v1\naudit_hash={}\nagent={}\naction={}", self.audit_hash, self.agent, self.action);
         if let Some(r) = self.request_id { m.push_str(&format!("\nrequest_id={r}")); }
         m.push_str(&format!("\nexecutor={}\nstatus={}", self.executor, self.status));
         if let Some(r) = self.result_sha256 { m.push_str(&format!("\nresult_sha256={}", r.to_ascii_lowercase())); }
@@ -52,7 +52,7 @@ pub fn hash(message: &str) -> String {
 }
 
 fn executors() -> Vec<String> {
-    std::env::var("CSTL_EXECUTORS").ok().unwrap_or_default()
+    std::env::var("VOIDGUARD_EXECUTORS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
 }
 
@@ -85,13 +85,13 @@ mod tests {
     fn message_is_stable_and_optional_lines_are_absent() {
         let r = Receipt { audit_hash: "sha256:ab", agent: "bot", action: "refund", request_id: Some("r1"), executor: "gate",
                           status: "ok", result_sha256: None, detail: None, recorded_at: 7 };
-        assert_eq!(r.message(), "cstl-execution-receipt-v1\naudit_hash=sha256:ab\nagent=bot\naction=refund\nrequest_id=r1\nexecutor=gate\nstatus=ok\nrecorded_at=7");
+        assert_eq!(r.message(), "voidguard-execution-receipt-v1\naudit_hash=sha256:ab\nagent=bot\naction=refund\nrequest_id=r1\nexecutor=gate\nstatus=ok\nrecorded_at=7");
         assert!(hash(&r.message()).starts_with("sha256:"));
     }
 
     #[test]
     fn an_agent_never_certifies_itself_by_default() {
-        std::env::remove_var("CSTL_EXECUTORS");
+        std::env::remove_var("VOIDGUARD_EXECUTORS");
         assert!(!may_report("bot", "bot"));
         assert!(may_report("gate", "bot"));
     }

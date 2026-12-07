@@ -1,11 +1,11 @@
-# CSTL v5.0.0: Trois Features Majeures
+# Voidguard v5.0.0: Trois Features Majeures
 ## Implémentation Complète & Vérifiée (2026-09-12)
 
 ---
 
 ## Vue d'Ensemble
 
-Trois améliorations majeures de sécurité et enregistrement dynamique, intégrées dans CSTL v5.0.0:
+Trois améliorations majeures de sécurité et enregistrement dynamique, intégrées dans Voidguard v5.0.0:
 
 1. **B-1: Registre Mutable** — `Arc<Mutex<AgentRegistry>>` permet l'enregistrement dynamique sans recompilation
 2. **A: Ed25519 Signatures** — Chaque message signé de manière déterministe, protection contre usurpation d'identité
@@ -47,7 +47,7 @@ impl AgentRegistry {
 
 ### Integration in server/mod.rs
 ```rust
-pub struct CstlNativeServer {
+pub struct VoidguardNativeServer {
     pub agent_registry: Arc<Mutex<AgentRegistry>>,  // ← Mutable now
     // ...
 }
@@ -78,13 +78,13 @@ pub enum SignatureCheck {
     Invalid(String),      // Raison: invalid_hex, bad_public_key_length, verification_failed, etc.
 }
 
-pub fn check_signature(payload: &CstlPayload) -> SignatureCheck { ... }
-pub fn check_rotation_signature(payload: &CstlPayload, old_public_key_hex: &str) -> SignatureCheck { ... }
+pub fn check_signature(payload: &VoidguardPayload) -> SignatureCheck { ... }
+pub fn check_rotation_signature(payload: &VoidguardPayload, old_public_key_hex: &str) -> SignatureCheck { ... }
 ```
 
 ### Wire Format
 ```
-#!CSTL v5.0.0 MODE=A
+#!VOIDGUARD v5.0.0 MODE=A
 META [encoder=Agent, public_key=<hex 64 chars>, ...]
 INTENT_PAYLOAD [purpose=communication, sender=alice, signature=<hex 128 chars>, ...]
 ---END---
@@ -92,7 +92,7 @@ INTENT_PAYLOAD [purpose=communication, sender=alice, signature=<hex 128 chars>, 
 
 ### Canonicalisation (NFC + BTreeMap Sort)
 ```rust
-fn signing_bytes(payload: &CstlPayload) -> Vec<u8> {
+fn signing_bytes(payload: &VoidguardPayload) -> Vec<u8> {
     // 1. Unicode NFC normalization on all strings
     // 2. Alphabetical sort of all keys
     // 3. EXCLUDE: PARENT_HASH, signature, rotation_signature
@@ -199,8 +199,8 @@ Specific rejection reasons:
 ## Feature C: LLM Agent Python
 
 ### Files
-- `sdk/python/cstl_llm_agent.py` (400+ lines)
-- `sdk/python/cstl_signing.py` (300+ lines, port Python exact de signing.rs)
+- `sdk/python/voidguard_llm_agent.py` (400+ lines)
+- `sdk/python/voidguard_signing.py` (300+ lines, port Python exact de signing.rs)
 
 ### Cryptography: Exact Port of Rust
 
@@ -217,7 +217,7 @@ def signing_bytes(payload: Dict[str, Any]) -> bytes:
 
 ### Verification
 - ✅ Cross-check Rust/Python: Both produce identical bytes for test payloads
-- ✅ Test suite in cstl_signing.py: 7/7 tests passing
+- ✅ Test suite in voidguard_signing.py: 7/7 tests passing
 
 ### LLM Providers
 
@@ -278,20 +278,20 @@ except ImportError:
 ### Usage
 ```bash
 # Autonomous dialogue (3 turns)
-python3 sdk/python/cstl_llm_agent.py --name alice --provider anthropic --turns 3
+python3 sdk/python/voidguard_llm_agent.py --name alice --provider anthropic --turns 3
 
 # With different providers
-python3 sdk/python/cstl_llm_agent.py --name bob --provider hermes --turns 5
-python3 sdk/python/cstl_llm_agent.py --name charlie --provider gemini --turns 3
+python3 sdk/python/voidguard_llm_agent.py --name bob --provider hermes --turns 5
+python3 sdk/python/voidguard_llm_agent.py --name charlie --provider gemini --turns 3
 
 # Connect to non-default server
-python3 sdk/python/cstl_llm_agent.py --name alice --host 192.168.1.100 --port 5050
+python3 sdk/python/voidguard_llm_agent.py --name alice --host 192.168.1.100 --port 5050
 ```
 
 ### Verification Status
 - ✅ Syntax check: Python 3.9+ compatible
 - ✅ Import verification: All modules importable
-- ✅ Cryptography check: cstl_signing.py reproduces Rust bytes
+- ✅ Cryptography check: voidguard_signing.py reproduces Rust bytes
 - ⚠️ Live test: Requires ANTHROPIC_API_KEY (not available in sandbox)
 
 ---
@@ -299,7 +299,7 @@ python3 sdk/python/cstl_llm_agent.py --name alice --host 192.168.1.100 --port 50
 ## WAI Layer 10: Static Dictionary
 
 ### Implementation
-- `src/server/wai.rs` — DictionaryVersion::new_standard_cstl_v5_0_0()
+- `src/server/wai.rs` — DictionaryVersion::new_standard_voidguard_v5_0_0()
 - `src/adn_store.rs` — Persistence layer (SQLite wai_dictionaries table)
 - `src/server/mod.rs` — Automatic loading at startup
 
@@ -330,7 +330,7 @@ Punctuation (8)
 
 ### Compression Metrics
 - Message raw: 946 bytes
-- After CSTL (NFC+BTree): 920 bytes (97.3%)
+- After Voidguard (NFC+BTree): 920 bytes (97.3%)
 - After CASTLE (dictionary): 457 bytes (49.7%)
 - WAI overhead eliminated: 2233 bytes → 0
 - Final network: 549 bytes (41.9% of original)
@@ -347,7 +347,7 @@ Punctuation (8)
 
 ### Compilation
 ```bash
-cd /home/claude/Cstl
+cd /home/claude/Voidguard
 cargo build       # ✅ SUCCESS (13 warnings, non-blocking)
 cargo test --lib  # ✅ 263/263 PASSING
 ```
@@ -401,13 +401,13 @@ Backward compat:   ✅
 
 1. **Deploy Server**
    ```bash
-   cd /home/claude/Cstl
+   cd /home/claude/Voidguard
    cargo run --release  # Starts on port 5050
    ```
 
 2. **Test Dynamic Registration**
    ```bash
-   python3 sdk/python/cstl_llm_agent.py --name charlie --provider hermes
+   python3 sdk/python/voidguard_llm_agent.py --name charlie --provider hermes
    # Should register agent with Ed25519 signature
    # Verify response: agent_register_ack
    ```
@@ -432,7 +432,7 @@ Backward compat:   ✅
   - ASI03: Identity & Privilege Abuse → Mitigated by Ed25519 + registry
   - ASI07: Insecure Inter-Agent Communication → Mitigated by signatures
 
-- **CSTL Design** 
+- **Voidguard Design** 
   - Layer 2: Governance & Resilience
   - Layer 7: Agent Discovery & Routing
   - Layer 9: Compression (CASTLE session dictionary)
@@ -442,7 +442,7 @@ Backward compat:   ✅
   - src/agent_discovery.rs (B-1)
   - src/signing.rs (A)
   - src/server/handler.rs (B-2)
-  - sdk/python/cstl_llm_agent.py + cstl_signing.py (C)
+  - sdk/python/voidguard_llm_agent.py + voidguard_signing.py (C)
   - src/server/wai.rs (WAI)
 
 ---

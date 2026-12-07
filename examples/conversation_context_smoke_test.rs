@@ -27,8 +27,8 @@
 ///      la premiere conversation meme si elle a ete creee apres.
 ///   5. Un payload SANS conversation_id ne produit AUCUN bloc
 ///      CONVERSATION_CONTEXT (opt-in, pas de bruit sur le trafic normal).
-use cstl_parser::agent_discovery::{AgentCard, AgentRegistry};
-use cstl_parser::server::CstlNativeServer;
+use voidguard_parser::agent_discovery::{AgentCard, AgentRegistry};
+use voidguard_parser::server::VoidguardNativeServer;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -72,7 +72,7 @@ fn extract_field(response: &str, block: &str, key: &str) -> Option<String> {
 fn payload(sender: &str, receiver: &str, conv: Option<&str>, obj: &str) -> String {
     let conv_field = conv.map(|c| format!(", conversation_id={c}")).unwrap_or_default();
     format!(
-        "#!CSTL v5.0.0 MODE=A\n\
+        "#!VOIDGUARD v5.0.0 MODE=A\n\
          META [encoder=ContextSmokeTest, produced_by=ContextSmokeTest]\n\
          INTENT_PAYLOAD [purpose=inform, sender={sender}, receiver={receiver}{conv_field}]\n\
          RELATION [type=STATE, subject=x, object={obj}]\n\
@@ -80,8 +80,8 @@ fn payload(sender: &str, receiver: &str, conv: Option<&str>, obj: &str) -> Strin
     )
 }
 
-fn make_test_server(port: u16) -> CstlNativeServer {
-    let mut server = CstlNativeServer::with_data_path(port, ":memory:");
+fn make_test_server(port: u16) -> VoidguardNativeServer {
+    let mut server = VoidguardNativeServer::with_data_path(port, ":memory:");
     let mut registry = AgentRegistry::new();
     registry.register(AgentCard {
         name: "smoke_router".to_string(),
@@ -99,7 +99,7 @@ async fn main() {
     // Scenario avec des agents de demonstration NON signes (alice/bob) :
     // depuis le 2026-11-21 les signatures sont obligatoires par defaut, ce
     // mode developpement doit donc etre demande explicitement.
-    std::env::set_var("CSTL_DEV_MODE", "1");
+    std::env::set_var("VOIDGUARD_DEV_MODE", "1");
     let port: u16 = 15201;
     let server = make_test_server(port);
     tokio::spawn(async move {

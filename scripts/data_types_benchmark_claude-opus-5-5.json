@@ -18,7 +18,7 @@
       "datasets": 20,
       "tokens_data": 1185
     },
-    "cstl": {
+    "voidguard": {
       "questions_ok": 174,
       "questions": 180,
       "cases_ok": 55,
@@ -27,7 +27,7 @@
       "datasets": 20,
       "tokens_data": 2146
     },
-    "cstl_compact": {
+    "voidguard_compact": {
       "questions_ok": 177,
       "questions": 180,
       "cases_ok": 57,
@@ -57,7 +57,7 @@
         "datasets": 4,
         "tokens_data": 973
       },
-      "cstl": {
+      "voidguard": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -66,7 +66,7 @@
         "datasets": 4,
         "tokens_data": 1922
       },
-      "cstl_compact": {
+      "voidguard_compact": {
         "questions_ok": 35,
         "questions": 36,
         "cases_ok": 11,
@@ -95,7 +95,7 @@
         "datasets": 4,
         "tokens_data": 1054
       },
-      "cstl": {
+      "voidguard": {
         "questions_ok": 30,
         "questions": 36,
         "cases_ok": 7,
@@ -104,7 +104,7 @@
         "datasets": 4,
         "tokens_data": 2009
       },
-      "cstl_compact": {
+      "voidguard_compact": {
         "questions_ok": 34,
         "questions": 36,
         "cases_ok": 10,
@@ -133,7 +133,7 @@
         "datasets": 4,
         "tokens_data": 995
       },
-      "cstl": {
+      "voidguard": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -142,7 +142,7 @@
         "datasets": 4,
         "tokens_data": 2052
       },
-      "cstl_compact": {
+      "voidguard_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -171,7 +171,7 @@
         "datasets": 4,
         "tokens_data": 1540
       },
-      "cstl": {
+      "voidguard": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -180,7 +180,7 @@
         "datasets": 4,
         "tokens_data": 2177
       },
-      "cstl_compact": {
+      "voidguard_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -209,7 +209,7 @@
         "datasets": 4,
         "tokens_data": 1364
       },
-      "cstl": {
+      "voidguard": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -218,7 +218,7 @@
         "datasets": 4,
         "tokens_data": 2570
       },
-      "cstl_compact": {
+      "voidguard_compact": {
         "questions_ok": 36,
         "questions": 36,
         "cases_ok": 12,
@@ -284,7 +284,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -309,7 +309,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -396,7 +396,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -427,7 +427,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -516,7 +516,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -545,7 +545,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -640,7 +640,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -673,7 +673,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -784,7 +784,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -823,7 +823,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -952,7 +952,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -997,7 +997,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1112,7 +1112,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1147,7 +1147,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1272,7 +1272,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1317,7 +1317,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1432,7 +1432,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1467,7 +1467,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1564,7 +1564,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1595,7 +1595,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1736,7 +1736,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1791,7 +1791,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -1940,7 +1940,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -1987,7 +1987,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2104,7 +2104,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2139,7 +2139,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2248,7 +2248,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2285,7 +2285,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2396,7 +2396,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2433,7 +2433,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2540,7 +2540,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2575,7 +2575,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2676,7 +2676,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2709,7 +2709,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2808,7 +2808,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -2841,7 +2841,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -2976,7 +2976,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -3027,7 +3027,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -3176,7 +3176,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 0,
       "ok": [
         true,
@@ -3225,7 +3225,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 0,
       "ok": [
         true,
@@ -3324,7 +3324,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -3349,7 +3349,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -3436,7 +3436,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -3467,7 +3467,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -3556,7 +3556,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -3585,7 +3585,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -3680,7 +3680,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -3713,7 +3713,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -3824,7 +3824,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -3863,7 +3863,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -3992,7 +3992,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -4037,7 +4037,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4152,7 +4152,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         false,
@@ -4187,7 +4187,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4312,7 +4312,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -4357,7 +4357,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4472,7 +4472,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -4507,7 +4507,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4604,7 +4604,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -4635,7 +4635,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4776,7 +4776,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -4831,7 +4831,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -4980,7 +4980,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5027,7 +5027,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5144,7 +5144,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5179,7 +5179,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5288,7 +5288,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5325,7 +5325,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5436,7 +5436,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5473,7 +5473,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5580,7 +5580,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5615,7 +5615,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5716,7 +5716,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5749,7 +5749,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -5848,7 +5848,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -5881,7 +5881,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -6016,7 +6016,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -6067,7 +6067,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -6216,7 +6216,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 1,
       "ok": [
         true,
@@ -6265,7 +6265,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 1,
       "ok": [
         true,
@@ -6364,7 +6364,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -6389,7 +6389,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -6476,7 +6476,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -6507,7 +6507,7 @@
       "kind": "taches",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -6596,7 +6596,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -6625,7 +6625,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         false,
@@ -6720,7 +6720,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -6753,7 +6753,7 @@
       "kind": "taches",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -6864,7 +6864,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -6903,7 +6903,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7032,7 +7032,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7077,7 +7077,7 @@
       "kind": "faits",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7192,7 +7192,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7227,7 +7227,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7352,7 +7352,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7397,7 +7397,7 @@
       "kind": "faits",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7512,7 +7512,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7547,7 +7547,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7644,7 +7644,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7675,7 +7675,7 @@
       "kind": "commandes",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -7816,7 +7816,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -7871,7 +7871,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8020,7 +8020,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8067,7 +8067,7 @@
       "kind": "commandes",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8184,7 +8184,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8219,7 +8219,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8328,7 +8328,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8365,7 +8365,7 @@
       "kind": "evenements",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8476,7 +8476,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8513,7 +8513,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8620,7 +8620,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8655,7 +8655,7 @@
       "kind": "evenements",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8756,7 +8756,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8789,7 +8789,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -8888,7 +8888,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -8921,7 +8921,7 @@
       "kind": "negociation",
       "size": 20,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -9056,7 +9056,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -9107,7 +9107,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 1,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,
@@ -9256,7 +9256,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl",
+      "format": "voidguard",
       "run": 2,
       "ok": [
         true,
@@ -9305,7 +9305,7 @@
       "kind": "negociation",
       "size": 60,
       "seed": 2,
-      "format": "cstl_compact",
+      "format": "voidguard_compact",
       "run": 2,
       "ok": [
         true,

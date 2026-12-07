@@ -1,18 +1,18 @@
 //! src/server/replica.rs -- replique de secours verifiee (2026-12-05).
 //!
-//! Un serveur CSTL est un seul processus. Pour reprendre vite apres une
+//! Un serveur VOIDGUARD est un seul processus. Pour reprendre vite apres une
 //! panne, une machine de secours garde une copie de la base, VERIFIEE :
 //!
 //! 1. le primaire donne une copie coherente (`GET /v1/replica/snapshot`,
 //!    jeton REST) : la base (`VACUUM INTO`) et, pris sous le meme verrou, le
 //!    marqueur signe de la chaine et les passages de relais de cle ;
 //! 2. la replique la verifie avec la seule cle PUBLIQUE du serveur
-//!    (`cstl_parser --verify-replica <base>`) : liens, contenus, signature
+//!    (`voidguard_parser --verify-replica <base>`) : liens, contenus, signature
 //!    de chaque maillon, marqueur ; et, avec `--expect seq:hash`, que la
 //!    nouvelle copie prolonge celle d'avant (ni retour en arriere, ni
 //!    historique divergent) ;
 //! 3. la bascule : la cle privee du serveur (copiee hors bande, ou le
-//!    coffre Vault Transit) et `cstl_parser` lance dans le dossier de la
+//!    coffre Vault Transit) et `voidguard_parser` lance dans le dossier de la
 //!    replique, qui reverifie tout au demarrage.
 //!
 //! Limite honnete : ce n'est pas une haute disponibilite active-active. Les
@@ -92,17 +92,17 @@ pub fn verify(db_path: &str, public_hex: &str, expect: Option<(u64, String)>) ->
     })
 }
 
-/// `cstl_parser --verify-replica <base> [--expect seq:hash]`, cle publique
-/// dans `CSTL_SERVER_PUBLIC_KEY`. Ecrit le rapport JSON sur la sortie
+/// `voidguard_parser --verify-replica <base> [--expect seq:hash]`, cle publique
+/// dans `VOIDGUARD_SERVER_PUBLIC_KEY`. Ecrit le rapport JSON sur la sortie
 /// standard ; code de sortie 0 si la copie est saine, 1 sinon.
 pub fn cli(args: &[String]) -> i32 {
     let value_after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let Some(db) = value_after("--verify-replica") else {
-        eprintln!("usage : cstl_parser --verify-replica <base> [--expect seq:hash]  (CSTL_SERVER_PUBLIC_KEY requis)");
+        eprintln!("usage : voidguard_parser --verify-replica <base> [--expect seq:hash]  (VOIDGUARD_SERVER_PUBLIC_KEY requis)");
         return 2;
     };
-    let Some(public) = std::env::var("CSTL_SERVER_PUBLIC_KEY").ok().filter(|v| !v.trim().is_empty()) else {
-        eprintln!("CSTL_SERVER_PUBLIC_KEY requis : la cle publique du primaire, recue hors bande");
+    let Some(public) = std::env::var("VOIDGUARD_SERVER_PUBLIC_KEY").ok().filter(|v| !v.trim().is_empty()) else {
+        eprintln!("VOIDGUARD_SERVER_PUBLIC_KEY requis : la cle publique du primaire, recue hors bande");
         return 2;
     };
     let expect = match value_after("--expect") {

@@ -8,10 +8,10 @@ Decouvert sur un vrai appel de l'utilisateur contre l'API Gemini reelle
 (sa propre cle, sur sa machine) -- pas une supposition faite ici: erreur
 404 explicite de Google, "This model models/gemini-2.0-flash is no longer
 available... use models/gemini-3.6-flash". Corrige le defaut dans
-GeminiAgentBrain.from_env() (sdk/python/cstl_llm_agent.py) et
+GeminiAgentBrain.from_env() (sdk/python/voidguard_llm_agent.py) et
 GeminiBackend.from_env() (scripts/operator_agreement_study.py).
 
-Ajoute aussi --model sur la CLI de cstl_llm_agent.py pour eviter d'avoir a
+Ajoute aussi --model sur la CLI de voidguard_llm_agent.py pour eviter d'avoir a
 repatcher ce fichier la prochaine fois qu'un fournisseur retire un modele
 -- exige --provider explicite (pas 'auto', un seul nom de modele ne peut
 pas s'appliquer aux deux fournisseurs sans ambiguite), verifie par un test
@@ -25,7 +25,7 @@ Claude-Session: https://claude.ai/code/session_018JMwGsM76zmiqW9BtVgcgH
 ---
  scripts/operator_agreement_study.py      |  2 +-
  scripts/test_operator_agreement_study.py |  6 +--
- sdk/python/cstl_llm_agent.py             | 49 +++++++++++++++++++-----
+ sdk/python/voidguard_llm_agent.py             | 49 +++++++++++++++++++-----
  3 files changed, 44 insertions(+), 13 deletions(-)
 
 diff --git a/scripts/operator_agreement_study.py b/scripts/operator_agreement_study.py
@@ -64,10 +64,10 @@ index a68b50b..a869c71 100644
  
      choice = backend.choose_operator(REFERENCE_FACTS[0])
      assert choice.operator == "KNOWS"
-diff --git a/sdk/python/cstl_llm_agent.py b/sdk/python/cstl_llm_agent.py
+diff --git a/sdk/python/voidguard_llm_agent.py b/sdk/python/voidguard_llm_agent.py
 index 2133ad8..0d0dc1d 100644
---- a/sdk/python/cstl_llm_agent.py
-+++ b/sdk/python/cstl_llm_agent.py
+--- a/sdk/python/voidguard_llm_agent.py
++++ b/sdk/python/voidguard_llm_agent.py
 @@ -323,8 +323,17 @@ class GeminiAgentBrain:
      client: object
      model: str
@@ -133,7 +133,7 @@ index 2133ad8..0d0dc1d 100644
 +        return 3
 +
      sk, pubkey_hex = load_or_create_keypair(keyfile)
-     client = CstlClient(host=host, port=port, timeout=15.0)
+     client = VoidguardClient(host=host, port=port, timeout=15.0)
  
 @@ -390,7 +416,7 @@ def run_llm_relay(host: str, port: int, keyfile: Path, agent_name: str,
          print("[LlmAgent] ECHEC: enregistrement refuse, arret.", file=sys.stderr)
