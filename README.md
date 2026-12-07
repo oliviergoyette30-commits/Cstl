@@ -722,9 +722,10 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - The TypeScript SDK has neither the indented trees nor the document forms.
 - With models, Amthe is not yet proven better than a signed, versioned policy
   (see above).
-- Nothing is published yet (PyPI, npm, binaries). The release workflow can
-  publish `amthego` to PyPI and npm, and the Docker image to ghcr.io, but
-  only when run by hand; it has never run. Steps: `docs/ABONNEMENTS.md`.
+- Published on 2026-12-07: `amthego` 0.1.0 on PyPI and npm, and the server
+  image `ghcr.io/oliviergoyette30-commits/amthego`. The server binaries are
+  built by the release workflow but not attached to a GitHub release. Steps:
+  `docs/ABONNEMENTS.md`.
 - Paid access has not been tried against a real Stripe account yet.
 - There are no external users yet.
 

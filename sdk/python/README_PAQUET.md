@@ -8,7 +8,7 @@ Le paquet s'appelle `amthe`, comme le paquet TypeScript ; les commandes
 et les modules gardent le nom du protocole, `amthe`.
 
 ```bash
-pip install amthego          # une fois publie ; sinon : pip install ./sdk/python
+pip install amthego          # ou, depuis le depot : pip install ./sdk/python
 pip install 'amthego[yaml]'  # pour les politiques en YAML (amthe.yaml)
 docker run -d -p 5050:5050 -v amthe-data:/data ghcr.io/oliviergoyette30-commits/amthego   # le serveur
 amthe-demo                                    # la demonstration, ~2 s
