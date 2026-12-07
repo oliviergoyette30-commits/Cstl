@@ -72,9 +72,15 @@ redéploiement :
   l'ancien `CSTL_MCP_TOKEN` garde la main pour la même raison.
 - Les clés de clients déjà vendues (`cstlk_...`) restent valables ; les
   nouvelles commencent par `amthek_`.
-- `render.yaml` garde le nom du service (`cstl`) et du disque (`cstl-data`)
-  déjà créés : les changer ferait créer un nouveau service, avec un nouveau
-  jeton et un disque vide.
+- Depuis le 2026-12-07, `render.yaml` nomme le service `amthego` (disque
+  `amthego-data`). Au prochain Sync du Blueprint, Render crée donc un
+  **nouveau** service, à l'adresse `https://amthego.onrender.com` (si le nom
+  est libre), avec un nouveau jeton et un disque vide. Recopiez-y
+  `AMTHE_GITHUB_TOKEN`, `AMTHE_GITHUB_REPO` et `AMTHE_STRIPE_WEBHOOK_SECRET`,
+  refaites le connecteur dans claude.ai avec la nouvelle adresse, puis
+  supprimez l'ancien service `cstl` et son disque. Les clés de clients de
+  l'ancienne `billing.db` ne passent pas : réémettez-les
+  (`amthe-mcp-keys create`), et changez l'URL du webhook dans Stripe.
 - Le serveur repart sur une base neuve (`amthe_adn.db`) : l'ancienne
   (`cstl_adn.db`) reste sur le disque, mais ses signatures sont celles de
   l'ancien protocole. La politique est republiée depuis `AMTHE_POLICY` à
