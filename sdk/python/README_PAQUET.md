@@ -1,15 +1,15 @@
-# xcstl — client Python du serveur CSTL
+# voidguard — client Python de Voidguard, sur le protocole CSTL
 
 Contrôle des agents IA : un agent demande l'autorisation **avant** d'agir,
 reçoit un jeton signé par le serveur, et le système qui exécute vérifie ce
 jeton lui-même. Politique, plafonds de montant, audit infalsifiable.
 
-Le paquet s'appelle `xcstl`, comme le paquet TypeScript (le nom `cstl` est pris sur PyPI) ; les
-commandes et les modules gardent le nom `cstl`.
+Le paquet s'appelle `voidguard`, comme le paquet TypeScript ; les commandes
+et les modules gardent le nom du protocole, `cstl`.
 
 ```bash
-pip install xcstl              # une fois publie ; sinon : pip install ./sdk/python
-pip install 'xcstl[yaml]'      # pour les politiques en YAML (cstl.yaml)
+pip install voidguard          # une fois publie ; sinon : pip install ./sdk/python
+pip install 'voidguard[yaml]'  # pour les politiques en YAML (cstl.yaml)
 docker run -d -p 5050:5050 -v cstl-data:/data ghcr.io/oliviergoyette30-commits/cstl   # le serveur
 cstl-demo                                    # la demonstration, ~2 s
 ```

@@ -1167,7 +1167,7 @@ toujours `server_required`.
 
 ### 8.4 Analyse symbolique d'une politique (ajouté le 2026-12-06)
 
-`cstl_analyze` (SDK Python, `pip install 'xcstl[analyze]'`, Z3)
+`cstl_analyze` (SDK Python, `pip install 'voidguard[analyze]'`, Z3)
 traduit les règles d'un (agent, action) en formules sur une demande
 symbolique : montant, date, faits, rôles, groupes, historique, ressource et
 agent avec leurs attributs et ancêtres. Il répond, **pour toutes les

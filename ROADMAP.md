@@ -990,9 +990,12 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   bibliothèque standard C++. Le paquet Python s'appelle donc
   **`cstl-control`** (2026-11-29, libre sur PyPI et npm). Les commandes et
   les modules gardent le nom `cstl`.
-- **Renommé `xcstl`** (2026-12-07), libre sur PyPI, npm et crates.io : le
-  même nom pour Python et TypeScript (`cstl` est libre sur npm mais pas sur
-  PyPI). Le protocole, les commandes et les modules gardent le nom `cstl`.
+- **Le produit s'appelle Voidguard** (2026-12-07), d'après sa première
+  règle : le vide n'accorde jamais un droit. Les paquets s'appellent
+  `voidguard`, libre sur PyPI, npm et crates.io, en Python et en TypeScript
+  (après un bref passage par `xcstl` le même jour). CSTL reste le nom du
+  protocole ouvert (Control, Security, Transport, Language) ; les commandes,
+  les modules et les variables `CSTL_*` gardent le nom `cstl`.
 - **Publication à la main** (2026-11-29, `.github/workflows/release.yml`,
   « Run workflow ») :
   - `publish_pypi` publie sur PyPI, par publication de confiance. À

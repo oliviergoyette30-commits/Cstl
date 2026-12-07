@@ -5,7 +5,7 @@
 #
 # Publication (2026-11-29) : seulement a la main (Actions > release > Run
 # workflow), en cochant ce qu'on publie :
-# - publish_pypi : le paquet `xcstl` sur PyPI, par publication de
+# - publish_pypi : le paquet `voidguard` sur PyPI, par publication de
 #   confiance (aucun mot de passe dans le depot). A configurer une fois sur
 #   pypi.org : proprietaire, depot, workflow `release.yml`, environnement `pypi`.
 # - publish_image : l'image Docker sur ghcr.io/<proprietaire>/cstl, avec le
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_pypi:
-        description: "Publier xcstl sur PyPI"
+        description: "Publier voidguard sur PyPI"
         type: boolean
         default: false
       publish_image:
