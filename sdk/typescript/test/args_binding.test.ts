@@ -33,14 +33,14 @@ function token(fields: Partial<AuthorizationToken>): AuthorizationToken {
 const reason = (f: () => void) => { try { f(); return "ok"; } catch (e) { return (e as Unauthorized).reason; } };
 
 test("un jeton pour la commande 42 ne vaut pas pour la 43", () => {
-  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: false });
   const t = token({ args_sha256: argsSha256({ order_id: 42, amount: 80 }) });
   assert.equal(reason(() => g.check(t, "refund_order", null, null, null, "", { amount: 80.0, order_id: 42 })), "ok");
   assert.equal(reason(() => g.check(t, "refund_order", null, null, null, "", { order_id: 43, amount: 80 })), "wrong_args");
   assert.equal(reason(() => g.check(t, "refund_order")), "wrong_args");
   // L'empreinte est signee : la retirer du jeton casse la signature.
   assert.equal(reason(() => g.check({ ...t, args_sha256: null }, "refund_order")), "bad_signature");
-  const strict = new AmtheGuard(serverHex, { clock: () => 1010, requireArgs: true });
+  const strict = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: true });
   assert.equal(reason(() => strict.check(token({}), "refund_order")), "unbound_args");
   const f = tokenFromFields({ decision: "allowed", receiver: "bot", action: "a", request_id: "r", issued_at: "1",
     expires_at: "2", audit_hash: "h", authorization: "s", args_sha256: "ab" });

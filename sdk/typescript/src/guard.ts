@@ -138,10 +138,18 @@ export interface GuardOptions {
   clock?: () => number; // secondes unix
   /** Serveur AMTHE a interroger avant d'executer (purpose=token_status). */
   online?: { host: string; port: number; timeoutMs?: number };
-  /** Refuser les jetons qui ne sont pas lies a la cle de l'agent (2026-12-02). */
+  /** Refuser les jetons qui ne sont pas lies a la cle de l'agent (2026-12-02). Vrai par defaut depuis 0.2.0. */
   requireProof?: boolean;
-  /** Refuser les jetons qui ne fixent pas les arguments exacts (2026-12-05). */
+  /** Refuser les jetons qui ne fixent pas les arguments exacts (2026-12-05). Vrai par defaut depuis 0.2.0. */
   requireArgs?: boolean;
+}
+
+/** Comme `env_flag` en Python : 1/true/yes/on -> vrai ; 0/false/no/off -> faux ; sinon `dflt`. */
+function envFlag(name: string, dflt: boolean): boolean {
+  const v = (process.env[name] ?? "").trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(v)) return true;
+  if (["0", "false", "no", "off"].includes(v)) return false;
+  return dflt;
 }
 
 export class AmtheGuard {
@@ -161,8 +169,13 @@ export class AmtheGuard {
     this.skew = opts.skew ?? 5;
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.online = opts.online;
-    this.requireProof = opts.requireProof ?? ["1", "true"].includes((process.env.AMTHE_REQUIRE_PROOF ?? "").toLowerCase());
-    this.requireArgs = opts.requireArgs ?? ["1", "true"].includes((process.env.AMTHE_REQUIRE_ARGS ?? "").toLowerCase());
+    // Ferme par defaut (2026-12-08, 0.2.0), comme le garde Rust : un jeton non
+    // lie a la cle de l'agent (unbound_token) ou qui ne fixe pas les arguments
+    // exacts (unbound_args) est refuse. Pour les desactiver explicitement :
+    // requireProof: false / requireArgs: false, ou AMTHE_REQUIRE_PROOF=0 /
+    // AMTHE_REQUIRE_ARGS=0.
+    this.requireProof = opts.requireProof ?? envFlag("AMTHE_REQUIRE_PROOF", true);
+    this.requireArgs = opts.requireArgs ?? envFlag("AMTHE_REQUIRE_ARGS", true);
   }
 
   /** Etat du jeton selon le serveur, en direct ; "status_unavailable" sans reponse signee.

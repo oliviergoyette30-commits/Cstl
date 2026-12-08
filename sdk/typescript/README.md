@@ -11,13 +11,23 @@ import { AmtheAgent, AmtheGuard, ActionDenied } from "amthego";
 const bot = new AmtheAgent("agent_support", { port: 5050 });   // cle dans ~/.amthe/agent_agent_support.key
 await bot.register();
 
-// Demander AVANT d'agir : jeton signe par le serveur, ou ActionDenied.
-const token = await bot.authorize("refund_order", 80);
+// Demander AVANT d'agir : jeton signe par le serveur, lie a la cle de l'agent
+// et aux arguments exacts, ou ActionDenied.
+const args = { order_id: 42, amount: 80 };
+const token = await bot.authorize("refund_order", 80, { bindKey: true, args });
+const body = JSON.stringify(args);                          // le corps de la requete envoyee
 
 // Dans le systeme qui execute : il ne croit que la cle publique du serveur.
 const guard = new AmtheGuard(serverPublicKeyHex);          // <base>.server_key.pub, hors bande
-await guard.run(token, "refund_order", () => refund(80), { agent: "agent_support", amount: 80 });
+await guard.run(token, "refund_order", () => refund(80),
+  { agent: "agent_support", amount: 80, proof: bot.prove(token, body), body, args });
 ```
+
+Depuis 0.2.0, le garde est **fermé par défaut** : un jeton non lié à la clé
+de l'agent (`unbound_token`) ou sans arguments fixés (`unbound_args`) est
+refusé. Pour désactiver une vérification, il faut le dire :
+`{ requireProof: false }`, `{ requireArgs: false }`, ou
+`AMTHE_REQUIRE_PROOF=0` / `AMTHE_REQUIRE_ARGS=0`.
 
 - `AmtheAgent` : `register()`, `authorize(action, amount?)`, `act(action, fn)`,
   `requestAction()`, `sendRelations()`, `policy()`, et

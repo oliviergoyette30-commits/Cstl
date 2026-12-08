@@ -239,7 +239,7 @@ def test_guard_replay_is_per_agent_and_amounts_are_exact():
         t = amthe_guard.AuthorizationToken(agent=agent, action="pay", request_id=rid, issued_at=1000, expires_at=1060,
                                           audit_hash="sha256:" + "0" * 64, signature="", amount=amount)
         return amthe_guard.AuthorizationToken(**{**t.__dict__, "signature": sk.sign(t.message()).hex()})
-    g = amthe_guard.AmtheGuard(pub, clock=lambda: 1010)
+    g = amthe_guard.AmtheGuard(pub, clock=lambda: 1010, require_proof=False, require_args=False)
     g.run(tok("eve", "r1"), "pay", lambda: None)
     g.run(tok("bob", "r1"), "pay", lambda: None)          # meme request_id, autre agent : accepte
     with pytest.raises(amthe_guard.Unauthorized, match="already_used"):

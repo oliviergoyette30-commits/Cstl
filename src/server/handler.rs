@@ -1812,8 +1812,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     match (store.issued_token(&h), store.issued_token_extra(&h)) {
                                         (Ok(Some((agent, action, _, _))), Ok(extra)) => {
                                             let request_id = extra.and_then(|e| e.1);
-                                            if !super::receipt::may_report(&sender, &agent) {
-                                                Err(if sender == agent { "self_receipt" } else { "not_an_executor" })
+                                            if let Err(why) = super::receipt::may_report(&sender, &agent) {
+                                                Err(why)
                                             } else {
                                                 let r = super::receipt::Receipt {
                                                     audit_hash: &h, agent: &agent, action: &action, request_id: request_id.as_deref(),

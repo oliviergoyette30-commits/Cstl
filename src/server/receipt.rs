@@ -10,9 +10,11 @@
 //! - Un seul recu par jeton (`receipt_exists`) ; `unknown` (delai depasse,
 //!   coupure en cours d'appel) peut etre complete une fois par le meme
 //!   executant.
-//! - Qui peut rendre compte : `AMTHE_EXECUTORS` (motifs). Sans ce reglage,
-//!   tout agent enregistre SAUF l'agent du jeton (`self_receipt`) : un agent
-//!   ne certifie pas lui-meme ce qu'il a fait.
+//! - Qui peut rendre compte : les agents nommes par `AMTHE_EXECUTORS`
+//!   (motifs), jamais l'agent du jeton lui-meme (`self_receipt`). Ferme par
+//!   defaut (2026-12-08) : sans ce reglage, aucun recu n'est accepte
+//!   (`executors_not_configured`). Avant, tout autre agent enregistre pouvait
+//!   certifier une execution qu'il n'avait pas faite.
 //! - Idempotence : une demande (`request_id`) dont un recu dit `ok` ou
 //!   `unknown` ne recoit plus de jeton (`already_executed`,
 //!   `execution_unknown`) ; `failed` permet de reessayer.
@@ -68,12 +70,17 @@ pub fn is_executor(name: &str) -> bool {
 }
 
 /// `sender` peut-il rendre compte de l'execution d'un jeton de `agent` ?
-pub fn may_report(sender: &str, agent: &str) -> bool {
+/// `Err` donne la raison du refus.
+pub fn may_report(sender: &str, agent: &str) -> Result<(), &'static str> {
     let ex = executors();
-    if ex.is_empty() {
-        sender != agent
+    if sender == agent {
+        Err("self_receipt")
+    } else if ex.is_empty() {
+        Err("executors_not_configured")
+    } else if ex.iter().any(|p| matches(p, sender)) {
+        Ok(())
     } else {
-        ex.iter().any(|p| matches(p, sender))
+        Err("not_an_executor")
     }
 }
 
@@ -90,9 +97,14 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_never_certifies_itself_by_default() {
+    fn only_named_executors_report_and_never_for_themselves() {
         std::env::remove_var("AMTHE_EXECUTORS");
-        assert!(!may_report("bot", "bot"));
-        assert!(may_report("gate", "bot"));
+        assert_eq!(may_report("bot", "bot"), Err("self_receipt"));
+        assert_eq!(may_report("gate", "bot"), Err("executors_not_configured"));
+        std::env::set_var("AMTHE_EXECUTORS", "gate_*");
+        assert_eq!(may_report("gate_billing", "bot"), Ok(()));
+        assert_eq!(may_report("other", "bot"), Err("not_an_executor"));
+        assert_eq!(may_report("gate_billing", "gate_billing"), Err("self_receipt"));
+        std::env::remove_var("AMTHE_EXECUTORS");
     }
 }

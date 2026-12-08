@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>amthe</groupId>
   <artifactId>amthe-client</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <packaging>jar</packaging>
   <name>AMTHE Java client</name>
   <description>Control of AI agents (AMTHE server client): Ed25519 identity, signed authorization before acting, token checks. No runtime dependency.</description>

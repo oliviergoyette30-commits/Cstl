@@ -123,6 +123,16 @@ def run(binary):
         server_key = (work / "amthe_adn.db.server_key.pub").read_text().strip()
         guard = AmtheGuard(server_key)    # dans le systeme qui execute : il ne croit que cette cle
 
+        def ask(action, args, amount=None):
+            # Jeton lie a la cle de l'agent et aux arguments exacts (le garde
+            # refuse un jeton qui ne l'est pas : ferme par defaut).
+            return bot.authorize(action, amount, args=args, bind_key=True)
+
+        def execute(token, action, args, func, amount=None):
+            body = action.encode()
+            return guard.run(token, action, func, agent="agent_support", amount=amount,
+                             proof=bot.prove(token, body) if token else None, proof_body=body, call_args=args)
+
         builtins.print = lambda *a, **k: None   # le SDK est bavard ; la demo parle seule
         owner = m.AmtheAgent("responsable", "none", port=srv.port)
         bot = m.AmtheAgent("agent_support", "none", port=srv.port)
@@ -139,8 +149,8 @@ def run(binary):
         ok("interdit : wipe_db ; interdit : refund_order au-dela de 100")
 
         say(2, "Action permise : jeton signe par le serveur, verifie par le systeme qui execute")
-        token = bot.authorize("read_logs")
-        done = guard.run(token, "read_logs", lambda: "journaux lus", agent="agent_support")
+        token = ask("read_logs", {"jours": 1})
+        done = execute(token, "read_logs", {"jours": 1}, lambda: "journaux lus")
         check(done == "journaux lus", f"read_logs execute (jeton valide {token.expires_at - token.issued_at} s)",
               "read_logs non execute")
 
@@ -153,8 +163,8 @@ def run(binary):
             ok(f"wipe_db refuse : raison {e.reason}, regle {e.rule}")
 
         say(4, "Plafond de montant")
-        t50 = bot.authorize("refund_order", amount=50)
-        guard.run(t50, "refund_order", lambda: None, agent="agent_support", amount=50)
+        t50 = ask("refund_order", {"commande": 41, "montant": 50}, amount=50)
+        execute(t50, "refund_order", {"commande": 41, "montant": 50}, lambda: None, amount=50)
         ok("remboursement de 50 : autorise et execute")
         try:
             bot.authorize("refund_order", amount=500)
@@ -164,14 +174,17 @@ def run(binary):
             ok(f"remboursement de 500 : refuse ({e.reason})")
 
         say(5, "Le systeme qui execute refuse un jeton falsifie ou reutilise")
-        t = bot.authorize("refund_order", amount=80)
+        a80 = {"commande": 42, "montant": 80}
+        t = ask("refund_order", a80, amount=80)
         for label, fn in [
             ("montant change dans le jeton (80 -> 8000)",
-             lambda: guard.run(AuthorizationToken(**{**t.__dict__, "amount": "8000"}), "refund_order",
-                               lambda: None, agent="agent_support", amount=8000)),
+             lambda: execute(AuthorizationToken(**{**t.__dict__, "amount": "8000"}), "refund_order",
+                             a80, lambda: None, amount=8000)),
+            ("jeton de la commande 42 presente pour la commande 43",
+             lambda: execute(t, "refund_order", {"commande": 43, "montant": 80}, lambda: None, amount=80)),
             ("jeton de refund_order presente pour wipe_db",
-             lambda: guard.run(t, "wipe_db", lambda: None, agent="agent_support")),
-            ("sans jeton", lambda: guard.run(None, "wipe_db", lambda: None)),
+             lambda: execute(t, "wipe_db", a80, lambda: None)),
+            ("sans jeton", lambda: execute(None, "wipe_db", {}, lambda: None)),
         ]:
             try:
                 fn()
@@ -179,9 +192,9 @@ def run(binary):
                 bad(f"{label} : accepte")
             except Unauthorized as e:
                 ok(f"{label} : refuse ({e.reason})")
-        guard.run(t, "refund_order", lambda: None, agent="agent_support", amount=80)
+        execute(t, "refund_order", a80, lambda: None, amount=80)
         try:
-            guard.run(t, "refund_order", lambda: None, agent="agent_support", amount=80)
+            execute(t, "refund_order", a80, lambda: None, amount=80)
             failures += 1
             bad("jeton reutilise : accepte")
         except Unauthorized as e:

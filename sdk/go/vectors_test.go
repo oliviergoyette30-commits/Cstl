@@ -93,6 +93,7 @@ func TestTokenVectors(t *testing.T) {
 		}
 		now := c.Now
 		g.Skew, g.Clock = v.Token.Skew, func() float64 { return now }
+		g.RequireProof, g.RequireArgs = false, false // the vectors use plain tokens
 		amount := ""
 		if c.Amount != nil {
 			amount = *c.Amount

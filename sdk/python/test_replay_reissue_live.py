@@ -97,7 +97,7 @@ def test_a_replayed_action_request_gets_no_new_token(server, monkeypatch, tmp_pa
     token = bot.authorize("refund_order", amount=80, bind_key=True)
     proof = bot.prove(token, body)
     replay_db = str(tmp_path / "replay.db")
-    AmtheGuard(key, replay_db=replay_db).run(token, "refund_order", lambda: executions.append("legit"),
+    AmtheGuard(key, replay_db=replay_db, require_proof=False, require_args=False).run(token, "refund_order", lambda: executions.append("legit"),
                                              amount=80, proof=proof, proof_body=body)
     assert executions == ["legit"]
 
@@ -115,7 +115,7 @@ def test_a_replayed_action_request_gets_no_new_token(server, monkeypatch, tmp_pa
     import dataclasses
     reissued = dataclasses.replace(token, issued_at=token.issued_at + 9, expires_at=token.expires_at + 9)
     with pytest.raises(Unauthorized) as e:
-        AmtheGuard(key).check(reissued, "refund_order", amount=80, proof=proof, body=body)
+        AmtheGuard(key, require_proof=False, require_args=False).check(reissued, "refund_order", amount=80, proof=proof, body=body)
     assert e.value.reason in ("bad_signature", "bad_proof")
     assert executions == ["legit"]
 
@@ -138,8 +138,8 @@ def test_single_use_is_shared_by_guards_through_the_server(server, monkeypatch, 
     bot, _ = agent_with_spy(monkeypatch, tmp_path, port)
     executions = []
     token = bot.authorize("export_report")
-    gate_a = AmtheGuard(key, online=("127.0.0.1", port))
-    gate_b = AmtheGuard(key, online=("127.0.0.1", port))
+    gate_a = AmtheGuard(key, online=("127.0.0.1", port), require_proof=False, require_args=False)
+    gate_b = AmtheGuard(key, online=("127.0.0.1", port), require_proof=False, require_args=False)
     gate_a.run(token, "export_report", lambda: executions.append("a"))
     with pytest.raises(Unauthorized) as e:
         gate_b.run(token, "export_report", lambda: executions.append("b"))
@@ -157,7 +157,7 @@ def test_a_consume_answer_without_the_signed_consume_line_is_refused(server, mon
     key = (workdir / "amthe_adn.db.server_key.pub").read_text().strip()
     bot, _ = agent_with_spy(monkeypatch, tmp_path, port)
     token = bot.authorize("export_report")
-    guard = AmtheGuard(key, online=("127.0.0.1", port))
+    guard = AmtheGuard(key, online=("127.0.0.1", port), require_proof=False, require_args=False)
     real = socket.create_connection
 
     class Stripping:

@@ -41,7 +41,7 @@ public final class Agent {
     public static final class Options {
         public String amount, approvalId, mandate;
         /** Bind the token to this agent's key: present prove(token, body). Defaults to AMTHE_BIND_TOKENS. */
-        public boolean bindKey = Guard.envTrue("AMTHE_BIND_TOKENS");
+        public boolean bindKey = Guard.envFlag("AMTHE_BIND_TOKENS", false);
         public boolean bindPolicy;
         public Object args;
         public boolean hasArgs;

@@ -10,9 +10,12 @@ bloque. Ici, c'est le systeme qui execute l'action (base de donnees, API,
 outil) qui exige la preuve :
 
     guard = AmtheGuard(open("amthe_adn.db.server_key.pub").read())  # cle epinglee
-    guard.run(token, "wipe_db", wipe_db)   # leve Unauthorized sinon
+    guard.run(token, "wipe_db", wipe_db, proof=proof, proof_body=body,
+              call_args=args)   # leve Unauthorized sinon
 
-et l'agent obtient le jeton par `AmtheAgent.authorize("wipe_db")`.
+et l'agent obtient le jeton par
+`AmtheAgent.authorize("wipe_db", args=args, bind_key=True)`, puis la preuve
+par `agent.prove(token, body)`.
 
 Le jeton est verifie contre la cle PUBLIQUE du serveur, distribuee hors bande
 (fichier `<base>.server_key.pub`) : la cle `server_key` recopiee dans la
@@ -32,8 +35,15 @@ Revue d'attaque du 2026-12-02 :
 - montants compares en decimal exact (Decimal), plus en virgule flottante ;
 - jeton LIE a la cle de l'agent (`agent_key`, demande avec
   `authorize(..., bind_key=True)`) : il ne vaut qu'avec une preuve signee par
-  cette cle sur le corps de la requete (`proof_message`). `require_proof=True`
-  refuse les jetons non lies. Un jeton intercepte ne sert plus a rien.
+  cette cle sur le corps de la requete (`proof_message`). Un jeton intercepte
+  ne sert plus a rien.
+
+Ferme par defaut depuis le 2026-12-08 (0.2.0), comme le garde Rust : un jeton
+non lie a la cle de l'agent, ou qui ne fixe pas les arguments exacts, est
+refuse (`unbound_token`, `unbound_args`). L'agent demande donc
+`authorize(action, args=..., bind_key=True)` et le systeme vise passe
+`proof=agent.prove(token, body), proof_body=body, call_args=...`.
+`require_proof=False` / `require_args=False` les desactivent explicitement.
 """
 import hashlib
 import os
@@ -241,12 +251,17 @@ class AmtheGuard:
             host, _, port = os.environ["AMTHE_GUARD_ONLINE"].rpartition(":")
             online = (host or "127.0.0.1", int(port))
         self.online, self.online_timeout = online, online_timeout
+        # Ferme par defaut (2026-12-08), comme le garde Rust : un jeton non lie
+        # a la cle de l'agent (`unbound_token`) ou qui ne fixe pas les
+        # arguments exacts (`unbound_args`) est refuse. Avant, ces deux
+        # controles etaient desactives sauf configuration. Pour les desactiver
+        # explicitement : require_proof=False / require_args=False, ou
+        # AMTHE_REQUIRE_PROOF=0 / AMTHE_REQUIRE_ARGS=0.
         if require_proof is None:
-            require_proof = env_flag("AMTHE_REQUIRE_PROOF", False)
+            require_proof = env_flag("AMTHE_REQUIRE_PROOF", True)
         self.require_proof = require_proof
-        # 2026-12-05 : refuser un jeton qui ne fixe pas les arguments exacts.
         if require_args is None:
-            require_args = env_flag("AMTHE_REQUIRE_ARGS", False)
+            require_args = env_flag("AMTHE_REQUIRE_ARGS", True)
         self.require_args = require_args
         self._lock = threading.Lock()
         # (agent, request_id) -> expires_at ; les jetons expires sont oublies.

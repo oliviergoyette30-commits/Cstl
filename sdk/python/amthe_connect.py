@@ -93,9 +93,10 @@ def _server_key(explicit):
     return key.strip()
 
 
-def _guard(server_key, online=None, replay_db=None, require_proof=None):
+def _guard(server_key, online=None, replay_db=None, require_proof=None, require_args=None):
     from amthe_guard import AmtheGuard
-    return AmtheGuard(_server_key(server_key), online=online, replay_db=replay_db, require_proof=require_proof)
+    return AmtheGuard(_server_key(server_key), online=online, replay_db=replay_db, require_proof=require_proof,
+                      require_args=require_args)
 
 
 class Connector:
@@ -109,7 +110,11 @@ class Connector:
         self.host = host or os.environ.get("AMTHE_HOST", "127.0.0.1")
         self.port = int(port or os.environ.get("AMTHE_PORT", "5050"))
         self.prefix = prefix
-        self.guard = _guard(server_key, online, replay_db)
+        # Le jeton est demande et verifie dans CE processus, sans transiter par
+        # le reseau : la preuve de possession n'apporte rien ici. Les arguments
+        # sont lies par `guarded(bind_args=True)` (defaut), et verifies quand le
+        # jeton les porte ; `bind_args=False` reste un choix explicite.
+        self.guard = _guard(server_key, online, replay_db, require_proof=False, require_args=False)
         self._agent = None
         self._lock = threading.Lock()
 

@@ -87,6 +87,9 @@ def mk(server, monkeypatch):
 
 def guard(server, **kw):
     from amthe_guard import AmtheGuard
+    # Jetons simples dans ces tests : controles desactives EXPLICITEMENT (ferme par defaut depuis 0.2.0).
+    kw.setdefault("require_proof", False)
+    kw.setdefault("require_args", False)
     return AmtheGuard((server[0] / "amthe_adn.db.server_key.pub").read_text(), **kw)
 
 

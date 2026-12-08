@@ -723,6 +723,13 @@ Avant, il fallait enchaîner `verify_authorization`, `verify_proof`,
 nulle part. Ces fonctions restent disponibles, mais seul `Guard` vérifie
 tout.
 
+**Tous les gardes des SDK sont fermés par défaut (2026-12-08, SDK 0.2.0).**
+Python, TypeScript, Go et Java se comportent maintenant comme le `Guard`
+Rust : `unbound_token` et `unbound_args`, sauf si le système qui exécute
+désactive explicitement ces contrôles (`require_proof` / `require_args`, ou
+`AMTHE_REQUIRE_PROOF=0` / `AMTHE_REQUIRE_ARGS=0`). Avant, ils étaient
+désactivés sauf configuration.
+
 ### 7.4 Arrêt d'urgence (ajouté le 2026-11-25)
 
 ```
@@ -975,9 +982,11 @@ INTENT_PAYLOAD [purpose=execution_receipt, sender=<exécutant>, receiver=server,
 
 - `result_sha256` (SHA-256 du résultat) et `detail` (au plus 64 caractères
   `[A-Za-z0-9_.-]`) sont facultatifs.
-- **Qui rend compte :** les agents de `AMTHE_EXECUTORS` (motifs). Sans ce
-  réglage, tout agent enregistré **sauf** l'agent du jeton
-  (`self_receipt`) ; sinon `not_an_executor`.
+- **Qui rend compte :** les agents de `AMTHE_EXECUTORS` (motifs), jamais
+  l'agent du jeton (`self_receipt`) ; un autre agent reçoit
+  `not_an_executor`. Sans ce réglage, aucun reçu n'est accepté
+  (`executors_not_configured`, 2026-12-08). Avant, tout agent enregistré
+  sauf l'agent du jeton pouvait rendre compte.
 - **Un seul reçu par jeton** (`receipt_exists`). `unknown` (délai dépassé,
   coupure pendant l'appel : on ne sait pas si l'effet a eu lieu) peut être
   complété une fois, par le même exécutant.

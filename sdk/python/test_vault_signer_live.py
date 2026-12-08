@@ -158,7 +158,7 @@ def test_the_server_key_stays_in_the_vault(vault, work):
             owner, bot = agent(port, "owner_ops"), agent(port, "bot")
             owner.send_relations("server", [{"type": "PERFORM", "subject": "bot", "object": "read_logs", "modality": "MAY"}])
             token = bot.authorize("read_logs")
-        amthe_guard.AmtheGuard(vault.public.hex()).run(token, "read_logs", lambda: None)   # signe par le coffre
+        amthe_guard.AmtheGuard(vault.public.hex(), require_proof=False, require_args=False).run(token, "read_logs", lambda: None)   # signe par le coffre
         assert vault.signed > 0
     finally:
         p.kill()
@@ -233,7 +233,7 @@ def test_moving_a_local_key_into_the_vault(vault, work):
             owner = agent(port, "owner_ops")
             owner.send_relations("server", [{"type": "PERFORM", "subject": "owner_ops", "object": "x", "modality": "MAY"}])
             token = owner.authorize("x")
-        amthe_guard.AmtheGuard(vault.public.hex()).check(token, "x")
+        amthe_guard.AmtheGuard(vault.public.hex(), require_proof=False, require_args=False).check(token, "x")
     finally:
         p.kill()
         p.wait()

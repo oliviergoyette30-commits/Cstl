@@ -140,7 +140,7 @@ def test_a_stricter_policy_stops_tokens_already_issued(server, mk):
     assert bot.authorize("export_report").policy_hash is None     # sur demande seulement
     token = bot.authorize("export_report", bind_policy=True)
     assert token.policy_hash and token.policy_hash.startswith("sha256:")
-    guard = AmtheGuard((work / "amthe_adn.db.server_key.pub").read_text(), online=("127.0.0.1", port))
+    guard = AmtheGuard((work / "amthe_adn.db.server_key.pub").read_text(), online=("127.0.0.1", port), require_proof=False, require_args=False)
     assert guard.live_status(token) == "valid"
     # La politique change pour (bot, export_report) : le jeton deja delivre ne vaut plus.
     rules(owner, {"type": "PERFORM", "subject": bot.name, "object": "export_report", "modality": "MUST_NOT",

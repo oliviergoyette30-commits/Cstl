@@ -227,7 +227,7 @@ def test_amount_limit_is_enforced_by_server_and_guard(authority_server, monkeypa
     # Le jeton porte le montant : le systeme vise ne peut pas en executer un autre.
     token = bot.authorize("refund_order", 80)
     assert token.amount == "80", token
-    guard = AmtheGuard((authority_server / "amthe_adn.db.server_key.pub").read_text())
+    guard = AmtheGuard((authority_server / "amthe_adn.db.server_key.pub").read_text(), require_proof=False, require_args=False)
     with pytest.raises(Unauthorized, match="wrong_amount"):
         guard.run(token, "refund_order", lambda: "rembourse", amount=5000)
     assert guard.run(token, "refund_order", lambda: "rembourse", amount=80) == "rembourse"

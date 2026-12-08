@@ -82,6 +82,13 @@ class LiveTest {
             AtomicInteger ran = new AtomicInteger();
 
             Token tok = bot.authorize("read_logs");
+            // Closed by default (2026-12-08): a plain token is refused. The checks
+            // below use plain tokens, so the guard turns these off EXPLICITLY.
+            if (System.getenv("AMTHE_REQUIRE_PROOF") == null)
+                assertEquals("unbound_token", reason(assertThrows(Unauthorized.class,
+                    () -> g.check(tok, "read_logs", new Guard.Call().agent("bot_java")))));
+            g.requireProof = false;
+            g.requireArgs = false;
             g.run(tok, "read_logs", ran::incrementAndGet, new Guard.Call().agent("bot_java"));
             assertEquals("already_used", reason(assertThrows(Unauthorized.class, () -> g.run(tok, "read_logs", ran::incrementAndGet, null))));
 
@@ -110,6 +117,7 @@ class LiveTest {
             g.online("127.0.0.1", port);
             g.run(tb, "read_logs", ran::incrementAndGet, new Guard.Call().proof(bot.prove(tb, body), body));
             Guard g2 = new Guard(pub).online("127.0.0.1", port);
+            g2.requireArgs = false;
             assertEquals("already_used", reason(assertThrows(Unauthorized.class,
                 () -> g2.run(tb, "read_logs", ran::incrementAndGet, new Guard.Call().proof(bot.prove(tb, body), body)))));
             assertEquals(3, ran.get());

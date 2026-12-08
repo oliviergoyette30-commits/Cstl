@@ -68,6 +68,8 @@ class VectorsTest {
             double now = (Double) c.get("now");
             g.skew = (Double) tv.get("skew");
             g.clock = () -> now;
+            g.requireProof = false;   // the vectors use plain tokens
+            g.requireArgs = false;
             String got = "ok";
             try {
                 g.check(t, (String) c.get("action"), new Guard.Call().agent((String) c.get("agent")).amount((String) c.get("amount")));

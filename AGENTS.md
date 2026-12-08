@@ -68,8 +68,10 @@ languages.
 ```ts
 const bot = new AmtheAgent("agent_support", { port: 5050 });
 await bot.register();
-const token = await bot.authorize("refund_order", 80);          // ActionDenied if refused
-await new AmtheGuard(serverKeyHex).run(token, "refund_order", doIt, { amount: 80 });
+const args = { order_id: 42, amount: 80 }, body = JSON.stringify(args);
+const token = await bot.authorize("refund_order", 80, { bindKey: true, args });   // ActionDenied if refused
+await new AmtheGuard(serverKeyHex).run(token, "refund_order", doIt,
+  { amount: 80, proof: bot.prove(token, body), body, args });
 ```
 
 It also has (2026-11-25) revocation, emergency stop, human approval, the
@@ -1235,9 +1237,12 @@ that performs the action (a database, an API, a tool) demand proof:
 Then the agent and the target work like this:
 
 ```python
-token = agent.authorize("wipe_db")                    # ActionDenied if refused
+args = {"table": "sessions"}
+body = b'{"op": "wipe_db", "table": "sessions"}'               # the request the target receives
+token = agent.authorize("wipe_db", args=args, bind_key=True)    # ActionDenied if refused
 guard = AmtheGuard(open("amthe_adn.db.server_key.pub").read())   # in the target system
-guard.run(token, "wipe_db", do_it)                    # Unauthorized otherwise
+guard.run(token, "wipe_db", do_it, call_args=args,              # Unauthorized otherwise
+          proof=agent.prove(token, body), proof_body=body)
 ```
 
 The guard refuses a missing token, a forged token, a token from another
@@ -1260,6 +1265,19 @@ proof_body=body)`.
   `"require_proof": false` in the gate config, or `AMTHE_REQUIRE_PROOF=0`.
   `@guarded` and the MCP proxy check in the same process that got the
   token, so nothing travels and they do not require it.
+- **Every guard is closed by default since 0.2.0** (2026-12-08). An outside
+  review found that the basic `AmtheGuard` in Python and TypeScript, and the
+  `Guard` in Go and Java, accepted unbound tokens unless configured, while
+  the Rust `Guard` refused them. Now all five refuse a token not bound to the
+  agent's key (`unbound_token`) or without fixed arguments (`unbound_args`).
+  The agent asks `authorize(action, args=..., bind_key=True)` and the
+  executing system passes `proof=agent.prove(token, body)`,
+  `proof_body=body` and `call_args=...`. To turn a check off, say so:
+  `require_proof=False` / `require_args=False` (TypeScript `requireProof`,
+  `requireArgs`; Go `RequireProof`, `RequireArgs`; Java `requireProof`,
+  `requireArgs`), or `AMTHE_REQUIRE_PROOF=0` / `AMTHE_REQUIRE_ARGS=0`.
+  `@guarded`, the MCP proxy and `agent.act()` do so explicitly, since they
+  check in the process that got the token.
 - A missing proof gives `proof_required`, and a proof from another key or
   for another body gives `bad_proof`.
 - **Replay of a captured request** (2026-12-05, `docs/RED_TEAM_2026-12-05.md`).
@@ -2069,8 +2087,11 @@ bot.execution_status(request_id="pay-1182", server_key=key)                  # p
 bot.authorize("pay", amount=500, request_id="pay-1182")   # after an ok receipt: ActionDenied already_executed
 ```
 
-- `AMTHE_EXECUTORS=gate_*` names who may report. Without it, any registered
-  agent except the token's own agent (`self_receipt`).
+- `AMTHE_EXECUTORS=gate_*` names who may report, never the token's own
+  agent (`self_receipt`). Closed by default since 2026-12-08: without
+  `AMTHE_EXECUTORS`, no receipt is accepted (`executors_not_configured`).
+  Before, any other registered agent could certify an execution it never
+  did.
 - One receipt per token (`receipt_exists`); `unknown` (timeout, cut
   connection) can be completed once by the same executor.
 - The server audits the receipt and signs it (`receipt_hash`,

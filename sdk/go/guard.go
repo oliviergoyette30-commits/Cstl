@@ -383,9 +383,15 @@ type Guard struct {
 	used         map[string]int64
 }
 
-func envTrue(name string) bool {
-	v := strings.ToLower(os.Getenv(name))
-	return v == "1" || v == "true"
+// envFlag: 1/true/yes/on -> true, 0/false/no/off -> false, otherwise dflt.
+func envFlag(name string, dflt bool) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(name))) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	return dflt
 }
 
 // NewGuard: serverPublicKeyHex comes from <db>.server_key.pub, never from a response.
@@ -395,7 +401,11 @@ func NewGuard(serverPublicKeyHex string) (*Guard, error) {
 	}
 	return &Guard{key: strings.TrimSpace(serverPublicKeyHex), Skew: 5,
 		Clock:        func() float64 { return float64(time.Now().UnixNano()) / 1e9 },
-		RequireProof: envTrue("AMTHE_REQUIRE_PROOF"), RequireArgs: envTrue("AMTHE_REQUIRE_ARGS"),
+		// Closed by default (2026-12-08), like the Rust guard: a token not bound
+		// to the agent's key (unbound_token) or without fixed arguments
+		// (unbound_args) is refused. Set RequireProof/RequireArgs to false, or
+		// AMTHE_REQUIRE_PROOF=0 / AMTHE_REQUIRE_ARGS=0, to turn them off.
+		RequireProof: envFlag("AMTHE_REQUIRE_PROOF", true), RequireArgs: envFlag("AMTHE_REQUIRE_ARGS", true),
 		used: map[string]int64{}}, nil
 }
 

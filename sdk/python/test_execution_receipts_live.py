@@ -117,7 +117,7 @@ def test_revoked_mandate_stops_an_issued_token(env):
     with redirect_stdout(io.StringIO()):
         mid = human.grant_mandate(bot.name, ["wire_transfer"], max_amount=500)
         tok = bot.authorize("wire_transfer", amount=500, mandate=mid)
-    guard = amthe_guard.AmtheGuard(key, online=("127.0.0.1", port))
+    guard = amthe_guard.AmtheGuard(key, online=("127.0.0.1", port), require_proof=False, require_args=False)
     guard.check(tok, "wire_transfer", amount=500)
     with redirect_stdout(io.StringIO()):
         human.revoke_mandate(mid)
@@ -160,3 +160,28 @@ def test_gate_reports_and_a_retry_never_reaches_the_database(env, tmp_path):
         assert rows == [(42, 80.0)]
     finally:
         httpd.shutdown()
+
+
+def test_without_executors_no_receipt_is_accepted(tmp_path, monkeypatch):
+    """Ferme par defaut (2026-12-08) : sans AMTHE_EXECUTORS, aucun agent ne
+    peut certifier une execution. Avant, tout autre agent enregistre le pouvait."""
+    proc, work, port = start({"AMTHE_PRINCIPALS": "human_*"})
+    try:
+        monkeypatch.setenv("HOME", str(work))
+        import amthe_llm_agent as m
+        with redirect_stdout(io.StringIO()):
+            owner, bot, gate = (m.AmtheAgent(f"{p}_{uuid.uuid4().hex[:8]}", "none", port=port)
+                                for p in ("owner", "bot", "gate"))
+            for a in (owner, bot, gate):
+                assert a.register()
+        allow(owner, bot, "refund_order")
+        with redirect_stdout(io.StringIO()):
+            tok = bot.authorize("refund_order", amount=80)
+            with pytest.raises(m.ControlDenied, match="executors_not_configured"):
+                gate.report_execution(tok, "ok")
+            with pytest.raises(m.ControlDenied, match="self_receipt"):
+                bot.report_execution(tok, "ok")
+            assert bot.execution_status(tok)["status"] == "pending"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=15)

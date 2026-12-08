@@ -42,7 +42,7 @@ def test_sdk_guard_matches_token_verdicts():
     assert base.message().decode() == t["message"]
     for c in t["verdicts"]:
         tok = AuthorizationToken(**{**base.__dict__, **c.get("token", {})})
-        guard = AmtheGuard(t["server_public_key"], skew=t["skew"], clock=lambda c=c: c["now"])
+        guard = AmtheGuard(t["server_public_key"], skew=t["skew"], clock=lambda c=c: c["now"], require_proof=False, require_args=False)
         try:
             guard.check(tok, c["action"], c["agent"], c["amount"])
             got = "ok"
