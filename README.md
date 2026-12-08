@@ -787,7 +787,7 @@ By Olivier Goyette. Two licenses since 2026-11-29, summed up in
   - **Paid:** a commercial license, for more agents in production or to
     offer Amthe to others as a product or a service.
   - Each version becomes Apache 2.0 four years after it is published.
-- **The client SDKs (TypeScript, and the core Python client), the
+- **The client SDKs (TypeScript, Go, Java, and the core Python client), the
   conformance tests and the control specification: Apache License 2.0**
   ([LICENSE-APACHE](LICENSE-APACHE)), so anyone can integrate freely.
 

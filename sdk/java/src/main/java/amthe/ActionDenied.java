@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package amthe;
 
 /** The server refused the action, or did not give a full signed token. approvalId is set when a human must approve. */

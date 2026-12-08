@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package amthe
 
 import (
@@ -400,7 +401,7 @@ func NewGuard(serverPublicKeyHex string) (*Guard, error) {
 		return nil, err
 	}
 	return &Guard{key: strings.TrimSpace(serverPublicKeyHex), Skew: 5,
-		Clock:        func() float64 { return float64(time.Now().UnixNano()) / 1e9 },
+		Clock: func() float64 { return float64(time.Now().UnixNano()) / 1e9 },
 		// Closed by default (2026-12-08), like the Rust guard: a token not bound
 		// to the agent's key (unbound_token) or without fixed arguments
 		// (unbound_args) is refused. Set RequireProof/RequireArgs to false, or
