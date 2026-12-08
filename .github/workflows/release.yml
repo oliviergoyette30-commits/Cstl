@@ -1,7 +1,9 @@
 # Binaires du serveur et paquet Python (2026-11-25), pour que l'on puisse
-# essayer AMTHE sans compiler Rust. Declenche par une etiquette v* ou a la
-# main. Les fichiers sont attaches a l'execution du workflow (artefacts) ;
-# les publier dans une release GitHub ou sur PyPI reste une decision humaine.
+# essayer AMTHE sans compiler Rust. Declenche par une release GitHub publiee
+# ou a la main. Les fichiers sont attaches a l'execution du workflow
+# (artefacts). Quand une release est publiee (2026-12-08), ils sont aussi
+# joints a cette release : une archive du serveur par systeme, la roue
+# Python et SHA256SUMS. Publier la release reste une decision humaine.
 #
 # Publication (2026-11-29) : seulement a la main (Actions > release > Run
 # workflow), en cochant ce qu'on publie :
@@ -17,8 +19,8 @@
 name: release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish_pypi:
@@ -137,3 +139,46 @@ jobs:
       # proprietaire sur npmjs.com, avec sa double authentification.
       - name: Met la version en attente
         run: npm stage publish --access public
+
+  github-release:
+    name: Fichiers joints a la release GitHub
+    if: github.event_name == 'release'
+    needs: [server, python]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefacts
+      - name: Une archive par systeme, la roue et SHA256SUMS
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -eu
+          v="${TAG#v}"
+          mkdir out
+          pack() {  # artefact, systeme, extension
+            d="amthe_parser-$v-$2"
+            mkdir "$d"
+            cp artefacts/"$1"/amthe_parser* "$d"/
+            cp README.md LICENSE LICENSE-APACHE LICENSING.md "$d"/
+            if [ "$3" = zip ]; then
+              zip -qr "out/$d.zip" "$d"
+            else
+              chmod 755 "$d"/amthe_parser
+              tar -czf "out/$d.tar.gz" "$d"
+            fi
+          }
+          pack amthe_parser-ubuntu-latest linux-x86_64 tar
+          pack amthe_parser-macos-latest macos-arm64 tar
+          pack amthe_parser-windows-latest windows-x86_64 zip
+          cp artefacts/amthe-python/*.whl out/
+          (cd out && sha256sum * > SHA256SUMS)
+          ls -l out
+      - name: Joint les fichiers a la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
