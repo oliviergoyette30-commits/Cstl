@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Package amthe is a Go client for the AMTHE control layer: Ed25519 identity,
 // signed authorization before acting, and token checks in the system that
 // executes (docs/AMTHE_CONTROLE_SPEC_v1.md). It produces the same signed bytes

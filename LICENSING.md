@@ -36,6 +36,7 @@ Le nom « Amthe » n'est accordé par aucune des deux licences (voir `NOTICE`).
 ## Apache License 2.0 (`LICENSE-APACHE`) : de quoi s'intégrer librement
 
 - le SDK TypeScript (`sdk/typescript/`) ;
+- les SDK Go (`sdk/go/`) et Java (`sdk/java/`), depuis le 2026-12-08 ;
 - le client Python de base : `amthe_client`, `amthe_llm_agent`, `amthe_signing`,
   `amthe_signing_python`, `amthe_guard` (vérification des jetons),
   `amthe_receipt` et `amthe_connect` (`@guarded`, `A2AGuard`). Chacun porte
