@@ -9,11 +9,26 @@ body:
       description: What you ran, what you expected, what you got. Paste the real output.
     validations:
       required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands or code that shows the problem.
+      placeholder: |
+        1. pip install amthego==0.2.0
+        2. amthe demo
+        3. ...
   - type: input
     id: commit
     attributes:
-      label: Commit or version
-      placeholder: git rev-parse --short HEAD
+      label: Version or commit
+      description: "Package version (pip show amthego, npm ls amthego) or git rev-parse --short HEAD."
+      placeholder: amthego 0.2.0
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: Ubuntu 24.04, Python 3.12, Node 22
   - type: dropdown
     id: part
     attributes:
