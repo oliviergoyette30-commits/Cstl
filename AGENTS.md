@@ -40,8 +40,9 @@ It prints `Tout est conforme : 7/7.` Live test: `sdk/python/test_demo_live.py`.
 The other installed commands are `amthe-mcp-proxy`, `amthe-a2a-proxy`,
 `amthe-gate`, `amthe-approve`, `amthe-deliberate`, `amthe-mcp-server`, `amthe-witness`
 and `amthe-replica`. Server binaries for Linux, macOS and Windows, plus the
-wheel, are built by `.github/workflows/release.yml` (on a `v*` tag or by
-hand). Publishing them is a human decision.
+wheel, are built by `.github/workflows/release.yml`: by hand, or when a
+GitHub release is published, which then gets them attached. Publishing a
+release is a human decision.
 
 ## Writing your own client or server — the frozen spec
 
