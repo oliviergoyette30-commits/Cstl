@@ -94,7 +94,9 @@ class Gate:
         self.guard = None
         if server_key:
             from amthe_guard import AmtheGuard
-            self.guard = AmtheGuard(server_key)
+            # Jeton demande et verifie dans ce processus (pas de transit) :
+            # pas de preuve de possession ; les arguments, eux, sont toujours lies.
+            self.guard = AmtheGuard(server_key, require_proof=False, require_args=True)
 
     def decide(self, tool, arguments, taint=None):
         """(autorise, raison, regle). Toute erreur refuse. Si la session est

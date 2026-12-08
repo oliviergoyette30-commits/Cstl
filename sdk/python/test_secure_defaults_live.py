@@ -136,9 +136,9 @@ def test_server_key_rotation_keeps_the_history(workdir, monkeypatch, tmp_path):
         assert not resp.is_error, resp.raw
         token = bot.authorize("read_logs")
         from amthe_guard import AmtheGuard, Unauthorized
-        assert AmtheGuard(new_key).run(token, "read_logs", lambda: "ok") == "ok"
+        assert AmtheGuard(new_key, require_proof=False, require_args=False).run(token, "read_logs", lambda: "ok") == "ok"
         with pytest.raises(Unauthorized, match="bad_signature"):
-            AmtheGuard(old_key).run(bot.authorize("read_logs"), "read_logs", lambda: "ok")
+            AmtheGuard(old_key, require_proof=False, require_args=False).run(bot.authorize("read_logs"), "read_logs", lambda: "ok")
     finally:
         stop(proc)
     # Ancienne cle epinglee : refus de demarrer.

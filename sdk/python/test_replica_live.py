@@ -156,7 +156,7 @@ def test_verified_standby_replica_and_failover(monkeypatch):
             with pytest.raises(m.ActionDenied):
                 bot2.authorize("wipe_db")
         ran = []
-        AmtheGuard(pub).run(token2, "refund_order", lambda: ran.append(1), amount=70)
+        AmtheGuard(pub, require_proof=False, require_args=False).run(token2, "refund_order", lambda: ran.append(1), amount=70)
         assert ran == [1]
     finally:
         proc2.terminate()

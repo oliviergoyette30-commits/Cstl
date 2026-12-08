@@ -19,7 +19,7 @@ function token(fields: Partial<AuthorizationToken>): AuthorizationToken {
 const reason = (f: () => void) => { try { f(); return "ok"; } catch (e) { return (e as Unauthorized).reason; } };
 
 test("un jeton lie exige une preuve de la cle de l'agent, sur ce corps", () => {
-  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: false });
   const t = token({ agent_key: publicHex(agentKey) });
   const body = '{"operation":"pay"}';
   const proof = sign(null, proofMessage(t, body), agentKey).toString("hex");
@@ -32,8 +32,26 @@ test("un jeton lie exige une preuve de la cle de l'agent, sur ce corps", () => {
   assert.equal(reason(() => strict.check(token({}), "pay")), "unbound_token");
 });
 
+test("ferme par defaut (0.2.0) : jeton non lie a la cle, ou sans arguments fixes, refuse", () => {
+  const prev = [process.env.AMTHE_REQUIRE_PROOF, process.env.AMTHE_REQUIRE_ARGS];
+  delete process.env.AMTHE_REQUIRE_PROOF; delete process.env.AMTHE_REQUIRE_ARGS;
+  try {
+    const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+    assert.equal(reason(() => g.check(token({}), "pay")), "unbound_token");
+    const t = token({ agent_key: publicHex(agentKey) });
+    const proof = sign(null, proofMessage(t, "b"), agentKey).toString("hex");
+    assert.equal(reason(() => g.check(t, "pay", null, null, proof, "b")), "unbound_args");
+    // Desactivation explicite seulement : option, ou variable d'environnement a 0.
+    process.env.AMTHE_REQUIRE_PROOF = "0"; process.env.AMTHE_REQUIRE_ARGS = "0";
+    assert.equal(reason(() => new AmtheGuard(serverHex, { clock: () => 1010 }).check(token({}), "pay")), "ok");
+  } finally {
+    if (prev[0] === undefined) delete process.env.AMTHE_REQUIRE_PROOF; else process.env.AMTHE_REQUIRE_PROOF = prev[0];
+    if (prev[1] === undefined) delete process.env.AMTHE_REQUIRE_ARGS; else process.env.AMTHE_REQUIRE_ARGS = prev[1];
+  }
+});
+
 test("preuve v2 : un jeton redelivre (autres dates) refuse l'ancienne preuve (2026-12-05)", () => {
-  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: false });
   const t = token({ agent_key: publicHex(agentKey) });
   const body = '{"operation":"pay"}';
   const proof = sign(null, proofMessage(t, body), agentKey).toString("hex");
@@ -47,13 +65,13 @@ test("montants en decimal exact", () => {
   assert.equal(decimal("8e1"), decimal("80"));
   assert.notEqual(decimal("9007199254740993"), decimal("9007199254740992"));
   assert.equal(decimal("abc"), null);
-  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: false });
   assert.equal(reason(() => g.check(token({ amount: "80" }), "pay", null, "80.0")), "ok");
   assert.equal(reason(() => g.check(token({ amount: "9007199254740992" }), "pay", null, "9007199254740993")), "wrong_amount");
 });
 
 test("usage unique par agent : un agent ne grille pas la demande d'un autre", async () => {
-  const g = new AmtheGuard(serverHex, { clock: () => 1010 });
+  const g = new AmtheGuard(serverHex, { clock: () => 1010, requireProof: false, requireArgs: false });
   await g.run(token({ agent: "eve" }), "pay", () => null);
   await g.run(token({ agent: "bot" }), "pay", () => null);
   await assert.rejects(g.run(token({ agent: "bot" }), "pay", () => null), (e: Unauthorized) => e.reason === "already_used");

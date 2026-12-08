@@ -30,16 +30,25 @@ public final class Guard {
     private final String key;
     public double skew = 5;
     public DoubleSupplier clock = () -> System.currentTimeMillis() / 1000.0;
-    public boolean requireProof = envTrue("AMTHE_REQUIRE_PROOF");
-    public boolean requireArgs = envTrue("AMTHE_REQUIRE_ARGS");
+    // Closed by default (2026-12-08), like the Rust guard: a token not bound to
+    // the agent's key (unbound_token) or without fixed arguments (unbound_args)
+    // is refused. Set these to false, or AMTHE_REQUIRE_PROOF=0 /
+    // AMTHE_REQUIRE_ARGS=0, to turn them off.
+    public boolean requireProof = envFlag("AMTHE_REQUIRE_PROOF", true);
+    public boolean requireArgs = envFlag("AMTHE_REQUIRE_ARGS", true);
     /** Server asked before running (purpose=token_status), or null. */
     public String onlineHost;
     public int onlinePort;
     private final Map<String, Long> used = new HashMap<>();
 
-    static boolean envTrue(String name) {
+    /** 1/true/yes/on -> true, 0/false/no/off -> false, otherwise dflt. */
+    static boolean envFlag(String name, boolean dflt) {
         String v = System.getenv(name);
-        return v != null && (v.equalsIgnoreCase("1") || v.equalsIgnoreCase("true"));
+        if (v == null) return dflt;
+        v = v.trim().toLowerCase();
+        if (v.equals("1") || v.equals("true") || v.equals("yes") || v.equals("on")) return true;
+        if (v.equals("0") || v.equals("false") || v.equals("no") || v.equals("off")) return false;
+        return dflt;
     }
 
     public Guard(String serverPublicKeyHex) {

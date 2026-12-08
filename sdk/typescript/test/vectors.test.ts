@@ -24,7 +24,7 @@ test("message et verdicts des jetons = vecteurs", async () => {
   const base: AuthorizationToken = { ...t.fields, signature: t.signature };
   assert.equal(tokenMessage(base).toString("utf8"), t.message);
   for (const c of t.verdicts) {
-    const guard = new AmtheGuard(t.server_public_key, { skew: t.skew, clock: () => c.now });
+    const guard = new AmtheGuard(t.server_public_key, { skew: t.skew, clock: () => c.now, requireProof: false, requireArgs: false });
     let got = "ok";
     try {
       guard.check({ ...base, ...(c.token ?? {}) }, c.action, c.agent, c.amount);

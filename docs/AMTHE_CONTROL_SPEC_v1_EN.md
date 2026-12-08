@@ -716,6 +716,12 @@ Before, one had to chain `verify_authorization`, `verify_proof`,
 nowhere. These functions remain available, but only `Guard` checks
 everything.
 
+**Every SDK guard is closed by default (2026-12-08, SDKs 0.2.0).** Python,
+TypeScript, Go and Java now behave like the Rust `Guard`: `unbound_token`
+and `unbound_args` unless the executing system turns these checks off
+explicitly (`require_proof` / `require_args`, or `AMTHE_REQUIRE_PROOF=0` /
+`AMTHE_REQUIRE_ARGS=0`). Before, they were off unless configured.
+
 ### 7.4 Emergency stop (added 2026-11-25)
 
 ```
@@ -967,9 +973,11 @@ INTENT_PAYLOAD [purpose=execution_receipt, sender=<executor>, receiver=server, a
 
 - `result_sha256` (SHA-256 of the result) and `detail` (at most 64
   characters `[A-Za-z0-9_.-]`) are optional.
-- **Who reports:** the agents of `AMTHE_EXECUTORS` (patterns). Without this
-  setting, any registered agent **except** the token's agent
-  (`self_receipt`); otherwise `not_an_executor`.
+- **Who reports:** the agents of `AMTHE_EXECUTORS` (patterns), never the
+  token's agent (`self_receipt`); another agent gets `not_an_executor`.
+  Without this setting, no receipt is accepted (`executors_not_configured`,
+  2026-12-08). Before, any registered agent except the token's agent could
+  report.
 - **One receipt per token** (`receipt_exists`). `unknown` (timeout, cut
   connection during the call: nobody knows whether the effect happened) can
   be completed once, by the same executor.

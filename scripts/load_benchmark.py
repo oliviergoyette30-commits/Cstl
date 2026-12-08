@@ -85,7 +85,7 @@ def worker(i, port, seconds, guard_key, home, out):
     if not agent.register():
         out.put({"error": "register"})
         return
-    guard = AmtheGuard(guard_key) if guard_key else None
+    guard = AmtheGuard(guard_key, require_proof=False, require_args=False) if guard_key else None
     lat, allowed, denied, errors, guard_ok = [], 0, 0, 0, 0
     end = time.time() + seconds
     n = 0

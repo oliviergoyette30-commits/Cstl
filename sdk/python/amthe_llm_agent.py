@@ -1221,7 +1221,8 @@ class AmtheAgent:
             from amthe_guard import AmtheGuard, Unauthorized
             key = Path(key).read_text().strip() if Path(key).is_file() else key
             try:
-                AmtheGuard(key).check(token, action, self.name, amount)
+                # Verification de signature de son PROPRE jeton, dans ce processus.
+                AmtheGuard(key, require_proof=False, require_args=False).check(token, action, self.name, amount)
             except Unauthorized as e:
                 raise ActionDenied(action, f"jeton_refuse:{e.reason}") from None
         return func(*args, **kwargs)

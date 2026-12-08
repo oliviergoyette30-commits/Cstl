@@ -285,7 +285,7 @@ func (a *Agent) RequestAction(action string, o AuthorizeOptions) (bool, *Respons
 // Authorize returns the token signed by the server, or an *ActionDenied error.
 // BindKey defaults to AMTHE_BIND_TOKENS.
 func (a *Agent) Authorize(action string, o AuthorizeOptions) (*Token, error) {
-	if !o.BindKey && envTrue("AMTHE_BIND_TOKENS") {
+	if !o.BindKey && envFlag("AMTHE_BIND_TOKENS", false) {
 		o.BindKey = true
 	}
 	allowed, r, err := a.RequestAction(action, o)

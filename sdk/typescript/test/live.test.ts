@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "node:net";
-import { AmtheAgent, AmtheGuard, ActionDenied, ApprovalRequired, Unauthorized, PolicyNotConfirmed, ControlDenied, sendRaw, render, toResponse, verifyReceipt } from "../src/index.js";
+import { AmtheAgent, AmtheGuard, type AuthorizationToken, ActionDenied, ApprovalRequired, Unauthorized, PolicyNotConfirmed, ControlDenied, sendRaw, render, toResponse, verifyReceipt } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const binary = join(repo, "target", "debug", "amthe_parser");
@@ -48,23 +48,29 @@ test("autorisation avant d'agir, jeton verifie par le systeme qui execute", { sk
     { type: "PERFORM", subject: bot.name, object: "wipe_db", modality: "MUST_NOT", reason: "production" },
     { type: "PERFORM", subject: bot.name, object: "refund_order", modality: "MUST_NOT", amount_above: "100" },
   ]);
+  // Ferme par defaut (0.2.0) : jeton lie a la cle de l'agent et aux arguments exacts.
   const guard = new AmtheGuard(serverKey);
+  const ask = (action: string, args: unknown, amount?: number) => bot.authorize(action, amount, { bindKey: true, args });
+  const exec = (tok: AuthorizationToken, action: string, args: unknown, amount?: number) =>
+    guard.run(tok, action, () => "fait", { agent: bot.name, amount, proof: bot.prove(tok, action), body: action, args });
 
-  const tok = await bot.authorize("read_logs");
-  assert.equal(await guard.run(tok, "read_logs", () => "lu", { agent: bot.name }), "lu");
-  await assert.rejects(guard.run(tok, "read_logs", () => "lu"), (e: Unauthorized) => e.reason === "already_used");
+  const tok = await ask("read_logs", { jours: 1 });
+  assert.equal(await exec(tok, "read_logs", { jours: 1 }), "fait");
+  await assert.rejects(exec(tok, "read_logs", { jours: 1 }), (e: Unauthorized) => e.reason === "already_used");
+  const plain = await bot.authorize("read_logs");
+  await assert.rejects(guard.run(plain, "read_logs", () => null, { agent: bot.name }), (e: Unauthorized) => e.reason === "unbound_token");
 
   await assert.rejects(bot.authorize("wipe_db"), (e: ActionDenied) => e.reason === "forbidden" && e.rule === "MUST_NOT");
 
-  const t50 = await bot.authorize("refund_order", 50);
-  await guard.run(t50, "refund_order", () => null, { agent: bot.name, amount: 50 });
+  const t50 = await ask("refund_order", { commande: 41 }, 50);
+  await exec(t50, "refund_order", { commande: 41 }, 50);
   await assert.rejects(bot.authorize("refund_order", 500), ActionDenied);
 
-  const t80 = await bot.authorize("refund_order", 80);
-  await assert.rejects(guard.run({ ...t80, amount: "8000" }, "refund_order", () => null, { amount: 8000 }),
+  const t80 = await ask("refund_order", { commande: 42 }, 80);
+  await assert.rejects(exec({ ...t80, amount: "8000" }, "refund_order", { commande: 42 }, 8000),
                        (e: Unauthorized) => e.reason === "bad_signature");
-  await assert.rejects(guard.run(t80, "refund_order", () => null, { amount: 8000 }),
-                       (e: Unauthorized) => e.reason === "wrong_amount");
+  await assert.rejects(exec(t80, "refund_order", { commande: 42 }, 8000), (e: Unauthorized) => e.reason === "wrong_amount");
+  await assert.rejects(exec(t80, "refund_order", { commande: 43 }, 80), (e: Unauthorized) => e.reason === "wrong_args");
 
   const p = await bot.policy();
   assert.equal(p.summary.purpose, "policy");
@@ -151,11 +157,11 @@ test("accord humain, puis jeton verifie en direct (revoque avant expiration)", {
   assert.ok((await human.pendingApprovals()).some((r) => r.approval_id === id));
   await human.approve(id, "ok");
   const tok = await bot.authorize("wipe_cache", undefined, { approvalId: id });
-  const live = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
+  const live = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT }, requireProof: false, requireArgs: false });
   assert.equal(await live.liveStatus(tok), "valid");
   await owner.revokeKey({ agent: bot.name });
   await assert.rejects(live.run(tok, "wipe_cache", () => 1), (e: Unauthorized) => e.reason === "revoked");
-  const dead = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: 1 } });
+  const dead = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: 1 }, requireProof: false, requireArgs: false });
   assert.equal(await dead.liveStatus(tok), "status_unavailable");
 });
 
@@ -207,7 +213,7 @@ test("mandat a portee reduite et version de la politique (2026-12-05)", { skip }
   await assert.rejects(helper.authorize("export_report", 50, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_amount");
   await assert.rejects(helper.authorize("wipe_logs", 1, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_scope");
   // Une regle plus stricte arrete le jeton deja delivre.
-  const guard = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT } });
+  const guard = new AmtheGuard(serverKey, { online: { host: "127.0.0.1", port: PORT }, requireProof: false, requireArgs: false });
   assert.equal(await guard.liveStatus(tok), "valid");
   await owner.sendRelations([{ type: "PERFORM", subject: helper.name, object: "export_report", modality: "MUST_NOT" }]);
   assert.equal(await guard.liveStatus(tok), "policy_changed");

@@ -115,6 +115,14 @@ func TestLiveAuthorizeThenGuard(t *testing.T) {
 	}
 	ran := 0
 	run := func() error { ran++; return nil }
+	// Closed by default (2026-12-08): a plain token is refused. The checks
+	// below use plain tokens, so the guard turns these two off EXPLICITLY.
+	if os.Getenv("AMTHE_REQUIRE_PROOF") == "" {
+		if got := reason(g.Check(tok, "read_logs", CheckOptions{Agent: "bot_go"})); got != "unbound_token" {
+			t.Fatal(got)
+		}
+	}
+	g.RequireProof, g.RequireArgs = false, false
 	if err := g.Run(tok, "read_logs", run, CheckOptions{Agent: "bot_go"}); err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +178,7 @@ func TestLiveAuthorizeThenGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	g2, _ := NewGuard(string(pub))
+	g2.RequireArgs = false
 	g2.Online = &Online{Host: "127.0.0.1", Port: port}
 	if got := reason(g2.Run(tb, "read_logs", run, CheckOptions{Body: body, Proof: bot.Prove(tb, body)})); got != "already_used" {
 		t.Fatal(got)

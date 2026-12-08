@@ -16,10 +16,12 @@ with no runtime dependency (Ed25519, NFC and TLS come from the JDK):
 Agent bot = new Agent("agent_support", null);
 bot.register();
 Map<String, Object> args = Map.of("order_id", 42, "amount", 80);
-Token token = bot.authorize("refund_order", new Agent.Options().amount("80").args(args));   // ActionDenied if refused
+Token token = bot.authorize("refund_order",
+    new Agent.Options().amount("80").args(args).bindKey(true));   // ActionDenied if refused
 
 Guard guard = new Guard(serverPublicKeyHex);   // from amthe_adn.db.server_key.pub, out of band
-guard.run(token, "refund_order", () -> doIt(), new Guard.Call().amount("80").args(args));   // Unauthorized otherwise
+guard.run(token, "refund_order", () -> doIt(),   // Unauthorized otherwise; body: the request sent
+    new Guard.Call().amount("80").args(args).proof(bot.prove(token, body), body));
 ```
 
 Tests: `mvn test` — the conformance vectors (same bytes and verdicts as

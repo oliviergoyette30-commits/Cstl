@@ -13,12 +13,13 @@ A Go client for the Amthe control layer (`docs/AMTHE_CONTROLE_SPEC_v1.md`):
 ```go
 bot, _ := amthe.NewAgent("agent_support", "")
 bot.Register()
+args := map[string]any{"order_id": 42, "amount": 80}
 tok, err := bot.Authorize("refund_order", amthe.AuthorizeOptions{Amount: "80",
-    Args: map[string]any{"order_id": 42, "amount": 80}, HasArgs: true})   // *amthe.ActionDenied if refused
+    Args: args, HasArgs: true, BindKey: true})   // *amthe.ActionDenied if refused
 
 guard, _ := amthe.NewGuard(serverPublicKeyHex)   // from amthe_adn.db.server_key.pub, out of band
 err = guard.Run(tok, "refund_order", doIt, amthe.CheckOptions{Amount: "80",
-    Args: map[string]any{"order_id": 42, "amount": 80}, HasArgs: true})
+    Args: args, HasArgs: true, Proof: bot.Prove(tok, body), Body: body})   // body: the request sent
 ```
 
 Tests: `go test ./...` — the conformance vectors (same bytes and verdicts as

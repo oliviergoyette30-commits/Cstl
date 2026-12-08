@@ -132,12 +132,21 @@ from amthe_guard import AmtheGuard
 
 bot = AmtheAgent("agent_support", port=5050)              # no model needed (default since 2026-12-05)
 bot.register()
-token = bot.authorize("refund_order", amount=80)        # ActionDenied if refused
+args = {"order_id": 42, "amount": 80}
+body = b'{"op": "refund_order", "order_id": 42, "amount": 80}'   # the request the target receives
+token = bot.authorize("refund_order", amount=80, args=args, bind_key=True)   # ActionDenied if refused
 
 # In the system that executes the refund, which trusts only the server's public key:
 guard = AmtheGuard(open("amthe_adn.db.server_key.pub").read())
-guard.run(token, "refund_order", do_refund, amount=80)  # Unauthorized otherwise
+guard.run(token, "refund_order", do_refund, amount=80, call_args=args,     # Unauthorized otherwise
+          proof=bot.prove(token, body), proof_body=body)
 ```
+
+Since 0.2.0 every guard is closed by default: a token not bound to the
+agent's key (`unbound_token`) or without its exact arguments
+(`unbound_args`) is refused. Turning a check off has to be explicit
+(`require_proof=False`, `require_args=False`, or `AMTHE_REQUIRE_PROOF=0` /
+`AMTHE_REQUIRE_ARGS=0`).
 
 `AmtheAgent` needs no model for the control layer. Only `tell()` and
 `generate_response()` use one: pass `"hermes"` (Ollama), `"anthropic"` or
