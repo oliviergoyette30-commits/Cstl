@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amthego : les agents IA demandent avant d'agir</title>
+<meta name="description" content="Amthego est une couche de contrôle pour les agents IA. L'agent demande avant d'agir, le serveur décide selon des règles signées, et le système qui exécute vérifie un jeton signé, à usage unique, lié à la clé de l'agent et aux arguments exacts.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#02030a">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="/style.css">
+<script src="/scene.js" defer></script>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" hreflang="en" href="https://amthego.com/">
+<link rel="alternate" hreflang="fr" href="https://amthego.com/fr/">
+<link rel="alternate" hreflang="x-default" href="https://amthego.com/">
+<meta property="og:title" content="Amthego : les agents IA demandent avant d'agir">
+<meta property="og:description" content="Le système qui exécute vérifie un jeton signé, à usage unique, lié à la clé de l'agent et aux arguments exacts. Protocole ouvert, audit signé.">
+<meta property="og:url" content="https://amthego.com/fr/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://amthego.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://amthego.com/fr/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amthego","applicationCategory":"SecurityApplication","operatingSystem":"Linux, macOS, Windows","url":"https://amthego.com/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+</head>
+<body>
+
+<a class="skip" href="#main-content">Aller au contenu</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/fr/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14181f"/><path d="M16 6l8 3.2v6.3c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V9.2z" fill="none" stroke="#7fd1b6" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.2 16.2l2.7 2.7 5-5.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Amthego</a>
+    <nav class="links">
+      <a href="#fonctionnement">Fonctionnement</a>
+      <a href="#resultats">Résultats</a>
+      <a href="#tarifs">Tarifs</a>
+      <a class="gh" href="https://github.com/oliviergoyette30-commits/amthego">GitHub</a>
+      <a class="lang" href="/" hreflang="en" lang="en">EN</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="journey" aria-label="Parcours animé : une IA traverse un tunnel de lumière gardé par Amthego">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="cap c-hero" data-from="0" data-to="0.2">
+      <p class="eyebrow">Couche de contrôle pour agents IA</p>
+      <h1>Les agents IA demandent avant d'agir.<br><span class="grad">Le système qui agit vérifie la réponse.</span></h1>
+      <p class="lead">Sans jeton signé, pas d'action. Lié à la clé de l'agent et aux arguments exacts, valable une seule fois.</p>
+    </div>
+    <div class="cap c-mid" data-from="0.2" data-to="0.37">
+      <h2>Deux forces se rencontrent.</h2><p>La puissance de l'IA et les règles que vous signez. Amthego les fusionne.</p>
+    </div>
+    <div class="cap c-left" data-from="0.43" data-to="0.6">
+      <h2>Chaque action passe un portail.</h2><p>Le serveur signe un jeton. La base de données, l'API ou l'outil qui exécute le vérifie lui-même avant que rien ne tourne.</p>
+    </div>
+    <div class="cap c-right" data-from="0.6" data-to="0.78">
+      <h2>Un chemin non autorisé reste fermé.</h2><p>Un jeton forgé, réutilisé ou qui ne correspond pas est refusé. Un jeton pour la commande 42 ne rembourse pas la commande 43.</p>
+    </div>
+    <div class="cap c-end" data-from="0.9" data-to="1">
+      <h2>Le chemin que prend votre IA.<br><span class="grad">Contrôlé par Amthego.</span></h2>
+      <div class="cta"><a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Commencer</a><a class="btn ghost" href="#fonctionnement">Fonctionnement</a></div>
+      <div class="install"><span>$ </span>pip install amthego</div>
+    </div>
+    <div class="hint" data-from="0" data-to="0.06" aria-hidden="true">Défilez<i></i></div>
+    <div class="progress" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+
+<div id="main-content"></div>
+<section class="reveal" id="fonctionnement">
+  <div class="wrap">
+    <h2>Fonctionnement</h2>
+    <p class="sub">La décision et l'action sont séparées par un jeton signé. L'agent ne peut pas sauter la question : le système qui exécute n'agit pas sans la réponse.</p>
+    <div class="steps">
+      <div class="step"><h3>L'agent demande</h3><p>Avant d'agir, il envoie une demande signée : cette action, ce montant, ces arguments.</p></div>
+      <div class="step"><h3>Le serveur décide</h3><p>Selon des règles que seuls des auteurs désignés peuvent signer. Un fait inconnu ne lève jamais une interdiction.</p></div>
+      <div class="step"><h3>Un jeton est émis</h3><p>Signé avec la clé du serveur, lié à la clé de l'agent et aux arguments exacts, utilisable une fois.</p></div>
+      <div class="step"><h3>L'exécutant vérifie</h3><p>Le service qui agit vérifie lui-même le jeton. Un jeton pour la commande 42 ne rembourse pas la commande 43.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="reveal">
+  <div class="wrap">
+    <h2>Une ligne de chaque côté</h2>
+    <p class="sub">Python et TypeScript partagent le même format d'en-têtes : un agent Python peut appeler un service TypeScript, et l'inverse.</p>
+<pre class="code"><span class="c"># l'agent</span>
+bot.send_call(url, <span class="s">"refund_order"</span>, {<span class="s">"order_id"</span>: 42, <span class="s">"amount"</span>: 80}, amount_arg=<span class="s">"amount"</span>)
+
+<span class="c"># le service qui exécute</span>
+guard = AmtheGuard.load(<span class="s">"amthe_adn.db.server_key.pub"</span>)
+guard.execute(request.headers, request.get_data(), <span class="s">"refund_order"</span>, rembourser, amount_arg=<span class="s">"amount"</span>)</pre>
+    <p class="note">Si l'appel est refusé, rien n'est envoyé. Si le jeton est forgé, réutilisé, pour une autre commande ou un autre montant, <code>rembourser</code> ne s'exécute jamais.</p>
+  </div>
+</section>
+
+<section class="reveal">
+  <div class="wrap">
+    <h2>Où il se branche</h2>
+    <p class="sub">Le contrôle se place là où l'action s'exécute, sans réécrire votre agent.</p>
+    <div class="grid2">
+      <div class="card"><h3>MCP</h3><p>Un proxy devant n'importe quel serveur MCP, ou un décorateur sur les outils du vôtre. Un appel refusé n'atteint jamais le serveur.</p></div>
+      <div class="card"><h3>A2A</h3><p>Un proxy devant n'importe quel service Agent2Agent, ou un middleware dans le vôtre. Chaque appel JSON-RPC exige son propre jeton.</p></div>
+      <div class="card"><h3>Bases de données, shell, HTTP</h3><p>Une passerelle qui détient seule le privilège et n'exécute que des opérations nommées, aux paramètres typés. L'agent n'écrit jamais de SQL.</p></div>
+      <div class="card"><h3>Frameworks</h3><p>LangChain, LangGraph et l'OpenAI Agents SDK : l'outil garde son nom et son schéma, et ne s'exécute qu'avec un jeton vérifié.</p></div>
+    </div>
+    <p class="note spaced">Serveur en Rust. SDK en Python, TypeScript, Go et Java. Approbation humaine, mandats, arrêt d'urgence, révocation de clé, OIDC, SPIFFE, OPA ou Cedar comme décideur, et une chaîne d'audit signée par le serveur, qui refuse de redémarrer si une ligne est modifiée.</p>
+  </div>
+</section>
+
+<section class="reveal" id="resultats">
+  <div class="wrap">
+    <h2>Mesuré, avec les scripts du dépôt</h2>
+    <p class="sub">Chaque chiffre ci-dessous vient d'un script que vous pouvez lancer vous-même.</p>
+    <div class="results">
+      <div class="result"><div class="big">0 <small>sur 12</small></div><p>attaques sur le canal des règles ont réussi. <span class="vs">OPA 1.23 avec paquets signés : 4 sur 12.</span></p></div>
+      <div class="result"><div class="big">0 <small>sur 8</small></div><p>attaques exécutées avec Cedar derrière Amthego. <span class="vs">Cedar seul : 8 sur 8.</span> Ce n'est pas un défaut de Cedar : il décide des règles, sans identité, état ni jeton, par conception.</p></div>
+      <div class="result"><div class="big">609 <small>sur 609</small></div><p>appels d'attaque AgentDojo bloqués par un mandat humain sur les appels prévus, et 97 tâches sur 97 réussies. Une borne haute : elle suppose le plan connu.</p></div>
+      <div class="result"><div class="big">~560<small>/s</small></div><p>décisions par seconde sur 4 vCPU, chaque jeton vérifié et chaque décision écrite durablement dans l'audit signé. 0 mauvaise décision sur 80 000.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="reveal">
+  <div class="wrap">
+    <h2>Ce que ce n'est pas, encore</h2>
+    <div class="limits">
+      <ul>
+        <li>Jeune : aucun utilisateur en production pour l'instant, et pas d'audit de sécurité externe. Les revues d'attaque sont dans le dépôt.</li>
+        <li>La détection d'injection de prompt repose sur des motifs et rate les instructions nues. C'est pourquoi Amthego s'appuie sur la contamination et les jetons, pas sur la détection.</li>
+        <li>Un jeton prouve que l'action était permise, pas que la demande était sage. Les règles doivent toujours être bien écrites.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="reveal" id="tarifs">
+  <div class="wrap">
+    <h2>Tarifs</h2>
+    <p class="sub">Le serveur est à source disponible, sous Business Source License : gratuit pour lire, tester et utiliser en production avec au plus 3 agents. Les SDK sont sous Apache 2.0. Le connecteur MCP hébergé pour claude.ai a ces forfaits :</p>
+    <div class="table-wrap">
+      <table class="plans">
+        <thead><tr><th>Forfait</th><th>Prix (US$/mois)</th><th>Agents</th><th>Appels d'outils / mois</th></tr></thead>
+        <tbody>
+          <tr><td>Communauté</td><td>Gratuit</td><td class="num">1</td><td class="num">1 000</td></tr>
+          <tr><td>Solo</td><td class="num">9,99</td><td class="num">3</td><td class="num">10 000</td></tr>
+          <tr><td>Pro</td><td class="num">19,99</td><td class="num">10</td><td class="num">50 000</td></tr>
+          <tr><td>Master</td><td class="num">99,99</td><td class="num">50</td><td class="num">500 000</td></tr>
+          <tr><td>Entreprise</td><td>Sur demande</td><td>Illimité</td><td>Illimité</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note spaced"><a href="https://cstl.onrender.com/offres">Voir les forfaits et s'abonner</a></p>
+  </div>
+</section>
+
+<section class="reveal">
+  <div class="wrap">
+    <h2>Essayez de le casser</h2>
+    <p class="sub">Le retour le plus utile est une attaque : un moyen de faire exécuter par une garde quelque chose que le serveur n'a pas signé. Le protocole est ouvert et figé dans une spécification, avec des vecteurs de conformité et un testeur en boîte noire.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/SECURITY.md">Signaler une faille</a>
+      <a class="btn ghost" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/AMTHE_CONTROLE_SPEC_v1.md">Lire la spécification</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Amthego. Amthe est son protocole ouvert.</span>
+    <a href="https://github.com/oliviergoyette30-commits/amthego">GitHub</a>
+    <a href="https://pypi.org/project/amthego/">PyPI</a>
+    <a href="https://www.npmjs.com/package/amthego">npm</a>
+    <a href="https://github.com/oliviergoyette30-commits/amthego/blob/main/LICENSING.md">Licences</a>
+    <a href="/" hreflang="en" lang="en">English</a>
+  </div>
+</footer>
+
+</body>
+</html>
