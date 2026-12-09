@@ -1,5 +1,7 @@
 # amthego — client Python d'Amthego, sur le protocole Amthe
 
+<!-- mcp-name: io.github.oliviergoyette30-commits/amthego -->
+
 Contrôle des agents IA : un agent demande l'autorisation **avant** d'agir,
 reçoit un jeton signé par le serveur, et le système qui exécute vérifie ce
 jeton lui-même. Politique, plafonds de montant, audit infalsifiable.

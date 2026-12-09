@@ -347,25 +347,41 @@
   const film = journey.querySelector('video.film');
   const FILM_END = 0.97;          // the film covers the whole journey
   let filmReady = false;
+  // The film plays by itself, like a trailer; captions follow its time.
+  let filmMode = false;
+  const replay = journey.querySelector('.replay');
   function loadFilm() {
-    if (!film || reduce.matches || !window.fetch || !window.URL) return;
+    if (!film || reduce.matches) return;
     const small = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.connection && navigator.connection.saveData);
     const src = (small && film.dataset.srcSmall) || film.dataset.src;
     if (!src) return;
-    // Whole file as a Blob: seeking a local Blob is instant, so scrubbing stays smooth.
-    fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => {
-      film.addEventListener('loadeddata', () => {
-        filmReady = true; journey.classList.add('has-film'); dirty = true; kick();
-      }, { once: true });
-      film.src = URL.createObjectURL(b);
-      film.load();
-    }).catch(() => {});
+    filmMode = true;
+    journey.classList.add('film-mode');
+    measure();
+    const fail = () => {
+      filmMode = false; filmReady = false;
+      journey.classList.remove('film-mode', 'has-film', 'ended');
+      resize(); measure(); dirty = true; kick();
+    };
+    film.addEventListener('error', fail, { once: true });
+    film.addEventListener('loadeddata', () => {
+      filmReady = true; journey.classList.add('has-film'); dirty = true;
+      const pr = film.play();
+      if (pr && pr.catch) pr.catch(() => journey.classList.add('ended'));   // autoplay refused: show the replay button
+      kick();
+    }, { once: true });
+    film.addEventListener('playing', () => { journey.classList.remove('ended'); kick(); });
+    film.addEventListener('ended', () => { journey.classList.add('ended'); target = p = 1; dirty = true; kick(); });
+    if (replay) replay.addEventListener('click', () => { film.currentTime = 0; target = p = 0; film.play(); kick(); });
+    film.preload = 'auto';
+    film.src = src;
+    film.load();
   }
   function syncFilm() {
     const d = film.duration;
-    if (!d || film.seeking) return;
-    const want = clamp(p / FILM_END, 0, 1) * (d - 0.05);
-    if (Math.abs(film.currentTime - want) > 1 / 90) film.currentTime = want;
+    if (!d) return;
+    target = film.ended ? 1 : clamp(film.currentTime / d, 0, 1) * FILM_END;
+    p = target;
   }
 
   function draw() {
@@ -451,6 +467,7 @@
   }
 
   function measure() {
+    if (filmMode) return;            // time, not scroll, drives the film
     const r = journey.getBoundingClientRect();
     const span = r.height - window.innerHeight;
     target = span > 0 ? clamp(-r.top / span, 0, 1) : 1;
@@ -466,7 +483,7 @@
     p = still ? target : p + (target - p) * Math.min(1, dt * 9);
     if (Math.abs(target - p) < 0.0004) p = target;
     if (!still || prev !== p || dirty) { draw(); dirty = false; }
-    if (onScreen && !document.hidden && (!still || p !== target)) raf = requestAnimationFrame(loop);
+    if (onScreen && !document.hidden && (!still || p !== target || (filmReady && !film.paused))) raf = requestAnimationFrame(loop);
   }
   function kick() { if (!raf && onScreen && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } }
 
