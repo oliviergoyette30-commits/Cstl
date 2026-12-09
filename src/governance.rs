@@ -405,7 +405,11 @@ mod tests {
 
     #[test]
     fn test_alert_fires_again_after_cooldown_elapses() {
-        let mut t = tracker_for_tests();
+        // Fenetre du disjoncteur longue (10 s) : seul le cooldown (100 ms) doit
+        // s'ecouler ici. Avec la fenetre de 200 ms, un sleep(150) qui depasse
+        // 200 ms sur une machine lente (vu sur macOS en CI) faisait expirer
+        // les incoherences et refermait le circuit.
+        let mut t = GovernanceTracker::new(ms(10_000), 3, ms(500), 3, 0.5, ms(100));
         t.record("alice", &[EventReason::Inconsistency], None);
         t.record("alice", &[EventReason::Inconsistency], None);
         let first = t.record("alice", &[EventReason::Inconsistency], None);
