@@ -197,3 +197,10 @@ footer a:hover { color: var(--ink); }
   .hint i { animation: none; }
   .btn, .step, .card, .result, .reveal .wrap { transition: none; }
 }
+
+/* With the film behind: a soft shadow under each caption keeps it readable on bright frames */
+.has-film .cap { isolation: isolate; }
+.has-film .cap::before {
+  content: ""; position: absolute; inset: -48px -72px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(2, 3, 10, 0.62), rgba(2, 3, 10, 0.35) 55%, transparent);
+}
