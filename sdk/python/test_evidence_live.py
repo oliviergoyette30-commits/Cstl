@@ -17,7 +17,11 @@ Avec `AMTHE_EVIDENCE_SOURCES=invoice:reader_*,receipt:warehouse_*` et
   - une facture deja payee ne sert pas une seconde fois, sous un autre
     `request_id` (`evidence_already_used`), sauf apres un echec recu ;
   - le bon de commande et la reception ne viennent pas de la meme source
-    (`evidence_same_source`).
+    (`evidence_same_source`) ;
+  - un fournisseur inscrit apres un appel (`supplier_enroll`) signe lui-meme
+    ses factures : celle du lecteur ne vaut plus pour lui
+    (`evidence_not_from_supplier`), une autre cle non plus
+    (`supplier_key_changed`).
 Saute si target/debug/amthe_parser n'est pas compile.
 """
 import io
@@ -52,7 +56,8 @@ def server():
            "AMTHE_EXECUTORS": "gate_*",
            "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id),"
                                       "pay_po:invoice(invoice_id;to_iban,amount,supplier,po_id)"
-                                      "+po(po_id;supplier,amount~1%)+receipt(po_id)"}
+                                      "+po(po_id;supplier,amount~1%)+receipt(po_id),"
+                                      "signed_pay:invoice(invoice_id;to_iban,amount)^supplier"}
     for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_APPROVAL_ACTIONS",
               "AMTHE_ANOMALY_MAX_PER_MIN", "AMTHE_APPROVAL_NEW_VALUES", "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS"):
         env.pop(k, None)
@@ -230,3 +235,65 @@ def test_order_and_receipt_must_come_from_different_sources(server, mk):
     # l'entrepot declare la reception : la derniere declaration compte
     warehouse.submit_evidence("receipt", po, {"items": 10})
     assert bot.authorize("pay_po", amount=1000, args=args)
+
+
+def test_an_enrolled_supplier_signs_its_own_invoices(server, mk):
+    """Exigence `invoice(...)^supplier` : pour un fournisseur inscrit par un
+    auteur, seule une facture deposee par SON agent, avec la cle inscrite,
+    vaut. Un fournisseur non inscrit reste lu par le lecteur de courriels."""
+    import amthe_llm_agent as m
+
+    owner, bot, reader, acme, other = mk("owner"), mk("bot"), mk("reader"), mk("supplier"), mk("supplier")
+    key = (server / "amthe_adn.db.server_key.pub").read_text()
+    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "signed_pay", "modality": "MAY",
+                           "amount_at_most": "1000"}], key)
+    iban = "FR7630006000011234567890189"
+    sup = "acme_" + uuid.uuid4().hex[:6]
+
+    def pay(inv, supplier):
+        a = {"invoice_id": inv, "to_iban": iban, "amount": 500, "supplier": supplier}
+        return bot.authorize("signed_pay", amount=500, args=a)
+
+    def refused(inv, supplier):
+        with pytest.raises(m.ActionDenied) as e:
+            pay(inv, supplier)
+        return e.value.reason
+
+    # Seul un auteur inscrit un fournisseur ; un agent non inscrit ne depose rien.
+    with pytest.raises(m.ControlDenied) as e:
+        bot.enroll_supplier(sup, acme.name, acme.pub_key)
+    assert e.value.reason == "not_authorized"
+    with pytest.raises(m.ControlDenied):
+        acme.submit_evidence("invoice", "X-0", {"to_iban": iban, "amount": 500})
+
+    # Non inscrit : la facture lue par le lecteur suffit (repli DKIM).
+    inv0 = "F-" + uuid.uuid4().hex[:6]
+    reader.submit_evidence("invoice", inv0, {"to_iban": iban, "amount": 500})
+    assert pay(inv0, sup)
+
+    # Inscrit (apres appel au numero du dossier fournisseur) : le lecteur ne suffit plus.
+    owner.enroll_supplier(sup.upper(), acme.name, acme.pub_key)
+    inv1 = "F-" + uuid.uuid4().hex[:6]
+    reader.submit_evidence("invoice", inv1, {"to_iban": iban, "amount": 500})
+    assert refused(inv1, sup) == "evidence_not_from_supplier"
+    # Un autre fournisseur ne peut pas signer a sa place.
+    inv2 = "F-" + uuid.uuid4().hex[:6]
+    with pytest.raises(m.ControlDenied):
+        other.submit_evidence("invoice", inv2, {"to_iban": iban, "amount": 500})
+    # Sa propre facture signee : jeton.
+    acme.submit_evidence("invoice", inv2, {"to_iban": iban, "amount": 500})
+    assert pay(inv2, sup)
+
+    # Cle inscrite differente de la cle actuelle de l'agent : un humain doit reinscrire.
+    owner.enroll_supplier(sup, acme.name, other.pub_key)
+    inv3 = "F-" + uuid.uuid4().hex[:6]
+    acme.submit_evidence("invoice", inv3, {"to_iban": iban, "amount": 500})
+    assert refused(inv3, sup) == "supplier_key_changed"
+    owner.enroll_supplier(sup, acme.name, acme.pub_key)
+    assert pay(inv3, sup)
+
+    # Retrait : retour au lecteur de courriels.
+    owner.enroll_supplier(sup, acme.name, acme.pub_key, on=False)
+    inv4 = "F-" + uuid.uuid4().hex[:6]
+    reader.submit_evidence("invoice", inv4, {"to_iban": iban, "amount": 500})
+    assert pay(inv4, sup)
