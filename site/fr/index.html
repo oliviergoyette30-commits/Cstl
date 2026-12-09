@@ -1,20 +1,33 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amthego : les agents IA demandent avant d'agir</title>
 <meta name="description" content="Amthego est une couche de contrôle pour les agents IA. L'agent demande avant d'agir, le serveur décide selon des règles signées, et le système qui exécute vérifie un jeton signé, à usage unique, lié à la clé de l'agent et aux arguments exacts.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#02030a">
+<meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/style.css">
+<script src="/scene.js" defer></script>
+<link rel="manifest" href="/site.webmanifest">
 <link rel="alternate" hreflang="en" href="https://amthego.com/">
+<link rel="alternate" hreflang="fr" href="https://amthego.com/fr/">
+<link rel="alternate" hreflang="x-default" href="https://amthego.com/">
 <meta property="og:title" content="Amthego : les agents IA demandent avant d'agir">
 <meta property="og:description" content="Le système qui exécute vérifie un jeton signé, à usage unique, lié à la clé de l'agent et aux arguments exacts. Protocole ouvert, audit signé.">
 <meta property="og:url" content="https://amthego.com/fr/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://amthego.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://amthego.com/fr/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amthego","applicationCategory":"SecurityApplication","operatingSystem":"Linux, macOS, Windows","url":"https://amthego.com/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
 
+<a class="skip" href="#main-content">Aller au contenu</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/fr/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14181f"/><path d="M16 6l8 3.2v6.3c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V9.2z" fill="none" stroke="#7fd1b6" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.2 16.2l2.7 2.7 5-5.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Amthego</a>
@@ -29,18 +42,35 @@
 </header>
 
 <main>
-<div class="wrap hero">
-  <p class="eyebrow">Couche de contrôle pour agents IA</p>
-  <h1>Les agents IA demandent avant d'agir. Le système qui agit vérifie la réponse.</h1>
-  <p class="lead">La plupart des garde-fous pour agents sont des conseils que l'agent peut ignorer. Avec Amthego, la base de données, l'API ou l'outil qui exécute une action exige un jeton signé par le serveur, lié à la clé de cet agent et aux arguments exacts, et valable une seule fois. Sans jeton, pas d'action.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Commencer</a>
-    <a class="btn ghost" href="https://github.com/oliviergoyette30-commits/amthego">Voir sur GitHub</a>
+<section class="journey" aria-label="Parcours animé : une IA traverse un tunnel de lumière gardé par Amthego">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="cap c-hero" data-from="0" data-to="0.2">
+      <p class="eyebrow">Couche de contrôle pour agents IA</p>
+      <h1>Les agents IA demandent avant d'agir.<br><span class="grad">Le système qui agit vérifie la réponse.</span></h1>
+      <p class="lead">Sans jeton signé, pas d'action. Lié à la clé de l'agent et aux arguments exacts, valable une seule fois.</p>
+    </div>
+    <div class="cap c-mid" data-from="0.2" data-to="0.37">
+      <h2>Deux forces se rencontrent.</h2><p>La puissance de l'IA et les règles que vous signez. Amthego les fusionne.</p>
+    </div>
+    <div class="cap c-left" data-from="0.43" data-to="0.6">
+      <h2>Chaque action passe un portail.</h2><p>Le serveur signe un jeton. La base de données, l'API ou l'outil qui exécute le vérifie lui-même avant que rien ne tourne.</p>
+    </div>
+    <div class="cap c-right" data-from="0.6" data-to="0.78">
+      <h2>Un chemin non autorisé reste fermé.</h2><p>Un jeton forgé, réutilisé ou qui ne correspond pas est refusé. Un jeton pour la commande 42 ne rembourse pas la commande 43.</p>
+    </div>
+    <div class="cap c-end" data-from="0.9" data-to="1">
+      <h2>Le chemin que prend votre IA.<br><span class="grad">Contrôlé par Amthego.</span></h2>
+      <div class="cta"><a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Commencer</a><a class="btn ghost" href="#fonctionnement">Fonctionnement</a></div>
+      <div class="install"><span>$ </span>pip install amthego</div>
+    </div>
+    <div class="hint" data-from="0" data-to="0.06" aria-hidden="true">Défilez<i></i></div>
+    <div class="progress" aria-hidden="true"><i></i></div>
   </div>
-  <div class="install"><span>$ </span>pip install amthego</div>
-</div>
+</section>
 
-<section id="fonctionnement">
+<div id="main-content"></div>
+<section class="reveal" id="fonctionnement">
   <div class="wrap">
     <h2>Fonctionnement</h2>
     <p class="sub">La décision et l'action sont séparées par un jeton signé. L'agent ne peut pas sauter la question : le système qui exécute n'agit pas sans la réponse.</p>
@@ -53,7 +83,7 @@
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Une ligne de chaque côté</h2>
     <p class="sub">Python et TypeScript partagent le même format d'en-têtes : un agent Python peut appeler un service TypeScript, et l'inverse.</p>
@@ -67,7 +97,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Où il se branche</h2>
     <p class="sub">Le contrôle se place là où l'action s'exécute, sans réécrire votre agent.</p>
@@ -81,7 +111,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section id="resultats">
+<section class="reveal" id="resultats">
   <div class="wrap">
     <h2>Mesuré, avec les scripts du dépôt</h2>
     <p class="sub">Chaque chiffre ci-dessous vient d'un script que vous pouvez lancer vous-même.</p>
@@ -94,7 +124,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Ce que ce n'est pas, encore</h2>
     <div class="limits">
@@ -107,7 +137,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section id="tarifs">
+<section class="reveal" id="tarifs">
   <div class="wrap">
     <h2>Tarifs</h2>
     <p class="sub">Le serveur est à source disponible, sous Business Source License : gratuit pour lire, tester et utiliser en production avec au plus 3 agents. Les SDK sont sous Apache 2.0. Le connecteur MCP hébergé pour claude.ai a ces forfaits :</p>
@@ -127,7 +157,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Essayez de le casser</h2>
     <p class="sub">Le retour le plus utile est une attaque : un moyen de faire exécuter par une garde quelque chose que le serveur n'a pas signé. Le protocole est ouvert et figé dans une spécification, avec des vecteurs de conformité et un testeur en boîte noire.</p>

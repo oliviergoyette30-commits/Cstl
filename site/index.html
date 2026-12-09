@@ -1,20 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amthego: AI agents ask before they act</title>
 <meta name="description" content="Amthego is a control layer for AI agents. The agent asks before acting, the server decides from signed rules, and the system that executes checks a signed, single-use token bound to the agent's key and the exact arguments.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#02030a">
+<meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/style.css">
+<script src="/scene.js" defer></script>
+<link rel="manifest" href="/site.webmanifest">
 <link rel="alternate" hreflang="fr" href="https://amthego.com/fr/">
+<link rel="alternate" hreflang="en" href="https://amthego.com/">
+<link rel="alternate" hreflang="x-default" href="https://amthego.com/">
 <meta property="og:title" content="Amthego: AI agents ask before they act">
 <meta property="og:description" content="The system that executes checks a signed, single-use token bound to the agent's key and the exact arguments. Open protocol, signed audit.">
 <meta property="og:url" content="https://amthego.com/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://amthego.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://amthego.com/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Amthego","applicationCategory":"SecurityApplication","operatingSystem":"Linux, macOS, Windows","url":"https://amthego.com/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
 
+<a class="skip" href="#main-content">Skip to content</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14181f"/><path d="M16 6l8 3.2v6.3c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V9.2z" fill="none" stroke="#7fd1b6" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.2 16.2l2.7 2.7 5-5.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Amthego</a>
@@ -29,18 +42,35 @@
 </header>
 
 <main>
-<div class="wrap hero">
-  <p class="eyebrow">Control layer for AI agents</p>
-  <h1>AI agents ask before they act. The system that acts checks the answer.</h1>
-  <p class="lead">Most agent guardrails are advice the agent can ignore. With Amthego, the database, API or tool that executes an action demands a token signed by the server, bound to that agent's key and the exact arguments, and valid once. No token, no action.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Get started</a>
-    <a class="btn ghost" href="https://github.com/oliviergoyette30-commits/amthego">View on GitHub</a>
+<section class="journey" aria-label="Animated journey: an AI travels a light tunnel guarded by Amthego">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="cap c-hero" data-from="0" data-to="0.2">
+      <p class="eyebrow">Control layer for AI agents</p>
+      <h1>AI agents ask before they act.<br><span class="grad">The system that acts checks the answer.</span></h1>
+      <p class="lead">No signed token, no action. Bound to the agent's key and the exact arguments, valid once.</p>
+    </div>
+    <div class="cap c-mid" data-from="0.2" data-to="0.37">
+      <h2>Two forces meet.</h2><p>The power of AI, and the rules you sign. Amthego fuses them.</p>
+    </div>
+    <div class="cap c-left" data-from="0.43" data-to="0.6">
+      <h2>Every action passes a gate.</h2><p>The server signs a token. The database, API or tool that executes checks it itself before anything runs.</p>
+    </div>
+    <div class="cap c-right" data-from="0.6" data-to="0.78">
+      <h2>A path not allowed stays closed.</h2><p>A forged, reused or mismatched token is refused. A token for order 42 cannot refund order 43.</p>
+    </div>
+    <div class="cap c-end" data-from="0.9" data-to="1">
+      <h2>The path your AI takes.<br><span class="grad">Controlled by Amthego.</span></h2>
+      <div class="cta"><a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Get started</a><a class="btn ghost" href="#how">How it works</a></div>
+      <div class="install"><span>$ </span>pip install amthego</div>
+    </div>
+    <div class="hint" data-from="0" data-to="0.06" aria-hidden="true">Scroll<i></i></div>
+    <div class="progress" aria-hidden="true"><i></i></div>
   </div>
-  <div class="install"><span>$ </span>pip install amthego</div>
-</div>
+</section>
 
-<section id="how">
+<div id="main-content"></div>
+<section class="reveal" id="how">
   <div class="wrap">
     <h2>How it works</h2>
     <p class="sub">The decision and the action are separated by a signed token. The agent cannot skip the question, because the executor will not act without the answer.</p>
@@ -53,7 +83,7 @@
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>One line on each side</h2>
     <p class="sub">Python and TypeScript share the same header format, so a Python agent can call a TypeScript service and the other way round.</p>
@@ -67,7 +97,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Where it plugs in</h2>
     <p class="sub">Put the check where the action runs, without rewriting your agent.</p>
@@ -81,7 +111,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section id="results">
+<section class="reveal" id="results">
   <div class="wrap">
     <h2>Measured, with scripts in the repo</h2>
     <p class="sub">Every number below comes from a script you can run yourself.</p>
@@ -94,7 +124,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>What it is not, yet</h2>
     <div class="limits">
@@ -107,7 +137,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section id="pricing">
+<section class="reveal" id="pricing">
   <div class="wrap">
     <h2>Pricing</h2>
     <p class="sub">The server is source-available under the Business Source License: free to read, test and run in production with up to 3 agents. The SDKs are Apache 2.0. The hosted MCP connector for claude.ai has these plans:</p>
@@ -127,7 +157,7 @@ guard.execute(request.headers, request.get_data(), <span class="s">"refund_order
   </div>
 </section>
 
-<section>
+<section class="reveal">
   <div class="wrap">
     <h2>Try to break it</h2>
     <p class="sub">The most useful feedback is an attack: a way to make a guard run something the server did not sign for. The protocol is open and frozen in a spec, with conformance vectors and a black-box tester.</p>
