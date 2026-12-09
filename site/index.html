@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amthego: AI agents ask before they act</title>
+<meta name="description" content="Amthego is a control layer for AI agents. The agent asks before acting, the server decides from signed rules, and the system that executes checks a signed, single-use token bound to the agent's key and the exact arguments.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" hreflang="fr" href="https://amthego.com/fr/">
+<meta property="og:title" content="Amthego: AI agents ask before they act">
+<meta property="og:description" content="The system that executes checks a signed, single-use token bound to the agent's key and the exact arguments. Open protocol, signed audit.">
+<meta property="og:url" content="https://amthego.com/">
+<meta property="og:type" content="website">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14181f"/><path d="M16 6l8 3.2v6.3c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V9.2z" fill="none" stroke="#7fd1b6" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.2 16.2l2.7 2.7 5-5.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Amthego</a>
+    <nav class="links">
+      <a href="#how">How it works</a>
+      <a href="#results">Results</a>
+      <a href="#pricing">Pricing</a>
+      <a class="gh" href="https://github.com/oliviergoyette30-commits/amthego">GitHub</a>
+      <a class="lang" href="/fr/" hreflang="fr" lang="fr">FR</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap hero">
+  <p class="eyebrow">Control layer for AI agents</p>
+  <h1>AI agents ask before they act. The system that acts checks the answer.</h1>
+  <p class="lead">Most agent guardrails are advice the agent can ignore. With Amthego, the database, API or tool that executes an action demands a token signed by the server, bound to that agent's key and the exact arguments, and valid once. No token, no action.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/QUICKSTART.md">Get started</a>
+    <a class="btn ghost" href="https://github.com/oliviergoyette30-commits/amthego">View on GitHub</a>
+  </div>
+  <div class="install"><span>$ </span>pip install amthego</div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">The decision and the action are separated by a signed token. The agent cannot skip the question, because the executor will not act without the answer.</p>
+    <div class="steps">
+      <div class="step"><h3>The agent asks</h3><p>Before acting, it sends a signed request: this action, this amount, these arguments.</p></div>
+      <div class="step"><h3>The server decides</h3><p>From rules that only named authors can sign. Unknown facts never lift a prohibition.</p></div>
+      <div class="step"><h3>A token is issued</h3><p>Signed with the server's key, bound to the agent's key and the exact arguments, usable once.</p></div>
+      <div class="step"><h3>The executor checks</h3><p>The service that acts verifies the token itself. A token for order 42 cannot refund order 43.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>One line on each side</h2>
+    <p class="sub">Python and TypeScript share the same header format, so a Python agent can call a TypeScript service and the other way round.</p>
+<pre class="code"><span class="c"># the agent</span>
+bot.send_call(url, <span class="s">"refund_order"</span>, {<span class="s">"order_id"</span>: 42, <span class="s">"amount"</span>: 80}, amount_arg=<span class="s">"amount"</span>)
+
+<span class="c"># the service that executes</span>
+guard = AmtheGuard.load(<span class="s">"amthe_adn.db.server_key.pub"</span>)
+guard.execute(request.headers, request.get_data(), <span class="s">"refund_order"</span>, do_refund, amount_arg=<span class="s">"amount"</span>)</pre>
+    <p class="note">If the call is refused, nothing is sent. If the token is forged, reused, for another order or another amount, <code>do_refund</code> never runs.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where it plugs in</h2>
+    <p class="sub">Put the check where the action runs, without rewriting your agent.</p>
+    <div class="grid2">
+      <div class="card"><h3>MCP</h3><p>A proxy in front of any MCP server, or a decorator on the tools of your own. A refused tool call never reaches the server.</p></div>
+      <div class="card"><h3>A2A</h3><p>A proxy in front of any Agent2Agent service, or middleware inside yours. Each JSON-RPC call needs its own token.</p></div>
+      <div class="card"><h3>Databases, shell, HTTP</h3><p>A gate that alone holds the privilege and runs only named operations with typed parameters. The agent never writes SQL.</p></div>
+      <div class="card"><h3>Frameworks</h3><p>LangChain, LangGraph and the OpenAI Agents SDK: the tool keeps its name and schema, and runs only with a verified token.</p></div>
+    </div>
+    <p class="note spaced">Server in Rust. SDKs in Python, TypeScript, Go and Java. Human approval, mandates, emergency stop, key revocation, OIDC, SPIFFE, OPA or Cedar as decider, and an audit chain signed by the server that refuses to restart if a row is edited.</p>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <h2>Measured, with scripts in the repo</h2>
+    <p class="sub">Every number below comes from a script you can run yourself.</p>
+    <div class="results">
+      <div class="result"><div class="big">0 <small>of 12</small></div><p>attacks on the policy channel succeeded. <span class="vs">OPA 1.23 with signed bundles: 4 of 12.</span></p></div>
+      <div class="result"><div class="big">0 <small>of 8</small></div><p>attacks executed with Cedar behind Amthego. <span class="vs">Cedar alone: 8 of 8.</span> Not a flaw in Cedar: it decides rules, with no identity, state or token by design.</p></div>
+      <div class="result"><div class="big">609 <small>of 609</small></div><p>AgentDojo attack calls blocked by a human mandate on the planned calls, with 97 of 97 user tasks still working. An upper bound: it assumes the plan is known.</p></div>
+      <div class="result"><div class="big">~560<small>/s</small></div><p>decisions per second on 4 vCPU, each token checked and each decision written durably to the signed audit. 0 wrong decisions out of 80,000.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What it is not, yet</h2>
+    <div class="limits">
+      <ul>
+        <li>Young: no production users yet, and no external security audit. Attack reviews are in the repository.</li>
+        <li>Prompt-injection detection is pattern-based and misses bare instructions. That is why Amthego relies on taint and tokens, not on detection.</li>
+        <li>A token proves the action was allowed, not that the request was wise. Rules still have to be written well.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2>Pricing</h2>
+    <p class="sub">The server is source-available under the Business Source License: free to read, test and run in production with up to 3 agents. The SDKs are Apache 2.0. The hosted MCP connector for claude.ai has these plans:</p>
+    <div class="table-wrap">
+      <table class="plans">
+        <thead><tr><th>Plan</th><th>Price (US$/month)</th><th>Agents</th><th>Tool calls / month</th></tr></thead>
+        <tbody>
+          <tr><td>Community</td><td>Free</td><td class="num">1</td><td class="num">1,000</td></tr>
+          <tr><td>Solo</td><td class="num">9.99</td><td class="num">3</td><td class="num">10,000</td></tr>
+          <tr><td>Pro</td><td class="num">19.99</td><td class="num">10</td><td class="num">50,000</td></tr>
+          <tr><td>Master</td><td class="num">99.99</td><td class="num">50</td><td class="num">500,000</td></tr>
+          <tr><td>Enterprise</td><td>On request</td><td>Unlimited</td><td>Unlimited</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note spaced"><a href="https://cstl.onrender.com/offres">See the plans and subscribe</a></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Try to break it</h2>
+    <p class="sub">The most useful feedback is an attack: a way to make a guard run something the server did not sign for. The protocol is open and frozen in a spec, with conformance vectors and a black-box tester.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/SECURITY.md">Report a vulnerability</a>
+      <a class="btn ghost" href="https://github.com/oliviergoyette30-commits/amthego/blob/main/docs/AMTHE_CONTROL_SPEC_v1_EN.md">Read the spec</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Amthego. Amthe is its open protocol.</span>
+    <a href="https://github.com/oliviergoyette30-commits/amthego">GitHub</a>
+    <a href="https://pypi.org/project/amthego/">PyPI</a>
+    <a href="https://www.npmjs.com/package/amthego">npm</a>
+    <a href="https://github.com/oliviergoyette30-commits/amthego/blob/main/LICENSING.md">Licensing</a>
+    <a href="/fr/" hreflang="fr" lang="fr">Français</a>
+  </div>
+</footer>
+
+</body>
+</html>
