@@ -90,8 +90,9 @@ Hors du code, avant de vendre :
 ## 5. Publier les paquets (PyPI et npm)
 
 Une version publiée est définitive : elle ne pourra pas être remplacée. La
-version actuelle est la 0.2.0 (2026-12-08) ; une correction sortira en
-0.2.1. Changez d'abord la version dans `sdk/python/pyproject.toml` et
+dernière version publiée est la 0.2.0 (2026-12-08). La 0.2.1 (2026-12-09,
+intégration en une ligne de chaque côté) est prête dans le dépôt. Pour la
+suivante, changez d'abord la version dans `sdk/python/pyproject.toml` et
 `sdk/typescript/package.json`.
 
 **PyPI** (`pip install amthego`), déjà en place depuis la 0.1.0 :

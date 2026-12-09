@@ -1,6 +1,6 @@
 # amthego (TypeScript)
 
-`npm install amthego` (0.2.0). Le produit s'appelle Amthego ; son protocole,
+`npm install amthego` (0.2.1). Le produit s'appelle Amthego ; son protocole,
 Amthe.
 
 Client du serveur Amthe pour Node.js (20 et plus), **sans aucune dépendance** :
