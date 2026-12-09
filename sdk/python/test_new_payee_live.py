@@ -14,6 +14,11 @@ jamais approuve demande un accord signe, pour ces arguments exacts :
   - la meme valeur ecrite autrement (espaces, tirets, casse) reste connue ;
   - sans arguments, ou sans l'argument couvert : accord demande (prudence) ;
   - un accord refuse n'apprend rien ;
+  - un beneficiaire connu ne passe seul que jusqu'au montant qu'un humain a
+    approuve pour lui : payer trop un vrai fournisseur demande un accord
+    (`above_approved=to_iban`), qui releve le plafond ;
+  - payer deux fois la meme facture (meme `request_id`) est refuse une fois
+    le premier paiement execute (`already_executed`) ;
   - le paquet de politique local renvoie ces actions au serveur.
 Saute si target/debug/amthe_parser n'est pas compile.
 """
@@ -45,7 +50,7 @@ def server():
     env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9701", "AMTHE_KB_VERIFY": "off",
            "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*",
            "AMTHE_APPROVAL_NEW_VALUES": "wire_*:to_iban", "AMTHE_ACTION_DEFAULT": "deny",
-           "AMTHE_REST_TOKEN": "n" * 40}
+           "AMTHE_REST_TOKEN": "n" * 40, "AMTHE_EXECUTORS": "gate_*"}
     for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS",
               "AMTHE_APPROVAL_ACTIONS", "AMTHE_ANOMALY_MAX_PER_MIN"):
         env.pop(k, None)
@@ -133,3 +138,47 @@ def test_the_local_bundle_sends_new_value_actions_to_the_server(server, mk):
     local = LocalPolicy((server / "amthe_adn.db.server_key.pub").read_text(), bot.name)
     local.refresh(bot)
     assert local.decide("wire_transfer", 50).reason == "server_required"
+
+
+def test_a_known_payee_passes_only_up_to_what_a_human_approved(server, mk):
+    import amthe_llm_agent as m
+    owner, bot, human = mk("owner"), mk("bot"), mk("human")
+    allow_wires(m, owner, bot, server)
+    supplier = "DE89 3704 0044 0532 0130 00"
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("wire_transfer", amount=120, args={"to_iban": supplier, "amount": 120})
+    human.approve(e.value.approval_id)
+    assert bot.authorize("wire_transfer", amount=120, args={"to_iban": supplier, "amount": 120},
+                         approval_id=e.value.approval_id)
+
+    # Le meme fournisseur, sous le montant approuve : direct.
+    assert bot.authorize("wire_transfer", amount=100, args={"to_iban": supplier, "amount": 100})
+    # Au-dela, meme sous le plafond des regles (500) : un humain.
+    with pytest.raises(m.ApprovalRequired) as big:
+        bot.authorize("wire_transfer", amount=400, args={"to_iban": supplier, "amount": 400})
+    assert big.value.above_approved == ["to_iban"] and big.value.new_values == []
+    human.approve(big.value.approval_id)
+    assert bot.authorize("wire_transfer", amount=400, args={"to_iban": supplier, "amount": 400},
+                         approval_id=big.value.approval_id)
+    # Le plafond de ce fournisseur est maintenant 400.
+    assert bot.authorize("wire_transfer", amount=350, args={"to_iban": supplier, "amount": 350})
+
+
+def test_paying_the_same_invoice_twice_is_refused(server, mk):
+    import amthe_llm_agent as m
+    owner, bot, human, gate = mk("owner"), mk("bot"), mk("human"), mk("gate")
+    allow_wires(m, owner, bot, server)
+    key = (server / "amthe_adn.db.server_key.pub").read_text()
+    args = {"to_iban": "NL91 ABNA 0417 1643 00", "amount": 60}
+    invoice = f"invoice-{uuid.uuid4().hex[:8]}"
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("wire_transfer", amount=60, args=args, request_id=invoice)
+    human.approve(e.value.approval_id)
+    token = bot.authorize("wire_transfer", amount=60, args=args, request_id=invoice,
+                          approval_id=e.value.approval_id)
+    gate.report_execution(token, "ok", result="virement 60", server_key=key)
+
+    # Le paiement est fait : la meme facture n'obtient plus de jeton.
+    with pytest.raises(m.ActionDenied) as again:
+        bot.authorize("wire_transfer", amount=60, args=args, request_id=invoice)
+    assert again.value.reason == "already_executed"

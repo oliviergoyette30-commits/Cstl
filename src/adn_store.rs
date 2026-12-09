@@ -520,7 +520,8 @@ impl AdnStore {
                 action TEXT NOT NULL,
                 approved_by TEXT,
                 approval_id TEXT,
-                at INTEGER NOT NULL
+                at INTEGER NOT NULL,
+                max_amount REAL
             );
             CREATE TABLE IF NOT EXISTS issued_tokens (
                 audit_hash TEXT PRIMARY KEY,
@@ -2094,17 +2095,25 @@ impl AdnStore {
     }
 
     /// Une valeur d'argument deja approuvee par un humain (regle des nouvelles
-    /// valeurs, `AMTHE_APPROVAL_NEW_VALUES`, 2026-12-09) ?
-    pub fn is_known_value(&self, key: &str) -> Result<bool, rusqlite::Error> {
-        self.conn.query_row("SELECT 1 FROM known_values WHERE key = ?1", [key], |_| Ok(())).optional().map(|r| r.is_some())
+    /// valeurs, `AMTHE_APPROVAL_NEW_VALUES`, 2026-12-09) ? `None` : jamais
+    /// approuvee. `Some(max)` : approuvee, `max` etant le plus grand montant
+    /// qu'un humain a approuve pour elle (`None` : approuvee sans montant).
+    pub fn known_value(&self, key: &str) -> Result<Option<Option<f64>>, rusqlite::Error> {
+        self.conn.query_row("SELECT max_amount FROM known_values WHERE key = ?1", [key], |r| r.get::<_, Option<f64>>(0)).optional()
     }
 
-    /// Retient une valeur approuvee (idempotent : la premiere approbation reste).
+    /// Retient une valeur approuvee, et le plus grand montant approuve pour
+    /// elle : une nouvelle approbation d'un montant plus haut releve le plafond.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_known_value(&self, key: &str, arg: &str, action: &str, approved_by: Option<&str>,
-                           approval_id: &str, at: i64) -> Result<(), rusqlite::Error> {
+                           approval_id: &str, at: i64, amount: Option<f64>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT OR IGNORE INTO known_values (key, arg, action, approved_by, approval_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![key, arg, action, approved_by, approval_id, at],
+            "INSERT INTO known_values (key, arg, action, approved_by, approval_id, at, max_amount) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+             ON CONFLICT(key) DO UPDATE SET max_amount = CASE \
+               WHEN excluded.max_amount IS NULL THEN known_values.max_amount \
+               WHEN known_values.max_amount IS NULL OR excluded.max_amount > known_values.max_amount THEN excluded.max_amount \
+               ELSE known_values.max_amount END",
+            params![key, arg, action, approved_by, approval_id, at, amount],
         )?;
         Ok(())
     }

@@ -574,12 +574,15 @@ class ApprovalRequired(ActionDenied):
     `approval_id` : a donner a l'approbateur, puis a `authorize(...,
     approval_id=...)` une fois l'accord donne. `new_values` (2026-12-09) : les
     arguments dont la valeur n'a jamais ete approuvee (un nouveau
-    beneficiaire), quand c'est la raison de l'accord demande."""
+    beneficiaire), quand c'est la raison de l'accord demande ; `above_approved` :
+    celles qui sont connues, mais pour un montant plus bas que celui-ci."""
 
     def __init__(self, action: str, reason: str, approval_id: Optional[str], fields: Optional[dict] = None):
         super().__init__(action, reason, "approval", fields)
         self.approval_id = approval_id
         self.new_values = [v for v in (self.fields.get("new_values") or "").split("+") if v]
+        # Valeurs connues, mais pour un montant plus haut que ce qu'un humain a approuve.
+        self.above_approved = [v for v in (self.fields.get("above_approved") or "").split("+") if v]
 
 
 class ControlDenied(Exception):

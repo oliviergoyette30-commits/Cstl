@@ -1539,11 +1539,20 @@ must already have been approved by a human:
 - a rejected approval teaches nothing; a covered argument that is missing,
   or is an object, a list or `null`, always asks; a malformed entry puts the
   whole action (or every action, for `:arg`) under approval;
-- the local bundle answers `server_required` for these actions.
+- the local bundle answers `server_required` for these actions;
+- **a known payee passes alone only up to what a human approved for it.** A
+  larger amount, even under the rules' cap, asks again
+  (`above_approved=to_iban`, Python `ApprovalRequired.above_approved`), and
+  that approval raises the payee's ceiling. A call with an amount to a payee
+  approved without one also asks;
+- paying the same invoice twice: use the invoice number as `request_id`.
+  Once the executor's receipt says `ok`, the same `request_id` gets no new
+  token (`already_executed`, execution receipts below).
 
-Limit: a value a human once approved stays known for every agent. An
-attacker who can steer the agent toward an existing payee is not stopped by
-this rule (the amount cap and the other rules still apply). Live test:
+What is left: an attacker who steers the agent toward a payee a human
+already approved can make it pay that real payee, up to its approved amount,
+for a new `request_id`. The money goes to that payee, not to the attacker.
+A value a human approved stays known for every agent. Live test:
 `sdk/python/test_new_payee_live.py`.
 
 **Live token check.** A token stays valid for up to 60 s. A revocation or
