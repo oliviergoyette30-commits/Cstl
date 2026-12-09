@@ -11,7 +11,7 @@
   const journey = document.querySelector('.journey');
   if (!journey) return;
   const canvas = journey.querySelector('canvas');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const caps = Array.from(journey.querySelectorAll('[data-from]'));
   const bar = journey.querySelector('.progress i');
@@ -318,12 +318,15 @@
     }
     c.globalCompositeOperation = 'source-over';
     // the word, in light, at the end of the path
-    if (wordA > 0) {
-      const fs = Math.min(cw * 0.12, ch * 0.16);
+    if (wordA > 0) drawWord(c, hx, hy - ch * 0.08, Math.min(cw * 0.12, ch * 0.16), wordA);
+    return { hx, hy };
+  }
+
+  function drawWord(c, hx, wy, fs, wordA) {
+    {
       c.font = `800 ${fs}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       if ('letterSpacing' in c) c.letterSpacing = `${Math.round(fs * 0.12)}px`;
-      const wy = hy - ch * 0.08;
       c.globalCompositeOperation = 'lighter';
       c.shadowColor = `rgba(90,255,200,${wordA})`;
       c.shadowBlur = fs * 0.45;
@@ -337,12 +340,51 @@
       c.globalCompositeOperation = 'source-over';
       if ('letterSpacing' in c) c.letterSpacing = '0px';
     }
-    return { hx, hy };
   }
 
   // ---- Frame ----------------------------------------------------------------
+  // ---- Film (optional): a generated video scrubbed by the scroll -------------
+  const film = journey.querySelector('video.film');
+  const FILM_END = 0.97;          // the film covers the whole journey
+  let filmReady = false;
+  function loadFilm() {
+    if (!film || reduce.matches || !window.fetch || !window.URL) return;
+    const small = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.connection && navigator.connection.saveData);
+    const src = (small && film.dataset.srcSmall) || film.dataset.src;
+    if (!src) return;
+    // Whole file as a Blob: seeking a local Blob is instant, so scrubbing stays smooth.
+    fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => {
+      film.addEventListener('loadeddata', () => {
+        filmReady = true; journey.classList.add('has-film'); dirty = true; kick();
+      }, { once: true });
+      film.src = URL.createObjectURL(b);
+      film.load();
+    }).catch(() => {});
+  }
+  function syncFilm() {
+    const d = film.duration;
+    if (!d || film.seeking) return;
+    const want = clamp(p / FILM_END, 0, 1) * (d - 0.05);
+    if (Math.abs(film.currentTime - want) > 1 / 90) film.currentTime = want;
+  }
+
   function draw() {
     if (!W) return;
+    let canvasOn = true;
+    if (filmReady) {
+      // the film plays the journey; the canvas only writes AMTHEGO over its last shot
+      syncFilm();
+      const wd = ss(0.86, 0.95, p);
+      canvas.style.opacity = '1';
+      ctx.clearRect(0, 0, W, H);
+      if (wd > 0) drawWord(ctx, W / 2, H * 0.27, Math.min(W * 0.11, H * 0.15), wd);
+      canvasOn = false;
+    }
+    if (canvasOn) drawScene();
+    updateOverlay();
+  }
+
+  function drawScene() {
     const t = time;
     const a = ss(0.0, 0.26, p);          // auroras approach
     const f = ss(0.22, 0.4, p);          // collision and fusion
@@ -395,6 +437,9 @@
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
+  }
+
+  function updateOverlay() {
     for (const el of caps) {
       const from = +el.dataset.from, to = +el.dataset.to;
       const op = (from <= 0 ? 1 : ss(from, from + 0.03, p)) *(1 - (to >= 1 ? 0 : ss(to - 0.03, to, p)));
@@ -451,4 +496,5 @@
   } else rev.forEach((el) => el.classList.add('in'));
 
   applyMotionPref();
+  loadFilm();
 })();

@@ -59,6 +59,11 @@ nav.links a.lang { color: var(--ink); font-weight: 700; border: 1px solid var(--
 .journey { position: relative; height: 560vh; }
 .journey .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--bg); }
 .journey canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.journey video.film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: var(--bg); }
+.journey.has-film video.film { display: block; }
+.journey.has-film canvas { opacity: 0; }
+.journey.has-film .stage::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(2, 3, 10, 0.55) 100%); }
 .journey.still { height: 100vh; height: 100svh; }
 
 .cap {
@@ -191,4 +196,11 @@ footer a:hover { color: var(--ink); }
   html { scroll-behavior: auto; }
   .hint i { animation: none; }
   .btn, .step, .card, .result, .reveal .wrap { transition: none; }
+}
+
+/* With the film behind: a soft shadow under each caption keeps it readable on bright frames */
+.has-film .cap { isolation: isolate; }
+.has-film .cap::before {
+  content: ""; position: absolute; inset: -48px -72px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(2, 3, 10, 0.62), rgba(2, 3, 10, 0.35) 55%, transparent);
 }
