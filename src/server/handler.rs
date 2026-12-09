@@ -1288,7 +1288,15 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             )
                         } else {
                             let since = chrono::Utc::now().timestamp() - approvals.ttl_secs;
-                            let rows = ctx.adn_store.lock().await.pending_approvals(since, 200).unwrap_or_default();
+                            let (rows, secret) = {
+                                let store = ctx.adn_store.lock().await;
+                                let rows: Vec<_> = store.pending_approvals(since, 200).unwrap_or_default().into_iter()
+                                    // Tirage au hasard : un approbateur ne voit que ce qui lui est tire.
+                                    .filter(|r| r.assigned_to.is_empty() || r.assigned_to.contains(&sender)).collect();
+                                let secret = if approvals.blind_args.is_empty() { String::new() }
+                                    else { store.server_secret("approval_alias").unwrap_or_default() };
+                                (rows, secret)
+                            };
                             let mut out = format!(
                                 "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
                                  INTENT_PAYLOAD [purpose=approvals, sender=server, receiver={sender}, pending={}]\n",
@@ -1297,7 +1305,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             for r in rows.iter().filter(|r| r.agent != sender) {
                                 // Dictee a l'aveugle : les valeurs a dicter ne sont pas montrees.
                                 let hidden = super::approval::readback_args(r.note.as_deref());
-                                let masked = (!hidden.is_empty()).then(|| super::approval::mask_args(r.args_b64.as_deref(), &hidden)).flatten();
+                                // Fournisseur aveugle (2026-12-09) : un alias stable a sa place, et
+                                // pas d'empreinte, qui permettrait de deviner en essayant des noms.
+                                let masked = if !secret.is_empty() {
+                                    super::approval::shown_args(r.args_b64.as_deref(), &hidden, &approvals.blind_args, &secret)
+                                } else if !hidden.is_empty() {
+                                    super::approval::mask_args(r.args_b64.as_deref(), &hidden)
+                                } else { None };
+                                let hidden = if masked.is_some() && hidden.is_empty() { vec![String::new()] } else { hidden };
                                 out.push_str(&format!(
                                     "APPROVAL [approval_id={}, agent={}, action={}{}{}{}{}, requested_at={}, expires_at={}]\n",
                                     r.id, wire_name(Some(&r.agent)), wire_name(Some(&r.action)),
@@ -1318,6 +1333,53 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             out.push_str("---END---\n");
                             out
                         };
+                        send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
+                        continue;
+                    }
+
+                    // Demandes de confirmation (2026-12-09) : l'agent d'un fournisseur
+                    // inscrit lit ce que le serveur lui demande de confirmer. Il repond par
+                    // une preuve signee (`purpose=evidence`), ou l'annule (`status=void`).
+                    // Audit des approbateurs (2026-12-09) : un auditeur lit les votes, les
+                    // pieges et les reflexes de chaque approbateur. Lecture seule, signe.
+                    if let Some(query) = payload.intent.get("purpose").map(String::as_str)
+                        .filter(|p| matches!(*p, "confirmation_requests" | "audit_report")).map(str::to_string) {
+                        let sender = payload.intent.get("sender").cloned().unwrap_or_default();
+                        let identity_proven = registered_pubkey_for_sender.is_some()
+                            && sig_check == SignatureCheck::Valid
+                            && embedded_pubkey == registered_pubkey_for_sender;
+                        let approvals = super::approval::ApprovalPolicy::from_env();
+                        let now = chrono::Utc::now().timestamp();
+                        let store = ctx.adn_store.lock().await;
+                        let allowed = identity_proven && if query == "audit_report" {
+                            approvals.is_auditor(&sender)
+                        } else {
+                            store.is_supplier_signer_agent(&sender).unwrap_or(false)
+                        };
+                        let response = if !allowed {
+                            format!(
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=error]\n\
+                                 INTENT_PAYLOAD [purpose=control_denied, sender=server, receiver={}, request={query}, reason={}]\n---END---\n",
+                                wire_name(Some(&sender)), if identity_proven { "not_authorized" } else { "signature_required" }
+                            )
+                        } else if query == "confirmation_requests" {
+                            use base64::Engine;
+                            let rows = store.confirmation_requests_for(&sender, now - 7 * 86_400).unwrap_or_default();
+                            let mut out = format!(
+                                "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
+                                 INTENT_PAYLOAD [purpose=confirmation_requests, sender=server, receiver={sender}, pending={}]\n", rows.len());
+                            for (supplier, kind, id, fields, at) in rows {
+                                out.push_str(&format!("CONFIRM [supplier={supplier}, kind={kind}, evidence_id={id}, fields_b64={}, requested_at={at}]\n",
+                                                      base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(fields.as_bytes())));
+                            }
+                            out.push_str("---END---\n");
+                            out
+                        } else {
+                            let since = payload.intent.get("since").and_then(|v| v.parse::<i64>().ok()).unwrap_or(now - 30 * 86_400);
+                            let votes = store.approval_votes_since(since, 5000).unwrap_or_default();
+                            audit_report_text(&sender, &votes)
+                        };
+                        drop(store);
                         send_response(&mut socket, &response, &ctx, want_compressed_response, want_castle_response, &mut castle_parser).await?;
                         continue;
                     }
@@ -1630,7 +1692,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
                         matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll")
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll" | "approval_test")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1665,7 +1727,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
                         .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll"))
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll" | "approval_test"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1711,6 +1773,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 (Some(id), Some(dec)) if matches!(dec.as_str(), "approve" | "reject") => {
                                     let store = ctx.adn_store.lock().await;
                                     match store.get_approval(&id) {
+                                        // Tirage au hasard (2026-12-09) : seuls les approbateurs tires decident.
+                                        Ok(Some(row)) if !row.assigned_to.is_empty() && !row.assigned_to.contains(&sender) => Err("not_assigned"),
                                         Ok(Some(row)) if row.agent == sender => Err("self_approval"),
                                         Ok(Some(row)) if now > row.requested_at + approvals.ttl_secs => Err("approval_expired"),
                                         // Dictee a l'aveugle : un oui exige la valeur dictee par le fournisseur.
@@ -1905,12 +1969,73 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         use sha2::{Digest, Sha256};
                                         hex::encode(Sha256::digest(json.as_bytes()))
                                     };
-                                    match ctx.adn_store.lock().await.add_evidence(&k, &i, &sender, &status, &json, reason_text.as_deref(), now) {
+                                    let store = ctx.adn_store.lock().await;
+                                    // Le fournisseur a repondu : sa demande de confirmation est close.
+                                    if store.is_supplier_signer_agent(&sender).unwrap_or(false) {
+                                        let _ = store.close_confirmation_requests(&k, &i);
+                                    }
+                                    match store.add_evidence(&k, &i, &sender, &status, &json, reason_text.as_deref(), now) {
                                         Ok(()) => Ok(format!("kind={k}, evidence_id={i}, source={sender}, status={status}, fields_sha256={digest}")),
                                         Err(e) => { error!("[Handler] add_evidence failed: {}", e); Err("store_error") }
                                     }
                                 }
                                 _ => Err("missing_kind_or_evidence_id"),
+                            }
+                        } else if purpose == "approval_test" {
+                            // Demande piege (2026-12-09) : un auditeur pose une fausse demande,
+                            // indiscernable d'une vraie pour l'approbateur. Elle n'est jamais
+                            // utilisable ; le rapport d'audit dit si l'approbateur a bien repondu.
+                            let approvals = super::approval::ApprovalPolicy::from_env();
+                            let note_ok = |n: &str| n.split(", ").all(|part| part.split_once('=').is_some_and(|(k, v)| {
+                                matches!(k, "new_values" | "readback" | "replaces" | "previous" | "above_approved" | "cooldown")
+                                    && !v.is_empty() && v.len() <= 200
+                                    && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '+' | '.' | '-'))
+                            }));
+                            let args = get("args_b64").map(|b| {
+                                use base64::Engine;
+                                base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                                    .filter(|v| v.is_object())
+                            });
+                            let amount = get("amount").map(|v| super::action_authorization::parse_amount(&v));
+                            let expected = get("expected").unwrap_or_else(|| "reject".to_string());
+                            let needed = get("approvers_needed").map(|v| v.trim().parse::<i64>().ok().filter(|n| (1..=5).contains(n)));
+                            match (get("agent"), get("action")) {
+                                _ if !approvals.is_auditor(&sender) => Err("not_authorized"),
+                                (Some(a), _) if !valid_name(&a) => Err("invalid_agent"),
+                                (_, Some(a)) if !valid_name(&a) => Err("invalid_action"),
+                                _ if !matches!(expected.as_str(), "reject" | "approve") => Err("invalid_expected"),
+                                _ if matches!(amount, Some(None)) => Err("invalid_amount"),
+                                _ if matches!(args, Some(None)) || get("args_b64").is_some_and(|b| b.len() > 16_384) => Err("invalid_args"),
+                                _ if matches!(needed, Some(None)) => Err("invalid_approvers_needed"),
+                                _ if get("note").is_some_and(|n| !note_ok(&n)) => Err("invalid_note"),
+                                _ if get("approver").is_some_and(|a| !approvals.is_approver(&a)) => Err("invalid_approver"),
+                                (Some(agent), Some(action)) => {
+                                    let args = args.flatten();
+                                    let args_sha256 = args.as_ref().and_then(|v| super::guard::args_sha256(v).ok());
+                                    let args_b64 = args.as_ref().and_then(|_| get("args_b64"));
+                                    let mut b = [0u8; 16];
+                                    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+                                    let id = hex::encode(b);
+                                    let amt = amount.flatten().map(|x| x.to_string());
+                                    let needed = needed.flatten().unwrap_or(1);
+                                    let store = ctx.adn_store.lock().await;
+                                    let assigned = match get("approver") {
+                                        Some(a) => vec![a],
+                                        None if approvals.random_assign => pick_approvers(&store, &approvals, &agent, needed),
+                                        None => Vec::new(),
+                                    };
+                                    let created = store.create_approval(&id, &agent, &action, amt.as_deref(), now, args_sha256.as_deref(),
+                                                                        args_b64.as_deref(), needed, get("note").as_deref())
+                                        .and_then(|_| store.mark_approval_test(&id, &sender, &expected))
+                                        .and_then(|_| if assigned.is_empty() { Ok(()) } else { store.assign_approval(&id, &assigned) });
+                                    match created {
+                                        Ok(()) => Ok(format!("approval_id={id}, expected={expected}, assigned={}",
+                                                             if assigned.is_empty() { "any".to_string() } else { assigned.join("+") })),
+                                        Err(e) => { error!("[Handler] approval_test failed: {}", e); Err("store_error") }
+                                    }
+                                }
+                                _ => Err("missing_agent_or_action"),
                             }
                         } else if purpose == "supplier_enroll" {
                             // Fournisseur inscrit (2026-12-10, evidence.rs) : un auteur de
@@ -1999,6 +2124,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     "key_revoke" => "key_revoked",
                                     "key_enroll" => "key_enrolled",
                                     "supplier_enroll" => "supplier_enrolled",
+                                    "approval_test" => "approval_test_created",
                                     "approval_decision" => "approval_recorded",
                                     "mandate_grant" => "mandate_recorded",
                                     "mandate_revoke" => "mandate_revoked",
@@ -2452,9 +2578,26 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 None => { evidence_used = used; d }
                                             }
                                         }
-                                        Err((reason, rule)) => super::action_authorization::Decision {
-                                            allowed: false, reason, rule: Some(rule), ..d
-                                        },
+                                        Err((reason, rule)) => {
+                                            // Le serveur demande lui-meme au fournisseur inscrit de
+                                            // confirmer (2026-12-09) : son agent liste ces demandes
+                                            // (`purpose=confirmation_requests`) et signe, ou annule.
+                                            if matches!(reason, "evidence_missing" | "evidence_not_from_supplier") {
+                                                let mut asked: Vec<String> = Vec::new();
+                                                for (supplier, kind, id, fields) in evidence_policy.supplier_asks(a, args.as_ref()) {
+                                                    let Ok(Some((agent, _))) = store.supplier_signer(&supplier) else { continue };
+                                                    let from_supplier = matches!(store.latest_evidence(&kind, &id), Ok(Some((src, _, _))) if src == agent);
+                                                    if !from_supplier && store.add_confirmation_request(&supplier, &kind, &id, &fields.to_string(),
+                                                                                                       chrono::Utc::now().timestamp()).is_ok() {
+                                                        asked.push(kind);
+                                                    }
+                                                }
+                                                if !asked.is_empty() {
+                                                    approval_note.push_str(&format!(", confirmation_requested={}", asked.join("+")));
+                                                }
+                                            }
+                                            super::action_authorization::Decision { allowed: false, reason, rule: Some(rule), ..d }
+                                        }
                                     }
                                 }
                                 _ => d,
@@ -2528,6 +2671,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                                         needed, note.as_deref()) {
                                                 Ok(()) => {
                                                     approval_note = format!(", approval_id={id}");
+                                                    // Tirage au hasard des approbateurs (2026-12-09).
+                                                    if approvals.random_assign {
+                                                        let assigned = pick_approvers(&store, &approvals, &sender, needed);
+                                                        if !assigned.is_empty() {
+                                                            if let Err(e) = store.assign_approval(&id, &assigned) {
+                                                                error!("[Handler] assign_approval failed: {}", e);
+                                                            }
+                                                            approval_note.push_str(&format!(", assigned_approvers={}", assigned.len()));
+                                                        }
+                                                    }
                                                     if let Some(n) = &note {
                                                         approval_note.push_str(&format!(", {n}"));
                                                     }
@@ -4801,6 +4954,99 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
 
 /// Une preuve a usage unique deja retenue par une AUTRE demande (2026-12-10).
 /// Une premiere demande dont le recu dit `failed` la libere. Rend le type.
+/// Le rapport d'audit des approbateurs (2026-12-09). Des indices, pas des
+/// preuves : un humain independant les lit. Seuils (`AMTHE_AUDIT_FAST_SECS`,
+/// 30 par defaut ; `AMTHE_AUDIT_WORK_HOURS`, `7-19` en UTC par defaut) :
+///   - `test_failed` : un piege a recu la mauvaise reponse ;
+///   - `fast` : 3 oui ou plus en moins de FAST secondes apres la demande ;
+///   - `always_yes` : 10 votes ou plus, aucun non ;
+///   - `off_hours` : 3 votes ou plus hors des heures de travail ;
+///   - une paire qui approuve 3 fois ou plus les memes demandes (`PAIR`).
+fn audit_report_text(auditor: &str, votes: &[crate::adn_store::ApprovalVoteRow]) -> String {
+    use std::collections::BTreeMap;
+    let fast_secs: i64 = std::env::var("AMTHE_AUDIT_FAST_SECS").ok().and_then(|v| v.trim().parse().ok()).filter(|v| *v > 0).unwrap_or(30);
+    let (h0, h1): (u32, u32) = std::env::var("AMTHE_AUDIT_WORK_HOURS").ok()
+        .and_then(|v| v.split_once('-').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?))))
+        .filter(|(a, b): &(u32, u32)| a < b && *b <= 24).unwrap_or((7, 19));
+    #[derive(Default)]
+    struct Stat { votes: usize, yes: usize, fast: usize, off: usize, tests: usize, failed: usize, delays: Vec<i64> }
+    let mut by: BTreeMap<&str, Stat> = BTreeMap::new();
+    let mut yes_by_approval: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut lines = String::new();
+    for (id, who, yes, at, requested_at, action, amount, test, expected) in votes {
+        let st = by.entry(who.as_str()).or_default();
+        let delay = (at - requested_at).max(0);
+        st.votes += 1;
+        st.delays.push(delay);
+        if *yes {
+            st.yes += 1;
+            if delay < fast_secs { st.fast += 1; }
+            if !test { yes_by_approval.entry(id.as_str()).or_default().push(who.as_str()); }
+        }
+        let hour = chrono::DateTime::from_timestamp(*at, 0).map(|t| chrono::Timelike::hour(&t)).unwrap_or(12);
+        if hour < h0 || hour >= h1 { st.off += 1; }
+        let result = test.then(|| {
+            st.tests += 1;
+            let ok = (expected.as_deref() == Some("approve")) == *yes;
+            if !ok { st.failed += 1; }
+            if ok { "passed" } else { "failed" }
+        });
+        lines.push_str(&format!(
+            "VOTE [approval_id={id}, approver={}, vote={}, at={at}, after_secs={delay}, action={}{}, test={}{}]\n",
+            wire_name(Some(who)), if *yes { "yes" } else { "no" }, wire_name(Some(action)),
+            amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(), test,
+            result.map(|r| format!(", test_result={r}")).unwrap_or_default()));
+    }
+    let mut out = format!(
+        "#!AMTHE v5.0.0 MODE=A\nMETA [encoder=AmtheNativeServer, produced_by=Server, status=processed]\n\
+         INTENT_PAYLOAD [purpose=audit_report, sender=server, receiver={auditor}, approvers={}, votes={}, fast_secs={fast_secs}, work_hours={h0}-{h1}]\n",
+        by.len(), votes.len());
+    for (who, st) in &by {
+        let mut d = st.delays.clone();
+        d.sort_unstable();
+        let median = d.get(d.len() / 2).copied().unwrap_or(0);
+        let mut flags: Vec<&str> = Vec::new();
+        if st.failed > 0 { flags.push("test_failed"); }
+        if st.fast >= 3 { flags.push("fast"); }
+        if st.votes >= 10 && st.yes == st.votes { flags.push("always_yes"); }
+        if st.off >= 3 { flags.push("off_hours"); }
+        out.push_str(&format!(
+            "APPROVER [name={}, votes={}, yes={}, no={}, median_secs={median}, fast={}, off_hours={}, tests={}, tests_failed={}, flags={}]\n",
+            wire_name(Some(who)), st.votes, st.yes, st.votes - st.yes, st.fast, st.off, st.tests, st.failed,
+            if flags.is_empty() { "none".to_string() } else { flags.join("+") }));
+    }
+    let mut pairs: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for voters in yes_by_approval.values() {
+        for (i, a) in voters.iter().enumerate() {
+            for b in &voters[i + 1..] {
+                let key = if a < b { (*a, *b) } else { (*b, *a) };
+                *pairs.entry(key).or_default() += 1;
+            }
+        }
+    }
+    for ((a, b), n) in pairs.into_iter().filter(|(_, n)| *n >= 3) {
+        out.push_str(&format!("PAIR [a={}, b={}, together={n}]\n", wire_name(Some(a)), wire_name(Some(b))));
+    }
+    out.push_str(&lines);
+    out.push_str("---END---\n");
+    out
+}
+
+/// Tire au hasard `n` approbateurs (2026-12-09) parmi les agents enregistres
+/// qui sont approbateurs, ni le demandeur, ni un auditeur, et dont la cle
+/// n'est pas revoquee. Moins de candidats que `n` : tous ceux qui restent.
+fn pick_approvers(store: &crate::adn_store::AdnStore, approvals: &super::approval::ApprovalPolicy, requester: &str, n: i64) -> Vec<String> {
+    use rand::seq::SliceRandom;
+    let mut pool: Vec<String> = store.load_agents().unwrap_or_default().into_iter()
+        .filter(|(name, _, _, _, key)| name != requester && approvals.is_approver(name) && !approvals.auditors.iter().any(|p| {
+            p.strip_suffix('*').map_or(p == name, |pre| name.starts_with(pre))
+        }) && key.as_deref().is_some_and(|k| !store.is_key_revoked(k).unwrap_or(true)))
+        .map(|(name, ..)| name).collect();
+    pool.shuffle(&mut rand::rngs::OsRng);
+    pool.truncate(n.max(1) as usize);
+    pool
+}
+
 fn evidence_conflict(store: &crate::adn_store::AdnStore, used: &[super::evidence::Used], agent: &str, request_id: &str) -> Option<String> {
     used.iter().filter(|(_, _, reusable)| !reusable).find_map(|(k, i, _)| match store.evidence_binding(k, i) {
         Ok(None) => None,

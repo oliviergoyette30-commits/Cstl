@@ -205,6 +205,33 @@ impl EvidencePolicy {
             .filter(|q| q.signed_by.is_some()).map(|q| q.kind.clone()).collect()
     }
 
+    /// Ce qu'on demanderait aux fournisseurs pour cet appel (2026-12-09) :
+    /// (fournisseur normalise, type, identifiant, champs attendus) pour chaque
+    /// exigence `^fournisseur` dont l'appel donne le fournisseur et
+    /// l'identifiant. Le serveur ne garde la demande que pour un fournisseur
+    /// inscrit dont la preuve manque.
+    pub fn supplier_asks(&self, action: &str, args: Option<&Value>) -> Vec<(String, String, String, Value)> {
+        let mut out = Vec::new();
+        for rule in self.for_action(action) {
+            let Ok(reqs) = rule.requires.as_ref() else { continue };
+            for req in reqs {
+                let Some(arg) = &req.signed_by else { continue };
+                let supplier = args.and_then(|a| a.get(arg)).and_then(super::approval::normalize_value);
+                let id = args.and_then(|a| a.get(&req.id_arg)).and_then(|v| match v {
+                    Value::String(s) if valid(s.trim()) => Some(s.trim().to_string()),
+                    Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                });
+                if let (Some(s), Some(i)) = (supplier, id) {
+                    let fields: serde_json::Map<String, Value> = req.fields.iter()
+                        .filter_map(|f| args.and_then(|a| a.get(f)).map(|v| (f.clone(), v.clone()))).collect();
+                    out.push((s, req.kind.clone(), i, Value::Object(fields)));
+                }
+            }
+        }
+        out
+    }
+
     /// Motifs d'action couverts (jamais decides en local).
     pub fn patterns(&self) -> impl Iterator<Item = &String> {
         self.rules.iter().map(|r| &r.action)
@@ -459,6 +486,10 @@ mod tests {
         // Non inscrit : le lecteur de courriels suffit ; un agent quelconque non.
         assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("reader_1"), |_| None).unwrap().len(), 1);
         assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("supplier_acme"), |_| None).unwrap_err().0, "evidence_missing");
+        // Ce qu'on demanderait au fournisseur : ses champs, pas les autres.
+        assert_eq!(p.supplier_asks("signed", Some(&call)), vec![]);
+        let asks = p.supplier_asks("wire_s", Some(&call));
+        assert_eq!(asks, vec![("acme".to_string(), "invoice".to_string(), "F1".to_string(), json!({"to_iban": "FR76", "amount": 10}))]);
         // Sans fournisseur dans l'appel : refus.
         let no_supplier = json!({"invoice_id": "F1", "to_iban": "FR76", "amount": 10});
         assert_eq!(check(&p, "wire_s", "bot", Some(&no_supplier), ev("reader_1"), |_| None).unwrap_err().0, "evidence_missing");

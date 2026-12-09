@@ -71,6 +71,17 @@ pub struct ApprovalPolicy {
     /// valeur ; il doit la taper telle que le fournisseur la lui dicte au
     /// telephone. Sans appel, pas d'accord possible.
     pub readback: bool,
+    /// Tirage au hasard (2026-12-09, `AMTHE_APPROVAL_RANDOM_ASSIGN=1`) : les
+    /// approbateurs d'une demande sont tires parmi les agents enregistres qui
+    /// sont approbateurs ; personne ne choisit qui approuve quoi.
+    pub random_assign: bool,
+    /// Arguments caches a l'approbateur sous un alias stable
+    /// (`AMTHE_APPROVAL_BLIND_ARGS=supplier`) : il ne sait pas pour qui il
+    /// approuve, seulement l'historique de cet alias.
+    pub blind_args: Vec<String>,
+    /// Auditeurs (`AMTHE_AUDITORS`) : posent des demandes pieges et lisent le
+    /// rapport des approbateurs. Jamais approbateurs eux-memes.
+    pub auditors: Vec<String>,
 }
 
 /// Arguments a dicter, lus dans la note d'une demande (`readback=a+b`).
@@ -93,6 +104,39 @@ pub fn readback_ok(args_b64: Option<&str>, arg: &str, given: &str) -> bool {
         (Some(x), Some(y)) => x == y,
         _ => false,
     }
+}
+
+/// Alias stable d'une valeur cachee (2026-12-09) : `anon_<12 hex>`, un
+/// SHA-256 sous un secret du serveur. Le meme fournisseur a toujours le meme alias
+/// (l'approbateur voit son historique), mais l'approbateur ne peut pas le
+/// retrouver en essayant les noms qu'il connait.
+pub fn alias(secret: &str, arg: &str, value: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let d = Sha256::digest(format!("amthe-alias-v1\u{1f}{secret}\u{1f}{arg}\u{1f}{value}").as_bytes());
+    format!("anon_{}", &hex::encode(d)[..12])
+}
+
+/// Les arguments vus par l'approbateur : les valeurs a dicter masquees, les
+/// arguments aveugles remplaces par leur alias. `None` : rien a cacher.
+pub fn shown_args(args_b64: Option<&str>, hidden: &[String], blind: &[String], secret: &str) -> Option<String> {
+    use base64::Engine;
+    let mut v = decode_args(args_b64)?;
+    let mut changed = false;
+    for h in hidden {
+        if let Some(slot) = v.get_mut(h.as_str()) {
+            *slot = serde_json::Value::String("[a faire dicter]".into());
+            changed = true;
+        }
+    }
+    for b in blind {
+        if let Some(slot) = v.get_mut(b.as_str()) {
+            let norm = normalize_value(slot).unwrap_or_default();
+            *slot = serde_json::Value::String(alias(secret, b, &norm));
+            changed = true;
+        }
+    }
+    changed.then_some(())?;
+    Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(serde_json::to_vec(&v).ok()?))
 }
 
 /// Les arguments, avec les valeurs a dicter cachees, pour l'approbateur.
@@ -172,6 +216,9 @@ impl ApprovalPolicy {
             new_value_delay_secs: std::env::var("AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS").ok()
                 .and_then(|v| v.trim().parse().ok()).filter(|v| *v > 0).unwrap_or(0),
             readback: matches!(std::env::var("AMTHE_APPROVAL_READBACK").as_deref().map(str::trim), Ok("1" | "true")),
+            random_assign: matches!(std::env::var("AMTHE_APPROVAL_RANDOM_ASSIGN").as_deref().map(str::trim), Ok("1" | "true")),
+            blind_args: parse_patterns(std::env::var("AMTHE_APPROVAL_BLIND_ARGS").ok()),
+            auditors: parse_patterns(std::env::var("AMTHE_AUDITORS").ok()),
         }
     }
 
@@ -219,6 +266,11 @@ impl ApprovalPolicy {
         matches(&self.approvers, name)
     }
 
+    /// Un auditeur n'est jamais aussi approbateur : il note ceux qu'il teste.
+    pub fn is_auditor(&self, name: &str) -> bool {
+        matches(&self.auditors, name) && !self.is_approver(name)
+    }
+
     /// Un accord peut-il servir pour CETTE demande ? Err : la raison du refus.
     /// `args_sha256` (2026-12-05) : un accord donne pour certains arguments ne
     /// vaut que pour EUX (et un accord sans arguments, que sans arguments).
@@ -258,6 +310,7 @@ mod tests {
             id: "a".into(), agent: "bot".into(), action: "wipe_db".into(), amount: Some("80".into()),
             requested_at: 100, status: status.into(), decided_by: Some("alice".into()), reason: None, consumed,
             args_sha256: None, args_b64: None, decided_at: Some(110), needed: 1, approved_by: Vec::new(), note: None,
+            assigned_to: Vec::new(), test: false,
         }
     }
 
