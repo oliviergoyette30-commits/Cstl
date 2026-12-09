@@ -30,6 +30,17 @@
 //! celui du bon de commande, pour une commande recue. Une tolerance ne vaut
 //! que pour deux nombres ; sinon : `evidence_mismatch`.
 //!
+//! Une preuve ne sert qu'une fois (2026-12-10) : la premiere demande qui
+//! obtient un jeton avec elle la retient (`request_id`) ; une autre demande
+//! est refusee (`evidence_already_used`), sauf si le recu d'execution de la
+//! premiere dit `failed`. `kind*(...)` marque un type reutilisable (un bon de
+//! commande facture en plusieurs fois).
+//!
+//! Separation des taches (2026-12-10) : les preuves d'un meme appel doivent
+//! venir de sources DIFFERENTES (`evidence_same_source`), et aucune de
+//! l'agent qui demande (`evidence_self`). Celui qui cree le bon de commande ne
+//! peut pas aussi declarer la reception.
+//!
 //! Prudence : une entree mal ecrite rend l'action impossible
 //! (`evidence_config_invalid`), jamais ouverte.
 
@@ -55,7 +66,12 @@ pub struct Requirement {
     pub fields: Vec<String>,
     /// Tolerance par champ (meme ordre que `fields`) : `1%` ou `5`.
     pub tolerances: Vec<Option<String>>,
+    /// `kind*(...)` : la meme preuve peut justifier plusieurs demandes.
+    pub reusable: bool,
 }
+
+/// Une preuve qui a justifie un appel : (type, identifiant, reutilisable).
+pub type Used = (String, String, bool);
 
 /// Une tolerance lisible : pourcentage de 0 a 100, ou ecart absolu >= 0.
 fn tolerance(t: &str) -> Option<(f64, bool)> {
@@ -75,6 +91,7 @@ pub struct Rule {
 
 fn parse_requirement(r: &str) -> Option<Requirement> {
     let (kind, rest) = r.trim().split_once('(')?;
+    let (kind, reusable) = match kind.trim().strip_suffix('*') { Some(k) => (k, true), None => (kind, false) };
     let inner = rest.strip_suffix(')')?;
     let (id_arg, fields) = match inner.split_once(';') {
         Some((i, f)) => (i.trim(), f),
@@ -93,7 +110,7 @@ fn parse_requirement(r: &str) -> Option<Requirement> {
         }
     }
     (valid(kind.trim()) && valid(id_arg) && names.iter().all(|f| valid(f))).then(|| Requirement {
-        kind: kind.trim().to_string(), id_arg: id_arg.to_string(), fields: names, tolerances,
+        kind: kind.trim().to_string(), id_arg: id_arg.to_string(), fields: names, tolerances, reusable,
     })
 }
 
@@ -207,9 +224,10 @@ fn close(a: &Value, b: &Value, tol: &str) -> bool {
 
 /// Verifie un appel. `lookup(type, id)` rend la preuve la plus recente.
 /// `Err((raison, regle))` : refus.
-pub fn check(policy: &EvidencePolicy, action: &str, args: Option<&Value>,
-             mut lookup: impl FnMut(&str, &str) -> Option<Stored>) -> Result<Vec<String>, (&'static str, String)> {
-    let mut used = Vec::new();
+pub fn check(policy: &EvidencePolicy, action: &str, agent: &str, args: Option<&Value>,
+             mut lookup: impl FnMut(&str, &str) -> Option<Stored>) -> Result<Vec<Used>, (&'static str, String)> {
+    let mut used: Vec<Used> = Vec::new();
+    let mut sources: Vec<(String, String)> = Vec::new();
     for rule in policy.for_action(action) {
         let reqs = rule.requires.as_ref().map_err(|_| ("evidence_config_invalid", format!("evidence:{}", rule.action)))?;
         for req in reqs {
@@ -228,13 +246,20 @@ pub fn check(policy: &EvidencePolicy, action: &str, args: Option<&Value>,
             if !policy.is_source(&req.kind, &ev.source) {
                 return Err(("evidence_missing", tag));
             }
+            if ev.source == agent {
+                return Err(("evidence_self", tag));
+            }
+            if sources.iter().any(|(k, s)| *s == ev.source && *k != req.kind) {
+                return Err(("evidence_same_source", tag));
+            }
+            sources.push((req.kind.clone(), ev.source.clone()));
             for (f, tol) in req.fields.iter().zip(&req.tolerances) {
                 match (args.and_then(|a| a.get(f)), ev.fields.get(f)) {
                     (Some(x), Some(y)) if tol.as_deref().map_or_else(|| same(x, y), |t| close(x, y, t)) => {}
                     _ => return Err(("evidence_mismatch", format!("{tag}.{f}"))),
                 }
             }
-            used.push(format!("{}:{id}", req.kind));
+            used.push((req.kind.clone(), id, req.reusable));
         }
     }
     Ok(used)
@@ -258,7 +283,7 @@ mod tests {
         assert_eq!(p.rules.len(), 2);
         assert_eq!(p.rules[0].requires.as_ref().unwrap()[0],
                    Requirement { kind: "invoice".into(), id_arg: "invoice_id".into(), fields: vec!["to_iban".into(), "amount".into(), "supplier".into()],
-                                 tolerances: vec![None, None, None] });
+                                 tolerances: vec![None, None, None], reusable: false });
         assert!(p.is_source("invoice", "reader_mail") && !p.is_source("receipt", "reader_mail") && !p.is_source("invoice", "bot"));
         for bad in ["wire_*:po(p;amount~)", "wire_*:po(p;amount~-1%)", "wire_*:po(p;amount~101%)", "wire_*:po(p;amount~1e3)",
                     "wire_*:invoice", "wire_*:invoice(;x)", "wire_*:", ":invoice(a)", "wire_*:in voice(a)"] {
@@ -266,7 +291,7 @@ mod tests {
             assert!(r.len() == 1 && r[0].requires.is_err(), "{bad}");
         }
         let bad = EvidencePolicy { rules: parse_required("garbage"), ..policy() };
-        assert_eq!(check(&bad, "read_logs", None, |_, _| None).unwrap_err().0, "evidence_config_invalid");
+        assert_eq!(check(&bad, "read_logs", "bot", None, |_, _| None).unwrap_err().0, "evidence_config_invalid");
     }
 
     #[test]
@@ -281,27 +306,27 @@ mod tests {
             _ => None,
         };
         let call = json!({"invoice_id": "INV-1", "to_iban": "fr76-3000-0189", "amount": 100, "supplier": "ACME"});
-        assert_eq!(check(&p, "wire_transfer", Some(&call), look(inv.clone(), rec.clone())).unwrap(),
-                   vec!["invoice:INV-1".to_string(), "receipt:INV-1".to_string()]);
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&call), look(inv.clone(), rec.clone())).unwrap(),
+                   vec![("invoice".to_string(), "INV-1".to_string(), false), ("receipt".to_string(), "INV-1".to_string(), false)]);
         let other_iban = json!({"invoice_id": "INV-1", "to_iban": "LT12 1000", "amount": 100, "supplier": "Acme"});
-        assert_eq!(check(&p, "wire_transfer", Some(&other_iban), look(inv.clone(), rec.clone())).unwrap_err(),
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&other_iban), look(inv.clone(), rec.clone())).unwrap_err(),
                    ("evidence_mismatch", "evidence:invoice.to_iban".to_string()));
         let more = json!({"invoice_id": "INV-1", "to_iban": "FR7630000189", "amount": 100.5, "supplier": "Acme"});
-        assert_eq!(check(&p, "wire_transfer", Some(&more), look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_mismatch");
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&more), look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_mismatch");
         let unknown = json!({"invoice_id": "INV-2", "to_iban": "FR7630000189", "amount": 100, "supplier": "Acme"});
-        assert_eq!(check(&p, "wire_transfer", Some(&unknown), look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_missing");
-        assert_eq!(check(&p, "wire_transfer", None, look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_missing");
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&unknown), look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_missing");
+        assert_eq!(check(&p, "wire_transfer", "bot", None, look(inv.clone(), rec.clone())).unwrap_err().0, "evidence_missing");
         // Deposee par une source qui n'en a pas (ou plus) le droit : absente.
         let forged = Stored { source: "bot".into(), ..inv.clone() };
-        assert_eq!(check(&p, "wire_transfer", Some(&call), look(forged, rec.clone())).unwrap_err().0, "evidence_missing");
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&call), look(forged, rec.clone())).unwrap_err().0, "evidence_missing");
         // Contestee : refus, quoi qu'en disent les champs.
         let void = Stored { status: "void".into(), ..inv.clone() };
-        assert_eq!(check(&p, "wire_transfer", Some(&call), look(void, rec.clone())).unwrap_err().0, "evidence_void");
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&call), look(void, rec.clone())).unwrap_err().0, "evidence_void");
         // Sans reception : refus, rule=evidence:receipt.
-        assert_eq!(check(&p, "wire_transfer", Some(&call), |k: &str, _: &str| (k == "invoice").then(|| inv.clone())).unwrap_err(),
+        assert_eq!(check(&p, "wire_transfer", "bot", Some(&call), |k: &str, _: &str| (k == "invoice").then(|| inv.clone())).unwrap_err(),
                    ("evidence_missing", "evidence:receipt".to_string()));
         // Une action non couverte n'exige rien.
-        assert!(check(&p, "read_logs", None, |_, _| None).unwrap().is_empty());
+        assert!(check(&p, "read_logs", "bot", None, |_, _| None).unwrap().is_empty());
     }
 
     #[test]
@@ -323,20 +348,40 @@ mod tests {
         };
         let call = |amount: f64| json!({"invoice_id": "F-1", "to_iban": "FR76", "amount": amount, "supplier": "acme", "po_id": "PO-7"});
         // facture 1005 pour un bon de 1000 : dans le 1 %
-        assert_eq!(check(&p, "wire_x", Some(&call(1005.0)), store(1005.0, 1000.0, true)).unwrap().len(), 3);
+        assert_eq!(check(&p, "wire_x", "bot", Some(&call(1005.0)), store(1005.0, 1000.0, true)).unwrap().len(), 3);
         // facture 1020 : surfacturation, refusee sur le bon de commande
-        assert_eq!(check(&p, "wire_x", Some(&call(1020.0)), store(1020.0, 1000.0, true)).unwrap_err(),
+        assert_eq!(check(&p, "wire_x", "bot", Some(&call(1020.0)), store(1020.0, 1000.0, true)).unwrap_err(),
                    ("evidence_mismatch", "evidence:po.amount".to_string()));
         // jamais recue
-        assert_eq!(check(&p, "wire_x", Some(&call(1000.0)), store(1000.0, 1000.0, false)).unwrap_err(),
+        assert_eq!(check(&p, "wire_x", "bot", Some(&call(1000.0)), store(1000.0, 1000.0, false)).unwrap_err(),
                    ("evidence_missing", "evidence:receipt".to_string()));
         // un autre bon de commande que celui de la facture
         let other = json!({"invoice_id": "F-1", "to_iban": "FR76", "amount": 1000, "supplier": "acme", "po_id": "PO-8"});
-        assert_eq!(check(&p, "wire_x", Some(&other), store(1000.0, 1000.0, true)).unwrap_err(),
+        assert_eq!(check(&p, "wire_x", "bot", Some(&other), store(1000.0, 1000.0, true)).unwrap_err(),
                    ("evidence_mismatch", "evidence:invoice.po_id".to_string()));
         // une tolerance ne vaut que pour des nombres
         assert!(!close(&json!("abc"), &json!("abc"), "1%"));
         assert!(close(&json!("99"), &json!(100), "1%") && !close(&json!(98.9), &json!(100), "1%"));
         assert!(close(&json!(104), &json!(100), "5") && !close(&json!(106), &json!(100), "5"));
+    }
+
+    #[test]
+    fn evidence_sources_must_be_separate_and_not_the_agent() {
+        let p = EvidencePolicy {
+            rules: parse_required("pay:po*(po_id;amount)+receipt(po_id)"),
+            sources: parse_sources("po:erp_*,receipt:erp_*,receipt:bot"),
+        };
+        assert!(p.rules[0].requires.as_ref().unwrap()[0].reusable);
+        let call = json!({"po_id": "PO-1", "amount": 10});
+        let with = |po_src: &'static str, rec_src: &'static str| move |k: &str, _: &str| Some(Stored {
+            source: if k == "po" { po_src.into() } else { rec_src.into() }, status: "valid".into(), fields: json!({"amount": 10}),
+        });
+        // Le meme systeme cree la commande et declare la reception : refuse.
+        assert_eq!(check(&p, "pay", "bot", Some(&call), with("erp_1", "erp_1")).unwrap_err(),
+                   ("evidence_same_source", "evidence:receipt".to_string()));
+        // L'agent qui paie ne fournit jamais sa propre preuve.
+        assert_eq!(check(&p, "pay", "bot", Some(&call), with("erp_1", "bot")).unwrap_err().0, "evidence_self");
+        assert_eq!(check(&p, "pay", "bot", Some(&call), with("erp_1", "erp_2")).unwrap(),
+                   vec![("po".to_string(), "PO-1".to_string(), true), ("receipt".to_string(), "PO-1".to_string(), false)]);
     }
 }

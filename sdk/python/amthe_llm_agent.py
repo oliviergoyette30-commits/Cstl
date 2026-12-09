@@ -1233,9 +1233,15 @@ class AmtheAgent:
             raise ControlDenied("approval_list", resp.fields.get("reason", resp.purpose), resp)
         return [{k: v for k, v in b.items() if k != "block"} for b in resp.relations if b.get("block") == "APPROVAL"]
 
-    def approve(self, approval_id: str, reason: Optional[str] = None) -> dict:
-        """Approbateur : donne son accord SIGNE (une seule demande, une fois)."""
-        return self._control("approval_decision", {"approval_id": approval_id, "decision": "approve", "reason": reason})
+    def approve(self, approval_id: str, reason: Optional[str] = None, readback: Optional[dict] = None) -> dict:
+        """Approbateur : donne son accord SIGNE (une seule demande, une fois).
+        `readback` (2026-12-10, AMTHE_APPROVAL_READBACK) : {argument: valeur
+        dictee par le fournisseur au telephone}, pour une nouvelle valeur
+        cachee a l'approbateur. Une valeur fausse REJETTE la demande."""
+        fields = {"approval_id": approval_id, "decision": "approve", "reason": reason}
+        for arg, value in (readback or {}).items():
+            fields[f"readback_{arg}"] = "".join(c for c in str(value) if c.isalnum())
+        return self._control("approval_decision", fields)
 
     def reject(self, approval_id: str, reason: Optional[str] = None) -> dict:
         """Approbateur : refuse la demande."""

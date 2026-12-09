@@ -13,7 +13,11 @@ Avec `AMTHE_EVIDENCE_SOURCES=invoice:reader_*,receipt:warehouse_*` et
   - sans reception de marchandise : `evidence_missing` (receipt) ;
   - avec les deux preuves et les memes valeurs : jeton ;
   - une facture annulee (litige) par un approbateur : `evidence_void` ;
-  - un courriel forge n'est jamais declare : le lecteur le refuse avant.
+  - un courriel forge n'est jamais declare : le lecteur le refuse avant ;
+  - une facture deja payee ne sert pas une seconde fois, sous un autre
+    `request_id` (`evidence_already_used`), sauf apres un echec recu ;
+  - le bon de commande et la reception ne viennent pas de la meme source
+    (`evidence_same_source`).
 Saute si target/debug/amthe_parser n'est pas compile.
 """
 import io
@@ -44,7 +48,8 @@ def server():
     env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9711", "AMTHE_KB_VERIFY": "off",
            "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*", "AMTHE_ACTION_DEFAULT": "deny",
            "AMTHE_REST_TOKEN": "e" * 40,
-           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*,po:erp_*",
+           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*,po:erp_*,receipt:erp_*",
+           "AMTHE_EXECUTORS": "gate_*",
            "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id),"
                                       "pay_po:invoice(invoice_id;to_iban,amount,supplier,po_id)"
                                       "+po(po_id;supplier,amount~1%)+receipt(po_id)"}
@@ -159,3 +164,69 @@ def test_three_way_matching_purchase_order_receipt_and_invoice(server, mk):
     assert refused(over) == ("evidence_mismatch", "evidence:po.amount")     # surfacturation
     assert refused({**fair, "po_id": "PO-autre"})[0] in ("evidence_mismatch", "evidence_missing")
     assert bot.authorize("pay_po", amount=1005, args=fair)                  # 1005 pour 1000 : dans le 1 %
+
+
+def test_an_invoice_pays_once_whatever_the_request_id(server, mk):
+    """Cas 4 : la meme facture, deja servie a un paiement, ne sert pas a un
+    second sous un autre request_id. Apres un echec recu, elle se libere."""
+    import amthe_invoice_reader as r
+    import amthe_llm_agent as m
+    import test_invoice_reader as t
+
+    owner, bot, reader, warehouse, gate = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("gate")
+    key = (server / "amthe_adn.db.server_key.pub").read_text()
+    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
+                           "amount_at_most": "1000"}], key)
+    inv_id = "F-" + uuid.uuid4().hex[:6]
+    iban = "FR7630006000011234567890189"
+    raw = t.signed(t.mail(invoice={"invoice_id": inv_id, "supplier": "acme", "to_iban": iban, "amount": 500}))
+    r.submit_invoice(reader, r.read_invoice(raw, t.SUPPLIERS, t.lookup))
+    warehouse.submit_evidence("receipt", inv_id, {"items": 3})
+    args = {"invoice_id": inv_id, "to_iban": iban, "amount": 500, "supplier": "acme"}
+
+    first = bot.authorize("wire_transfer", amount=500, args=args, request_id="pay-a-" + inv_id)
+    assert first
+    # meme facture, autre request_id : refuse, la regle nomme la preuve
+    with pytest.raises(m.ActionDenied) as e:
+        bot.authorize("wire_transfer", amount=500, args=args, request_id="pay-b-" + inv_id)
+    assert (e.value.reason, e.value.rule) == ("evidence_already_used", "evidence:invoice")
+    # un autre agent non plus
+    bot2 = mk("bot")
+    owner.publish_policy([{"type": "PERFORM", "subject": bot2.name, "object": "wire_transfer", "modality": "MAY",
+                           "amount_at_most": "1000"}], key)
+    with pytest.raises(m.ActionDenied) as e:
+        bot2.authorize("wire_transfer", amount=500, args=args, request_id="pay-c-" + inv_id)
+    assert e.value.reason == "evidence_already_used"
+    # le virement echoue (recu signe par l'executant) : la facture se libere
+    gate.report_execution(first, "failed", result="banque indisponible", server_key=key)
+    assert bot.authorize("wire_transfer", amount=500, args=args, request_id="pay-b-" + inv_id)
+    with pytest.raises(m.ActionDenied) as e:
+        bot.authorize("wire_transfer", amount=500, args=args, request_id="pay-d-" + inv_id)
+    assert e.value.reason == "evidence_already_used"
+
+
+def test_order_and_receipt_must_come_from_different_sources(server, mk):
+    """Cas 2 : celui qui cree le bon de commande ne declare pas aussi la
+    reception (separation des taches)."""
+    import amthe_invoice_reader as r
+    import amthe_llm_agent as m
+    import test_invoice_reader as t
+
+    owner, bot, reader, erp, warehouse = mk("owner"), mk("bot"), mk("reader"), mk("erp"), mk("warehouse")
+    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
+                           "amount_at_most": "5000"}], (server / "amthe_adn.db.server_key.pub").read_text())
+    po = "PO-" + uuid.uuid4().hex[:6]
+    iban = "FR7630006000011234567890189"
+    inv_id = "F-" + uuid.uuid4().hex[:6]
+    erp.submit_evidence("po", po, {"supplier": "acme", "amount": 1000})
+    erp.submit_evidence("receipt", po, {"items": 10})          # l'ERP est aussi une source de receptions
+    raw = t.signed(t.mail(invoice={"invoice_id": inv_id, "supplier": "acme", "to_iban": iban,
+                                   "amount": 1000, "po_id": po}))
+    r.submit_invoice(reader, r.read_invoice(raw, t.SUPPLIERS, t.lookup))
+    args = {"invoice_id": inv_id, "to_iban": iban, "amount": 1000, "supplier": "acme", "po_id": po}
+    with pytest.raises(m.ActionDenied) as e:
+        bot.authorize("pay_po", amount=1000, args=args)
+    assert e.value.reason == "evidence_same_source"
+    # l'entrepot declare la reception : la derniere declaration compte
+    warehouse.submit_evidence("receipt", po, {"items": 10})
+    assert bot.authorize("pay_po", amount=1000, args=args)

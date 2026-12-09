@@ -25,8 +25,19 @@ DKIM (RFC 6376, 8301, 8463) est verifie ici, sans dkimpy :
 Limites :
 - la cle publique vient du DNS. Avec dnspython, le resolveur du systeme ;
   sinon DNS sur HTTPS (`AMTHE_DOH_URL`, Cloudflare par defaut), qui voit
-  donc les domaines interroges. Ni l'un ni l'autre ne valide DNSSEC ici :
-  qui controle le DNS du lecteur peut fournir une fausse cle ;
+  donc les domaines interroges. Qui controle le DNS du lecteur peut fournir
+  une fausse cle. Deux parades (2026-12-10) :
+  - l'epinglage (`--pins pins.json`) : la premiere cle vue pour un domaine
+    est retenue ; une autre cle ensuite est refusee (`dkim_key_changed`)
+    jusqu'a ce qu'un humain l'accepte (`--accept-new-key domaine`). Une
+    fausse cle doit donc etre servie des la premiere facture, et un
+    fournisseur qui change de cle demande un humain ;
+  - `AMTHE_DNSSEC_REQUIRED=1` : la reponse DNS doit porter le drapeau AD
+    (validee DNSSEC par le resolveur), sinon `dkim_dnssec_unverified`.
+    Le drapeau vient du resolveur : il ne vaut que si le chemin jusqu'a lui
+    est sur (DNS sur HTTPS, ou resolveur validant local). Beaucoup de
+    domaines n'ont pas DNSSEC : avec cette option, leurs factures sont
+    refusees ;
 - DKIM prouve que le domaine du fournisseur a envoye le courriel, pas que
   la boite du fournisseur n'est pas piratee. C'est le role de l'approbation
   a deux personnes et du delai pour un nouvel IBAN.
@@ -179,6 +190,7 @@ class DkimResult:
     domain: str
     selector: str
     signed_headers: List[str] = field(default_factory=list)
+    key_sha256: str = ""      # empreinte de la cle publique (p=), pour l'epinglage
 
 
 def verify_dkim(raw: bytes, key_lookup: KeyLookup, now: Optional[float] = None) -> List[DkimResult]:
@@ -257,7 +269,8 @@ def _verify_one(headers, body: bytes, line: bytes, key_lookup: KeyLookup, now: f
             key.verify(sig, hashlib.sha256(data).digest())
     except InvalidSignature:
         raise InvoiceError("dkim_bad_signature")
-    return DkimResult(domain, selector, signed)
+    p = re.sub(r"\s+", "", ktags.get("p", ""))
+    return DkimResult(domain, selector, signed, hashlib.sha256(p.encode()).hexdigest())
 
 
 def sign_dkim(raw: bytes, domain: str, selector: str, private_key, headers=("from", "to", "subject", "date",
@@ -296,19 +309,30 @@ def key_record(private_key) -> str:
 def dns_key_lookup(selector: str, domain: str) -> Optional[str]:
     """Cle DKIM par le DNS : dnspython si present, sinon DNS sur HTTPS."""
     name = f"{selector}._domainkey.{domain}"
+    need_ad = dnssec_required()
     try:
+        import dns.flags  # type: ignore
         import dns.resolver  # type: ignore
         try:
-            ans = dns.resolver.resolve(name, "TXT")
+            res = dns.resolver.Resolver()
+            if need_ad:
+                res.use_edns(0, dns.flags.DO, 1232)
+                res.flags = dns.flags.RD | dns.flags.AD
+            ans = res.resolve(name, "TXT")
         except Exception:
             return None
+        if need_ad and not (ans.response.flags & dns.flags.AD):
+            raise InvoiceError("dkim_dnssec_unverified", name)
         return "".join(b"".join(r.strings).decode("latin-1") for r in ans)
     except ImportError:
         pass
     url = os.environ.get("AMTHE_DOH_URL", "https://cloudflare-dns.com/dns-query")
     if not url.startswith("https://"):
         raise InvoiceError("dns_unavailable", "AMTHE_DOH_URL doit etre https")
-    req = urllib.request.Request(url + "?" + urllib.parse.urlencode({"name": name, "type": "TXT"}),
+    q = {"name": name, "type": "TXT"}
+    if need_ad:
+        q["do"] = "1"
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(q),
                                  headers={"Accept": "application/dns-json"})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
@@ -316,7 +340,59 @@ def dns_key_lookup(selector: str, domain: str) -> Optional[str]:
     except Exception as e:
         raise InvoiceError("dns_unavailable", str(e)[:80])
     parts = [a.get("data", "") for a in out.get("Answer", []) if a.get("type") == 16]
+    if need_ad and parts and out.get("AD") is not True:
+        raise InvoiceError("dkim_dnssec_unverified", name)
     return "".join(re.sub(r'"\s*"', "", p).strip('"') for p in parts) or None
+
+
+def dnssec_required() -> bool:
+    return os.environ.get("AMTHE_DNSSEC_REQUIRED", "").strip().lower() in ("1", "true", "yes")
+
+
+# ---------------------------------------------------------------- epinglage
+
+class KeyPins:
+    """Cles DKIM retenues par domaine signataire (fichier JSON, mode 0600) :
+    {"acme.com": ["<sha256 de p=>", ...]}. Premiere cle vue : retenue.
+    Autre cle ensuite : refusee tant qu'un humain ne l'accepte pas."""
+
+    def __init__(self, path: str):
+        self.path = path
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            data = {}
+        if not isinstance(data, dict) or not all(
+                isinstance(v, list) and all(isinstance(x, str) for x in v) for v in data.values()):
+            raise InvoiceError("bad_pins", path)
+        self.pins: Dict[str, List[str]] = data
+
+    def check(self, results: List["DkimResult"], accept: Optional[List[str]] = None) -> "DkimResult":
+        """Rend la signature retenue ; leve dkim_key_changed sinon. Ne
+        sauvegarde rien : appeler save() une fois la facture acceptee."""
+        accept = [a.lower().rstrip(".") for a in (accept or [])]
+        for r in results:
+            if r.key_sha256 in self.pins.get(r.domain, []):
+                return r
+        for r in results:
+            if r.domain not in self.pins:
+                self.pins[r.domain] = [r.key_sha256]         # premiere cle vue
+                return r
+            if r.domain in accept:
+                self.pins[r.domain].append(r.key_sha256)    # accepte par un humain
+                return r
+        r = results[0]
+        raise InvoiceError("dkim_key_changed",
+                           f"{r.domain} signe avec une nouvelle cle ({r.selector}, {r.key_sha256[:12]}) :"
+                           f" verifier avec le fournisseur, puis --accept-new-key {r.domain}")
+
+    def save(self) -> None:
+        tmp = self.path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(self.pins, f, indent=1, sort_keys=True)
+        os.replace(tmp, self.path)
 
 
 # ---------------------------------------------------------------- facture
@@ -340,7 +416,8 @@ def _aligned(from_domain: str, d: str) -> bool:
 
 
 def read_invoice(raw: bytes, suppliers: Dict[str, List[str]], key_lookup: KeyLookup = dns_key_lookup,
-                 now: Optional[float] = None) -> Dict[str, object]:
+                 now: Optional[float] = None, pins: Optional[KeyPins] = None,
+                 accept_new_key: Optional[List[str]] = None) -> Dict[str, object]:
     """Lit et verifie une facture recue par courriel. `suppliers` : nom du
     fournisseur -> domaines d'envoi connus. Rend {invoice_id, supplier,
     to_iban, amount, domain}. Leve InvoiceError sinon."""
@@ -356,6 +433,8 @@ def read_invoice(raw: bytes, suppliers: Dict[str, List[str]], key_lookup: KeyLoo
           if _aligned(from_domain, r.domain) and (not has_ct or "content-type" in r.signed_headers)]
     if not ok:
         raise InvoiceError("not_aligned", f"aucune signature valide de {from_domain} couvrant From et Content-Type")
+    if pins is not None:
+        ok = [pins.check(ok, accept_new_key)]
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     doc = None
     for part in msg.walk():
@@ -399,9 +478,14 @@ def main(argv=None) -> int:
     p.add_argument("--suppliers", required=True, help='JSON : {"acme": ["acme.com"], ...}')
     p.add_argument("--agent", default=os.environ.get("AMTHE_AGENT"), help="nom du lecteur (source invoice)")
     p.add_argument("--dry-run", action="store_true", help="verifier sans rien declarer")
+    p.add_argument("--pins", help="fichier JSON des cles DKIM retenues par domaine (cree s'il manque)")
+    p.add_argument("--accept-new-key", action="append", default=[], metavar="DOMAINE",
+                   help="accepter une nouvelle cle DKIM pour ce domaine (apres verification humaine)")
     a = p.parse_args(argv)
     with open(a.suppliers) as f:
         suppliers = json.load(f)
+    if a.accept_new_key and not a.pins:
+        p.error("--accept-new-key demande --pins")
     agent = None
     if not a.dry_run:
         if not a.agent:
@@ -414,13 +498,16 @@ def main(argv=None) -> int:
         with open(path, "rb") as f:
             raw = f.read()
         try:
-            inv = read_invoice(raw, suppliers)
+            pins = KeyPins(a.pins) if a.pins else None
+            inv = read_invoice(raw, suppliers, pins=pins, accept_new_key=a.accept_new_key)
         except InvoiceError as e:
             print(f"REFUSE {path} : {e}")
             code = 1
             continue
         if agent is not None:
             submit_invoice(agent, inv)
+        if pins is not None and not a.dry_run:
+            pins.save()
         print(f"OK {path} : facture {inv['invoice_id']} de {inv['supplier']} ({inv['domain']}),"
               f" {inv['amount']} vers {inv['to_iban']}" + (" (non declaree)" if agent is None else " declaree"))
     return code

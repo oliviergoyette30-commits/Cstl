@@ -45,6 +45,7 @@ sys.path.insert(0, str(SDK))
 PORT = 6671
 COOL_PORT = 6672
 STRICT_PORT = 6673
+READBACK_PORT = 6674
 
 
 def _start(port, rest_port, extra=None):
@@ -106,6 +107,19 @@ def strict_server():
     yield work
     proc.terminate()
     proc.wait(timeout=10)
+
+
+@pytest.fixture(scope="module")
+def readback_server():
+    work, proc = _start(READBACK_PORT, 9704, {"AMTHE_APPROVAL_READBACK": "1"})
+    yield work
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+@pytest.fixture
+def mk_readback(readback_server, monkeypatch):
+    return _maker(readback_server, READBACK_PORT, monkeypatch)
 
 
 @pytest.fixture
@@ -296,3 +310,44 @@ def test_a_changed_bank_account_needs_two_people_waits_and_is_flagged(strict_ser
     # Sans le fournisseur : accord demande (prudence).
     with pytest.raises(m.ApprovalRequired):
         bot.authorize("wire_transfer", amount=50, args={"to_iban": "FR76 3000 6000 0189", "amount": 50})
+
+
+def test_a_new_iban_is_hidden_from_the_approver_who_must_type_it_under_dictation(readback_server, mk_readback):
+    """Cas 1 : l'approbateur ne voit pas le nouvel IBAN. Il appelle le
+    fournisseur au numero de SON fichier, qui le lui dicte, et le tape. Un
+    approbateur presse qui clique "oui" ne peut pas valider l'IBAN pirate."""
+    import base64
+    import json
+    import amthe_llm_agent as m
+    mk = mk_readback
+    owner, bot, human = mk("owner"), mk("bot"), mk("human")
+    allow_wires(m, owner, bot, readback_server)
+    iban = "FR76 3000 6000 0112 3456 7890 189"
+    args = {"to_iban": iban, "amount": 120}
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("wire_transfer", amount=120, args=args)
+    aid = e.value.approval_id
+
+    row = next(x for x in human.pending_approvals() if x.get("approval_id") == aid)
+    assert row.get("readback") == "to_iban"
+    assert "args_b64" not in row and "args_sha256" not in row
+    masked = json.loads(base64.urlsafe_b64decode(row["args_masked_b64"] + "=" * (-len(row["args_masked_b64"]) % 4)))
+    assert masked["amount"] == 120 and "3000" not in json.dumps(masked)
+
+    # "oui" sans dictee : refuse, la demande reste en attente
+    with pytest.raises(m.ControlDenied) as d:
+        human.approve(aid)
+    assert d.value.reason == "readback_required"
+    # le fournisseur (le vrai, au numero connu) dicte un autre IBAN : la demande est rejetee
+    with pytest.raises(m.ControlDenied) as d:
+        human.approve(aid, readback={"to_iban": "FR76 3000 6000 0112 3456 7890 000"})
+    assert d.value.reason == "readback_mismatch"
+    with pytest.raises(m.ActionDenied) as r:
+        bot.authorize("wire_transfer", amount=120, args=args, approval_id=aid)
+    assert r.value.reason == "approval_rejected"
+
+    # nouvelle demande, dictee juste (espaces et tirets ne comptent pas) : jeton
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("wire_transfer", amount=120, args=args)
+    human.approve(e.value.approval_id, readback={"to_iban": "fr76-3000-6000-0112-3456-7890-189"})
+    assert bot.authorize("wire_transfer", amount=120, args=args, approval_id=e.value.approval_id)

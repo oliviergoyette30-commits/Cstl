@@ -63,6 +63,7 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "evidence_required", env: "AMTHE_EVIDENCE_REQUIRED", kind: Kind::Text },
     Setting { key: "approval_new_value_approvers", env: "AMTHE_APPROVAL_NEW_VALUE_APPROVERS", kind: Kind::Int(1, 5) },
     Setting { key: "approval_new_value_delay_secs", env: "AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS", kind: Kind::Int(1, 2_592_000) },
+    Setting { key: "approval_readback", env: "AMTHE_APPROVAL_READBACK", kind: Kind::Bool },
     Setting { key: "approval_ttl_secs", env: "AMTHE_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },
     Setting { key: "governed_actions", env: "AMTHE_GOVERNED_ACTIONS", kind: Kind::Names },
     Setting { key: "anomaly_max_per_min", env: "AMTHE_ANOMALY_MAX_PER_MIN", kind: Kind::Int(1, 1_000_000) },

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, publicHex } from "../src/signing.js";
-import { AmtheGuard, Unauthorized, tokenMessage, tokenFromFields, canonicalArgs, argsSha256, ArgsError,
+import { AmtheGuard, Unauthorized, tokenMessage, tokenFromFields, canonicalArgs, argsSha256, ArgsError, strictJsonCheck,
          type AuthorizationToken } from "../src/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -45,4 +45,11 @@ test("un jeton pour la commande 42 ne vaut pas pour la 43", () => {
   const f = tokenFromFields({ decision: "allowed", receiver: "bot", action: "a", request_id: "r", issued_at: "1",
     expires_at: "2", audit_hash: "h", authorization: "s", args_sha256: "ab" });
   assert.equal(f?.args_sha256, "ab");
+});
+
+test("an ambiguous JSON body is refused: repeated key or rounded integer", () => {
+  assert.throws(() => strictJsonCheck('{"amount":80,"amount":8000}'), ArgsError);
+  assert.throws(() => strictJsonCheck('{"a":{"x":1,"\\u0078":2}}'), ArgsError);
+  assert.throws(() => strictJsonCheck('{"order_id":9007199254740993}'), ArgsError);
+  strictJsonCheck('{"a":[{"x":1},{"x":2}],"s":"x\\"y","b":{"x":1},"n":-1.5e3,"m":9007199254740992}');
 });

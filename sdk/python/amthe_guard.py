@@ -191,6 +191,28 @@ def _canon(v) -> str:
     raise ArgsError(f"type non JSON : {type(v).__name__}")
 
 
+def _no_duplicate_keys(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"cle repetee : {k}")
+        out[k] = v
+    return out
+
+
+def _bad_constant(name):
+    raise ValueError(f"nombre non fini : {name}")
+
+
+def strict_json_loads(body):
+    """Corps JSON sans ambiguite (2026-12-10) : une cle repetee dans un meme
+    objet (json.loads garde la derniere, d'autres analyseurs la premiere),
+    NaN et Infinity sont refuses (ValueError). Un entier au-dela de 2^53 est
+    refuse ensuite par canonical_args."""
+    import json
+    return json.loads(body, object_pairs_hook=_no_duplicate_keys, parse_constant=_bad_constant)
+
+
 def canonical_args(args) -> bytes:
     """JSON canonique des arguments d'une action (2026-12-05, spec 7.8) :
     cles triees (unites UTF-16), aucun espace, nombres ECMAScript, UTF-8.
@@ -518,7 +540,7 @@ class AmtheGuard:
         if isinstance(body, str):
             body = body.encode()
         try:
-            args = json.loads(body or b"{}")
+            args = strict_json_loads(body or b"{}")
         except ValueError:
             raise Unauthorized("bad_body")
         if not isinstance(args, dict):

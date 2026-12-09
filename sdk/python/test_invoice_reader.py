@@ -163,3 +163,72 @@ def test_the_rfc_8463_example_signed_by_someone_else_verifies():
     with pytest.raises(r.InvoiceError) as e:
         r.verify_dkim(RFC8463_MAIL.replace(b"hungry", b"angry"), lk, now=1528637909)
     assert e.value.reason == "dkim_body_changed"
+
+
+def test_a_pinned_domain_refuses_a_new_key_until_a_human_accepts_it(tmp_path):
+    path = str(tmp_path / "pins.json")
+    pins = r.KeyPins(path)
+    assert r.read_invoice(signed(), SUPPLIERS, lookup, pins=pins)["domain"] == "acme.com"
+    pins.save()
+    assert oct(__import__("os").stat(path).st_mode & 0o777) == "0o600"
+    # meme cle, autre courriel : accepte
+    assert r.read_invoice(signed(), SUPPLIERS, lookup, pins=r.KeyPins(path))["invoice_id"] == "F-1182"
+    # une fausse cle servie par un DNS pirate (autre selecteur, autre cle) : refusee
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    keys = dict(KEYS)
+    keys[("s2", "acme.com")] = r.key_record(other)
+    lk2 = lambda s, d: keys.get((s, d))
+    with pytest.raises(r.InvoiceError) as e:
+        r.read_invoice(signed(key=other, sel="s2"), SUPPLIERS, lk2, pins=r.KeyPins(path))
+    assert e.value.reason == "dkim_key_changed"
+    # meme selecteur, cle remplacee dans le DNS : refusee aussi
+    keys[("s1", "acme.com")] = r.key_record(other)
+    with pytest.raises(r.InvoiceError) as e:
+        r.read_invoice(signed(key=other, sel="s1"), SUPPLIERS, lk2, pins=r.KeyPins(path))
+    assert e.value.reason == "dkim_key_changed"
+    # un humain accepte la nouvelle cle pour acme.com : elle est retenue
+    pins = r.KeyPins(path)
+    r.read_invoice(signed(key=other, sel="s2"), SUPPLIERS, lk2, pins=pins, accept_new_key=["acme.com"])
+    pins.save()
+    assert r.read_invoice(signed(key=other, sel="s2"), SUPPLIERS, lk2, pins=r.KeyPins(path))["invoice_id"] == "F-1182"
+    # l'acceptation vaut pour ce domaine seulement
+    assert len(json.load(open(path))["acme.com"]) == 2
+
+
+def test_a_refused_invoice_pins_nothing(tmp_path):
+    path = str(tmp_path / "pins.json")
+    pins = r.KeyPins(path)
+    bad = signed(mail(invoice={"invoice_id": "F-1", "supplier": "acme", "amount": 5}))   # IBAN absent
+    with pytest.raises(r.InvoiceError) as e:
+        r.read_invoice(bad, SUPPLIERS, lookup, pins=pins)
+    assert e.value.reason == "bad_invoice"
+    assert not __import__("os").path.exists(path)
+
+
+def test_a_malformed_pin_file_is_refused(tmp_path):
+    path = tmp_path / "pins.json"
+    path.write_text('{"acme.com": "abc"}')
+    with pytest.raises(r.InvoiceError) as e:
+        r.KeyPins(str(path))
+    assert e.value.reason == "bad_pins"
+
+
+def test_dnssec_required_wants_the_ad_flag_over_doh(monkeypatch):
+    import io
+    answers = {}
+
+    def fake_urlopen(req, timeout=10):
+        assert "do=1" in req.full_url
+        return io.BytesIO(json.dumps(answers).encode())
+
+    monkeypatch.setitem(__import__("sys").modules, "dns", None)       # force DNS sur HTTPS
+    monkeypatch.setitem(__import__("sys").modules, "dns.resolver", None)
+    monkeypatch.setitem(__import__("sys").modules, "dns.flags", None)
+    monkeypatch.setattr(r.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("AMTHE_DNSSEC_REQUIRED", "1")
+    answers.update({"AD": False, "Answer": [{"type": 16, "data": '"v=DKIM1; p=abc"'}]})
+    with pytest.raises(r.InvoiceError) as e:
+        r.dns_key_lookup("s1", "acme.com")
+    assert e.value.reason == "dkim_dnssec_unverified"
+    answers["AD"] = True
+    assert r.dns_key_lookup("s1", "acme.com") == "v=DKIM1; p=abc"
