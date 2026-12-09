@@ -1,12 +1,39 @@
 # Architecture de Amthe
 
-**Dernière mise à jour : 2026-11-21.** Ce document a été reconstruit à
+**Dernière mise à jour : 2026-11-21, complétée le 2026-12-08 (Amthego
+0.2.0).** Ce document a été reconstruit à
 partir du code : le graphe `graphify` recalculé, l'inventaire des fichiers,
 et l'ordre réel des étapes dans `src/server/handler.rs`. L'ancienne version
 (septembre 2026, « 10 couches ») est conservée dans
 [`archive/ARCHITECTURE_2026-09.md`](../archive/ARCHITECTURE_2026-09.md). En
 cas de doute, le code et la sortie des tests font foi sur ce texte (voir
 `AGENTS.md`).
+
+## Ce qui a changé depuis le 2026-11-21
+
+Le schéma et les étapes ci-dessous restent justes ; voici ce qui s'y est
+ajouté (détails et tests dans `AGENTS.md`) :
+- **Transport :** un serveur qui écoute hors de la machine parle TLS 1.3 par
+  défaut (2026-12-02) ; SPIFFE en TLS mutuel.
+- **Vérification des faits dans Wikidata :** coupée par défaut depuis le
+  2026-12-03 (`AMTHE_KB_VERIFY=on`), car elle envoyait le contenu des
+  relations à wikidata.org.
+- **API REST :** elle porte aussi l'entrée JSON `POST /v1/message` (signée),
+  le tableau de bord, la copie pour une réplique et les clés OAuth ; ses
+  routes de lecture exigent un jeton (2026-12-02).
+- **Couche 9 :** jetons liés à la clé de l'agent et aux arguments exacts,
+  rejeu d'une demande refusé, mandats humains et délégation, groupes,
+  ressources et conditions `when`, quotas et séquences, preuve et
+  simulation de politique, OPA ou Cedar comme décideurs, reçus
+  d'exécution, mode embarqué (paquet de politique signé). Depuis 0.2.0,
+  toutes les gardes refusent par défaut un jeton non lié ou sans arguments
+  fixés.
+- **Clé du serveur :** elle peut rester dans HashiCorp Vault (Transit).
+- **Configuration :** peut être un message signé par le propriétaire
+  (`amthe config sign`).
+- **SDK :** TypeScript, Go et Java, en plus de Python et Rust
+  (`server::guard::Guard`).
+- **Preuve :** modèle formel de la décision en Lean, vérifié en CI.
 
 ## En une phrase
 
@@ -84,10 +111,11 @@ serveur répond sans exécuter les étapes suivantes.
 - **Écoute :** serveur TCP asynchrone (tokio) sur `AMTHE_PORT` (5050).
   Il n'écoute qu'en local par défaut (`AMTHE_BIND_HOST`).
 - **Limites et chiffrement :** limites de connexion
-  (`connection_limits.rs`), TLS optionnel (`tls.rs`).
-- **API REST :** en lecture seule sur `127.0.0.1:AMTHE_REST_PORT` (8000).
-  Elle sert l'audit, les statistiques, le graphe et la calibration
-  (`rest_api.rs`).
+  (`connection_limits.rs`), TLS (`tls.rs`), par défaut dès que le serveur
+  écoute hors de la machine (2026-12-02).
+- **API REST :** sur `127.0.0.1:AMTHE_REST_PORT` (8000). Elle sert l'audit,
+  les statistiques, le graphe et la calibration (`rest_api.rs`), derrière un
+  jeton depuis le 2026-12-02, et l'entrée JSON signée `POST /v1/message`.
 
 ### 2. Format et langage
 
@@ -139,7 +167,9 @@ Fichiers : `src/server/action_authorization.rs`, `src/server/server_key.rs`,
   `audit_hash`). Le garde du système visé refuse :
   - un jeton absent, falsifié ou signé par une autre clé ;
   - un jeton pour une autre action, un autre agent ou un autre montant ;
-  - un jeton expiré ou déjà utilisé.
+  - un jeton expiré ou déjà utilisé ;
+  - depuis 0.2.0, un jeton non lié à la clé de l'agent, ou sans les
+    arguments exacts de l'appel.
 - **Politique effective :** `policy_query` renvoie à l'agent ses
   obligations, ses interdictions avec leur raison et leurs conditions,
   les règles ignorées et ses rôles.
@@ -218,7 +248,7 @@ Dossier : `sdk/python/`.
 |---|---|
 | Couche 9, signatures, audit signé, témoin | **Testé et mesuré.** C'est ce qui donne le 48/48 contre les relais compromis, et le 48/48 sur la tâche d'équipe avec la politique effective. |
 | Format, validation, audit déontique | Testé : détecte 12 erreurs sur 12, contre 5 sur 12 pour JSON Schema (`scripts/benchmark_amthe_vs_jsonschema.py`, qui bloque la CI en cas d'échec). |
-| Vérification des faits (Wikidata) | Branchée, mais la plupart des faits restent `unchallenged_unproven`, et Wikidata bloque les requêtes trop fréquentes. |
+| Vérification des faits (Wikidata) | Coupée par défaut depuis le 2026-12-03. Branchée, mais la plupart des faits restent `unchallenged_unproven`, et Wikidata bloque les requêtes trop fréquentes. |
 | Calibration, dérive, émergence, conseil, quorum, arbitrage | Branchés et testés par des exemples. Leur utilité n'est pas mesurée. |
 | Compression (CASTLE, WAI) | Branchée, sans gain sur le trafic réel. |
 | `deontic_orchestration.rs` | Observation seulement. |
@@ -231,7 +261,9 @@ Dossier : `sdk/python/`.
   - `benchmark_amthe_vs_jsonschema.py` : Amthe contre JSON Schema ;
   - `llm_relay_fidelity.py` : la fidélité des relais ;
   - `llm_agent_eval.py` : l'évaluation des agents.
-- **CI (`.github/workflows/`) :** 2 workflows.
+- **CI (`.github/workflows/`) :** 2 workflows au 2026-11-21 ; 4 depuis
+  (`ci.yml`, `test.yml`, `formal.yml` pour la preuve Lean, `release.yml`
+  pour les binaires et les publications).
   - clippy sans avertissement et plus de 660 tests Rust ;
   - 14 scénarios en direct ;
   - les tests Python contre le vrai serveur ;
@@ -245,7 +277,7 @@ Dossier : `sdk/python/`.
 | `AMTHE_DEV_MODE` | Essais locaux sans signature |
 | `AMTHE_REQUIRE_SIGNATURES` | Signatures obligatoires (`true` par défaut) |
 | `AMTHE_POLICY_AUTHORS` | Auteurs dont les règles comptent pour la couche 9 |
-| `AMTHE_ACTION_DEFAULT` | `allow` (défaut) ou `deny` (liste blanche) |
+| `AMTHE_ACTION_DEFAULT` | `allow` (défaut du binaire seul) ou `deny` (liste blanche ; défaut avec `amthe serve` et `compose.yaml` depuis le 2026-12-02) |
 | `AMTHE_AUTHZ_TTL_SECS` | Durée de validité d'un jeton (60 s par défaut) |
 | `AMTHE_SERVER_KEY_PATH`, `AMTHE_SERVER_PUBLIC_KEY` | Emplacement de la clé du serveur, et épinglage |
 | `AMTHE_WITNESS_URL` | Témoin externe |

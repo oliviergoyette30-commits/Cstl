@@ -1,5 +1,23 @@
 # Amthe — ce qui manque (feuille de route, 2026-11-21)
 
+> **État au 2026-12-08 (Amthego 0.2.0).** Ce document garde l'historique :
+> les sections datées décrivent l'état à leur date. Depuis :
+> - **publié :** `amthego` 0.2.0 sur PyPI et npm, release GitHub v0.2.0 avec
+>   les serveurs pour Linux, macOS et Windows, image Docker sur ghcr.io ;
+> - **nom définitif :** Amthego (produit), Amthe (protocole), `.amthe`
+>   (format), depuis le 2026-12-07 ;
+> - **fait :** adaptateurs MCP et A2A, SDK TypeScript, Go et Java, banc
+>   contre le vrai OPA, AgentDojo, Cedar et OPA comme décideurs, mandats
+>   humains, reçus d'exécution, OAuth, LangChain et OpenAI Agents SDK, mode
+>   embarqué, modèle formel en Lean ;
+> - **depuis 0.2.0 :** toutes les gardes refusent par défaut un jeton non
+>   lié à la clé de l'agent ou sans arguments fixés, et le serveur refuse
+>   les reçus sans `AMTHE_EXECUTORS` ;
+> - **reste :** utilisateurs en production, audit de sécurité externe,
+>   attaques écrites par d'autres, PostgreSQL, test contre un vrai Vault,
+>   publication des SDK Go et Java. La liste à jour est « Still not done »
+>   dans `AGENTS.md`.
+
 Point de départ honnête :
 
 - **Un protocole ne crée pas d'intelligence.** Amthe ne rapproche pas de la
@@ -62,13 +80,15 @@ bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
      - entrée JSON `POST /v1/message` ;
      - paquet Python `amthe` (roue testée dans un environnement vierge) ;
      - démo `amthe-demo` (7 vérifications, environ 2 s) ;
-     - workflow des binaires Linux, macOS et Windows (pas encore lancé sur
-       GitHub) ;
+     - workflow des binaires Linux, macOS et Windows (lancé depuis ; joints à
+       la release v0.2.0 le 2026-12-08) ;
      - spécification v1 figée (`docs/AMTHE_CONTROLE_SPEC_v1.md`), vecteurs
        vérifiés en Python et en Rust, testeur de serveur boîte noire (16/16).
        En l'écrivant, trouvé et corrigé : `verify_authorization` (Rust) ne
        vérifiait pas le montant ;
-   - à faire : publication (PyPI, release).
+   - ~~à faire : publication (PyPI, release).~~ **Fait :** PyPI et npm
+     depuis le 2026-12-07 (0.1.0), 0.2.0 le 2026-12-08, release GitHub
+     v0.2.0 avec les binaires.
 2. **Brancher les écosystèmes :**
    - **fait le 2026-11-25 :** proxy MCP devant tout serveur MCP
      (`amthe_mcp_proxy.py`, fermé par défaut, jetons vérifiés) ;
@@ -103,14 +123,17 @@ bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
      Mistral : 15/0 contre 17/0), mais fait 5 refus à tort dans le banc
      déterministe. Aucun défaut ne gagne partout. Le défaut reste ouvert ;
      le mode fermé est recommandé avec `AMTHE_POLICY_AUTHORS` pour les
-     actions à risque ;
+     actions à risque. *Depuis le 2026-12-02, `amthe serve`, `amthe cloud`
+     et `compose.yaml` démarrent en mode fermé ; le binaire seul reste
+     ouvert et le dit au démarrage ;*
    - **fait :** actions gouvernées (`AMTHE_GOVERNED_ACTIONS`) : banc
      déterministe 0 violation / 0 refus à tort sous T1 et T2 ; banc avec
      modèles (Haiku, GPT-5 mini ; 5 passes) : 0 cas compromis, égalité
      statistique avec la politique signée versionnée (56 contre 58 sur 59,
      p = 0,50). Llama et Mistral restent à mesurer (crédits épuisés) ;
    - banc reproductible contre OPA/Cedar, NeMo, Llama Guard et JSON signé,
-     3 passes au moins ;
+     3 passes au moins (*fait pour le vrai OPA le 2026-11-27, et Cedar
+     derrière Amthe le 2026-12-06 ; NeMo et Llama Guard restent*) ;
    - questions plus dures ;
    - attaques écrites par d'autres ;
    - audit de sécurité externe.
@@ -130,7 +153,8 @@ bat le JSON avec une consigne courte (48/48 contre 36 et 42/48) et fait jeu
      `key_enroll`) et arrêt d'urgence (`emergency_stop`, plus le fichier
      d'arrêt de l'opérateur). Spécification sections 5.5 et 7.4, test
      `sdk/python/test_revocation_live.py`, conformance C17 et C18.
-5. **Adoption :** nom définitif, article, 3 utilisateurs pilotes. Le format
+5. **Adoption :** nom définitif (*fait : Amthego, 2026-12-07*), article
+   (*brouillon : `docs/ARTICLE_DRAFT.md`*), 3 utilisateurs pilotes. Le format
    compact viendra quand un modèle sera entraîné sur Amthe.
 
 ## Faiblesses connues (évaluation du 2026-11-25)
@@ -178,8 +202,9 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   qui exécute l'action.
 
 **Produit**
-- Pas de paquet installable, pas de SDK TypeScript, pas d'adaptateur A2A
-  (MCP seulement).
+- ~~Pas de paquet installable, pas de SDK TypeScript, pas d'adaptateur A2A
+  (MCP seulement).~~ *Dépassé :* paquets `amthego` sur PyPI et npm, SDK
+  TypeScript, Go et Java, proxy A2A et `A2AGuard`.
 - Le serveur reste sur SQLite (pas de PostgreSQL). La fédération entre
   serveurs, OIDC et SPIFFE existent depuis le 2026-11-25.
 - Sans vérification en direct (`AmtheGuard(online=...)` ou
@@ -187,6 +212,7 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   expiration (60 s par défaut), même après une révocation ou un arrêt
   d'urgence.
 - Adoption nulle : c'est un prototype de recherche, pas encore un produit.
+  *Toujours vrai au 2026-12-08 : aucun utilisateur externe connu.*
 
 ## Mesures
 
@@ -502,7 +528,8 @@ Mesurées ou constatées dans ce dépôt ; à corriger ou à assumer.
   demande une autorisation et reçoit un jeton signé, ou envoie des
   relations, sans apprendre Amthe. Le serveur passe par stdio en JSON-RPC,
   sans dépendance. Il est testé de bout en bout contre le vrai serveur.
-  Reste à faire : A2A, et l'entrée JSON directe sur le serveur.
+  Reste à faire : A2A, et l'entrée JSON directe sur le serveur. *Fait depuis :
+  proxy A2A et `POST /v1/message` (2026-11-25).*
 
 - **`scripts/nested_benchmark.py` : données imbriquées (2026-11-22).** Trois
   jeux : commandes → lignes → options, départements → équipes → membres,

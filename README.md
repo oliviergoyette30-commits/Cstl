@@ -83,7 +83,9 @@ docker compose exec amthe amthe agent add agent_support
 docker compose exec amthe amthe check agent_support refund_order --amount 80
 ```
 
-**Without Docker** (Rust and Python 3.10+):
+**Without Docker** (Rust and Python 3.10+; or skip `cargo build` and take
+the server binary for Linux, macOS or Windows from the
+[v0.2.0 release](https://github.com/oliviergoyette30-commits/amthego/releases/tag/v0.2.0)):
 
 ```bash
 cargo build --release --bin amthe_parser
@@ -119,7 +121,8 @@ The demo runs against the real server, in a temporary folder:
 - an allowed action gets a signed token;
 - a forbidden action is denied with its rule;
 - an amount cap applies;
-- forged, mismatched, missing and reused tokens are refused;
+- forged, mismatched, missing and reused tokens are refused, and a token
+  for order 42 cannot run order 43;
 - another key cannot speak for an agent;
 - after one row of the audit is edited by hand, the server refuses to
   restart.
@@ -239,14 +242,14 @@ deterministic Rust code.
 ### Authorization and enforcement
 | | |
 |---|---|
-| **Signed tokens** | Bound to the agent, the action, the amount and a time window, and usable once. |
+| **Signed tokens** | Bound to the agent, the action, the amount, the exact arguments, the agent's key and a time window, and usable once. Since 0.2.0 every guard refuses a token without the key or the arguments, unless told otherwise. |
 | **Live check** | The guard can ask the server whether a token still holds (not revoked, not stopped), with a signed answer. |
 | **Human approval** | Listed actions wait for a person's signed approval, valid once, for the same amount (`amthe-approve`). |
 | **Emergency stop** | It wins over every rule, for all actions, one agent or one action pattern. The operator also has a file switch that no message can lift. |
 | **Abnormal behavior** | A burst of requests stops the agent automatically. |
-| **Enforcement points** | `amthe-gate` (named SQL, shell and HTTP operations; it alone holds the credentials), `amthe-mcp-proxy` (in front of any MCP server), `amthe-a2a-proxy` (in front of any A2A 1.0 agent, batches included), and `amthe-mcp-server` (Amthe as MCP tools). |
+| **Enforcement points** | `amthe-gate` (named SQL, shell and HTTP operations; it alone holds the credentials), `amthe-mcp-proxy` (in front of any MCP server), `amthe-a2a-proxy` (in front of any A2A 1.0 agent, batches included), and `@guarded` / `A2AGuard` inside your own server. `amthe-mcp-server` exposes Amthe as MCP tools; it blocks nothing by itself. |
 | **Bypass check** | `amthe doctor`, run as the agent: can it reach the database, the API secret, the server's private key, a policy author's key or the upstream agent without going through the gate? Each path found is reported with its fix; exit code 2 on a critical one. |
-| **Connector for claude.ai** | `amthe mcp-remote`: the same MCP tools over HTTPS (Streamable HTTP), for claude.ai custom connectors (web and mobile), with a secret token in the URL. Step by step: [`docs/CLAUDE_AI.md`](docs/CLAUDE_AI.md). |
+| **Connector for claude.ai** | `amthe mcp-remote`: the same MCP tools over HTTPS (Streamable HTTP), for claude.ai custom connectors (web and mobile), with a secret token in the URL, or as an OAuth 2.1 resource server; paying customers get their own key and agents. Step by step: [`docs/CLAUDE_AI.md`](docs/CLAUDE_AI.md). |
 | **Secrets masked in tool results** | `amthe mcp-proxy --redact-secrets`: API keys, GitHub, Slack, Stripe, AWS and Google tokens, JWTs, private keys and `password=`-style values are replaced by `[SECRET MASQUE:<type>]` before the model sees them. |
 | **Fewer tokens for tool results** | `amthe mcp-proxy --compact-results`: JSON tool results reach the model as the Amthe indented tree, lossless, only when shorter. −44 % characters on real API responses returned as indented JSON, −77 % on nested data (`scripts/tool_result_compaction.py`). |
 | **Built-in connector** | For your own MCP server or A2A agent (`amthe_connect`): `@guarded("refund_order", amount_arg="amount")` on an MCP tool, or `A2AGuard(app, name="billing")` around an ASGI A2A app. Same checks as the proxies, in the same process, closed by default. |
@@ -263,7 +266,7 @@ deterministic Rust code.
 |---|---|
 | **Hash chain signed by the server** | Startup is refused if a link was changed, deleted or stripped of its signature. |
 | **External witness** | A witness on another machine catches a rollback to an old copy of the database (`amthe-witness`). |
-| **Dashboard** | `/v1/dashboard` shows decisions, refusals by reason, stops, pending approvals and revoked keys. |
+| **Dashboard** | `/v1/dashboard` (REST token required) shows decisions, refusals by reason, stops, pending approvals and revoked keys. |
 
 ### Data for models
 Amthe has several written forms, described in [the next section](#the-amthe-formats).
@@ -570,8 +573,9 @@ a free debate and 700 for a single agent.
 **Conformance**:
 - `conformance/run_server_conformance.py` was written from the spec alone;
   this server passes 23/23.
-- Python, Rust and TypeScript produce identical signing bytes, tokens, tree
-  hashes and compact texts.
+- Python, Rust, TypeScript, Go and Java produce identical signing bytes and
+  token verdicts; Python, Rust and TypeScript also identical tree hashes and
+  compact texts.
 
 ---
 
@@ -668,10 +672,16 @@ since.
   - live status, approval and emergency stop;
   - audit and errors.
 - `conformance/vectors.json` holds exact inputs and outputs.
+- [`docs/AMTHE_CONTROL_SPEC_v1_EN.md`](docs/AMTHE_CONTROL_SPEC_v1_EN.md) is
+  the same specification in English.
 - SDKs:
-  - Python: `sdk/python`, the `amthe` package;
-  - TypeScript: `sdk/typescript`, Node 20+, no runtime dependency;
-  - Rust: the server crate itself.
+  - Python: `sdk/python`, the `amthego` package on PyPI;
+  - TypeScript: `sdk/typescript`, the `amthego` package on npm, Node 20+,
+    no runtime dependency;
+  - Go: `sdk/go`, Go 1.22+; Java: `sdk/java`, Java 17+ (in the repository,
+    not on a registry yet);
+  - Rust: the server crate itself (`server::guard::Guard` for an executing
+    system).
 - [`docs/AMTHE_SPEC_v5_0.md`](docs/AMTHE_SPEC_v5_0.md) is the original language
   specification (modalities, uncertainty, provenance).
 
@@ -684,6 +694,8 @@ since.
 | `AMTHE_APPROVAL_ACTIONS` / `AMTHE_APPROVERS` | Actions that need a human's signed approval, and who may approve. |
 | `AMTHE_ANOMALY_MAX_PER_MIN` | Automatic stop of an agent above this rate. |
 | `AMTHE_AUTHZ_TTL_SECS` | Token validity (60 s). |
+| `AMTHE_REQUIRE_PROOF` / `AMTHE_REQUIRE_ARGS` | Set to `0` only to let a guard accept tokens not bound to the agent's key, or without fixed arguments. Since 0.2.0 every guard requires both. |
+| `AMTHE_EXECUTORS` | Who may report that an action was executed (receipts). Without it, no receipt is accepted. |
 | `amthe config sign` | The security settings as a Amthe message signed by the owner's key (`amthe_adn.db.config.amthe`). Changed, older, signed by another key, or overridden by an environment variable: the server refuses to start. Each version goes into the audit. |
 | `AMTHE_VAULT_TRANSIT_KEY` / `AMTHE_VAULT_ADDR` / `AMTHE_VAULT_TOKEN` | The server's private key stays in HashiCorp Vault (Transit, ed25519); the server asks Vault for every signature and stops rather than sign without it. `--rotate-server-key` moves an existing local key there. |
 | `AMTHE_TLS_CERT_PATH` / `AMTHE_TLS_KEY_PATH` / `AMTHE_TLS_REQUIRE_MUTUAL_AUTH` | TLS 1.3, optionally mutual. Since 2026-12-02, a server that listens beyond the local machine uses TLS even without them: it creates `amthe_adn.db.tls_ca.crt` for clients to pin (`AMTHE_TLS_CA_PATH`). `AMTHE_ALLOW_PLAINTEXT=1` keeps raw TCP, explicitly. |
@@ -696,14 +708,16 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 
 ---
 
-## Known limitations (2026-11-27)
+## Known limitations (updated 2026-12-08)
 
 **Security model**
 - A token makes an action mandatory only where the executing system demands
   it. A gate protects only what it alone can do; removing the same access
   from the agent is part of the setup.
-- The MCP and A2A proxies control which tool or method is called, and the
-  amount. The MCP proxy also bounds the top-level arguments when given an
+- The MCP and A2A proxies bind each token to the tool or method, the amount
+  and the exact arguments of the call (since 2026-12-05), so a token for one
+  call cannot run another. They do not judge whether the arguments are
+  reasonable: the MCP proxy bounds their values when given an
   `--args-schema`; the A2A proxy does not read the message content.
 - Without the live check, a token stays valid until it expires (60 s by
   default), even after a revocation or a stop.
@@ -717,23 +731,31 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
 - The server stores everything in SQLite. There is no PostgreSQL backend, so
   one server handles all decisions. Measured on 4 vCPU
   (`scripts/load_benchmark.py`, `benchmark/results_load.json`):
-  - about **480 to 500 signed decisions per second**, each written to the
-    signed audit before the answer, with its token checked by `AmtheGuard`;
-  - p50 latency 3.8 ms with 2 clients, 15 ms with 8;
-  - 0 wrong decisions out of 29,000;
+  - about **560 signed decisions per second** (2026-12-05), each written
+    to the signed audit before the answer, with its token checked by
+    `AmtheGuard`; about 750 to 800 with `AMTHE_SQLITE_SYNC=normal`, at the
+    cost of the last decisions on a power cut;
+  - p50 latency 3.2 ms with 2 clients, 13 ms with 8;
+  - 0 wrong decisions out of 80,000;
   - restarting with a full check of the audit chain takes under 1 s.
 
   This is up from about 185 per second before the WAL journal
-  (2026-11-29). The limit is now writing each decision to disk, one at a
-  time.
+  (2026-11-29). The limit is now writing each decision to disk. For the
+  fast path without a network hop, the embedded mode decides locally from a
+  signed bundle, without a token or an audit link (`AGENTS.md`).
 - The JSON gateway listens on 127.0.0.1 only. All its requests share one rate
   limit, and it speaks for one identity under SPIFFE enforcement.
-- The TypeScript SDK has neither the indented trees nor the document forms.
+- The TypeScript SDK has the indented trees but not the document forms. The
+  Go and Java SDKs have neither trees, compact Amthe nor the local engine,
+  and are not published on a package registry yet.
 - With models, Amthe is not yet proven better than a signed, versioned policy
   (see above).
-- Published on 2026-12-07: `amthego` 0.1.0 on PyPI and npm, and the server
-  image `ghcr.io/oliviergoyette30-commits/amthego`. The server binaries are
-  built by the release workflow but not attached to a GitHub release. Steps:
+- Published: `amthego` 0.2.0 on PyPI and npm (2026-12-08), and the GitHub
+  release [v0.2.0](https://github.com/oliviergoyette30-commits/amthego/releases/tag/v0.2.0)
+  with the server binaries for Linux x86_64, macOS arm64 and Windows x86_64,
+  the wheel and `SHA256SUMS`. The image
+  `ghcr.io/oliviergoyette30-commits/amthego` is republished by hand and can lag
+  behind; `docker compose up` builds from the current code. Steps:
   `docs/ABONNEMENTS.md`.
 - Paid access has not been tried against a real Stripe account yet.
 - There are no external users yet.
@@ -757,6 +779,8 @@ Their history, audit notes and measurements are in
 | `src/adn_store.rs` | SQLite storage, audit chain. |
 | `sdk/python/` | SDK, commands, live tests (`test_*_live.py`). |
 | `sdk/typescript/` | TypeScript SDK and tests. |
+| `sdk/go/`, `sdk/java/` | Go and Java clients and guards, with their tests. |
+| `formal/` | Lean model of the decision, checked in CI, and Z3 checks. |
 | `conformance/` | Vectors and the black-box server tester. |
 | `benchmark/` | Public attack benchmark and its cases. |
 | `scripts/` | Model benchmarks and format measurements. |
@@ -771,6 +795,8 @@ Their history, audit notes and measurements are in
 cargo test                                             # Rust: unit and integration
 python3 -m pytest -q sdk/python/test_*_live.py         # Python, against the real server
 cd sdk/typescript && npm install && npm test           # TypeScript
+cd sdk/go && go test ./...                             # Go
+cd sdk/java && mvn test                                # Java
 ```
 
 ## License

@@ -89,10 +89,12 @@ Hors du code, avant de vendre :
 
 ## 5. Publier les paquets (PyPI et npm)
 
-Une version publiée est définitive : la 0.1.0 ne pourra pas être remplacée,
-une correction sortira en 0.1.1.
+Une version publiée est définitive : elle ne pourra pas être remplacée. La
+version actuelle est la 0.2.0 (2026-12-08) ; une correction sortira en
+0.2.1. Changez d'abord la version dans `sdk/python/pyproject.toml` et
+`sdk/typescript/package.json`.
 
-**PyPI** (`pip install amthego`) :
+**PyPI** (`pip install amthego`), déjà en place depuis la 0.1.0 :
 1. Sur pypi.org (double authentification obligatoire) : **Account settings >
    Publishing > Add a new pending publisher**, onglet GitHub :
    projet `amthego`, propriétaire `oliviergoyette30-commits`, dépôt
@@ -115,5 +117,14 @@ publie au même endroit. Ensuite, sur GitHub, **Packages > amthego > Package
 settings > Change visibility > Public**.
 
 **Lancer** : onglet **Actions > release > Run workflow**, cochez ce que vous
-publiez (PyPI, npm, image), **Run workflow**. Pour npm, approuvez ensuite la
-version en attente sur npmjs.com.
+publiez (PyPI, npm, image), **Run workflow**. Pour PyPI, approuvez ensuite
+l'environnement `pypi` dans GitHub ; pour npm, la version en attente sur
+npmjs.com. Republiez l'image à chaque version : elle ne suit pas toute
+seule.
+
+**La release GitHub** (les serveurs compilés, 2026-12-08) : **Releases >
+Draft a new release**, étiquette `v<version>` (par exemple `v0.2.1`) sur
+`main`, un titre et des notes, puis **Publish release**. Le workflow
+`release.yml` démarre alors tout seul et joint à la release, en 10 à 15
+minutes, une archive du serveur pour Linux, macOS et Windows, la roue Python
+et `SHA256SUMS`. N'y joignez aucun fichier à la main.

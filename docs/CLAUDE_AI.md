@@ -5,7 +5,11 @@ personnalisé**. Claude y gagne des outils pour lire sa politique et
 demander une autorisation signée avant d'agir :
 - `amthe_policy` : ses obligations, permissions et interdictions ;
 - `amthe_authorize` : la décision, et un jeton signé si l'action est permise ;
-- `amthe_send_compact`, `amthe_send_relations`, `amthe_compact_guide`.
+- `amthe_compact_guide`, `amthe_tree_guide` ;
+- `amthe_send_compact`, `amthe_send_relations`, `amthe_send_tree`, coupés
+  par défaut sur le serveur distant (`AMTHE_MCP_SEND_TOOLS=1`) ;
+- pour un client payant, `amthe_set_rules` : il écrit ses propres règles
+  (`AGENTS.md`, « Customers write their own rules »).
 
 Pour Claude Desktop et Claude Code, un connecteur local suffit (README,
 section « Get started », et `amthe mcp-server`). Ce guide sert pour
@@ -18,7 +22,7 @@ Tout se fait dans le navigateur du téléphone. Le dépôt contient
 seul conteneur qui fait tourner le serveur, la politique et le connecteur.
 
 1. **Créer le service.** Va sur **render.com**, connecte-toi avec ton compte
-   GitHub, puis choisis **New → Blueprint** et le dépôt `Amthe`. Render lit
+   GitHub, puis choisis **New → Blueprint** et le dépôt `amthego`. Render lit
    `render.yaml` et propose le service `amthe` : valide avec **Apply**.
 2. **Attendre la construction.** Elle prend environ 10 minutes, car Render
    compile le serveur.
@@ -55,12 +59,16 @@ Ce qu'il faut savoir sur l'hébergement Render :
 - **L'offre gratuite** reste possible pour un essai : change `plan:
   starter` en `plan: free` et retire le bloc `disk`. Le service s'endort
   alors après 15 minutes, et rien n'est gardé : ne vends pas d'accès ainsi.
-- **La construction n'a pas été essayée chez Render.** Elle a été vérifiée
-  avec Docker dans l'environnement de développement. Si elle échoue chez
-  Render (mémoire, temps), envoie le message d'erreur.
+- **La construction a marché chez Render** (service d'essai, 2026-11-27,
+  sections 8 et 9). Si elle échoue (mémoire, temps), envoie le message
+  d'erreur.
+- **Ne lance pas de « Sync » du Blueprint** sur un service qui tourne déjà :
+  il remettrait les réglages de `render.yaml` par-dessus les tiens. Fais les
+  changements à la main dans **Environment**.
 
 ## 1. Ce qu'il faut
-- Le dépôt Amthe, avec Docker, ou avec Rust et Python 3.10 ou plus.
+- Le dépôt amthego, avec Docker, ou avec Python 3.10 ou plus et le serveur
+  (`cargo build`, ou le binaire de la release GitHub v0.2.0).
 - Une façon de publier un port en HTTPS sur internet :
   - un tunnel (Cloudflare Tunnel), depuis ta machine ;
   - ou un serveur avec un nom de domaine et Caddy.
@@ -88,8 +96,10 @@ export AMTHE_MCP_TOKEN=$(openssl rand -hex 32)
 AMTHE_AGENT=agent_claude amthe mcp-remote --listen 127.0.0.1:8765   # terminal 2
 ```
 
-Le connecteur agit au nom de **un** agent Amthe : `agent_claude` par défaut
-(`AMTHE_MCP_AGENT` avec Docker, `AMTHE_AGENT` sans).
+Avec le jeton du propriétaire, le connecteur agit au nom de **un** agent
+Amthe : `agent_claude` par défaut (`AMTHE_MCP_AGENT` avec Docker,
+`AMTHE_AGENT` sans). Les clients payants ont chacun leur clé et leurs propres
+agents (`AGENTS.md`, « Paid access »).
 
 ## 3. Le publier en HTTPS
 
@@ -145,7 +155,8 @@ Dans claude.ai, demande :
   signé.
 
 Chaque demande est signée et inscrite dans l'audit du serveur. Le tableau de
-bord (`/v1/dashboard`, sur la machine du serveur) les montre.
+bord (`/v1/dashboard#token=<jeton REST>`, sur la machine du serveur) les
+montre.
 
 ## 7. Ce que ça protège, et ce que ça ne protège pas
 
@@ -162,10 +173,15 @@ bord (`/v1/dashboard`, sur la machine du serveur) les montre.
   
   Avec ces gardes, un connecteur claude.ai qui passe par eux ne peut rien
   faire d'interdit.
-- **L'adresse donne l'accès.** Il n'y a pas d'OAuth : qui connaît l'adresse
-  avec le jeton peut parler au nom de `agent_claude`. Si elle fuit, change le
-  jeton (redémarre avec un nouveau `AMTHE_MCP_TOKEN`), puis corrige l'adresse
-  dans claude.ai.
+- **L'adresse donne l'accès.** Dans ce mode, qui connaît l'adresse avec le
+  jeton peut parler au nom de `agent_claude`. Si elle fuit, change le jeton
+  (redémarre avec un nouveau `AMTHE_MCP_TOKEN`), puis corrige l'adresse dans
+  claude.ai.
+- **OAuth, si tu as un fournisseur d'identité** (2026-12-06) : avec
+  `AMTHE_MCP_OAUTH_ISSUER`, `AMTHE_MCP_OAUTH_JWKS_URL` et
+  `AMTHE_MCP_OAUTH_AUDIENCE`, le connecteur devient un serveur de ressources
+  OAuth 2.1, et chaque utilisateur agit comme son propre agent Amthe
+  (`oauth_<sub>`). Voir `AGENTS.md`, « OAuth, both ways ».
 - Une requête de navigateur venant d'un autre site que claude.ai ou
   claude.com est refusée.
 - Le jeton n'est jamais écrit dans le journal du connecteur.

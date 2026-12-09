@@ -1,7 +1,8 @@
 # Ask before you act: a signed control layer for AI agents
 
-*Draft, 2026-11-26. Every number below comes from a script in the Amthe
-repository, and the raw results are committed next to it.*
+*Draft, 2026-11-26, updated 2026-12-08 (Amthego 0.2.0). Every number below
+comes from a script in the amthego repository, and the raw results are
+committed next to it. Amthego is the product; Amthe is its protocol.*
 
 AI agents increasingly *do* things: they refund orders, run SQL, call APIs,
 delete files. The usual safeguards live inside the agent: a system prompt,
@@ -21,8 +22,10 @@ separated by a cryptographic token.
    conditions itself: amounts, cumulative totals, periods, roles, facts. A
    condition it cannot evaluate keeps a prohibition in force.
 3. **If allowed, the server returns a token signed with its own key.** The
-   token is bound to that agent, that action and that amount, for a short
-   time window. It can be used only once.
+   token is bound to that agent and its key, that action, that amount and
+   the exact arguments, for a short time window. It can be used only once.
+   Since 0.2.0, every guard refuses a token without the key or the
+   arguments.
 4. **The system that executes checks the token itself.** It trusts only the
    server's public key. In practice this is a database gate, an MCP proxy,
    an A2A proxy, or a wrapper in your code. Without a valid token, nothing
@@ -38,6 +41,9 @@ Around this core:
 - a live token check;
 - OIDC and SPIFFE identities;
 - federation between organizations;
+- human mandates, so an agent hijacked by a prompt injection cannot act
+  beyond what a person asked;
+- OPA or Cedar as the decider, with Amthe keeping identity, tokens and audit;
 - a dashboard.
 
 ## What we measured
@@ -57,6 +63,21 @@ Our first measurement was worse: Amthe was compromised in 7 cases on the
 author link. Two server features fixed that the same day:
 - per-author sequence numbers;
 - a signed receipt, so the author knows its exact message is in force.
+
+Against the real OPA 1.23.0 with signed bundles (2026-11-27), OPA was
+compromised in 4 of the 12 cases: a replayed old signed bundle activated
+again, a dropped bundle left the old policy in force, and bundles out of
+order ended on the last delivery. Amthe: 0.
+
+### AgentDojo, with a fully compromised agent (2026-12-05)
+
+On the public AgentDojo suites, replayed through the real server, with an
+agent that makes every injected call:
+- with no mandate, 0 of 609 attacks are blocked;
+- with a human mandate on the tools of the request, 524 of 609 (86 %);
+- with a mandate on each planned call and its exact arguments, 609 of 609,
+  and 97 of 97 user tasks still done. This last line is an upper bound: it
+  assumes the plan is known in advance.
 
 ### With real models (GPT-5 mini, Llama 4, Claude Haiku 5.5, Mistral)
 
@@ -118,9 +139,10 @@ is mandated anyway: a committee, or four-eyes review.
 
 - **A token makes an action mandatory only where the executing system
   demands it.** The gate must be the only path to the privilege.
-- **The proxies check the tool or method and the amount.** The MCP proxy
-  can also bound top-level arguments with a schema; nested content and A2A
-  message text are not read.
+- **The proxies bind the token to the exact arguments, but do not judge
+  them.** The MCP proxy bounds their values with a schema (paths, URLs,
+  numbers, nested lists and objects); the A2A proxy does not read the
+  message text.
 - **One server on SQLite.** No external security audit yet.
 - **Our model benchmarks** use a single pass per case for deliberation,
   free models, and cases written by one team.
@@ -130,6 +152,9 @@ is mandated anyway: a committee, or four-eyes review.
 ```bash
 cargo build --bin amthe_parser && pip install ./sdk/python && amthe-demo
 ```
+
+Or take the server binary from the GitHub release v0.2.0, then
+`pip install amthego` and `amthe demo --binary <path>`.
 
 Or with Docker, see `docs/PILOT.md`. We are looking for teams willing to put
 one real risky action of one agent behind Amthe for a few weeks, and to tell

@@ -1,33 +1,53 @@
-# amthe — client Python de Amthe, sur le protocole Amthe
+# amthego — client Python d'Amthego, sur le protocole Amthe
 
 Contrôle des agents IA : un agent demande l'autorisation **avant** d'agir,
 reçoit un jeton signé par le serveur, et le système qui exécute vérifie ce
 jeton lui-même. Politique, plafonds de montant, audit infalsifiable.
 
-Le paquet s'appelle `amthe`, comme le paquet TypeScript ; les commandes
+Le paquet s'appelle `amthego`, comme le paquet TypeScript ; les commandes
 et les modules gardent le nom du protocole, `amthe`.
 
 ```bash
 pip install amthego          # ou, depuis le depot : pip install ./sdk/python
 pip install 'amthego[yaml]'  # pour les politiques en YAML (amthe.yaml)
-docker run -d -p 5050:5050 -v amthe-data:/data ghcr.io/oliviergoyette30-commits/amthego   # le serveur
-amthe-demo                                    # la demonstration, ~2 s
+amthe demo --binary <chemin>/amthe_parser    # la demonstration, ~2 s
 ```
 
-Sans Docker, le serveur se compile : `cargo build --release --bin amthe_parser`.
+La démonstration a besoin du serveur, le binaire `amthe_parser` : `pip`
+ne l'installe pas. Prenez-le dans la release GitHub (Linux, macOS, Windows :
+https://github.com/oliviergoyette30-commits/amthego/releases), ou compilez-le
+(`cargo build --release --bin amthe_parser`), ou utilisez Docker
+(`docker compose up -d` dans le dépôt). Il se trouve aussi par
+`AMTHE_BINARY` ou le `PATH`.
+
+Depuis 0.2.0, toutes les gardes sont **fermées par défaut** : un jeton non
+lié à la clé de l'agent (`unbound_token`) ou sans arguments fixés
+(`unbound_args`) est refusé.
+
+```python
+args = {"order_id": 42, "amount": 80}
+body = b'{"op": "refund_order", "order_id": 42, "amount": 80}'
+token = bot.authorize("refund_order", amount=80, args=args, bind_key=True)
+AmtheGuard(cle_publique_serveur).run(token, "refund_order", rembourser, amount=80,
+    call_args=args, proof=bot.prove(token, body), proof_body=body)
+```
 
 Commandes installées :
 
 | Commande | Rôle |
 |---|---|
+| `amthe` | la commande principale : `init`, `serve`, `policy`, `agent`, `check`, `stop`, `revoke`, `doctor`, `demo`... |
 | `amthe-demo` | démonstration complète contre le vrai serveur |
 | `amthe-mcp-proxy -- <serveur MCP>` | Amthe devant n'importe quel serveur MCP |
 | `amthe-a2a-proxy --upstream <url> --name <agent> --server-key <.pub>` | Amthe devant un agent A2A |
 | `amthe-gate --config gate.json --server-key <.pub>` | la garde qui exécute : SQL, shell, HTTP |
 | `amthe-approve --agent <humain> list \| approve <id> \| reject <id>` | l'accord humain pour une action à risque |
 | `amthe-deliberate --topic <sujet> --question <q> --model nom=manual\|openrouter:<id> ...` | délibération entre modèles, état au lieu de l'historique (v6) |
-| `amthe-mcp-server` | les outils Amthe pour un client MCP |
+| `amthe-mcp-server` | les outils Amthe pour un client MCP (il expose Amthe, il ne bloque rien) |
+| `amthe-mcp-remote` | les mêmes outils en HTTPS, pour claude.ai (connecteur personnalisé) |
+| `amthe-mcp-keys` | les clés des clients payants du serveur distant |
 | `amthe-witness` | témoin externe de l'audit (retour en arrière) |
+| `amthe-replica` | réplique de secours vérifiée |
 
 Modules : `amthe_llm_agent` (`AmtheAgent`), `amthe_guard` (`AmtheGuard`),
 `amthe_signing`, `amthe_compact`, `amthe_formes`, `amthe_client`.

@@ -24,7 +24,7 @@ Evidence that this text is enough:
 - `conformance/vectors.json`: exact inputs and outputs. Python
   (`sdk/python/test_conformance.py`) and Rust
   (`tests/conformance_vectors_test.rs`) produce the same bytes and the same
-  verdicts.
+  verdicts, and so do the TypeScript, Go and Java SDKs (their test suites).
 - `conformance/run_server_conformance.py`: a server tester written from this
   text alone, without the SDK. This repository's server passes 23/23.
 
@@ -215,7 +215,8 @@ INTENT_PAYLOAD [purpose=key_revoke, sender=<who>, receiver=server, agent=<name>,
   (`signature_required`, `policy_seq_required`, `not_authorized`,
   `unknown_agent`, `invalid_agent`, `invalid_public_key`, `key_revoked`).
 - **Limit:** a token already issued to the revoked key stays valid until it
-  expires (`AMTHE_AUTHZ_TTL_SECS`, 60 s by default).
+  expires (`AMTHE_AUTHZ_TTL_SECS`, 60 s by default), unless the guard uses
+  the live check (section 7.6), which answers `revoked`.
 
 ### 5.6 Enterprise identity OIDC (added 2026-11-25)
 
