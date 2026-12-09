@@ -44,8 +44,10 @@ def server():
     env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9711", "AMTHE_KB_VERIFY": "off",
            "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*", "AMTHE_ACTION_DEFAULT": "deny",
            "AMTHE_REST_TOKEN": "e" * 40,
-           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*",
-           "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id)"}
+           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*,po:erp_*",
+           "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id),"
+                                      "pay_po:invoice(invoice_id;to_iban,amount,supplier,po_id)"
+                                      "+po(po_id;supplier,amount~1%)+receipt(po_id)"}
     for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_APPROVAL_ACTIONS",
               "AMTHE_ANOMALY_MAX_PER_MIN", "AMTHE_APPROVAL_NEW_VALUES", "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS"):
         env.pop(k, None)
@@ -122,3 +124,38 @@ def test_a_payment_needs_a_verified_invoice_and_a_receipt(server, mk):
     # l'agent ne peut pas annuler, ni reactiver
     with pytest.raises(m.ControlDenied):
         bot.void_evidence("invoice", inv_id)
+
+
+def test_three_way_matching_purchase_order_receipt_and_invoice(server, mk):
+    """Bon de commande (ERP), reception (entrepot), facture (lecteur DKIM) :
+    le paiement passe a 1 % du bon pres, jamais pour une surfacturation ni
+    pour une commande non recue."""
+    import amthe_invoice_reader as r
+    import amthe_llm_agent as m
+    import test_invoice_reader as t
+
+    owner, bot, reader, warehouse, erp = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("erp")
+    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
+                           "amount_at_most": "5000"}], (server / "amthe_adn.db.server_key.pub").read_text())
+    po = "PO-" + uuid.uuid4().hex[:6]
+    iban = "FR7630006000011234567890189"
+    erp.submit_evidence("po", po, {"supplier": "acme", "amount": 1000})
+
+    def invoice(inv_id, amount):
+        raw = t.signed(t.mail(invoice={"invoice_id": inv_id, "supplier": "acme", "to_iban": iban,
+                                       "amount": amount, "po_id": po}))
+        r.submit_invoice(reader, r.read_invoice(raw, t.SUPPLIERS, t.lookup))
+        return {"invoice_id": inv_id, "to_iban": iban, "amount": amount, "supplier": "acme", "po_id": po}
+
+    def refused(a):
+        with pytest.raises(m.ActionDenied) as e:
+            bot.authorize("pay_po", amount=a["amount"], args=a)
+        return e.value.reason, e.value.rule
+
+    fair = invoice("F-" + uuid.uuid4().hex[:6], 1005)
+    assert refused(fair) == ("evidence_missing", "evidence:receipt")       # pas encore recue
+    warehouse.submit_evidence("receipt", po, {"items": 10})
+    over = invoice("F-" + uuid.uuid4().hex[:6], 1200)
+    assert refused(over) == ("evidence_mismatch", "evidence:po.amount")     # surfacturation
+    assert refused({**fair, "po_id": "PO-autre"})[0] in ("evidence_mismatch", "evidence_missing")
+    assert bot.authorize("pay_po", amount=1005, args=fair)                  # 1005 pour 1000 : dans le 1 %

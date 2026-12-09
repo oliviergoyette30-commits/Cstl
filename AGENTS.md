@@ -1600,6 +1600,15 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
 - Refusals: `evidence_missing`, `evidence_mismatch` (the rule names the
   field: `evidence:invoice.to_iban`) and `evidence_void`. A badly written
   configuration refuses the action (`evidence_config_invalid`).
+- **Three-way matching** (purchase order, receipt, invoice): a field can
+  carry a tolerance, `amount~1%` (relative to the evidence) or `amount~5`
+  (absolute), for two numbers only:
+  `pay_*:invoice(invoice_id;to_iban,amount,supplier,po_id)+po(po_id;supplier,amount~1%)+receipt(po_id)`.
+  The ERP declares the `po`, the warehouse the `receipt`, the reader the
+  invoice (with `po_id` from the attachment). An invoice 20 % above its
+  order is refused (`evidence:po.amount`), and so is an order never
+  received. What it does not stop: an insider who declares a false receipt
+  (the source is trusted), or a defect found months later.
 - **A dispute blocks the payment:** `void_evidence("invoice", id)`, by the
   source, a policy author or an approver. A cancellation wins over the
   evidence, so a genuine invoice that must not be paid is not paid.
@@ -1638,7 +1647,7 @@ Limits:
 - a confirmation of payee (the bank's name for an IBAN) is one more evidence
   kind from a source that calls the bank: `cop(to_iban;supplier)`.
 
-Live test: `sdk/python/test_evidence_live.py`.
+Live test: `sdk/python/test_evidence_live.py` (both cases, on the real server).
 
 **Live token check.** A token stays valid for up to 60 s. A revocation or
 an emergency stop must also stop the tokens already issued. Spec section

@@ -378,14 +378,17 @@ def read_invoice(raw: bytes, suppliers: Dict[str, List[str]], key_lookup: KeyLoo
         raise InvoiceError("bad_invoice", "fournisseur de la facture different de l'expediteur")
     if not isinstance(doc["amount"], (int, float, str)) or isinstance(doc["amount"], bool):
         raise InvoiceError("bad_invoice", "montant")
-    return {"invoice_id": str(doc["invoice_id"]), "supplier": supplier, "to_iban": str(doc["to_iban"]),
-            "amount": doc["amount"], "domain": ok[0].domain}
+    out = {"invoice_id": str(doc["invoice_id"]), "supplier": supplier, "to_iban": str(doc["to_iban"]),
+           "amount": doc["amount"], "domain": ok[0].domain}
+    if doc.get("po_id") not in (None, ""):
+        out["po_id"] = str(doc["po_id"])   # rapprochement a trois voies
+    return out
 
 
 def submit_invoice(agent, invoice: Dict[str, object]) -> dict:
     """Declare la facture lue comme preuve `invoice` (l'agent doit etre une
     source `invoice` du serveur)."""
-    fields = {k: invoice[k] for k in ("to_iban", "amount", "supplier", "domain")}
+    fields = {k: invoice[k] for k in ("to_iban", "amount", "supplier", "domain", "po_id") if k in invoice}
     return agent.submit_evidence("invoice", str(invoice["invoice_id"]), fields)
 
 

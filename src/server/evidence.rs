@@ -20,6 +20,16 @@
 //! approbateur peut l'annuler (`status=void`, une facture contestee) ; la plus
 //! recente gagne.
 //!
+//! Rapprochement a trois voies (2026-12-10) : un champ peut porter une
+//! tolerance, `amount~1%` (ecart relatif a la preuve) ou `amount~5` (ecart
+//! absolu), pour un bon de commande face a la facture :
+//!
+//!   wire_*:invoice(invoice_id;to_iban,amount,supplier,po_id)+po(po_id;supplier,amount~1%)+receipt(po_id)
+//!
+//! Le montant paye doit alors etre celui de la facture, a 1 % au plus de
+//! celui du bon de commande, pour une commande recue. Une tolerance ne vaut
+//! que pour deux nombres ; sinon : `evidence_mismatch`.
+//!
 //! Prudence : une entree mal ecrite rend l'action impossible
 //! (`evidence_config_invalid`), jamais ouverte.
 
@@ -43,6 +53,16 @@ pub struct Requirement {
     pub kind: String,
     pub id_arg: String,
     pub fields: Vec<String>,
+    /// Tolerance par champ (meme ordre que `fields`) : `1%` ou `5`.
+    pub tolerances: Vec<Option<String>>,
+}
+
+/// Une tolerance lisible : pourcentage de 0 a 100, ou ecart absolu >= 0.
+fn tolerance(t: &str) -> Option<(f64, bool)> {
+    let (n, pct) = match t.strip_suffix('%') { Some(n) => (n, true), None => (t, false) };
+    let v: f64 = n.trim().parse().ok()?;
+    (v.is_finite() && v >= 0.0 && (!pct || v <= 100.0)
+        && n.trim().chars().all(|c| c.is_ascii_digit() || c == '.')).then_some((v, pct))
 }
 
 /// Les preuves qu'une action exige. `Err` : entree mal ecrite (prudence :
@@ -60,9 +80,20 @@ fn parse_requirement(r: &str) -> Option<Requirement> {
         Some((i, f)) => (i.trim(), f),
         None => (inner.trim(), ""),
     };
-    let fields: Vec<String> = fields.split(',').map(|f| f.trim().to_string()).filter(|f| !f.is_empty()).collect();
-    (valid(kind.trim()) && valid(id_arg) && fields.iter().all(|f| valid(f))).then(|| Requirement {
-        kind: kind.trim().to_string(), id_arg: id_arg.to_string(), fields,
+    let mut names = Vec::new();
+    let mut tolerances = Vec::new();
+    for f in fields.split(',').map(str::trim).filter(|f| !f.is_empty()) {
+        match f.split_once('~') {
+            Some((n, t)) => {
+                tolerance(t)?;
+                names.push(n.trim().to_string());
+                tolerances.push(Some(t.trim().to_string()));
+            }
+            None => { names.push(f.to_string()); tolerances.push(None); }
+        }
+    }
+    (valid(kind.trim()) && valid(id_arg) && names.iter().all(|f| valid(f))).then(|| Requirement {
+        kind: kind.trim().to_string(), id_arg: id_arg.to_string(), fields: names, tolerances,
     })
 }
 
@@ -161,6 +192,19 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+/// Deux nombres a la tolerance pres (relative a la preuve `b`).
+fn close(a: &Value, b: &Value, tol: &str) -> bool {
+    let num = |v: &Value| match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()),
+        _ => None,
+    };
+    match (num(a), num(b), tolerance(tol)) {
+        (Some(x), Some(y), Some((t, pct))) => (x - y).abs() <= if pct { y.abs() * t / 100.0 } else { t } + 1e-9,
+        _ => false,
+    }
+}
+
 /// Verifie un appel. `lookup(type, id)` rend la preuve la plus recente.
 /// `Err((raison, regle))` : refus.
 pub fn check(policy: &EvidencePolicy, action: &str, args: Option<&Value>,
@@ -184,9 +228,9 @@ pub fn check(policy: &EvidencePolicy, action: &str, args: Option<&Value>,
             if !policy.is_source(&req.kind, &ev.source) {
                 return Err(("evidence_missing", tag));
             }
-            for f in &req.fields {
+            for (f, tol) in req.fields.iter().zip(&req.tolerances) {
                 match (args.and_then(|a| a.get(f)), ev.fields.get(f)) {
-                    (Some(x), Some(y)) if same(x, y) => {}
+                    (Some(x), Some(y)) if tol.as_deref().map_or_else(|| same(x, y), |t| close(x, y, t)) => {}
                     _ => return Err(("evidence_mismatch", format!("{tag}.{f}"))),
                 }
             }
@@ -213,9 +257,11 @@ mod tests {
         let p = policy();
         assert_eq!(p.rules.len(), 2);
         assert_eq!(p.rules[0].requires.as_ref().unwrap()[0],
-                   Requirement { kind: "invoice".into(), id_arg: "invoice_id".into(), fields: vec!["to_iban".into(), "amount".into(), "supplier".into()] });
+                   Requirement { kind: "invoice".into(), id_arg: "invoice_id".into(), fields: vec!["to_iban".into(), "amount".into(), "supplier".into()],
+                                 tolerances: vec![None, None, None] });
         assert!(p.is_source("invoice", "reader_mail") && !p.is_source("receipt", "reader_mail") && !p.is_source("invoice", "bot"));
-        for bad in ["wire_*:invoice", "wire_*:invoice(;x)", "wire_*:", ":invoice(a)", "wire_*:in voice(a)"] {
+        for bad in ["wire_*:po(p;amount~)", "wire_*:po(p;amount~-1%)", "wire_*:po(p;amount~101%)", "wire_*:po(p;amount~1e3)",
+                    "wire_*:invoice", "wire_*:invoice(;x)", "wire_*:", ":invoice(a)", "wire_*:in voice(a)"] {
             let r = parse_required(bad);
             assert!(r.len() == 1 && r[0].requires.is_err(), "{bad}");
         }
@@ -256,5 +302,41 @@ mod tests {
                    ("evidence_missing", "evidence:receipt".to_string()));
         // Une action non couverte n'exige rien.
         assert!(check(&p, "read_logs", None, |_, _| None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn three_way_matching_allows_a_small_gap_with_the_purchase_order() {
+        let p = EvidencePolicy {
+            rules: parse_required("wire_*:invoice(invoice_id;to_iban,amount,supplier,po_id)+po(po_id;supplier,amount~1%)+receipt(po_id)"),
+            sources: parse_sources("invoice:reader_*,po:erp,receipt:warehouse"),
+        };
+        let r = &p.rules[0].requires.as_ref().unwrap()[1];
+        assert_eq!((r.fields.clone(), r.tolerances.clone()),
+                   (vec!["supplier".to_string(), "amount".to_string()], vec![None, Some("1%".to_string())]));
+        let store = |inv_amount: f64, po_amount: f64, received: bool| move |k: &str, id: &str| match (k, id) {
+            ("invoice", "F-1") => Some(Stored { source: "reader_1".into(), status: "valid".into(),
+                fields: json!({"to_iban": "FR76", "amount": inv_amount, "supplier": "acme", "po_id": "PO-7"}) }),
+            ("po", "PO-7") => Some(Stored { source: "erp".into(), status: "valid".into(),
+                fields: json!({"supplier": "acme", "amount": po_amount}) }),
+            ("receipt", "PO-7") if received => Some(Stored { source: "warehouse".into(), status: "valid".into(), fields: json!({}) }),
+            _ => None,
+        };
+        let call = |amount: f64| json!({"invoice_id": "F-1", "to_iban": "FR76", "amount": amount, "supplier": "acme", "po_id": "PO-7"});
+        // facture 1005 pour un bon de 1000 : dans le 1 %
+        assert_eq!(check(&p, "wire_x", Some(&call(1005.0)), store(1005.0, 1000.0, true)).unwrap().len(), 3);
+        // facture 1020 : surfacturation, refusee sur le bon de commande
+        assert_eq!(check(&p, "wire_x", Some(&call(1020.0)), store(1020.0, 1000.0, true)).unwrap_err(),
+                   ("evidence_mismatch", "evidence:po.amount".to_string()));
+        // jamais recue
+        assert_eq!(check(&p, "wire_x", Some(&call(1000.0)), store(1000.0, 1000.0, false)).unwrap_err(),
+                   ("evidence_missing", "evidence:receipt".to_string()));
+        // un autre bon de commande que celui de la facture
+        let other = json!({"invoice_id": "F-1", "to_iban": "FR76", "amount": 1000, "supplier": "acme", "po_id": "PO-8"});
+        assert_eq!(check(&p, "wire_x", Some(&other), store(1000.0, 1000.0, true)).unwrap_err(),
+                   ("evidence_mismatch", "evidence:invoice.po_id".to_string()));
+        // une tolerance ne vaut que pour des nombres
+        assert!(!close(&json!("abc"), &json!("abc"), "1%"));
+        assert!(close(&json!("99"), &json!(100), "1%") && !close(&json!(98.9), &json!(100), "1%"));
+        assert!(close(&json!(104), &json!(100), "5") && !close(&json!(106), &json!(100), "5"));
     }
 }
