@@ -1,0 +1,32 @@
+# Inscrit (ou met a jour) Amthego dans le registre MCP officiel, a partir de
+# server.json. Lance a la main seulement (bouton "Run workflow") : la version
+# de server.json doit deja etre publiee sur PyPI. GitHub prouve l'identite du
+# depot par OIDC, sans jeton ni mot de passe.
+name: Inscrire au registre MCP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that server.json's version is on PyPI
+        run: |
+          v=$(python3 -c 'import json;print(json.load(open("server.json"))["version"])')
+          curl -fsS "https://pypi.org/pypi/amthego/$v/json" > /dev/null \
+            || { echo "amthego $v n'est pas encore sur PyPI"; exit 1; }
+      - name: Install mcp-publisher
+        run: |
+          os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${os}_${arch}.tar.gz" | tar xz mcp-publisher
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+      - name: Publish
+        run: ./mcp-publisher publish

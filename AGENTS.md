@@ -50,8 +50,9 @@ package as `io.github.oliviergoyette30-commits/amthego`, launched with
 as `amthe-mcp-server`). The registry checks ownership through the line
 `<!-- mcp-name: io.github.oliviergoyette30-commits/amthego -->` in the
 package README on PyPI, so the version in `server.json` must already be
-published there. Then `mcp-publisher login github` (the owner confirms a
-code on github.com) and `mcp-publisher publish`.
+published there. Then run the workflow "Inscrire au registre MCP"
+(`.github/workflows/mcp-registry.yml`, by hand): it logs in with GitHub
+OIDC, no token, and runs `mcp-publisher publish`.
 
 ## The simplest integration — one line on each side (2026-12-09)
 
