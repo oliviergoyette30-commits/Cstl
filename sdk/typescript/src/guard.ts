@@ -3,6 +3,7 @@
 import { verifyHex, publicKeyFromHex } from "./signing.js";
 import { openConnection } from "./agent.js";
 import { randomBytes, createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 
 export const AUTHZ_VERSION = "amthe-authz-v1";
 
@@ -33,7 +34,9 @@ export type Verdict =
   // Arguments exacts (2026-12-05) :
   | "wrong_args" | "unbound_args"
   // Verification en direct (specification 7.6) :
-  | "revoked" | "stopped" | "unknown" | "status_unavailable" | "policy_changed";
+  | "revoked" | "stopped" | "unknown" | "status_unavailable" | "policy_changed"
+  // Appel signe en HTTP (2026-12-09) :
+  | "bad_token" | "bad_body" | "missing_amount";
 
 export class Unauthorized extends Error {
   constructor(public readonly reason: Verdict) {
@@ -152,6 +155,63 @@ function envFlag(name: string, dflt: boolean): boolean {
   return dflt;
 }
 
+// -- Appel signe (2026-12-09) ----------------------------------------------------
+// Le corps est le JSON des arguments ; le jeton et la preuve vont dans deux
+// en-tetes. Cote agent : `agent.prepareCall` / `sendCall` ; cote systeme vise :
+// `guard.execute`. Memes en-tetes et meme encodage que le SDK Python.
+export const TOKEN_HEADER = "X-AMTHE-Authorization";
+export const PROOF_HEADER = "X-AMTHE-Proof";
+
+const TOKEN_FIELDS = ["agent", "action", "request_id", "issued_at", "expires_at", "audit_hash", "signature", "amount"] as const;
+const OPTIONAL_FIELDS = ["agent_key", "args_sha256", "policy_hash", "mandate", "on_behalf_of"] as const;
+
+/** Jeton -> texte pour un en-tete (JSON en base64url). */
+export function encodeToken(t: AuthorizationToken): string {
+  const d: Record<string, unknown> = {};
+  for (const k of TOKEN_FIELDS) d[k] = k === "amount" ? (t.amount ?? null) : t[k];
+  for (const k of OPTIONAL_FIELDS) if (t[k] !== undefined && t[k] !== null) d[k] = t[k];
+  return Buffer.from(JSON.stringify(d)).toString("base64url");
+}
+
+/** Texte d'un en-tete -> jeton ; leve Error si illisible. */
+export function decodeToken(text: string): AuthorizationToken {
+  const d = JSON.parse(Buffer.from(text.trim(), "base64url").toString("utf8"));
+  const str = (k: string) => { if (typeof d[k] !== "string") throw new Error(`champ ${k}`); return d[k] as string; };
+  const int = (k: string) => { const n = Number(d[k]); if (!Number.isInteger(n)) throw new Error(`champ ${k}`); return n; };
+  const t: AuthorizationToken = { agent: str("agent"), action: str("action"), request_id: str("request_id"),
+    issued_at: int("issued_at"), expires_at: int("expires_at"), audit_hash: str("audit_hash"), signature: str("signature"),
+    amount: d.amount === undefined || d.amount === null ? null : String(d.amount) };
+  for (const k of OPTIONAL_FIELDS) if (d[k] !== undefined && d[k] !== null) t[k] = String(d[k]);
+  return t;
+}
+
+/** Corps d'un appel signe : le JSON des arguments (un objet). */
+export function callBody(args: Record<string, unknown>): Buffer {
+  if (args === null || typeof args !== "object" || Array.isArray(args)) throw new TypeError("les arguments d'un appel signe sont un objet JSON");
+  return Buffer.from(JSON.stringify(args));
+}
+
+/** Un appel pret a envoyer : `body` en corps, `headers` en en-tetes. */
+export interface SignedCall {
+  action: string;
+  args: Record<string, unknown>;
+  body: Buffer;
+  headers: Record<string, string>;
+  token: AuthorizationToken;
+}
+
+export type HeaderSource = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
+
+function headerValue(h: HeaderSource | null | undefined, name: string): string | undefined {
+  if (!h) return undefined;
+  if (typeof (h as { get?: unknown }).get === "function") return (h as { get(n: string): string | null }).get(name) ?? undefined;
+  const low = name.toLowerCase();
+  for (const [k, v] of Object.entries(h as Record<string, string | string[] | undefined>)) {
+    if (k.toLowerCase() === low) return Array.isArray(v) ? v[0] : v;
+  }
+  return undefined;
+}
+
 export class AmtheGuard {
   private readonly key: string;
   private readonly skew: number;
@@ -262,5 +322,39 @@ export class AmtheGuard {
       if (status !== "valid") throw new Unauthorized(status);
     }
     return await fn();
+  }
+
+  /** `AmtheGuard.load("amthe_adn.db.server_key.pub")` : depuis un fichier ou en hexadecimal. */
+  static load(key: string, opts: GuardOptions = {}): AmtheGuard {
+    return new AmtheGuard(existsSync(key) ? readFileSync(key, "utf8").trim() : key.trim(), opts);
+  }
+
+  /** Le systeme vise, en un appel (2026-12-09) : jeton et preuve dans les en-tetes,
+   *  arguments dans le corps JSON ; tout est verifie (signature, action, agent,
+   *  montant `args[amountArg]`, arguments exacts, preuve de la cle de l'agent,
+   *  temps, usage unique), puis `fn(args)` est appelee. Leve Unauthorized sinon.
+   *
+   *    const out = await guard.execute(req.headers, body, "refund_order",
+   *                                    (a) => refund(a.order_id, a.amount), { amountArg: "amount" });
+   */
+  async execute<T>(headers: HeaderSource, body: Buffer | string, action: string,
+                   fn: (args: Record<string, unknown>) => T | Promise<T>,
+                   opts: { amountArg?: string; agent?: string } = {}): Promise<T> {
+    const raw = headerValue(headers, TOKEN_HEADER);
+    if (!raw) throw new Unauthorized("no_token");
+    let token: AuthorizationToken;
+    try { token = decodeToken(raw); } catch { throw new Unauthorized("bad_token"); }
+    const bytes = typeof body === "string" ? Buffer.from(body) : body;
+    let args: unknown;
+    try { args = JSON.parse(bytes.length ? bytes.toString("utf8") : "{}"); } catch { throw new Unauthorized("bad_body"); }
+    if (args === null || typeof args !== "object" || Array.isArray(args)) throw new Unauthorized("bad_body");
+    const a = args as Record<string, unknown>;
+    let amount: string | number | undefined;
+    if (opts.amountArg !== undefined) {
+      if (!(opts.amountArg in a)) throw new Unauthorized("missing_amount");
+      amount = a[opts.amountArg] as string | number;
+    }
+    return await this.run(token, action, () => fn(a),
+      { agent: opts.agent, amount, proof: headerValue(headers, PROOF_HEADER), body: bytes, args: a });
   }
 }

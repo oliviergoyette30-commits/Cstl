@@ -44,6 +44,35 @@ wheel, are built by `.github/workflows/release.yml`: by hand, or when a
 GitHub release is published, which then gets them attached. Publishing a
 release is a human decision.
 
+## The simplest integration — one line on each side (2026-12-09)
+
+Since 0.2.0 a guard wants a key-bound token, a proof over the request body
+and the exact arguments. That is now one call on each side:
+
+```python
+bot.send_call(url, "refund_order", {"order_id": 42, "amount": 80}, amount_arg="amount")   # agent
+guard = AmtheGuard.load("amthe_adn.db.server_key.pub")                                    # service
+guard.execute(request.headers, request.get_data(), "refund_order", do_refund, amount_arg="amount")
+```
+
+- `prepare_call` returns a `SignedCall` (`body` = the JSON of the arguments,
+  `headers` = `X-AMTHE-Authorization` and `X-AMTHE-Proof`) to send any way
+  you like; `send_call` also POSTs it. `ActionDenied` if refused: nothing is
+  sent.
+- `execute` decodes the token, reads the arguments from the body, takes the
+  amount from `args[amount_arg]`, checks everything `run` checks, then calls
+  `func(**args)`. `Unauthorized` otherwise (`no_token`, `bad_token`,
+  `bad_body`, `missing_amount`, and the usual verdicts).
+- TypeScript: `bot.prepareCall` / `bot.sendCall`, `AmtheGuard.load`,
+  `guard.execute(headers, body, action, (args) => ..., { amountArg })`. The
+  header format is the same, so a Python agent can call a TypeScript service
+  and the other way round.
+- Live tests: `sdk/python/test_signed_call_live.py` (replay, other order,
+  other amount, stolen token, missing token, forbidden action: nothing
+  runs) and the last test of `sdk/typescript/test/live.test.ts` (with a call
+  prepared in Python).
+- Per-case setup (MCP, A2A, database, frameworks): `docs/QUICKSTART.md`.
+
 ## Writing your own client or server — the frozen spec
 
 `docs/AMTHE_CONTROLE_SPEC_v1.md` (frozen 2026-11-25) is enough to write a
@@ -69,10 +98,10 @@ languages.
 ```ts
 const bot = new AmtheAgent("agent_support", { port: 5050 });
 await bot.register();
-const args = { order_id: 42, amount: 80 }, body = JSON.stringify(args);
-const token = await bot.authorize("refund_order", 80, { bindKey: true, args });   // ActionDenied if refused
-await new AmtheGuard(serverKeyHex).run(token, "refund_order", doIt,
-  { amount: 80, proof: bot.prove(token, body), body, args });
+await bot.sendCall(url, "refund_order", { order_id: 42, amount: 80 }, { amountArg: "amount" });   // ActionDenied if refused
+// in the service that executes:
+await AmtheGuard.load("amthe_adn.db.server_key.pub")
+  .execute(req.headers, body, "refund_order", (a) => doIt(a), { amountArg: "amount" });
 ```
 
 It also has (2026-11-25) revocation, emergency stop, human approval, the

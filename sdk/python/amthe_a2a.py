@@ -110,30 +110,13 @@ def action_for(target, method):
 
 
 def encode_token(token):
-    d = {k: getattr(token, k) for k in ("agent", "action", "request_id", "issued_at", "expires_at",
-                                         "audit_hash", "signature", "amount")}
-    if getattr(token, "agent_key", None) is not None:
-        d["agent_key"] = token.agent_key
-    # Tous les champs optionnels signes (2026-12-05) : sans eux, la signature ne
-    # se verifie plus de l'autre cote (`bad_signature`).
-    for k in ("args_sha256", "policy_hash", "mandate", "on_behalf_of"):
-        if getattr(token, k, None) is not None:
-            d[k] = getattr(token, k)
-    return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
+    from amthe_guard import encode_token as _enc
+    return _enc(token)
 
 
 def decode_token(text):
-    from amthe_guard import AuthorizationToken
-    raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-    d = json.loads(raw)
-    return AuthorizationToken(agent=str(d["agent"]), action=str(d["action"]), request_id=str(d["request_id"]),
-                              issued_at=int(d["issued_at"]), expires_at=int(d["expires_at"]),
-                              audit_hash=str(d["audit_hash"]), signature=str(d["signature"]),
-                              amount=None if d.get("amount") is None else str(d["amount"]),
-                              agent_key=None if d.get("agent_key") is None else str(d["agent_key"]),
-                              args_sha256=None if d.get("args_sha256") is None else str(d["args_sha256"]),
-                              **{k: None if d.get(k) is None else str(d[k])
-                                 for k in ("policy_hash", "mandate", "on_behalf_of")})
+    from amthe_guard import decode_token as _dec
+    return _dec(text)
 
 
 # -- Client ---------------------------------------------------------------------
