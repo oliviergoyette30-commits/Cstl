@@ -44,6 +44,15 @@ wheel, are built by `.github/workflows/release.yml`: by hand, or when a
 GitHub release is published, which then gets them attached. Publishing a
 release is a human decision.
 
+**Official MCP Registry** (2026-12-09). `server.json` at the root lists the
+package as `io.github.oliviergoyette30-commits/amthego`, launched with
+`uvx amthego`: since 0.2.2 the `amthego` command is the MCP server (the same
+as `amthe-mcp-server`). The registry checks ownership through the line
+`<!-- mcp-name: io.github.oliviergoyette30-commits/amthego -->` in the
+package README on PyPI, so the version in `server.json` must already be
+published there. Then `mcp-publisher login github` (the owner confirms a
+code on github.com) and `mcp-publisher publish`.
+
 ## The simplest integration — one line on each side (2026-12-09)
 
 Since 0.2.0 a guard wants a key-bound token, a proof over the request body

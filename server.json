@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oliviergoyette30-commits/amthego",
+  "title": "Amthego",
+  "description": "Ask before acting: signed, single-use authorization tokens, policy and audit for AI agents.",
+  "repository": {
+    "url": "https://github.com/oliviergoyette30-commits/amthego",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/oliviergoyette30-commits/amthego",
+  "version": "0.2.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "amthego",
+      "version": "0.2.2",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AMTHE_AGENT",
+          "description": "The agent's name on the Amthego server. Its Ed25519 key is created in ~/.amthe/ on first use.",
+          "isRequired": true
+        },
+        {
+          "name": "AMTHE_HOST",
+          "description": "Host of the Amthego server (the amthe_parser binary from the GitHub releases).",
+          "default": "127.0.0.1"
+        },
+        {
+          "name": "AMTHE_PORT",
+          "description": "Port of the Amthego server.",
+          "default": "5050"
+        }
+      ]
+    }
+  ]
+}
