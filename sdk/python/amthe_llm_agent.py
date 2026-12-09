@@ -940,6 +940,15 @@ class AmtheAgent:
         se reenregistrer avec `public_key` (une seule fois)."""
         return self._control("key_enroll", {"agent": agent, "public_key": public_key})
 
+    def enroll_supplier(self, supplier: str, agent: str, public_key: str, on: bool = True) -> dict:
+        """Auteur de politique, apres un appel au fournisseur a un numero de
+        son propre fichier : seules les preuves deposees par `agent`, signees
+        avec `public_key`, valent pour `supplier` (exigence `kind(...)^arg`).
+        Une autre cle plus tard (rotation, vol) : `supplier_key_changed`
+        jusqu'a une nouvelle inscription. on=False retire l'inscription."""
+        return self._control("supplier_enroll", {"supplier": supplier, "agent": agent,
+                                                 "public_key": public_key, "state": "on" if on else "off"})
+
     def emergency_stop(self, scope: str = "all", on: bool = True, reason: Optional[str] = None) -> dict:
         """Auteur de politique : arrete (on=True) ou relance (on=False) les
         actions. `scope` : "all", "agent:<nom>" ou "action:<motif>"

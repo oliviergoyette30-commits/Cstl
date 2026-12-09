@@ -561,6 +561,14 @@ impl AdnStore {
                 at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS evidence_by_id ON evidence(kind, evidence_id, seq);
+            CREATE TABLE IF NOT EXISTS supplier_signers (
+                supplier TEXT PRIMARY KEY,
+                agent TEXT NOT NULL,
+                public_key TEXT NOT NULL,
+                enrolled_by TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                active INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS evidence_use (
                 kind TEXT NOT NULL,
                 evidence_id TEXT NOT NULL,
@@ -2236,6 +2244,39 @@ impl AdnStore {
             "SELECT agent, request_id FROM evidence_use WHERE kind = ?1 AND evidence_id = ?2",
             params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)),
         ).optional()
+    }
+
+    /// Fournisseur inscrit (2026-12-10) : l'agent et la cle qui signent ses
+    /// factures, verifies par un humain (un auteur de politique).
+    pub fn set_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
+                               active: bool) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO supplier_signers (supplier, agent, public_key, enrolled_by, at, active) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64],
+        ).map(|_| ())
+    }
+
+    /// (agent, cle) du fournisseur inscrit et actif.
+    pub fn supplier_signer(&self, supplier: &str) -> Result<Option<(String, String)>, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT agent, public_key FROM supplier_signers WHERE supplier = ?1 AND active = 1",
+            params![supplier], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()
+    }
+
+    /// Cet agent signe-t-il pour un fournisseur inscrit et actif ?
+    pub fn is_supplier_signer_agent(&self, agent: &str) -> Result<bool, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM supplier_signers WHERE agent = ?1 AND active = 1)",
+            params![agent], |r| r.get(0),
+        )
+    }
+
+    /// La cle enregistree d'un agent (table `agents`).
+    pub fn agent_public_key(&self, name: &str) -> Result<Option<String>, rusqlite::Error> {
+        self.conn.query_row("SELECT public_key FROM agents WHERE name = ?1", params![name], |r| r.get::<_, Option<String>>(0))
+            .optional().map(Option::flatten)
     }
 
     pub fn bind_evidence(&self, kind: &str, id: &str, agent: &str, request_id: &str, at: i64) -> Result<(), rusqlite::Error> {

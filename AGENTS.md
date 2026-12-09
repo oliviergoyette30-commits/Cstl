@@ -1643,6 +1643,25 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
   (`evidence_self`).
 - The local bundle answers `server_required` for these actions. Signed
   configuration: `evidence_sources`, `evidence_required`.
+- **Invoices signed by the supplier itself** (2026-12-09). A supplier
+  that runs an Amthe agent no longer goes through its mailbox:
+  - `invoice(invoice_id;to_iban,amount)^supplier` ties the evidence to
+    the call's `supplier` argument (normalized);
+  - after a phone call to the number in **its own** supplier file, a
+    policy author enrolls it: `owner.enroll_supplier("acme",
+    "supplier_acme", public_key)` (`purpose=supplier_enroll`,
+    `policy_seq`; `on=False` withdraws it);
+  - for an enrolled supplier, only evidence submitted by that agent
+    counts. An invoice from the email reader, even with valid DKIM, gets
+    `evidence_not_from_supplier`. The supplier's agent may submit only
+    the kinds that carry `^`;
+  - if the agent's registered key is not the enrolled key (rotation,
+    theft, a revoked key): `supplier_key_changed`, until a human enrolls
+    it again;
+  - a supplier that is not enrolled stays on the email reader (DKIM).
+  - Limit: the enrollment is only as good as the phone check, and a
+    supplier whose own machine is taken over signs the attacker's
+    invoice. The new-payee approvals above still apply.
 
 **The invoice reader** (`amthe-invoice-reader`, `amthe_invoice_reader.py`)
 is the `invoice` source. It reads the supplier's email, not the agent:

@@ -1630,7 +1630,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
                         matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence")
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1665,7 +1665,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
                         .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence"))
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence" | "supplier_enroll"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1894,6 +1894,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 (_, Some(i)) if !valid_name(&i) => Err("invalid_evidence_id"),
                                 (Some(_), Some(_)) if !matches!(status.as_str(), "valid" | "void") => Err("invalid_status"),
                                 (Some(k), Some(_)) if !(ev.is_source(&k, &sender)
+                                    || (ev.supplier_kinds().contains(&k)
+                                        && ctx.adn_store.lock().await.is_supplier_signer_agent(&sender).unwrap_or(false))
                                     || (status == "void" && (is_author || super::approval::ApprovalPolicy::from_env().is_approver(&sender)))) => Err("not_authorized"),
                                 (Some(_), Some(_)) if status == "valid" && !matches!(fields, Some(Some(_))) => Err("invalid_fields"),
                                 (Some(_), Some(_)) if get("fields_b64").is_some_and(|f| f.len() > 16_384) => Err("fields_too_large"),
@@ -1909,6 +1911,31 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     }
                                 }
                                 _ => Err("missing_kind_or_evidence_id"),
+                            }
+                        } else if purpose == "supplier_enroll" {
+                            // Fournisseur inscrit (2026-12-10, evidence.rs) : un auteur de
+                            // politique, apres verification humaine, lie un fournisseur a
+                            // l'agent et a la cle qui signent ses factures.
+                            let supplier = get("supplier").and_then(|v| super::approval::normalize_value(&serde_json::Value::String(v)));
+                            let state = get("state").unwrap_or_else(|| "on".to_string());
+                            match (supplier, get("agent"), get("public_key")) {
+                                _ if !is_author => Err("not_authorized"),
+                                _ if !matches!(state.as_str(), "on" | "off") => Err("invalid_state"),
+                                (Some(s), _, _) if !valid_name(&s) => Err("invalid_supplier"),
+                                (_, Some(a), _) if !valid_name(&a) => Err("invalid_agent"),
+                                (_, _, Some(k)) if !valid_key(&k) => Err("invalid_public_key"),
+                                (Some(s), Some(a), Some(k)) => {
+                                    let store = ctx.adn_store.lock().await;
+                                    if store.is_key_revoked(&k).unwrap_or(true) {
+                                        Err("key_revoked")
+                                    } else if let Err(e) = store.set_supplier_signer(&s, &a, &k, &sender, now, state == "on") {
+                                        error!("[Handler] set_supplier_signer failed: {}", e);
+                                        Err("store_error")
+                                    } else {
+                                        Ok(format!("supplier={s}, agent={a}, public_key={}, state={state}", k.to_ascii_lowercase()))
+                                    }
+                                }
+                                _ => Err("missing_supplier_agent_or_public_key"),
                             }
                         } else if purpose == "key_enroll" {
                             match (get("agent"), get("public_key")) {
@@ -1971,6 +1998,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 let done = match purpose.as_str() {
                                     "key_revoke" => "key_revoked",
                                     "key_enroll" => "key_enrolled",
+                                    "supplier_enroll" => "supplier_enrolled",
                                     "approval_decision" => "approval_recorded",
                                     "mandate_grant" => "mandate_recorded",
                                     "mandate_revoke" => "mandate_revoked",
@@ -2391,6 +2419,22 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             }),
                                             Ok(None) => None,
                                             Err(e) => { error!("[Handler] latest_evidence failed: {}", e); None }
+                                        }
+                                    }, |supplier| {
+                                        // Inscrit : la cle enregistree de son agent doit etre la
+                                        // cle inscrite, et non revoquee. Base illisible : refus.
+                                        match store.supplier_signer(supplier) {
+                                            Ok(Some((agent, key))) => {
+                                                let key_ok = store.agent_public_key(&agent).ok().flatten()
+                                                    .is_some_and(|k| k.eq_ignore_ascii_case(&key))
+                                                    && !store.is_key_revoked(&key).unwrap_or(true);
+                                                Some(super::evidence::Signer { agent, key_ok })
+                                            }
+                                            Ok(None) => None,
+                                            Err(e) => {
+                                                error!("[Handler] supplier_signer failed: {}", e);
+                                                Some(super::evidence::Signer { agent: String::new(), key_ok: false })
+                                            }
                                         }
                                     });
                                     match checked {
