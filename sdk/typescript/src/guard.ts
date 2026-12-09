@@ -58,12 +58,46 @@ export function tokenMessage(t: AuthorizationToken): Buffer {
 
 export class ArgsError extends Error {}
 
+/** Corps JSON sans ambiguite (2026-12-10) : refuse une cle repetee dans un
+ *  meme objet (JSON.parse garde la derniere, d'autres analyseurs la premiere)
+ *  et un entier hors de la plage exacte d'un double (arrondi en silence).
+ *  Le texte doit deja etre du JSON valide. */
+export function strictJsonCheck(text: string): void {
+  const stack: { keys: Set<string> | null; expectKey: boolean }[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    const top = stack[stack.length - 1];
+    if (c === "{") { stack.push({ keys: new Set(), expectKey: true }); i++; }
+    else if (c === "[") { stack.push({ keys: null, expectKey: false }); i++; }
+    else if (c === "}" || c === "]") { stack.pop(); i++; }
+    else if (c === ",") { if (top && top.keys) top.expectKey = true; i++; }
+    else if (c === ":") { if (top) top.expectKey = false; i++; }
+    else if (c === '"') {
+      let j = i + 1;
+      while (text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      if (top && top.keys && top.expectKey) {
+        const k = JSON.parse(text.slice(i, j + 1)) as string;
+        if (top.keys.has(k)) throw new ArgsError(`cle repetee : ${k}`);
+        top.keys.add(k);
+      }
+      i = j + 1;
+    } else if (c === "-" || (c >= "0" && c <= "9")) {
+      const m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i))!;
+      const big = !m[1] && !m[2] ? BigInt(m[0]) : 0n;
+      if (big > 2n ** 53n || big < -(2n ** 53n))
+        throw new ArgsError(`entier hors de la plage exacte de JSON : ${m[0]}`);
+      i += m[0].length;
+    } else i++;
+  }
+}
+
 function canon(v: unknown): string {
   if (v === null || typeof v === "boolean") return JSON.stringify(v);
   if (typeof v === "number") {
     if (!Number.isFinite(v)) throw new ArgsError("nombre non fini");
-    // Un number JavaScript est deja un double : rien a perdre (Python, lui,
-    // refuse un int au-dela de 2^53, qu'un double arrondirait).
+    // Un number JavaScript est deja un double (1e21 est un nombre valide) ;
+    // un entier ecrit au-dela de 2^53 dans un corps est refuse par strictJsonCheck.
     return JSON.stringify(v);
   }
   if (typeof v === "bigint") throw new ArgsError("bigint");
@@ -346,7 +380,11 @@ export class AmtheGuard {
     try { token = decodeToken(raw); } catch { throw new Unauthorized("bad_token"); }
     const bytes = typeof body === "string" ? Buffer.from(body) : body;
     let args: unknown;
-    try { args = JSON.parse(bytes.length ? bytes.toString("utf8") : "{}"); } catch { throw new Unauthorized("bad_body"); }
+    try {
+      const text = bytes.length ? bytes.toString("utf8") : "{}";
+      args = JSON.parse(text);
+      strictJsonCheck(text);
+    } catch { throw new Unauthorized("bad_body"); }
     if (args === null || typeof args !== "object" || Array.isArray(args)) throw new Unauthorized("bad_body");
     const a = args as Record<string, unknown>;
     let amount: string | number | undefined;

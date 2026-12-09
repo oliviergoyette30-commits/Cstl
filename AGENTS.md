@@ -77,6 +77,12 @@ guard.execute(request.headers, request.get_data(), "refund_order", do_refund, am
   `guard.execute(headers, body, action, (args) => ..., { amountArg })`. The
   header format is the same, so a Python agent can call a TypeScript service
   and the other way round.
+- The body must be unambiguous (2026-12-10): a key repeated in one object
+  (one parser keeps the first, another the last), `NaN` / `Infinity`, or an
+  integer beyond 2^53 (rounded in silence by a double) gives `bad_body`
+  before anything runs. The arguments are hashed in canonical form (sorted
+  keys, no spaces, ECMAScript numbers), so spacing and key order never
+  cause a false refusal. `strict_json_loads` / `strictJsonCheck`.
 - Live tests: `sdk/python/test_signed_call_live.py` (replay, other order,
   other amount, stolen token, missing token, forbidden action: nothing
   runs) and the last test of `sdk/typescript/test/live.test.ts` (with a call
