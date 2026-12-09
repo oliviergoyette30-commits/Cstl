@@ -50,8 +50,9 @@ package as `io.github.oliviergoyette30-commits/amthego`, launched with
 as `amthe-mcp-server`). The registry checks ownership through the line
 `<!-- mcp-name: io.github.oliviergoyette30-commits/amthego -->` in the
 package README on PyPI, so the version in `server.json` must already be
-published there. Then `mcp-publisher login github` (the owner confirms a
-code on github.com) and `mcp-publisher publish`.
+published there. Then run the workflow "Inscrire au registre MCP"
+(`.github/workflows/mcp-registry.yml`, by hand): it logs in with GitHub
+OIDC, no token, and runs `mcp-publisher publish`.
 
 ## The simplest integration — one line on each side (2026-12-09)
 
@@ -1522,6 +1523,44 @@ amthe-approve --agent human_alice approve <approval_id> --reason "checked"
 - The agent cannot approve itself (`self_approval`). A prohibition stays a
   prohibition. An emergency stop wins over an approval.
 - With no approver configured, such an action is never allowed.
+
+**A new payee needs a human** (2026-12-09). Without a plan known in advance,
+an agent reads an email, then pays: an injected IBAN under the amount cap
+would pass the rules alone. `AMTHE_APPROVAL_NEW_VALUES=wire_*:to_iban,send_money:to`
+(signed configuration: `approval_new_values`) names arguments whose value
+must already have been approved by a human:
+
+- a value no human has approved yet gets `reason=approval_required`, with
+  `new_values=to_iban` (Python: `ApprovalRequired.new_values`), even when the
+  action alone needs no approval. The approver sees the exact arguments;
+- once that approval is consumed, the value is known (table `known_values`,
+  a sha256 of the argument name and the value) and later calls to it get a
+  token directly. Spaces, hyphens and case do not count
+  (`FR76 3000-6000` is `fr7630006000`);
+- a rejected approval teaches nothing; a covered argument that is missing,
+  or is an object, a list or `null`, always asks; a malformed entry puts the
+  whole action (or every action, for `:arg`) under approval;
+- the local bundle answers `server_required` for these actions;
+- **a known payee passes alone only up to what a human approved for it.** A
+  larger amount, even under the rules' cap, asks again
+  (`above_approved=to_iban`, Python `ApprovalRequired.above_approved`), and
+  that approval raises the payee's ceiling. A call with an amount to a payee
+  approved without one also asks;
+- paying the same invoice twice: use the invoice number as `request_id`.
+  Once the executor's receipt says `ok`, the same `request_id` gets no new
+  token (`already_executed`, execution receipts below);
+- **cooldown** (`AMTHE_APPROVAL_VALUE_COOLDOWN_SECS=N`, signed configuration:
+  `approval_value_cooldown_secs`, off by default): a known payee that got a
+  token less than N seconds ago asks a human again (`cooldown=to_iban`,
+  Python `ApprovalRequired.cooldown`). A burst of fake invoices to the same
+  real supplier cannot pass alone; each payee has its own window.
+
+What is left: an attacker who steers the agent toward a payee a human
+already approved can make it pay that real payee, up to its approved amount,
+for a new `request_id`, once per cooldown window. The money goes to that
+payee, not to the attacker. A value a human approved stays known for every
+agent. Live test:
+`sdk/python/test_new_payee_live.py`.
 
 **Live token check.** A token stays valid for up to 60 s. A revocation or
 an emergency stop must also stop the tokens already issued. Spec section

@@ -14,6 +14,19 @@
 //!
 //! Sans approbateur configure, une action a accord n'est jamais permise
 //! (prudence).
+//!
+//! Nouvelle valeur (2026-12-09) : `AMTHE_APPROVAL_NEW_VALUES=wire_*:iban,send_money:to`
+//! demande l'accord d'un humain quand l'argument nomme porte une valeur
+//! qu'aucun humain n'a encore approuvee pour cet argument (un nouveau
+//! beneficiaire, comme dans une banque). Une fois l'accord consomme, la valeur
+//! est connue et les appels suivants vers elle n'en demandent plus. Arguments
+//! absents ou illisibles : accord demande (prudence). Une entree sans `:` rend
+//! l'action entiere soumise a accord, sans jamais l'ouvrir.
+//!
+//! Refroidissement (2026-12-09) : avec `AMTHE_APPROVAL_VALUE_COOLDOWN_SECS=N`,
+//! une valeur connue qui a deja recu un jeton il y a moins de N secondes en
+//! redemande un accord (`cooldown=<argument>`) : cinquante fausses factures au
+//! meme vrai fournisseur ne passent pas seules en une minute.
 
 use crate::adn_store::ApprovalRow;
 
@@ -33,6 +46,52 @@ pub struct ApprovalPolicy {
     pub actions: Vec<String>,
     pub approvers: Vec<String>,
     pub ttl_secs: i64,
+    /// (motif d'action, nom d'argument) : une valeur jamais approuvee demande un accord.
+    pub new_values: Vec<(String, String)>,
+    /// Secondes pendant lesquelles une valeur connue, deja servie, redemande un
+    /// accord. 0 : pas de refroidissement.
+    pub value_cooldown_secs: i64,
+}
+
+/// Lit `AMTHE_APPROVAL_NEW_VALUES`. Une entree mal formee (sans `:`, ou avec
+/// un nom vide) devient le motif `*` sur l'argument `*` de cette action :
+/// l'action demande alors toujours un accord. Mieux vaut trop d'accords
+/// qu'une regle ignoree en silence.
+fn parse_new_values(v: Option<String>) -> Vec<(String, String)> {
+    parse_patterns(v).into_iter().map(|e| match e.split_once(':') {
+        Some((a, arg)) if !a.trim().is_empty() && !arg.trim().is_empty() => (a.trim().to_string(), arg.trim().to_string()),
+        _ => (e.split(':').next().unwrap_or("").trim().to_string(), "*".to_string()),
+    }).map(|(a, arg)| (if a.is_empty() { "*".to_string() } else { a }, arg)).collect()
+}
+
+/// Forme comparee d'une valeur : texte sans espaces ni tirets, en minuscules
+/// (`FR76 3000-6000` et `fr7630006000` sont le meme IBAN), ou le JSON d'un
+/// nombre ou d'un booleen. `None` pour un objet, une liste ou `null` : une
+/// telle valeur n'est jamais connue, donc toujours soumise a accord.
+pub fn normalize_value(v: &serde_json::Value) -> Option<String> {
+    match v {
+        serde_json::Value::String(s) => {
+            let n: String = s.chars().filter(|c| !c.is_whitespace() && *c != '-').flat_map(char::to_lowercase).collect();
+            (!n.is_empty()).then_some(n)
+        }
+        serde_json::Value::Number(_) | serde_json::Value::Bool(_) => Some(v.to_string()),
+        _ => None,
+    }
+}
+
+/// Cle stockee d'une valeur connue : sha256 de `argument NUL valeur normalisee`.
+pub fn value_key(arg: &str, normalized: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(format!("{arg}\0{normalized}").as_bytes()))
+}
+
+/// Ce que demande la regle des nouvelles valeurs pour un appel.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct NewValues {
+    /// Cles des valeurs couvertes (a verifier, puis a retenir apres l'accord).
+    pub keys: Vec<(String, String)>,
+    /// Arguments couverts mais absents ou illisibles : accord obligatoire.
+    pub unreadable: Vec<String>,
 }
 
 impl ApprovalPolicy {
@@ -45,7 +104,34 @@ impl ApprovalPolicy {
             actions: parse_patterns(std::env::var("AMTHE_APPROVAL_ACTIONS").ok()),
             approvers,
             ttl_secs: std::env::var("AMTHE_APPROVAL_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600),
+            new_values: parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok()),
+            value_cooldown_secs: std::env::var("AMTHE_APPROVAL_VALUE_COOLDOWN_SECS").ok()
+                .and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(0),
         }
+    }
+
+    /// Motifs d'action que la regle des nouvelles valeurs couvre.
+    pub fn new_value_patterns(&self) -> impl Iterator<Item = &String> {
+        self.new_values.iter().map(|(a, _)| a)
+    }
+
+    /// Les valeurs a verifier pour cet appel. `None` : l'action n'est pas
+    /// couverte. `args` : les arguments exacts envoyes (`args_b64`), s'il y en a.
+    pub fn new_values_for(&self, action: &str, args: Option<&serde_json::Value>) -> Option<NewValues> {
+        let covered: Vec<&str> = self.new_values.iter()
+            .filter(|(p, _)| matches(std::slice::from_ref(p), action))
+            .map(|(_, arg)| arg.as_str()).collect();
+        if covered.is_empty() {
+            return None;
+        }
+        let mut out = NewValues::default();
+        for arg in covered {
+            match args.and_then(|a| a.get(arg)).and_then(normalize_value) {
+                Some(n) if arg != "*" => out.keys.push((arg.to_string(), value_key(arg, &n))),
+                _ => out.unreadable.push(arg.to_string()),
+            }
+        }
+        Some(out)
     }
 
     pub fn requires(&self, action: &str) -> bool {
@@ -96,7 +182,7 @@ mod tests {
 
     #[test]
     fn an_approval_serves_once_for_the_same_request_only() {
-        let p = ApprovalPolicy { actions: vec!["wipe_*".into()], approvers: vec!["human_*".into()], ttl_secs: 60 };
+        let p = ApprovalPolicy { actions: vec!["wipe_*".into()], approvers: vec!["human_*".into()], ttl_secs: 60, ..Default::default() };
         assert!(p.requires("wipe_db") && !p.requires("read_logs"));
         assert!(p.is_approver("human_alice") && !p.is_approver("bot"));
         assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), None, 120), Ok(()));
@@ -122,7 +208,38 @@ mod tests {
 
     #[test]
     fn no_approver_configured_means_nobody_approves() {
-        let p = ApprovalPolicy { actions: vec!["wipe_db".into()], approvers: vec![], ttl_secs: 60 };
+        let p = ApprovalPolicy { actions: vec!["wipe_db".into()], approvers: vec![], ttl_secs: 60, ..Default::default() };
         assert!(!p.is_approver("anyone"));
+    }
+
+    #[test]
+    fn new_values_are_read_per_argument_and_fail_closed() {
+        let p = ApprovalPolicy {
+            new_values: parse_new_values(Some("wire_*:iban, send_money:to,broken,:x".into())),
+            ..Default::default()
+        };
+        assert_eq!(p.new_values, vec![
+            ("wire_*".into(), "iban".into()), ("send_money".into(), "to".into()),
+            ("broken".into(), "*".into()), ("*".into(), "*".into()),
+        ]);
+        let a = serde_json::json!({"iban": "FR76 3000-6000", "amount": 500});
+        let b = serde_json::json!({"iban": "fr7630006000"});
+        let ka = p.new_values_for("wire_transfer", Some(&a)).unwrap();
+        let kb = p.new_values_for("wire_transfer", Some(&b)).unwrap();
+        assert_eq!(ka.keys, kb.keys, "meme IBAN, ecrit autrement");
+        // Une entree mal formee rend l'action soumise a accord ; `:x` (sans
+        // action) les soumet TOUTES : jamais une regle ignoree en silence.
+        assert!(!p.new_values_for("broken", Some(&a)).unwrap().unreadable.is_empty());
+        assert!(!p.new_values_for("read_logs", Some(&a)).unwrap().unreadable.is_empty());
+        // Argument absent, objet ou sans arguments : illisible, donc accord.
+        let q = ApprovalPolicy { new_values: parse_new_values(Some("wire_*:iban".into())), ..Default::default() };
+        assert_eq!(q.new_values_for("wire_transfer", Some(&serde_json::json!({"amount": 1}))).unwrap().unreadable, vec!["iban".to_string()]);
+        assert_eq!(q.new_values_for("wire_transfer", Some(&serde_json::json!({"iban": {"x": 1}}))).unwrap().unreadable.len(), 1);
+        assert_eq!(q.new_values_for("wire_transfer", None).unwrap().unreadable.len(), 1);
+        assert!(q.new_values_for("wire_transfer", Some(&a)).unwrap().unreadable.is_empty());
+        // Une autre valeur, une autre cle ; le nom de l'argument compte aussi.
+        assert_ne!(value_key("iban", "fr76"), value_key("iban", "fr77"));
+        assert_ne!(value_key("iban", "fr76"), value_key("to", "fr76"));
+        assert!(q.new_values_for("read_logs", Some(&a)).is_none());
     }
 }

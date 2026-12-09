@@ -514,6 +514,16 @@ impl AdnStore {
                 args_sha256 TEXT,
                 args_b64 TEXT
             );
+            CREATE TABLE IF NOT EXISTS known_values (
+                key TEXT PRIMARY KEY,
+                arg TEXT NOT NULL,
+                action TEXT NOT NULL,
+                approved_by TEXT,
+                approval_id TEXT,
+                at INTEGER NOT NULL,
+                max_amount REAL,
+                last_used_at INTEGER
+            );
             CREATE TABLE IF NOT EXISTS issued_tokens (
                 audit_hash TEXT PRIMARY KEY,
                 agent TEXT NOT NULL,
@@ -2083,6 +2093,39 @@ impl AdnStore {
             params![id, if approve { "approved" } else { "rejected" }, by, reason, at],
         )?;
         Ok(n > 0)
+    }
+
+    /// Une valeur d'argument deja approuvee par un humain (regle des nouvelles
+    /// valeurs, `AMTHE_APPROVAL_NEW_VALUES`, 2026-12-09) ? `None` : jamais
+    /// approuvee. `Some((max, last))` : `max` est le plus grand montant qu'un
+    /// humain a approuve pour elle (`None` : approuvee sans montant), `last` le
+    /// moment du dernier jeton delivre pour elle.
+    pub fn known_value(&self, key: &str) -> Result<Option<KnownValue>, rusqlite::Error> {
+        self.conn.query_row("SELECT max_amount, last_used_at FROM known_values WHERE key = ?1", [key],
+                            |r| Ok((r.get::<_, Option<f64>>(0)?, r.get::<_, Option<i64>>(1)?))).optional()
+    }
+
+    /// Note qu'un jeton vient d'etre delivre pour cette valeur (fenetre de
+    /// refroidissement). Sans effet sur une valeur inconnue.
+    pub fn touch_known_value(&self, key: &str, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute("UPDATE known_values SET last_used_at = ?2 WHERE key = ?1", params![key, at])?;
+        Ok(())
+    }
+
+    /// Retient une valeur approuvee, et le plus grand montant approuve pour
+    /// elle : une nouvelle approbation d'un montant plus haut releve le plafond.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_known_value(&self, key: &str, arg: &str, action: &str, approved_by: Option<&str>,
+                           approval_id: &str, at: i64, amount: Option<f64>) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT INTO known_values (key, arg, action, approved_by, approval_id, at, max_amount) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+             ON CONFLICT(key) DO UPDATE SET max_amount = CASE \
+               WHEN excluded.max_amount IS NULL THEN known_values.max_amount \
+               WHEN known_values.max_amount IS NULL OR excluded.max_amount > known_values.max_amount THEN excluded.max_amount \
+               ELSE known_values.max_amount END",
+            params![key, arg, action, approved_by, approval_id, at, amount],
+        )?;
+        Ok(())
     }
 
     /// Usage unique d'un accord. `Ok(false)` : deja utilise.
@@ -3793,6 +3836,9 @@ impl AdnStore {
         Ok(results)
     }
 }
+
+/// Une valeur connue : (plus grand montant approuve, moment du dernier jeton).
+pub type KnownValue = (Option<f64>, Option<i64>);
 
 #[cfg(test)]
 mod tests {
