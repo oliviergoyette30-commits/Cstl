@@ -514,6 +514,14 @@ impl AdnStore {
                 args_sha256 TEXT,
                 args_b64 TEXT
             );
+            CREATE TABLE IF NOT EXISTS known_values (
+                key TEXT PRIMARY KEY,
+                arg TEXT NOT NULL,
+                action TEXT NOT NULL,
+                approved_by TEXT,
+                approval_id TEXT,
+                at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS issued_tokens (
                 audit_hash TEXT PRIMARY KEY,
                 agent TEXT NOT NULL,
@@ -2083,6 +2091,22 @@ impl AdnStore {
             params![id, if approve { "approved" } else { "rejected" }, by, reason, at],
         )?;
         Ok(n > 0)
+    }
+
+    /// Une valeur d'argument deja approuvee par un humain (regle des nouvelles
+    /// valeurs, `AMTHE_APPROVAL_NEW_VALUES`, 2026-12-09) ?
+    pub fn is_known_value(&self, key: &str) -> Result<bool, rusqlite::Error> {
+        self.conn.query_row("SELECT 1 FROM known_values WHERE key = ?1", [key], |_| Ok(())).optional().map(|r| r.is_some())
+    }
+
+    /// Retient une valeur approuvee (idempotent : la premiere approbation reste).
+    pub fn add_known_value(&self, key: &str, arg: &str, action: &str, approved_by: Option<&str>,
+                           approval_id: &str, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO known_values (key, arg, action, approved_by, approval_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![key, arg, action, approved_by, approval_id, at],
+        )?;
+        Ok(())
     }
 
     /// Usage unique d'un accord. `Ok(false)` : deja utilise.

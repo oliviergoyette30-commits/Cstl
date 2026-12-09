@@ -572,11 +572,14 @@ class ActionDenied(Exception):
 class ApprovalRequired(ActionDenied):
     """L'action demande l'accord signe d'un approbateur humain (2026-11-25).
     `approval_id` : a donner a l'approbateur, puis a `authorize(...,
-    approval_id=...)` une fois l'accord donne."""
+    approval_id=...)` une fois l'accord donne. `new_values` (2026-12-09) : les
+    arguments dont la valeur n'a jamais ete approuvee (un nouveau
+    beneficiaire), quand c'est la raison de l'accord demande."""
 
-    def __init__(self, action: str, reason: str, approval_id: Optional[str]):
-        super().__init__(action, reason, "approval")
+    def __init__(self, action: str, reason: str, approval_id: Optional[str], fields: Optional[dict] = None):
+        super().__init__(action, reason, "approval", fields)
         self.approval_id = approval_id
+        self.new_values = [v for v in (self.fields.get("new_values") or "").split("+") if v]
 
 
 class ControlDenied(Exception):
@@ -1132,7 +1135,7 @@ class AmtheAgent:
         if token is None:
             reason = resp.fields.get("reason", resp.purpose)
             if reason in ("approval_required", "approval_pending"):
-                raise ApprovalRequired(action, reason, resp.fields.get("approval_id") or approval_id)
+                raise ApprovalRequired(action, reason, resp.fields.get("approval_id") or approval_id, resp.fields)
             raise ActionDenied(action, reason, resp.fields.get("rule"), resp.fields)
         return token
 

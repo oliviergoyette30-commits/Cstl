@@ -57,6 +57,7 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "policy_authors", env: "AMTHE_POLICY_AUTHORS", kind: Kind::Names },
     Setting { key: "approvers", env: "AMTHE_APPROVERS", kind: Kind::Names },
     Setting { key: "approval_actions", env: "AMTHE_APPROVAL_ACTIONS", kind: Kind::Names },
+    Setting { key: "approval_new_values", env: "AMTHE_APPROVAL_NEW_VALUES", kind: Kind::Text },
     Setting { key: "approval_ttl_secs", env: "AMTHE_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },
     Setting { key: "governed_actions", env: "AMTHE_GOVERNED_ACTIONS", kind: Kind::Names },
     Setting { key: "anomaly_max_per_min", env: "AMTHE_ANOMALY_MAX_PER_MIN", kind: Kind::Int(1, 1_000_000) },

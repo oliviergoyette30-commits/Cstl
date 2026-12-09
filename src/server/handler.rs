@@ -220,7 +220,10 @@ async fn build_policy_bundle(
     if super::emergency::operator_stop(super::emergency::stop_file(ctx.server_key.path.as_deref()).as_deref()).is_some() {
         stops.insert(0, "operator".to_string());
     }
-    let mut server_only = super::approval::ApprovalPolicy::from_env().actions;
+    let approvals = super::approval::ApprovalPolicy::from_env();
+    let mut server_only = approvals.actions.clone();
+    // Une nouvelle valeur se juge sur l'historique des accords : jamais en local.
+    server_only.extend(approvals.new_value_patterns().cloned());
     server_only.extend(std::env::var("AMTHE_INTENT_ACTIONS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     // Les actions confiees a OPA ou Cedar ne se decident pas localement.
@@ -2237,8 +2240,28 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // action permise par les regles mais qui demande un accord
                             // n'a son jeton qu'avec un accord signe, valable une fois.
                             let approvals = super::approval::ApprovalPolicy::from_env();
+                            // Nouvelle valeur (2026-12-09) : un argument nomme dans
+                            // `AMTHE_APPROVAL_NEW_VALUES` dont la valeur n'a jamais ete
+                            // approuvee par un humain (un nouveau beneficiaire) demande
+                            // un accord, meme si l'action seule n'en demande pas.
+                            let new_values = action.as_deref().and_then(|a| {
+                                let args = args_b64.as_deref().and_then(|b| {
+                                    use base64::Engine;
+                                    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+                                approvals.new_values_for(a, args.as_ref())
+                            });
+                            let unknown_values: Vec<String> = match &new_values {
+                                Some(nv) => nv.unreadable.iter().cloned().chain(
+                                    nv.keys.iter().filter(|(_, k)| !store.is_known_value(k).unwrap_or_else(|e| {
+                                        error!("[Handler] is_known_value failed: {}", e);
+                                        false
+                                    })).map(|(arg, _)| arg.clone()),
+                                ).map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect(),
+                                None => Vec::new(),
+                            };
                             let d = match action.as_deref() {
-                                Some(a) if d.allowed && approvals.requires(a) => {
+                                Some(a) if d.allowed && (approvals.requires(a) || !unknown_values.is_empty()) => {
                                     let now = chrono::Utc::now().timestamp();
                                     let deny = |reason: &'static str, d: super::action_authorization::Decision| super::action_authorization::Decision {
                                         allowed: false, reason, rule: Some("approval".to_string()), ..d
@@ -2254,6 +2277,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             match checked {
                                                 Ok(row) if store.consume_approval(id).unwrap_or(false) => {
                                                     approval_note.push_str(&format!(", approved_by={}", wire_name(row.decided_by.as_deref())));
+                                                    // Les valeurs de cet appel sont desormais approuvees.
+                                                    for (arg, key) in new_values.iter().flat_map(|nv| nv.keys.iter()) {
+                                                        if let Err(e) = store.add_known_value(key, arg, a, row.decided_by.as_deref(), id, now) {
+                                                            error!("[Handler] add_known_value failed: {}", e);
+                                                        }
+                                                    }
                                                     d
                                                 }
                                                 Ok(_) => deny("approval_used", d),
@@ -2268,12 +2297,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             match store.create_approval(&id, &sender, a, amt.as_deref(), now, args_sha256.as_deref(), args_b64.as_deref()) {
                                                 Ok(()) => {
                                                     approval_note = format!(", approval_id={id}");
+                                                    if !unknown_values.is_empty() {
+                                                        approval_note.push_str(&format!(", new_values={}", unknown_values.join("+")));
+                                                    }
                                                     if approvals.approvers.is_empty() {
                                                         approval_note.push_str(", approvers=none");
                                                     }
                                                     new_approval = Some(format!(
-                                                        "AMTHE : accord demande -- agent {sender}, action {a}{}{}, id {id}",
+                                                        "AMTHE : accord demande -- agent {sender}, action {a}{}{}{}, id {id}",
                                                         amt.as_deref().map(|x| format!(", montant {x}")).unwrap_or_default(),
+                                                        if unknown_values.is_empty() { String::new() } else { format!(", nouvelle valeur : {}", unknown_values.join(", ")) },
                                                         args_sha256.as_deref().map(|h| format!(", arguments sha256 {}", &h[..16])).unwrap_or_default()
                                                     ));
                                                     deny("approval_required", d)

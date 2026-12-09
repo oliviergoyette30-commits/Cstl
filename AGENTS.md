@@ -1523,6 +1523,29 @@ amthe-approve --agent human_alice approve <approval_id> --reason "checked"
   prohibition. An emergency stop wins over an approval.
 - With no approver configured, such an action is never allowed.
 
+**A new payee needs a human** (2026-12-09). Without a plan known in advance,
+an agent reads an email, then pays: an injected IBAN under the amount cap
+would pass the rules alone. `AMTHE_APPROVAL_NEW_VALUES=wire_*:to_iban,send_money:to`
+(signed configuration: `approval_new_values`) names arguments whose value
+must already have been approved by a human:
+
+- a value no human has approved yet gets `reason=approval_required`, with
+  `new_values=to_iban` (Python: `ApprovalRequired.new_values`), even when the
+  action alone needs no approval. The approver sees the exact arguments;
+- once that approval is consumed, the value is known (table `known_values`,
+  a sha256 of the argument name and the value) and later calls to it get a
+  token directly. Spaces, hyphens and case do not count
+  (`FR76 3000-6000` is `fr7630006000`);
+- a rejected approval teaches nothing; a covered argument that is missing,
+  or is an object, a list or `null`, always asks; a malformed entry puts the
+  whole action (or every action, for `:arg`) under approval;
+- the local bundle answers `server_required` for these actions.
+
+Limit: a value a human once approved stays known for every agent. An
+attacker who can steer the agent toward an existing payee is not stopped by
+this rule (the amount cap and the other rules still apply). Live test:
+`sdk/python/test_new_payee_live.py`.
+
 **Live token check.** A token stays valid for up to 60 s. A revocation or
 an emergency stop must also stop the tokens already issued. Spec section
 7.6.
