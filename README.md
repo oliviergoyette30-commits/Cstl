@@ -129,27 +129,51 @@ The demo runs against the real server, in a temporary folder:
 
 ## What it looks like in code
 
+One line on each side. The agent asks and sends; the service that does the
+refund checks everything before it runs anything.
+
 ```python
+# The agent
 from amthe_llm_agent import AmtheAgent
-from amthe_guard import AmtheGuard
-
-bot = AmtheAgent("agent_support", port=5050)              # no model needed (default since 2026-12-05)
+bot = AmtheAgent("agent_support", port=5050)
 bot.register()
-args = {"order_id": 42, "amount": 80}
-body = b'{"op": "refund_order", "order_id": 42, "amount": 80}'   # the request the target receives
-token = bot.authorize("refund_order", amount=80, args=args, bind_key=True)   # ActionDenied if refused
-
-# In the system that executes the refund, which trusts only the server's public key:
-guard = AmtheGuard(open("amthe_adn.db.server_key.pub").read())
-guard.run(token, "refund_order", do_refund, amount=80, call_args=args,     # Unauthorized otherwise
-          proof=bot.prove(token, body), proof_body=body)
+bot.send_call("https://billing.internal/refund", "refund_order",
+              {"order_id": 42, "amount": 80}, amount_arg="amount")   # ActionDenied if refused: nothing is sent
 ```
 
-Since 0.2.0 every guard is closed by default: a token not bound to the
-agent's key (`unbound_token`) or without its exact arguments
-(`unbound_args`) is refused. Turning a check off has to be explicit
-(`require_proof=False`, `require_args=False`, or `AMTHE_REQUIRE_PROOF=0` /
-`AMTHE_REQUIRE_ARGS=0`).
+```python
+# The service that executes (here with Flask); it trusts only the server's public key
+from amthe_guard import AmtheGuard, Unauthorized
+guard = AmtheGuard.load("amthe_adn.db.server_key.pub")
+
+@app.post("/refund")
+def refund():
+    try:
+        return guard.execute(request.headers, request.get_data(), "refund_order",
+                             do_refund, amount_arg="amount")       # calls do_refund(order_id=42, amount=80)
+    except Unauthorized as e:
+        return {"refused": e.reason}, 403
+```
+
+`guard.execute` checks the server's signature, the action, the amount, the
+exact arguments (a token for order 42 cannot run order 43), the proof made
+with the agent's own key (a stolen token is useless), the time window and
+single use. Since 0.2.0 every guard is closed by default; turning a check
+off has to be explicit (`require_proof=False`, `require_args=False`, or
+`AMTHE_REQUIRE_PROOF=0` / `AMTHE_REQUIRE_ARGS=0`).
+
+The same in TypeScript:
+
+```ts
+await bot.sendCall(url, "refund_order", { order_id: 42, amount: 80 }, { amountArg: "amount" });
+await AmtheGuard.load("amthe_adn.db.server_key.pub")
+  .execute(req.headers, body, "refund_order", (a) => doRefund(a), { amountArg: "amount" });
+```
+
+Not an HTTP service? `bot.prepare_call(...)` gives the body and headers to
+send any way you like, and `guard.run(...)` takes the token, the proof and
+the arguments one by one. For MCP tools, A2A agents and databases there is
+nothing to write: see [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
 
 `AmtheAgent` needs no model for the control layer. Only `tell()` and
 `generate_response()` use one: pass `"hermes"` (Ollama), `"anthropic"` or

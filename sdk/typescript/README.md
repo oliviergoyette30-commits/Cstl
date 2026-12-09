@@ -14,17 +14,19 @@ import { AmtheAgent, AmtheGuard, ActionDenied } from "amthego";
 const bot = new AmtheAgent("agent_support", { port: 5050 });   // cle dans ~/.amthe/agent_agent_support.key
 await bot.register();
 
-// Demander AVANT d'agir : jeton signe par le serveur, lie a la cle de l'agent
-// et aux arguments exacts, ou ActionDenied.
-const args = { order_id: 42, amount: 80 };
-const token = await bot.authorize("refund_order", 80, { bindKey: true, args });
-const body = JSON.stringify(args);                          // le corps de la requete envoyee
+// Le plus simple (2026-12-09) : une ligne de chaque cote. Jeton signe par le
+// serveur, lie a la cle de l'agent et aux arguments exacts, ou ActionDenied.
+await bot.sendCall(url, "refund_order", { order_id: 42, amount: 80 }, { amountArg: "amount" });
 
-// Dans le systeme qui execute : il ne croit que la cle publique du serveur.
-const guard = new AmtheGuard(serverPublicKeyHex);          // <base>.server_key.pub, hors bande
-await guard.run(token, "refund_order", () => refund(80),
-  { agent: "agent_support", amount: 80, proof: bot.prove(token, body), body, args });
+// Dans le service qui execute : il ne croit que la cle publique du serveur.
+const guard = AmtheGuard.load("amthe_adn.db.server_key.pub");
+await guard.execute(req.headers, body, "refund_order", (a) => refund(a), { amountArg: "amount" });
 ```
+
+`prepareCall` rend le corps et les en-tetes a envoyer par un autre moyen.
+Pas a pas : `guard.run(token, action, fn, { amount, proof: bot.prove(token,
+body), body, args })` avec `bot.authorize(action, amount, { bindKey: true,
+args })`.
 
 Depuis 0.2.0, le garde est **fermé par défaut** : un jeton non lié à la clé
 de l'agent (`unbound_token`) ou sans arguments fixés (`unbound_args`) est

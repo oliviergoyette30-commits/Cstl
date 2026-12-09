@@ -11,7 +11,7 @@ import type { KeyObject } from "node:crypto";
 import { render, parse, first, type Block, type Fields, type Message } from "./wire.js";
 import { sign } from "node:crypto";
 import { generatePrivateKey, privateKeyFromRaw, publicHex, rawPrivate, signMessage, signingBytes, verifyHex } from "./signing.js";
-import { tokenFromFields, proofMessage, canonicalArgs, type AuthorizationToken } from "./guard.js";
+import { tokenFromFields, proofMessage, canonicalArgs, encodeToken, callBody, TOKEN_HEADER, PROOF_HEADER, type AuthorizationToken, type SignedCall } from "./guard.js";
 import { treeToRelations, relationsToTree, treeHash, type Json } from "./tree.js";
 import { decode as decodeCompact, policyToCompact, policyToSymbols, type PolicyView } from "./compact.js";
 
@@ -252,6 +252,35 @@ export class AmtheAgent {
    *  l'agent, du jeton et du corps de la requete envoyee au systeme vise. */
   prove(token: AuthorizationToken, body: Buffer | string = ""): string {
     return sign(null, proofMessage(token, body), this.key).toString("hex");
+  }
+
+  /** Le plus simple cote agent (2026-12-09) : jeton pour `action` avec ces
+   *  arguments exacts, lie a la cle de l'agent, et un appel pret a envoyer
+   *  (`call.body`, `call.headers`), que le systeme vise verifie avec
+   *  `guard.execute`. Leve ActionDenied si refuse.
+   *
+   *    const call = await bot.prepareCall("refund_order", { order_id: 42, amount: 80 }, { amountArg: "amount" });
+   *    await fetch(url, { method: "POST", body: call.body, headers: call.headers });
+   */
+  async prepareCall(action: string, args: Record<string, unknown>,
+                    opts: { amountArg?: string; amount?: string | number; mandate?: string } = {}): Promise<SignedCall> {
+    const body = callBody(args);
+    let amount = opts.amount;
+    if (opts.amountArg !== undefined) {
+      if (!(opts.amountArg in args)) throw new Error(`argument de montant absent : ${opts.amountArg}`);
+      amount = args[opts.amountArg] as string | number;
+    }
+    const token = await this.authorize(action, amount, { bindKey: true, args, mandate: opts.mandate });
+    const headers = { "Content-Type": "application/json", [TOKEN_HEADER]: encodeToken(token), [PROOF_HEADER]: this.prove(token, body) };
+    return { action, args: { ...args }, body, headers, token };
+  }
+
+  /** `prepareCall`, puis POST de l'appel a `url` ; rend la reponse `fetch`.
+   *  ActionDenied si refuse : rien n'est envoye. */
+  async sendCall(url: string, action: string, args: Record<string, unknown>,
+                 opts: { amountArg?: string; amount?: string | number; mandate?: string } = {}): Promise<globalThis.Response> {
+    const call = await this.prepareCall(action, args, opts);
+    return await fetch(url, { method: "POST", body: new Uint8Array(call.body), headers: call.headers });
   }
 
   /** Approbateur : demandes en attente. */

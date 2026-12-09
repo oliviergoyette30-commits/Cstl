@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "node:net";
+import { createServer } from "node:http";
 import { AmtheAgent, AmtheGuard, type AuthorizationToken, ActionDenied, ApprovalRequired, Unauthorized, PolicyNotConfirmed, ControlDenied, sendRaw, render, toResponse, verifyReceipt } from "../src/index.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -219,4 +220,57 @@ test("mandat a portee reduite et version de la politique (2026-12-05)", { skip }
   assert.equal(await guard.liveStatus(tok), "policy_changed");
   await lead.revokeMandate(mid);
   await assert.rejects(helper.authorize("export_report", 5, { mandate: mid }), (e: ActionDenied) => e.reason === "mandate_revoked");
+});
+
+test("appel signe en une ligne de chaque cote (prepareCall / execute), aussi depuis Python", { skip }, async () => {
+  const bot = agent(`bot_${uid()}`);
+  assert.ok(await bot.register());
+  const guard = AmtheGuard.load(join(work, "amthe_adn.db.server_key.pub"));
+  const refunds: unknown[] = [];
+  const srv = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", async () => {
+      try {
+        const out = await guard.execute(req.headers, Buffer.concat(chunks), "refund_order",
+          (a) => { refunds.push([a.order_id, a.amount]); return { refunded: a.order_id }; }, { amountArg: "amount" });
+        res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(out));
+      } catch (e) {
+        res.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ refused: (e as Unauthorized).reason }));
+      }
+    });
+  });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(srv.address() as { port: number }).port}/refund`;
+  const post = async (body: Buffer | string, headers: Record<string, string>) => {
+    const r = await fetch(url, { method: "POST", body: typeof body === "string" ? body : new Uint8Array(body), headers });
+    return [r.status, await r.json()] as const;
+  };
+  try {
+    const r = await bot.sendCall(url, "refund_order", { order_id: 42, amount: 80 }, { amountArg: "amount" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { refunded: 42 });
+
+    const call = await bot.prepareCall("refund_order", { order_id: 43, amount: 20 }, { amountArg: "amount" });
+    assert.deepEqual(await post(JSON.stringify({ order_id: 44, amount: 20 }), call.headers), [403, { refused: "bad_proof" }]);
+    assert.deepEqual(await post(call.body, { "Content-Type": "application/json" }), [403, { refused: "no_token" }]);
+    assert.deepEqual((await post(call.body, call.headers))[0], 200);
+    assert.deepEqual(await post(call.body, call.headers), [403, { refused: "already_used" }]);
+
+    // Le meme format depuis le SDK Python : un service TypeScript l'accepte.
+    const py = spawnSync("python3", ["-c", `
+import sys, json, builtins; sys.path.insert(0, ${JSON.stringify(join(repo, "sdk", "python"))})
+builtins.print = lambda *a, **k: None
+import amthe_llm_agent as m
+a = m.AmtheAgent(${JSON.stringify(bot.name)}, "none", port=${PORT}); a.registered = True
+c = a.prepare_call("refund_order", {"order_id": 7, "amount": 5}, amount_arg="amount")
+sys.stdout.write(json.dumps({"body": c.body.decode(), "headers": c.headers}))
+`], { env: { ...process.env, HOME: work }, encoding: "utf8" });
+    const fromPy = JSON.parse(py.stdout || "{}");
+    assert.ok(fromPy.body, py.stderr);
+    assert.deepEqual(await post(fromPy.body, fromPy.headers), [200, { refunded: 7 }]);
+    assert.deepEqual(refunds, [[42, 80], [43, 20], [7, 5]]);
+  } finally {
+    srv.close();
+  }
 });

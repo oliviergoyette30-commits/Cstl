@@ -44,15 +44,25 @@ refuse (`unbound_token`, `unbound_args`). L'agent demande donc
 `authorize(action, args=..., bind_key=True)` et le systeme vise passe
 `proof=agent.prove(token, body), proof_body=body, call_args=...`.
 `require_proof=False` / `require_args=False` les desactivent explicitement.
+
+Le plus simple (2026-12-09), un appel de chaque cote :
+
+    call = agent.prepare_call("refund_order", {"order_id": 42, "amount": 80},
+                              amount_arg="amount")      # ActionDenied si refuse
+    # ... envoyer call.body avec call.headers (ou agent.send_call(url, ...))
+    guard = AmtheGuard.load("amthe_adn.db.server_key.pub")
+    guard.execute(headers, body, "refund_order", refund_order, amount_arg="amount")
 """
+import base64
 import hashlib
+import json
 import os
 import sqlite3
 import threading
 import time
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Callable, Optional
+from typing import Callable, Mapping, Optional
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -228,6 +238,72 @@ def _decimal(v) -> Optional[Decimal]:
     except (InvalidOperation, ValueError):
         return None
     return d if d.is_finite() else None
+
+
+# -- Transport d'un appel signe (2026-12-09) -----------------------------------
+# Un appel signe voyage en HTTP (ou tout transport a en-tetes) : le corps est
+# le JSON des arguments, le jeton et la preuve vont dans deux en-tetes. Cote
+# agent : `AmtheAgent.prepare_call` / `send_call` ; cote systeme vise :
+# `AmtheGuard.execute`. Memes en-tetes que amthe-gate et le proxy A2A.
+TOKEN_HEADER = "X-AMTHE-Authorization"
+PROOF_HEADER = "X-AMTHE-Proof"
+
+
+def encode_token(token: "AuthorizationToken") -> str:
+    """Jeton -> texte pour un en-tete (JSON en base64url, sans `=`)."""
+    d = {k: getattr(token, k) for k in ("agent", "action", "request_id", "issued_at", "expires_at",
+                                         "audit_hash", "signature", "amount")}
+    # Tous les champs optionnels signes : sans eux, la signature ne se
+    # verifie plus de l'autre cote (`bad_signature`).
+    for k in ("agent_key", "args_sha256", "policy_hash", "mandate", "on_behalf_of"):
+        if getattr(token, k, None) is not None:
+            d[k] = getattr(token, k)
+    return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def decode_token(text: str) -> "AuthorizationToken":
+    """Texte d'un en-tete -> jeton. ValueError si illisible."""
+    try:
+        d = json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+        opt = {k: None if d.get(k) is None else str(d[k])
+               for k in ("amount", "agent_key", "args_sha256", "policy_hash", "mandate", "on_behalf_of")}
+        return AuthorizationToken(agent=str(d["agent"]), action=str(d["action"]), request_id=str(d["request_id"]),
+                                  issued_at=int(d["issued_at"]), expires_at=int(d["expires_at"]),
+                                  audit_hash=str(d["audit_hash"]), signature=str(d["signature"]), **opt)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"jeton illisible : {e}") from None
+
+
+def call_body(args) -> bytes:
+    """Corps d'un appel signe : le JSON des arguments (un objet)."""
+    if not isinstance(args, dict):
+        raise TypeError("les arguments d'un appel signe sont un objet JSON (dict)")
+    return json.dumps(args, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+@dataclass(frozen=True)
+class SignedCall:
+    """Un appel pret a envoyer : `body` en corps, `headers` en en-tetes."""
+    action: str
+    args: dict
+    body: bytes
+    headers: dict
+    token: "AuthorizationToken"
+
+
+def _header(headers, name: str) -> Optional[str]:
+    if headers is None:
+        return None
+    get = getattr(headers, "get", None)
+    if get is not None:
+        v = get(name)
+        if v is not None:
+            return v
+    low = name.lower()
+    for k, v in (headers.items() if hasattr(headers, "items") else headers):
+        if str(k).lower() == low:
+            return v
+    return None
 
 
 class AmtheGuard:
@@ -410,3 +486,49 @@ class AmtheGuard:
         self.check(token, action, agent, amount, proof, proof_body, call_args=call_args, _consume=True)
         self._consume(token)
         return func(*args, **kwargs)
+
+    @classmethod
+    def load(cls, key: str, **kw) -> "AmtheGuard":
+        """`AmtheGuard.load("amthe_adn.db.server_key.pub")` : la cle publique du
+        serveur, depuis un fichier ou en hexadecimal."""
+        if os.path.isfile(key):
+            with open(key) as f:
+                key = f.read()
+        return cls(key.strip(), **kw)
+
+    def execute(self, headers: Mapping, body: bytes, action: str, func: Callable, *,
+                amount_arg: Optional[str] = None, agent: Optional[str] = None):
+        """Le systeme vise, en un appel (2026-12-09) : lit le jeton et la preuve
+        dans les en-tetes (`X-AMTHE-Authorization`, `X-AMTHE-Proof`), les
+        arguments dans le corps JSON, verifie TOUT (signature, action, agent,
+        montant `args[amount_arg]`, arguments exacts, preuve de la cle de
+        l'agent, temps, usage unique), puis appelle `func(**args)`. Leve
+        Unauthorized sinon ; rien n'est execute.
+
+            result = guard.execute(request.headers, request.get_data(),
+                                   "refund_order", refund_order, amount_arg="amount")
+        """
+        raw = _header(headers, TOKEN_HEADER)
+        if not raw:
+            raise Unauthorized("no_token")
+        try:
+            token = decode_token(raw.strip())
+        except ValueError:
+            raise Unauthorized("bad_token")
+        if isinstance(body, str):
+            body = body.encode()
+        try:
+            args = json.loads(body or b"{}")
+        except ValueError:
+            raise Unauthorized("bad_body")
+        if not isinstance(args, dict):
+            raise Unauthorized("bad_body")
+        amount = None
+        if amount_arg is not None:
+            if amount_arg not in args:
+                raise Unauthorized("missing_amount")
+            amount = args[amount_arg]
+        # Les arguments passent par une fermeture : un argument nomme `amount`
+        # ou `agent` ne doit pas se confondre avec ceux de `run`.
+        return self.run(token, action, lambda: func(**args), agent=agent, amount=amount,
+                        proof=_header(headers, PROOF_HEADER), proof_body=body, call_args=args)

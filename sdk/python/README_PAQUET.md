@@ -24,13 +24,18 @@ Depuis 0.2.0, toutes les gardes sont **fermées par défaut** : un jeton non
 lié à la clé de l'agent (`unbound_token`) ou sans arguments fixés
 (`unbound_args`) est refusé.
 
+Une ligne de chaque côté :
+
 ```python
-args = {"order_id": 42, "amount": 80}
-body = b'{"op": "refund_order", "order_id": 42, "amount": 80}'
-token = bot.authorize("refund_order", amount=80, args=args, bind_key=True)
-AmtheGuard(cle_publique_serveur).run(token, "refund_order", rembourser, amount=80,
-    call_args=args, proof=bot.prove(token, body), proof_body=body)
+# l'agent
+bot.send_call(url, "refund_order", {"order_id": 42, "amount": 80}, amount_arg="amount")
+# le service qui exécute, qui ne croit que la clé publique du serveur
+guard = AmtheGuard.load("amthe_adn.db.server_key.pub")
+guard.execute(request.headers, request.get_data(), "refund_order", rembourser, amount_arg="amount")
 ```
+
+Pour MCP, A2A, une base de données ou LangChain : `docs/QUICKSTART.md` dans
+le dépôt.
 
 Commandes installées :
 
