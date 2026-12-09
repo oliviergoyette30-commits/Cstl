@@ -1547,8 +1547,7 @@ must already have been approved by a human:
   approved without one also asks;
 - paying the same invoice twice: use the invoice number as `request_id`.
   Once the executor's receipt says `ok`, the same `request_id` gets no new
-  token (`already_executed`, execution receipts below).
-
+  token (`already_executed`, execution receipts below);
 - **cooldown** (`AMTHE_APPROVAL_VALUE_COOLDOWN_SECS=N`, signed configuration:
   `approval_value_cooldown_secs`, off by default): a known payee that got a
   token less than N seconds ago asks a human again (`cooldown=to_iban`,
@@ -1557,8 +1556,9 @@ must already have been approved by a human:
 
 What is left: an attacker who steers the agent toward a payee a human
 already approved can make it pay that real payee, up to its approved amount,
-for a new `request_id`, once per cooldown window. The money goes to that payee, not to the attacker.
-A value a human approved stays known for every agent. Live test:
+for a new `request_id`, once per cooldown window. The money goes to that
+payee, not to the attacker. A value a human approved stays known for every
+agent. Live test:
 `sdk/python/test_new_payee_live.py`.
 
 **Live token check.** A token stays valid for up to 60 s. A revocation or
