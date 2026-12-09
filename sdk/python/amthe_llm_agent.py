@@ -14,6 +14,7 @@ import urllib.request
 import socket
 import time
 import argparse
+import base64
 import hashlib
 import secrets
 import uuid
@@ -585,6 +586,11 @@ class ApprovalRequired(ActionDenied):
         self.above_approved = [v for v in (self.fields.get("above_approved") or "").split("+") if v]
         # Refroidissement (2026-12-09) : valeur connue, deja servie il y a trop peu de temps.
         self.cooldown = [v for v in (self.fields.get("cooldown") or "").split("+") if v]
+        # Changement de compte (2026-12-10) : nouvelle valeur pour un fournisseur
+        # qui en avait deja une, ses 4 derniers caracteres, et les accords exiges.
+        self.replaces = [v for v in (self.fields.get("replaces") or "").split("+") if v]
+        self.previous = [v for v in (self.fields.get("previous") or "").split("+") if v]
+        self.approvers_needed = int(self.fields.get("approvers_needed") or 1)
 
 
 class ControlDenied(Exception):
@@ -782,6 +788,24 @@ class AmtheAgent:
         if server_key is not None:
             verify_receipt(out, server_key)
         return out
+
+    def submit_evidence(self, kind: str, evidence_id: str, fields: dict, status: str = "valid",
+                        reason: Optional[str] = None) -> dict:
+        """Preuve exigee (2026-12-10) : une source nommee dans
+        AMTHE_EVIDENCE_SOURCES (lecteur de factures, entrepot...) declare une
+        preuve `kind` / `evidence_id` et ses champs (objet JSON). Le serveur
+        l'exige ensuite avant toute action listee dans AMTHE_EVIDENCE_REQUIRED.
+        Leve ControlDenied si l'agent n'est pas une source de ce type."""
+        raw = json.dumps(fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+        return self._control("evidence", {
+            "kind": kind, "evidence_id": evidence_id, "status": status, "reason": reason,
+            "fields_b64": base64.urlsafe_b64encode(raw).rstrip(b"=").decode()})
+
+    def void_evidence(self, kind: str, evidence_id: str, reason: str = "void") -> dict:
+        """Annule une preuve : plus aucun paiement ne passe avec elle
+        (`evidence_void`). Permis a sa source, a un auteur de regles ou a un
+        approbateur."""
+        return self.submit_evidence(kind, evidence_id, {}, status="void", reason=reason)
 
     def execution_status(self, token=None, request_id: Optional[str] = None,
                          server_key: Optional[str] = None) -> dict:

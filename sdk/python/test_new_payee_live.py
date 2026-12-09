@@ -44,6 +44,7 @@ BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
 PORT = 6671
 COOL_PORT = 6672
+STRICT_PORT = 6673
 
 
 def _start(port, rest_port, extra=None):
@@ -95,6 +96,21 @@ def _maker(home, port, monkeypatch):
             assert a.register()
         return a
     return make
+
+
+@pytest.fixture(scope="module")
+def strict_server():
+    work, proc = _start(STRICT_PORT, 9703, {"AMTHE_APPROVAL_NEW_VALUES": "wire_*:to_iban@supplier",
+                                            "AMTHE_APPROVAL_NEW_VALUE_APPROVERS": "2",
+                                            "AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS": "2"})
+    yield work
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+@pytest.fixture
+def mk_strict(strict_server, monkeypatch):
+    return _maker(strict_server, STRICT_PORT, monkeypatch)
 
 
 @pytest.fixture
@@ -236,3 +252,47 @@ def test_a_known_payee_paid_moments_ago_asks_a_human_again(cool_server, mk_cool)
     with pytest.raises(m.ApprovalRequired) as other:
         bot.authorize("wire_transfer", amount=50, args={"to_iban": "AT61 1904 3002 3457 3201", "amount": 50})
     assert other.value.cooldown == [] and other.value.new_values == ["to_iban"]
+
+
+def test_a_changed_bank_account_needs_two_people_waits_and_is_flagged(strict_server, mk_strict):
+    import amthe_llm_agent as m
+    owner, bot, alice, bob = mk_strict("owner"), mk_strict("bot"), mk_strict("human"), mk_strict("human")
+    allow_wires(m, owner, bot, strict_server)
+    old = {"to_iban": "FR76 3000 6000 0189", "supplier": "Acme", "amount": 100}
+
+    # Premier IBAN d'Acme : deux personnes differentes, puis un delai.
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("wire_transfer", amount=100, args=old)
+    assert e.value.approvers_needed == 2 and e.value.replaces == []
+    first = alice.approve(e.value.approval_id)
+    assert first.get("decision") == "pending" and first.get("approvals") == "1"
+    with pytest.raises(m.ControlDenied) as twice:
+        alice.approve(e.value.approval_id)
+    assert twice.value.reason == "already_approved_by_you"
+    with pytest.raises(m.ActionDenied) as one:
+        bot.authorize("wire_transfer", amount=100, args=old, approval_id=e.value.approval_id)
+    assert one.value.reason == "approval_pending", "un seul oui ne suffit pas"
+    bob.approve(e.value.approval_id)
+    with pytest.raises(m.ActionDenied) as wait:
+        bot.authorize("wire_transfer", amount=100, args=old, approval_id=e.value.approval_id)
+    assert wait.value.reason == "approval_waiting"
+    time.sleep(2.2)
+    assert bot.authorize("wire_transfer", amount=100, args=old, approval_id=e.value.approval_id)
+
+    # « Nous avons change de banque » : un autre IBAN pour Acme est signale,
+    # avec les 4 derniers caracteres de l'ancien.
+    new = {"to_iban": "LT12 1000 0111 0100 1000", "supplier": "ACME", "amount": 100}
+    with pytest.raises(m.ApprovalRequired) as c:
+        bot.authorize("wire_transfer", amount=100, args=new)
+    assert c.value.replaces == ["to_iban"] and c.value.previous == ["0189"]
+    shown = [r for r in alice.pending_approvals() if r["approval_id"] == c.value.approval_id]
+    assert shown and shown[0]["replaces"] == "to_iban" and shown[0]["approvers_needed"] == "2"
+    # Un seul non suffit.
+    bob.reject(c.value.approval_id, reason="appel a Acme : aucun changement de banque")
+    with pytest.raises(m.ActionDenied) as r:
+        bot.authorize("wire_transfer", amount=100, args=new, approval_id=c.value.approval_id)
+    assert r.value.reason == "approval_rejected"
+
+    # Sans le fournisseur : accord demande (prudence).
+    with pytest.raises(m.ApprovalRequired):
+        bot.authorize("wire_transfer", amount=50, args={"to_iban": "FR76 3000 6000 0189", "amount": 50})

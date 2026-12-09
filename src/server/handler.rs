@@ -224,6 +224,8 @@ async fn build_policy_bundle(
     let mut server_only = approvals.actions.clone();
     // Une nouvelle valeur se juge sur l'historique des accords : jamais en local.
     server_only.extend(approvals.new_value_patterns().cloned());
+    // Les preuves exigees se lisent dans le registre du serveur : jamais en local.
+    server_only.extend(super::evidence::EvidencePolicy::from_env().patterns().cloned());
     server_only.extend(std::env::var("AMTHE_INTENT_ACTIONS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     // Les actions confiees a OPA ou Cedar ne se decident pas localement.
@@ -1294,9 +1296,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             );
                             for r in rows.iter().filter(|r| r.agent != sender) {
                                 out.push_str(&format!(
-                                    "APPROVAL [approval_id={}, agent={}, action={}{}{}, requested_at={}, expires_at={}]\n",
+                                    "APPROVAL [approval_id={}, agent={}, action={}{}{}{}{}, requested_at={}, expires_at={}]\n",
                                     r.id, wire_name(Some(&r.agent)), wire_name(Some(&r.action)),
                                     r.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default(),
+                                    // Motif et approbateurs (2026-12-10) : `replaces=` signale un changement de compte.
+                                    r.note.as_deref().map(|n| format!(", {n}")).unwrap_or_default(),
+                                    if r.needed > 1 { format!(", approvals={}, approvers_needed={}", r.approved_by.len(), r.needed) } else { String::new() },
                                     // Arguments exacts (2026-12-05) : l'approbateur voit ce qu'il approuve.
                                     r.args_sha256.as_deref().map(|h| format!(", args_sha256={h}{}",
                                         r.args_b64.as_deref().map(|b| format!(", args_b64={b}")).unwrap_or_default())).unwrap_or_default(),
@@ -1618,7 +1623,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
                         matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt")
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1653,7 +1658,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
                         .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt"))
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1702,11 +1707,17 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         Ok(Some(row)) if row.agent == sender => Err("self_approval"),
                                         Ok(Some(row)) if now > row.requested_at + approvals.ttl_secs => Err("approval_expired"),
                                         Ok(Some(row)) => match store.decide_approval(&id, dec == "approve", &sender, reason_text.as_deref(), now) {
-                                            Ok(true) => Ok(format!(
+                                            Ok(crate::adn_store::ApprovalVote::Decided) => Ok(format!(
                                                 "approval_id={id}, agent={}, action={}, decision={dec}{}",
                                                 row.agent, row.action, row.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default()
                                             )),
-                                            Ok(false) => Err("approval_not_pending"),
+                                            // Plusieurs approbateurs (2026-12-10) : ce oui compte, il en manque.
+                                            Ok(crate::adn_store::ApprovalVote::Partial(n, of)) => Ok(format!(
+                                                "approval_id={id}, agent={}, action={}, decision=pending, approvals={n}, approvers_needed={of}{}",
+                                                row.agent, row.action, row.amount.as_deref().map(|a| format!(", amount={a}")).unwrap_or_default()
+                                            )),
+                                            Ok(crate::adn_store::ApprovalVote::AlreadyVoted) => Err("already_approved_by_you"),
+                                            Ok(crate::adn_store::ApprovalVote::NotPending) => Err("approval_not_pending"),
                                             Err(e) => { error!("[Handler] decide_approval failed: {}", e); Err("store_error") }
                                         },
                                         Ok(None) => Err("approval_unknown"),
@@ -1844,6 +1855,39 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     }
                                 }
                             }
+                        } else if purpose == "evidence" {
+                            // Preuve (2026-12-10, evidence.rs) : deposee par une source nommee
+                            // pour ce type ; annulee (`status=void`) par une source, un auteur
+                            // de politique ou un approbateur. Jamais par l'agent qui paie.
+                            let ev = super::evidence::EvidencePolicy::from_env();
+                            let status = get("status").unwrap_or_else(|| "valid".to_string());
+                            let fields = get("fields_b64").map(|b| {
+                                use base64::Engine;
+                                base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                                    .filter(|v| v.is_object())
+                            });
+                            match (get("kind"), get("evidence_id")) {
+                                (Some(k), _) if !valid_name(&k) => Err("invalid_kind"),
+                                (_, Some(i)) if !valid_name(&i) => Err("invalid_evidence_id"),
+                                (Some(_), Some(_)) if !matches!(status.as_str(), "valid" | "void") => Err("invalid_status"),
+                                (Some(k), Some(_)) if !(ev.is_source(&k, &sender)
+                                    || (status == "void" && (is_author || super::approval::ApprovalPolicy::from_env().is_approver(&sender)))) => Err("not_authorized"),
+                                (Some(_), Some(_)) if status == "valid" && !matches!(fields, Some(Some(_))) => Err("invalid_fields"),
+                                (Some(_), Some(_)) if get("fields_b64").is_some_and(|f| f.len() > 16_384) => Err("fields_too_large"),
+                                (Some(k), Some(i)) => {
+                                    let json = fields.flatten().unwrap_or_else(|| serde_json::json!({})).to_string();
+                                    let digest = {
+                                        use sha2::{Digest, Sha256};
+                                        hex::encode(Sha256::digest(json.as_bytes()))
+                                    };
+                                    match ctx.adn_store.lock().await.add_evidence(&k, &i, &sender, &status, &json, reason_text.as_deref(), now) {
+                                        Ok(()) => Ok(format!("kind={k}, evidence_id={i}, source={sender}, status={status}, fields_sha256={digest}")),
+                                        Err(e) => { error!("[Handler] add_evidence failed: {}", e); Err("store_error") }
+                                    }
+                                }
+                                _ => Err("missing_kind_or_evidence_id"),
+                            }
                         } else if purpose == "key_enroll" {
                             match (get("agent"), get("public_key")) {
                                 _ if !is_author => Err("not_authorized"),
@@ -1910,6 +1954,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     "mandate_revoke" => "mandate_revoked",
                                     "agent_sponsor" => "agent_sponsored",
                                     "execution_receipt" => "execution_recorded",
+                                    "evidence" => "evidence_recorded",
                                     _ => "emergency_stop_set",
                                 };
                                 format!(
@@ -2284,6 +2329,61 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 .map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect();
                             let cooling: Vec<String> = cooling.into_iter()
                                 .map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect();
+                            // Changement de beneficiaire (2026-12-10) : une nouvelle valeur
+                            // pour un fournisseur qui en avait deja une approuvee. L'approbateur
+                            // voit les 4 derniers caracteres de l'ancienne.
+                            let mut replaces: Vec<String> = Vec::new();
+                            let mut previous: Vec<String> = Vec::new();
+                            for nv in new_values.iter() {
+                                for (key, grp, _) in &nv.groups {
+                                    if !matches!(store.known_value(key), Ok(None)) {
+                                        continue;
+                                    }
+                                    match store.group_hints(grp, key) {
+                                        Ok(h) if !h.is_empty() => {
+                                            if let Some((arg, _)) = nv.keys.iter().find(|(_, k)| k == key) {
+                                                replaces.push(arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-".contains(*c)).collect());
+                                            }
+                                            previous.extend(h.into_iter().map(|v| v.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()));
+                                        }
+                                        Ok(_) => {}
+                                        Err(e) => error!("[Handler] group_hints failed: {}", e),
+                                    }
+                                }
+                            }
+                            // Preuves exigees (2026-12-10, evidence.rs) : avant tout accord
+                            // humain, l'appel doit egaler des preuves signees par des sources
+                            // independantes de l'agent. Sinon refus, quelles que soient les regles.
+                            let evidence_policy = super::evidence::EvidencePolicy::from_env();
+                            let d = match action.as_deref() {
+                                Some(a) if d.allowed && evidence_policy.for_action(a).next().is_some() => {
+                                    let args = args_b64.as_deref().and_then(|b| {
+                                        use base64::Engine;
+                                        base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+                                    let checked = super::evidence::check(&evidence_policy, a, args.as_ref(), |k, i| {
+                                        match store.latest_evidence(k, i) {
+                                            Ok(Some((source, status, fields))) => Some(super::evidence::Stored {
+                                                source, status, fields: serde_json::from_str(&fields).unwrap_or_default(),
+                                            }),
+                                            Ok(None) => None,
+                                            Err(e) => { error!("[Handler] latest_evidence failed: {}", e); None }
+                                        }
+                                    });
+                                    match checked {
+                                        Ok(used) => {
+                                            if !used.is_empty() {
+                                                approval_note.push_str(&format!(", evidence={}", used.join("+")));
+                                            }
+                                            d
+                                        }
+                                        Err((reason, rule)) => super::action_authorization::Decision {
+                                            allowed: false, reason, rule: Some(rule), ..d
+                                        },
+                                    }
+                                }
+                                _ => d,
+                            };
                             let d = match action.as_deref() {
                                 Some(a) if d.allowed && (approvals.requires(a) || !unknown_values.is_empty() || !above_approved.is_empty()
                                                          || !cooling.is_empty()) => {
@@ -2303,10 +2403,16 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 Ok(row) if store.consume_approval(id).unwrap_or(false) => {
                                                     approval_note.push_str(&format!(", approved_by={}", wire_name(row.decided_by.as_deref())));
                                                     // Les valeurs de cet appel sont desormais approuvees.
-                                                    for (arg, key) in new_values.iter().flat_map(|nv| nv.keys.iter()) {
-                                                        if let Err(e) = store.add_known_value(key, arg, a, row.decided_by.as_deref(), id, now, call_amount) {
+                                                    if row.approved_by.len() > 1 {
+                                                        approval_note.push_str(&format!(", approvers={}", row.approved_by.len()));
+                                                    }
+                                                    for nv in new_values.iter() {
+                                                    for (arg, key) in nv.keys.iter() {
+                                                        let group = nv.groups.iter().find(|(k, _, _)| k == key).map(|(_, g, h)| (g.as_str(), h.as_str()));
+                                                        if let Err(e) = store.add_known_value(key, arg, a, row.decided_by.as_deref(), id, now, call_amount, group) {
                                                             error!("[Handler] add_known_value failed: {}", e);
                                                         }
+                                                    }
                                                     }
                                                     d
                                                 }
@@ -2319,17 +2425,35 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
                                             let id = hex::encode(b);
                                             let amt = amount.flatten().map(|x| x.to_string());
-                                            match store.create_approval(&id, &sender, a, amt.as_deref(), now, args_sha256.as_deref(), args_b64.as_deref()) {
+                                            // Pourquoi : garde avec la demande, montre a l'approbateur.
+                                            let mut motive: Vec<String> = Vec::new();
+                                            if !unknown_values.is_empty() {
+                                                motive.push(format!("new_values={}", unknown_values.join("+")));
+                                            }
+                                            if !replaces.is_empty() {
+                                                motive.push(format!("replaces={}", replaces.join("+")));
+                                                motive.push(format!("previous={}", previous.join("+")));
+                                            }
+                                            if !above_approved.is_empty() {
+                                                motive.push(format!("above_approved={}", above_approved.join("+")));
+                                            }
+                                            if !cooling.is_empty() {
+                                                motive.push(format!("cooldown={}", cooling.join("+")));
+                                            }
+                                            let needed = if unknown_values.is_empty() { 1 } else { approvals.new_value_approvers };
+                                            let note = (!motive.is_empty()).then(|| motive.join(", "));
+                                            match store.create_approval(&id, &sender, a, amt.as_deref(), now, args_sha256.as_deref(), args_b64.as_deref(),
+                                                                        needed, note.as_deref()) {
                                                 Ok(()) => {
                                                     approval_note = format!(", approval_id={id}");
-                                                    if !unknown_values.is_empty() {
-                                                        approval_note.push_str(&format!(", new_values={}", unknown_values.join("+")));
+                                                    if let Some(n) = &note {
+                                                        approval_note.push_str(&format!(", {n}"));
                                                     }
-                                                    if !above_approved.is_empty() {
-                                                        approval_note.push_str(&format!(", above_approved={}", above_approved.join("+")));
+                                                    if needed > 1 {
+                                                        approval_note.push_str(&format!(", approvers_needed={needed}"));
                                                     }
-                                                    if !cooling.is_empty() {
-                                                        approval_note.push_str(&format!(", cooldown={}", cooling.join("+")));
+                                                    if !unknown_values.is_empty() && approvals.new_value_delay_secs > 0 {
+                                                        approval_note.push_str(&format!(", delay_secs={}", approvals.new_value_delay_secs));
                                                     }
                                                     if approvals.approvers.is_empty() {
                                                         approval_note.push_str(", approvers=none");
@@ -2343,6 +2467,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                     }
                                                     if !cooling.is_empty() {
                                                         why.push_str(&format!(", deja paye il y a moins de {} s : {}", approvals.value_cooldown_secs, cooling.join(", ")));
+                                                    }
+                                                    if !replaces.is_empty() {
+                                                        why.push_str(&format!(", ATTENTION changement de compte (ancien ...{})", previous.join(", ...")));
+                                                    }
+                                                    if needed > 1 {
+                                                        why.push_str(&format!(", {needed} approbateurs differents requis"));
                                                     }
                                                     new_approval = Some(format!(
                                                         "AMTHE : accord demande -- agent {sender}, action {a}{}{}{}, id {id}",

@@ -41,7 +41,8 @@ amthe-a2a-proxy = "amthe_a2a:main"
 amthe-gate = "amthe_gate:main"
 amthe-approve = "amthe_approve:cli"
 amthe-deliberate = "amthe_deliberation:cli"
+amthe-invoice-reader = "amthe_invoice_reader:main"
 
 [tool.setuptools]
 py-modules = ["amthe_approve", "amthe_cli", "amthe_connect", "amthe_mcp_remote", "amthe_client", "amthe_deliberation", "amthe_compact", "amthe_formes", "amthe_guard", "amthe_llm_agent",
-              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks"]
+              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks", "amthe_invoice_reader"]
