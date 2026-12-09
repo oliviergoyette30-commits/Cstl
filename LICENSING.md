@@ -1,4 +1,4 @@
-# Licences de Amthe
+# Licences d'Amthego (protocole Amthe)
 
 Depuis le 2026-11-29, ce dépôt est sous **deux licences**.
 

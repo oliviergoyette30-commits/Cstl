@@ -1,5 +1,12 @@
 # Amthe SDK Python
 
+> **Mise à jour 2026-12-08.** Cette page décrit les premiers modules bas
+> niveau du SDK (`amthe_client.py`, `amthe_orchestrator.py`) et l'agent
+> signé. Le SDK actuel, publié sur PyPI sous le nom `amthego` (0.2.0), sert
+> surtout la couche de contrôle : autorisations, gardes, gate, proxys MCP et
+> A2A. Pour lui, lisez `README.md` et `AGENTS.md` à la racine. Les autres SDK
+> sont dans `sdk/typescript`, `sdk/go` et `sdk/java`.
+
 Client TCP minimal pour le serveur Amthe v5.0.0 (`src/server/`). Stdlib
 Python uniquement (`socket`, `dataclasses`, `re`) -- aucune dependance
 externe.
@@ -28,7 +35,8 @@ externe.
   `find_message_end` (`src/server/handler.rs`), pour ne pas supposer
   qu'une reponse tient dans un seul `recv()`.
 - Parse la reponse reelle du serveur: `RELATION [type=received, ...]`,
-  `VERIFICATION [...]` (Wikidata, `src/kb_verify.rs`),
+  `VERIFICATION [...]` (Wikidata, `src/kb_verify.rs`, coupe par defaut
+  depuis le 2026-12-03 : `AMTHE_KB_VERIFY=on`),
   `CONSISTENCY [consistent=, contradictions=, cycles=, sigma=]`
   (`src/execution_lab.rs`), `SEMANTIC_WARNING [...]`,
   `AUDIT [hash=, parent_hash=, seq=]` (`src/server/audit.rs`).
@@ -49,7 +57,9 @@ externe.
   d'existence -- il retourne le premier agent enregistre satisfaisant une
   capability, jamais un dispatch reel vers un second processus/LLM. Les
   agents "alice"/"bob" sont enregistres en dur au demarrage
-  (`src/main.rs`), sans API pour en ajouter dynamiquement. Le mode
+  (`src/main.rs`), seulement en mode developpement (`AMTHE_DEV_MODE=1`).
+  Les vrais agents s'enregistrent eux-memes, avec leur cle
+  (`purpose=agent_register`). Le mode
   `--relay` de `amthe_orchestrator.py` simule un dialogue A<->B en
   alternant COTE CLIENT quel `sender`/`receiver` est utilise a chaque
   tour -- ce n'est pas le serveur qui route, c'est l'orchestrateur.
@@ -71,16 +81,16 @@ externe.
   seulement `amthe_llm_agent.py` (ci-dessous) l'utilise dans ce SDK --
   parce qu'il exige une auto-signature Ed25519 et une dependance externe
   (`cryptography`) que le reste de ce SDK n'a delibrement pas.
-- **Aucune configuration reseau cote serveur.** Port, adresse d'ecoute,
-  chemin de la base SQLite et membre du RestrictedCouncil sont des
-  constantes compile-time dans `src/main.rs`; le SDK ne fait
-  qu'exposer `--host`/`--port` cote client.
+- ~~**Aucune configuration reseau cote serveur.**~~ *Depasse :* depuis le
+  2026-11-20, le port et l'adresse d'ecoute se reglent (`AMTHE_PORT`,
+  `AMTHE_BIND_HOST`, `AMTHE_REST_PORT`) ; voir `README.md`, « Main
+  settings ».
 
 ## Verification
 
 ```bash
 cargo build --release
-cargo run --release &            # demarre le serveur sur 127.0.0.1:5050
+AMTHE_DEV_MODE=1 cargo run --release --bin amthe_parser &   # 127.0.0.1:5050 ; ce client ne signe pas
 python3 sdk/python/amthe_client.py --smoke-test
 ```
 
@@ -99,12 +109,14 @@ python3 sdk/python/amthe_orchestrator.py --script agentA.txt agentB.txt
 ```
 
 `agentA.txt`/`agentB.txt`: un message par ligne, envoyes en alternance
-comme `agent_a`/`agent_b`, chaines via `parent_hash` (meme logique que
-`send2.sh`/`send3.sh` a la racine du depot).
+comme `agent_a`/`agent_b`, chaines via `parent_hash`.
 
 ## `amthe_llm_agent.py` -- agent LLM signe (reecrit le 2026-11-17)
 
-Dependances : `pip install cryptography` (signature Ed25519). Cerveaux :
+Dependances : `pip install cryptography` (signature Ed25519). Aucun modele
+n'est necessaire pour la couche de controle (`register`, `authorize`,
+`policy`...) : depuis le 2026-12-05, `AmtheAgent("nom")` n'en demande pas.
+Seuls `tell()` et `generate_response()` en utilisent un. Cerveaux :
 Hermes via Ollama (aucun paquet requis : `AMTHE_OLLAMA_HOST` / `AMTHE_OLLAMA_PORT`
 / `AMTHE_OLLAMA_MODEL`), Claude (`pip install anthropic`, modele
 `claude-opus-5-5`, repli serveur automatique sur refus), Gemini

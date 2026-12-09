@@ -20,7 +20,7 @@ Preuves que ce texte suffit :
 - `conformance/vectors.json` : entrées et sorties exactes. Python
   (`sdk/python/test_conformance.py`) et Rust
   (`tests/conformance_vectors_test.rs`) trouvent les mêmes octets et les
-  mêmes verdicts.
+  mêmes verdicts, comme les SDK TypeScript, Go et Java (leurs suites de tests).
 - `conformance/run_server_conformance.py` : un testeur de serveur écrit à
   partir de ce texte seul, sans le SDK. Le serveur de ce dépôt passe 23/23.
 
@@ -215,7 +215,9 @@ INTENT_PAYLOAD [purpose=key_revoke, sender=<qui>, receiver=server, agent=<nom>, 
   (`signature_required`, `policy_seq_required`, `not_authorized`,
   `unknown_agent`, `invalid_agent`, `invalid_public_key`, `key_revoked`).
 - **Limite :** un jeton déjà délivré à la clé révoquée reste valable
-  jusqu'à son expiration (`AMTHE_AUTHZ_TTL_SECS`, 60 s par défaut).
+  jusqu'à son expiration (`AMTHE_AUTHZ_TTL_SECS`, 60 s par défaut), sauf si
+  le garde utilise la vérification en direct (section 7.6), qui répond
+  `revoked`.
 
 ### 5.6 Identité d'entreprise OIDC (ajouté le 2026-11-25)
 

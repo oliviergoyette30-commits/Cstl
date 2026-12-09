@@ -17,6 +17,8 @@ cargo build --bin amthe_parser
 cargo test && cargo clippy --all-targets
 pip install ./sdk/python && (cd sdk/python && python -m pytest -q)   # the SDK suite
 cd sdk/typescript && npm install && npm test                 # if you touched TypeScript
+cd sdk/go && go test ./...                                   # if you touched Go
+cd sdk/java && mvn test                                      # if you touched Java
 ```
 
 The CI also runs the live suites (real server, real tokens) and the formal

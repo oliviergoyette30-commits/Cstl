@@ -38,8 +38,8 @@ deletes afterwards:
 It prints `Tout est conforme : 7/7.` Live test: `sdk/python/test_demo_live.py`.
 
 The other installed commands are `amthe-mcp-proxy`, `amthe-a2a-proxy`,
-`amthe-gate`, `amthe-approve`, `amthe-deliberate`, `amthe-mcp-server`, `amthe-witness`
-and `amthe-replica`. Server binaries for Linux, macOS and Windows, plus the
+`amthe-gate`, `amthe-approve`, `amthe-deliberate`, `amthe-mcp-server`,
+`amthe-mcp-remote`, `amthe-mcp-keys`, `amthe-witness` and `amthe-replica`. Server binaries for Linux, macOS and Windows, plus the
 wheel, are built by `.github/workflows/release.yml`: by hand, or when a
 GitHub release is published, which then gets them attached. Publishing a
 release is a human decision.
@@ -116,13 +116,15 @@ only), and reproduce `conformance/vectors.json` and the argument vectors
 exactly.
 
 ```go
-tok, err := bot.Authorize("refund_order", amthe.AuthorizeOptions{Amount: "80", Args: args, HasArgs: true})
-err = guard.Run(tok, "refund_order", doIt, amthe.CheckOptions{Amount: "80", Args: args, HasArgs: true})
+tok, err := bot.Authorize("refund_order", amthe.AuthorizeOptions{Amount: "80", Args: args, HasArgs: true, BindKey: true})
+err = guard.Run(tok, "refund_order", doIt, amthe.CheckOptions{Amount: "80", Args: args, HasArgs: true,
+    Proof: bot.Prove(tok, body), Body: body})   // body: the request sent
 ```
 
 ```java
-Token token = bot.authorize("refund_order", new Agent.Options().amount("80").args(args));
-guard.run(token, "refund_order", () -> doIt(), new Guard.Call().amount("80").args(args));
+Token token = bot.authorize("refund_order", new Agent.Options().amount("80").args(args).bindKey(true));
+guard.run(token, "refund_order", () -> doIt(),
+    new Guard.Call().amount("80").args(args).proof(bot.prove(token, body), body));   // body: the request sent
 ```
 
 Tests: `cd sdk/go && go test ./...`, `cd sdk/java && mvn test` (vectors,
@@ -931,8 +933,9 @@ amthe-a2a-proxy --listen 127.0.0.1:9100 --upstream http://127.0.0.1:9000/a2a \
   or nothing: every token is checked before any is used, all must belong to
   the same agent, and one refused token refuses the whole batch. At most 50
   calls.
-- **Limit:** the proxy controls which method is called on which agent, not
-  the message content.
+- **Limit:** the proxy binds each token to the method and to the exact
+  `params` of the call (since 2026-12-05), but does not judge what the
+  message says.
 
 Live test: `sdk/python/test_a2a_proxy_live.py`. A test A2A agent records
 every call it receives, which proves that refused calls never reach it.
@@ -1189,7 +1192,9 @@ which layer 9 checks itself (not just their text):
 - **Amounts:** send `amount=` with `action_request`
   (`agent.authorize("refund_order", amount=80)`). The token then carries
   that amount, and the guard refuses to execute any other
-  (`guard.run(token, "refund_order", do_it, amount=80)`).
+  (`guard.run(token, "refund_order", do_it, amount=80, ...)`; since 0.2.0
+  the guard also wants the bound key and the exact arguments, see "Making
+  it mandatory" below).
 
 With the Python SDK: `agent.act("wipe_db", do_it)` runs `do_it`
 only if allowed, else raises `ActionDenied`. Live test:

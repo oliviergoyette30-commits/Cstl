@@ -27,7 +27,8 @@ docker compose exec amthe amthe demo          # 7 checks, "Tout est conforme : 7
 docker compose exec amthe amthe status        # reachable, server public key, authors enforced
 ```
 
-Without Docker:
+Without Docker (or take the server binary for Linux, macOS or Windows from
+the GitHub release, `releases/tag/v0.2.0`, instead of `cargo build`):
 
 ```bash
 cargo build --release --bin amthe_parser
@@ -70,7 +71,7 @@ Pick **one** of these, depending on how the action runs today:
 | SQL, a shell command, an HTTP call | `amthe-gate` with a named operation | the database password, the command, the API key |
 | a tool of an MCP server | `amthe-mcp-proxy` in front of that server | direct access to the MCP server |
 | a call to another A2A agent | `amthe-a2a-proxy` in front of that agent | direct access to the agent |
-| your own code | `AmtheGuard(...).run(token, ...)` around the function | a way to run it without a token |
+| your own code | `AmtheGuard(...).run(token, ...)` around the function (since 0.2.0 it wants a key-bound token and the exact arguments: `authorize(..., args=..., bind_key=True)`, then `proof=` and `call_args=`) | a way to run it without a token |
 
 **The important part:** the gate is mandatory only if it alone holds the
 privilege. Remove the agent's direct access, so the gate becomes the only
@@ -83,10 +84,11 @@ stop then also stops the tokens already issued.
 
 Watch the dashboard. It listens on 127.0.0.1 of the server machine (inside
 the container with Docker: read it with `docker compose exec`, see
-`compose.yaml`).
+`compose.yaml`). It asks for the REST token, from `AMTHE_REST_TOKEN` or the
+file `amthe_adn.db.rest_token`, given in the URL fragment:
 
 ```
-http://127.0.0.1:8000/v1/dashboard
+http://127.0.0.1:8000/v1/dashboard#token=<REST token>
 ```
 
 Keep these at hand:
@@ -111,9 +113,11 @@ At the end of the pilot, fill this in:
 
 ## 7. Known limits to keep in mind
 
-- The proxies control which tool or method is called and with which amount.
-  Give the MCP proxy an `--args-schema` to bound the other arguments
-  (`AGENTS.md`); the A2A proxy does not read the message content.
+- The MCP and A2A proxies bind each token to the exact arguments of the
+  call (since 2026-12-05): a token for one call cannot run another. They do
+  not judge whether those arguments are reasonable: give the MCP proxy an
+  `--args-schema` to bound their values (`AGENTS.md`); the A2A proxy does
+  not read the message content.
 - The server stores everything in SQLite on one machine. There is no
   PostgreSQL backend yet.
 - The JSON gateway and the dashboard listen on 127.0.0.1 only.

@@ -1,9 +1,12 @@
-# amthe (TypeScript)
+# amthego (TypeScript)
+
+`npm install amthego` (0.2.0). Le produit s'appelle Amthego ; son protocole,
+Amthe.
 
 Client du serveur Amthe pour Node.js (20 et plus), **sans aucune dépendance** :
 Ed25519, TCP et HTTP viennent de Node. Il implémente la spécification
 `docs/AMTHE_CONTROLE_SPEC_v1.md` et donne exactement ses vecteurs de
-conformité, comme les SDK Python et Rust.
+conformité, comme les SDK Python, Rust, Go et Java.
 
 ```ts
 import { AmtheAgent, AmtheGuard, ActionDenied } from "amthego";
@@ -37,6 +40,9 @@ refusé. Pour désactiver une vérification, il faut le dire :
 - `AmtheGuard.run` refuse :
   - un jeton absent ou falsifié ;
   - un jeton pour une autre action, un autre agent ou un autre montant ;
+  - un jeton non lié à la clé de l'agent, ou sans preuve valide pour ce
+    corps de requête ;
+  - un jeton sans arguments fixés, ou pour d'autres arguments ;
   - un jeton expiré, ou déjà utilisé.
 - **Contrôle (2026-11-25) :**
   - `revokeKey`, `enrollKey` : révocation d'une clé volée (section 5.5) ;
@@ -61,8 +67,15 @@ refusé. Pour désactiver une vérification, il faut le dire :
     seulement, jamais de valeur : un nombre comme 1e-7 s'écrit à la façon
     de JavaScript, et une clé qui ressemble à un entier passe en premier.
     Les formes de documents ne sont qu'en Python.
-- Même fichier de clé que le SDK Python (`~/.amthe/agent_<nom>.key`, 32
-  octets) : un agent garde la même identité dans les deux langages.
+- **Politique (2026-12-05) :** `verifyPolicy`, `simulatePolicy`,
+  `policyBundle`, et le moteur local `LocalPolicy`, qui décide en environ
+  1 µs à partir d'un paquet signé par le serveur (mêmes décisions que le
+  serveur ; voir `AGENTS.md`, « Embedded mode »).
+- Pas encore en TypeScript : les reçus d'exécution, le pont OAuth et les
+  gardes pour LangChain ou l'OpenAI Agents SDK (en Python seulement).
+- Même fichier de clé que le SDK Python (`~/.amthe/agent_<nom>.key`, en
+  clair ou chiffré avec `AMTHE_KEY_PASSPHRASE`) : un agent garde la même
+  identité dans les deux langages.
 
 Tests : `npm test`. Il construit le SDK, vérifie les vecteurs de
 conformité, puis lance les tests en direct contre `target/debug/amthe_parser`
