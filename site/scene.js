@@ -341,8 +341,45 @@
   }
 
   // ---- Frame ----------------------------------------------------------------
+  // ---- Film (optional): a generated video scrubbed by the scroll -------------
+  const film = journey.querySelector('video.film');
+  const FILM_END = 0.84;          // the film covers the journey up to here
+  let filmReady = false;
+  function loadFilm() {
+    if (!film || reduce.matches || !window.fetch || !window.URL) return;
+    const small = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.connection && navigator.connection.saveData);
+    const src = (small && film.dataset.srcSmall) || film.dataset.src;
+    if (!src) return;
+    // Whole file as a Blob: seeking a local Blob is instant, so scrubbing stays smooth.
+    fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => {
+      film.addEventListener('loadeddata', () => {
+        filmReady = true; journey.classList.add('has-film'); dirty = true; kick();
+      }, { once: true });
+      film.src = URL.createObjectURL(b);
+      film.load();
+    }).catch(() => {});
+  }
+  function syncFilm() {
+    const d = film.duration;
+    if (!d || film.seeking) return;
+    const want = clamp(p / FILM_END, 0, 1) * (d - 0.05);
+    if (Math.abs(film.currentTime - want) > 1 / 90) film.currentTime = want;
+  }
+
   function draw() {
     if (!W) return;
+    let canvasOn = true;
+    if (filmReady) {
+      syncFilm();
+      const op = ss(FILM_END - 0.05, FILM_END + 0.03, p);
+      canvas.style.opacity = op.toFixed(3);
+      canvasOn = op > 0.001;
+    }
+    if (canvasOn) drawScene();
+    updateOverlay();
+  }
+
+  function drawScene() {
     const t = time;
     const a = ss(0.0, 0.26, p);          // auroras approach
     const f = ss(0.22, 0.4, p);          // collision and fusion
@@ -395,6 +432,9 @@
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
+  }
+
+  function updateOverlay() {
     for (const el of caps) {
       const from = +el.dataset.from, to = +el.dataset.to;
       const op = (from <= 0 ? 1 : ss(from, from + 0.03, p)) *(1 - (to >= 1 ? 0 : ss(to - 0.03, to, p)));
@@ -451,4 +491,5 @@
   } else rev.forEach((el) => el.classList.add('in'));
 
   applyMotionPref();
+  loadFilm();
 })();
