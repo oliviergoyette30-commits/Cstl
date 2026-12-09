@@ -85,7 +85,7 @@ docker compose exec amthe amthe check agent_support refund_order --amount 80
 
 **Without Docker** (Rust and Python 3.10+; or skip `cargo build` and take
 the server binary for Linux, macOS or Windows from the
-[v0.2.0 release](https://github.com/oliviergoyette30-commits/amthego/releases/tag/v0.2.0)):
+[latest release](https://github.com/oliviergoyette30-commits/amthego/releases/latest)):
 
 ```bash
 cargo build --release --bin amthe_parser
@@ -774,6 +774,9 @@ The full list, with each behavior explained, is in [`AGENTS.md`](AGENTS.md).
   and are not published on a package registry yet.
 - With models, Amthe is not yet proven better than a signed, versioned policy
   (see above).
+- Version 0.2.1 (2026-12-09) adds the one-line path on each side
+  (`prepare_call` / `send_call`, `AmtheGuard.load` / `execute`, in Python
+  and TypeScript); nothing else changes from 0.2.0.
 - Published: `amthego` 0.2.0 on PyPI and npm (2026-12-08), and the GitHub
   release [v0.2.0](https://github.com/oliviergoyette30-commits/amthego/releases/tag/v0.2.0)
   with the server binaries for Linux x86_64, macOS arm64 and Windows x86_64,

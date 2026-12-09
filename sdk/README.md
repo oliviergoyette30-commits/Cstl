@@ -2,7 +2,7 @@
 
 > **Mise à jour 2026-12-08.** Cette page décrit les premiers modules bas
 > niveau du SDK (`amthe_client.py`, `amthe_orchestrator.py`) et l'agent
-> signé. Le SDK actuel, publié sur PyPI sous le nom `amthego` (0.2.0), sert
+> signé. Le SDK actuel, publié sur PyPI sous le nom `amthego` (0.2.1), sert
 > surtout la couche de contrôle : autorisations, gardes, gate, proxys MCP et
 > A2A. Pour lui, lisez `README.md` et `AGENTS.md` à la racine. Les autres SDK
 > sont dans `sdk/typescript`, `sdk/go` et `sdk/java`.

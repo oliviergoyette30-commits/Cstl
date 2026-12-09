@@ -1,6 +1,6 @@
 {
   "name": "amthego",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Amthego — controle des agents IA (client du serveur Amthe) : identite Ed25519, autorisation signee avant d'agir, verification des jetons. Aucune dependance.",
   "license": "Apache-2.0",
   "repository": {
