@@ -1555,6 +1555,24 @@ must already have been approved by a human:
   Python `ApprovalRequired.cooldown`). A burst of fake invoices to the same
   real supplier cannot pass alone; each payee has its own window.
 
+**A changed bank account** (2026-12-10), against the real supplier's
+hacked mailbox ("we changed banks"):
+- `AMTHE_APPROVAL_NEW_VALUE_APPROVERS=2` (`approval_new_value_approvers`):
+  a new value needs that many **different** approvers; one "no" is enough
+  to reject. A partial "yes" answers `decision=pending, approvals=1,
+  approvers_needed=2`; the same approver twice gets `already_approved_by_you`.
+  A badly written value means 2, never 1;
+- `AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS=N` (`approval_new_value_delay_secs`):
+  once approved, a new value gets its first token only N seconds later
+  (`approval_waiting`), time for a call-back to a known number. The
+  approval's lifetime grows by N;
+- `wire_*:to_iban@supplier` ties the value to the `supplier` argument
+  (normalized). A new IBAN for a supplier that already had one is flagged:
+  `replaces=to_iban, previous=0189` (last 4 characters of the old one), shown
+  by `amthe-approve list` with a warning to call back. Missing supplier:
+  approval required. Python: `ApprovalRequired.replaces`, `.previous`,
+  `.approvers_needed`.
+
 What is left: an attacker who steers the agent toward a payee a human
 already approved can make it pay that real payee, up to its approved amount,
 for a new `request_id`, once per cooldown window. The money goes to that

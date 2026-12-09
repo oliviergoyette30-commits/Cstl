@@ -72,9 +72,17 @@ def main(argv=None) -> int:
                 # Arguments exacts (2026-12-05) : l'accord ne vaudra que pour eux.
                 if r.get("args_sha256"):
                     print(f"    arguments : {show_args(r)}")
+                # Changement de compte et accords multiples (2026-12-10).
+                if r.get("replaces"):
+                    print(f"    ATTENTION : nouveau compte pour un fournisseur connu (ancien ...{', ...'.join(r.get('previous', '').split('+'))})."
+                          " Verifiez par telephone, a un numero deja connu.")
+                if r.get("approvers_needed"):
+                    print(f"    accords : {r.get('approvals', '0')}/{r['approvers_needed']} approbateurs differents")
             return 0
         f = (a.approve if args.cmd == "approve" else a.reject)(args.approval_id, args.reason)
         print(f"{'accord donne' if args.cmd == 'approve' else 'refus enregistre'} : {f.get('agent')} / {f.get('action')}")
+        if f.get("decision") == "pending":
+            print(f"    encore en attente : {f.get('approvals')}/{f.get('approvers_needed')} approbateurs")
         return 0
     except m.ControlDenied as e:
         print(f"refuse : {e.reason}", file=sys.stderr)

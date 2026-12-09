@@ -27,6 +27,18 @@
 //! une valeur connue qui a deja recu un jeton il y a moins de N secondes en
 //! redemande un accord (`cooldown=<argument>`) : cinquante fausses factures au
 //! meme vrai fournisseur ne passent pas seules en une minute.
+//!
+//! Changement de beneficiaire (2026-12-10), contre le courriel du vrai
+//! fournisseur pirate (« nous avons change de banque ») :
+//!   - `AMTHE_APPROVAL_NEW_VALUE_APPROVERS=2` : une nouvelle valeur demande
+//!     l'accord de N approbateurs DIFFERENTS (un refus suffit a refuser) ;
+//!   - `AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS=N` : une fois accordee, la nouvelle
+//!     valeur n'obtient son premier jeton qu'apres N secondes (`approval_waiting`),
+//!     le temps qu'une verification par un autre canal ait lieu ;
+//!   - `wire_*:to_iban@supplier` : la valeur est rattachee au fournisseur
+//!     (`supplier`). Un nouvel IBAN pour un fournisseur qui en avait deja un
+//!     est signale a l'approbateur (`replaces=to_iban, previous=...0189`,
+//!     4 derniers caracteres de l'ancien). Fournisseur absent : accord demande.
 
 use crate::adn_store::ApprovalRow;
 
@@ -51,6 +63,10 @@ pub struct ApprovalPolicy {
     /// Secondes pendant lesquelles une valeur connue, deja servie, redemande un
     /// accord. 0 : pas de refroidissement.
     pub value_cooldown_secs: i64,
+    /// Approbateurs differents exiges pour une NOUVELLE valeur (1 par defaut).
+    pub new_value_approvers: i64,
+    /// Secondes entre l'accord d'une nouvelle valeur et son premier jeton.
+    pub new_value_delay_secs: i64,
 }
 
 /// Lit `AMTHE_APPROVAL_NEW_VALUES`. Une entree mal formee (sans `:`, ou avec
@@ -92,6 +108,9 @@ pub struct NewValues {
     pub keys: Vec<(String, String)>,
     /// Arguments couverts mais absents ou illisibles : accord obligatoire.
     pub unreadable: Vec<String>,
+    /// (cle de la valeur, cle du fournisseur, 4 derniers caracteres de la
+    /// valeur) pour les entrees `arg@fournisseur`.
+    pub groups: Vec<(String, String, String)>,
 }
 
 impl ApprovalPolicy {
@@ -107,6 +126,13 @@ impl ApprovalPolicy {
             new_values: parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok()),
             value_cooldown_secs: std::env::var("AMTHE_APPROVAL_VALUE_COOLDOWN_SECS").ok()
                 .and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(0),
+            // Mal ecrit : 2 (prudence), jamais 1 en silence.
+            new_value_approvers: match std::env::var("AMTHE_APPROVAL_NEW_VALUE_APPROVERS") {
+                Ok(v) => v.trim().parse::<i64>().ok().filter(|n| (1..=5).contains(n)).unwrap_or(2),
+                Err(_) => 1,
+            },
+            new_value_delay_secs: std::env::var("AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS").ok()
+                .and_then(|v| v.trim().parse().ok()).filter(|v| *v > 0).unwrap_or(0),
         }
     }
 
@@ -125,9 +151,21 @@ impl ApprovalPolicy {
             return None;
         }
         let mut out = NewValues::default();
-        for arg in covered {
-            match args.and_then(|a| a.get(arg)).and_then(normalize_value) {
-                Some(n) if arg != "*" => out.keys.push((arg.to_string(), value_key(arg, &n))),
+        for entry in covered {
+            let (arg, group) = match entry.split_once('@') {
+                Some((a, g)) => (a.trim(), Some(g.trim())),
+                None => (entry, None),
+            };
+            let value = args.and_then(|a| a.get(arg)).and_then(normalize_value);
+            let grp = group.map(|g| args.and_then(|a| a.get(g)).and_then(normalize_value).map(|n| value_key(g, &n)));
+            match (value, grp) {
+                (Some(n), None) if arg != "*" && !arg.is_empty() => out.keys.push((arg.to_string(), value_key(arg, &n))),
+                (Some(n), Some(Some(g))) if arg != "*" && !arg.is_empty() => {
+                    let key = value_key(arg, &n);
+                    let tail: String = n.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+                    out.groups.push((key.clone(), g, tail));
+                    out.keys.push((arg.to_string(), key));
+                }
                 _ => out.unreadable.push(arg.to_string()),
             }
         }
@@ -152,9 +190,11 @@ impl ApprovalPolicy {
             (Some(a), Some(b)) => a == b,
             _ => false,
         };
+        // Nouvelle valeur : delai apres l'accord, ajoute a la duree de vie.
+        let delay = if row.is_new_value() { self.new_value_delay_secs } else { 0 };
         if row.agent != agent || row.action != action || !same_amount || row.args_sha256.as_deref() != args_sha256 {
             Err("approval_mismatch")
-        } else if now > row.requested_at + self.ttl_secs {
+        } else if now > row.requested_at + self.ttl_secs + delay {
             Err("approval_expired")
         } else if row.status == "pending" {
             Err("approval_pending")
@@ -162,6 +202,8 @@ impl ApprovalPolicy {
             Err("approval_rejected")
         } else if row.consumed {
             Err("approval_used")
+        } else if delay > 0 && now < row.decided_at.unwrap_or(now) + delay {
+            Err("approval_waiting")
         } else {
             Ok(())
         }
@@ -176,7 +218,7 @@ mod tests {
         ApprovalRow {
             id: "a".into(), agent: "bot".into(), action: "wipe_db".into(), amount: Some("80".into()),
             requested_at: 100, status: status.into(), decided_by: Some("alice".into()), reason: None, consumed,
-            args_sha256: None, args_b64: None,
+            args_sha256: None, args_b64: None, decided_at: Some(110), needed: 1, approved_by: Vec::new(), note: None,
         }
     }
 
@@ -204,6 +246,30 @@ mod tests {
         assert_eq!(p.check(&bound, "bot", "wipe_db", Some(80.0), Some(&h43), 120), Err("approval_mismatch"));
         assert_eq!(p.check(&bound, "bot", "wipe_db", Some(80.0), None, 120), Err("approval_mismatch"));
         assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), Some(&h42), 120), Err("approval_mismatch"));
+    }
+
+    #[test]
+    fn a_new_value_waits_after_its_approval() {
+        let p = ApprovalPolicy { ttl_secs: 60, new_value_delay_secs: 30, ..Default::default() };
+        let nv = ApprovalRow { note: Some("new_values=to_iban".into()), ..row("approved", false) };
+        // Accordee a 110 : rien avant 140, puis utilisable jusqu'a 100 + 60 + 30.
+        assert_eq!(p.check(&nv, "bot", "wipe_db", Some(80.0), None, 120), Err("approval_waiting"));
+        assert_eq!(p.check(&nv, "bot", "wipe_db", Some(80.0), None, 140), Ok(()));
+        assert_eq!(p.check(&nv, "bot", "wipe_db", Some(80.0), None, 190), Ok(()));
+        assert_eq!(p.check(&nv, "bot", "wipe_db", Some(80.0), None, 191), Err("approval_expired"));
+        // Un accord qui ne porte pas sur une nouvelle valeur n'attend pas.
+        assert_eq!(p.check(&row("approved", false), "bot", "wipe_db", Some(80.0), None, 120), Ok(()));
+    }
+
+    #[test]
+    fn a_value_tied_to_a_supplier_needs_the_supplier() {
+        let p = ApprovalPolicy { new_values: parse_new_values(Some("wire_*:iban@supplier".into())), ..Default::default() };
+        let a = p.new_values_for("wire_x", Some(&serde_json::json!({"iban": "FR76 0189", "supplier": "Acme"}))).unwrap();
+        assert!(a.unreadable.is_empty());
+        assert_eq!(a.keys[0].1, value_key("iban", "fr760189"), "meme cle qu'une valeur sans fournisseur");
+        assert_eq!(a.groups, vec![(value_key("iban", "fr760189"), value_key("supplier", "acme"), "0189".to_string())]);
+        let b = p.new_values_for("wire_x", Some(&serde_json::json!({"iban": "FR76 0189"}))).unwrap();
+        assert_eq!(b.unreadable, vec!["iban".to_string()], "sans fournisseur : accord");
     }
 
     #[test]

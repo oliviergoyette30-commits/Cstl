@@ -585,6 +585,11 @@ class ApprovalRequired(ActionDenied):
         self.above_approved = [v for v in (self.fields.get("above_approved") or "").split("+") if v]
         # Refroidissement (2026-12-09) : valeur connue, deja servie il y a trop peu de temps.
         self.cooldown = [v for v in (self.fields.get("cooldown") or "").split("+") if v]
+        # Changement de compte (2026-12-10) : nouvelle valeur pour un fournisseur
+        # qui en avait deja une, ses 4 derniers caracteres, et les accords exiges.
+        self.replaces = [v for v in (self.fields.get("replaces") or "").split("+") if v]
+        self.previous = [v for v in (self.fields.get("previous") or "").split("+") if v]
+        self.approvers_needed = int(self.fields.get("approvers_needed") or 1)
 
 
 class ControlDenied(Exception):

@@ -200,16 +200,49 @@ pub struct ApprovalRow {
     /// canonique en base64url, pour que l'approbateur voie ce qu'il approuve.
     pub args_sha256: Option<String>,
     pub args_b64: Option<String>,
+    pub decided_at: Option<i64>,
+    /// Approbateurs differents exiges (2026-12-10), et ceux qui ont deja dit oui.
+    pub needed: i64,
+    pub approved_by: Vec<String>,
+    /// Pourquoi l'accord est demande (`new_values=...`, `replaces=...`), montre
+    /// a l'approbateur.
+    pub note: Option<String>,
 }
+
+/// Colonnes lues par `ApprovalRow::from_row`, dans l'ordre.
+const APPROVAL_COLS: &str = "id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64, \
+                             decided_at, needed, approved_by, note";
 
 impl ApprovalRow {
     fn from_row(r: &rusqlite::Row) -> rusqlite::Result<Self> {
         Ok(ApprovalRow {
             id: r.get(0)?, agent: r.get(1)?, action: r.get(2)?, amount: r.get(3)?, requested_at: r.get(4)?,
             status: r.get(5)?, decided_by: r.get(6)?, reason: r.get(7)?, consumed: r.get::<_, i64>(8)? != 0,
-            args_sha256: r.get(9)?, args_b64: r.get(10)?,
+            args_sha256: r.get(9)?, args_b64: r.get(10)?, decided_at: r.get(11)?,
+            needed: r.get::<_, Option<i64>>(12)?.unwrap_or(1).max(1),
+            approved_by: r.get::<_, Option<String>>(13)?.unwrap_or_default().split(',')
+                .filter(|v| !v.is_empty()).map(str::to_string).collect(),
+            note: r.get(14)?,
         })
     }
+
+    /// L'accord porte-t-il sur une valeur jamais approuvee ?
+    pub fn is_new_value(&self) -> bool {
+        self.note.as_deref().is_some_and(|n| n.split(", ").any(|f| f.starts_with("new_values=")))
+    }
+}
+
+/// Resultat d'un oui ou d'un non sur une demande d'accord.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApprovalVote {
+    /// Decidee : approuvee (tous les oui sont la) ou refusee.
+    Decided,
+    /// Oui enregistre, il en manque : (oui recus, oui exiges).
+    Partial(i64, i64),
+    /// Cet approbateur a deja dit oui.
+    AlreadyVoted,
+    /// Plus en attente (deja decidee, ou inconnue).
+    NotPending,
 }
 
 /// Ligne brute de `load_agents` : (name, version, capabilities, trust_score, public_key).
@@ -512,7 +545,10 @@ impl AdnStore {
                 reason TEXT,
                 consumed INTEGER NOT NULL DEFAULT 0,
                 args_sha256 TEXT,
-                args_b64 TEXT
+                args_b64 TEXT,
+                needed INTEGER,
+                approved_by TEXT,
+                note TEXT
             );
             CREATE TABLE IF NOT EXISTS known_values (
                 key TEXT PRIMARY KEY,
@@ -522,7 +558,9 @@ impl AdnStore {
                 approval_id TEXT,
                 at INTEGER NOT NULL,
                 max_amount REAL,
-                last_used_at INTEGER
+                last_used_at INTEGER,
+                grp TEXT,
+                hint TEXT
             );
             CREATE TABLE IF NOT EXISTS issued_tokens (
                 audit_hash TEXT PRIMARY KEY,
@@ -843,12 +881,17 @@ impl AdnStore {
         // anciennes. L'ajouter au CREATE TABLE ci-dessus ne suffit pas pour les
         // bases existantes -- ADD COLUMN est idempotent (echoue silencieusement si
         // la colonne existe deja).
-        // Accords lies aux arguments exacts (2026-12-05), meme patron.
-        for col in ["args_sha256", "args_b64"] {
-            if let Err(e) = conn.execute(&format!("ALTER TABLE approvals ADD COLUMN {col} TEXT"), []) {
+        // Accords lies aux arguments exacts (2026-12-05), meme patron ; plusieurs
+        // approbateurs et motif (2026-12-10) ; valeurs connues (2026-12-09/10).
+        for (table, col, ty) in [("approvals", "args_sha256", "TEXT"), ("approvals", "args_b64", "TEXT"),
+                                 ("approvals", "needed", "INTEGER"), ("approvals", "approved_by", "TEXT"),
+                                 ("approvals", "note", "TEXT"), ("known_values", "max_amount", "REAL"),
+                                 ("known_values", "last_used_at", "INTEGER"), ("known_values", "grp", "TEXT"),
+                                 ("known_values", "hint", "TEXT")] {
+            if let Err(e) = conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {ty}"), []) {
                 let msg = e.to_string();
                 if !msg.contains("duplicate column name") && !msg.contains("no such table") {
-                    eprintln!("[AdnStore] ⚠️  migration approvals.{col} echouee (inattendu): {}", msg);
+                    eprintln!("[AdnStore] ⚠️  migration {table}.{col} echouee (inattendu): {}", msg);
                 }
             }
         }
@@ -2067,32 +2110,55 @@ impl AdnStore {
     /// `args_sha256` / `args_b64` (2026-12-05) : les arguments exacts.
     #[allow(clippy::too_many_arguments)]
     pub fn create_approval(&self, id: &str, agent: &str, action: &str, amount: Option<&str>, at: i64,
-                           args_sha256: Option<&str>, args_b64: Option<&str>) -> Result<(), rusqlite::Error> {
+                           args_sha256: Option<&str>, args_b64: Option<&str>, needed: i64, note: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT INTO approvals (id, agent, action, amount, requested_at, status, args_sha256, args_b64) VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7)",
-            params![id, agent, action, amount, at, args_sha256, args_b64],
+            "INSERT INTO approvals (id, agent, action, amount, requested_at, status, args_sha256, args_b64, needed, note) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7, ?8, ?9)",
+            params![id, agent, action, amount, at, args_sha256, args_b64, needed.max(1), note],
         )?;
         Ok(())
     }
 
     pub fn get_approval(&self, id: &str) -> Result<Option<ApprovalRow>, rusqlite::Error> {
         self.conn
-            .query_row(
-                "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64 FROM approvals WHERE id = ?1",
-                [id],
-                ApprovalRow::from_row,
-            )
+            .query_row(&format!("SELECT {APPROVAL_COLS} FROM approvals WHERE id = ?1"), [id], ApprovalRow::from_row)
             .optional()
     }
 
-    /// Decide une demande EN ATTENTE. `Ok(false)` : pas en attente (deja
-    /// decidee, ou inconnue).
-    pub fn decide_approval(&self, id: &str, approve: bool, by: &str, reason: Option<&str>, at: i64) -> Result<bool, rusqlite::Error> {
-        let n = self.conn.execute(
-            "UPDATE approvals SET status = ?2, decided_by = ?3, reason = ?4, decided_at = ?5 WHERE id = ?1 AND status = 'pending'",
-            params![id, if approve { "approved" } else { "rejected" }, by, reason, at],
-        )?;
-        Ok(n > 0)
+    /// Un oui ou un non sur une demande EN ATTENTE. Un non decide tout de
+    /// suite ; un oui ne decide qu'une fois `needed` approbateurs DIFFERENTS
+    /// d'accord (2026-12-10). Atomique : une seule transaction.
+    pub fn decide_approval(&self, id: &str, approve: bool, by: &str, reason: Option<&str>, at: i64) -> Result<ApprovalVote, rusqlite::Error> {
+        let tx = self.conn.unchecked_transaction()?;
+        let row: Option<(String, Option<i64>, Option<String>)> = tx.query_row(
+            "SELECT status, needed, approved_by FROM approvals WHERE id = ?1", [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let Some((status, needed, list)) = row else { return Ok(ApprovalVote::NotPending) };
+        if status != "pending" {
+            return Ok(ApprovalVote::NotPending);
+        }
+        let mut voters: Vec<String> = list.unwrap_or_default().split(',').filter(|v| !v.is_empty()).map(str::to_string).collect();
+        let needed = needed.unwrap_or(1).max(1);
+        let vote = if !approve {
+            tx.execute("UPDATE approvals SET status = 'rejected', decided_by = ?2, reason = ?3, decided_at = ?4 WHERE id = ?1",
+                       params![id, by, reason, at])?;
+            ApprovalVote::Decided
+        } else if voters.iter().any(|v| v == by) {
+            ApprovalVote::AlreadyVoted
+        } else {
+            voters.push(by.to_string());
+            let n = voters.len() as i64;
+            if n >= needed {
+                tx.execute("UPDATE approvals SET status = 'approved', decided_by = ?2, reason = ?3, decided_at = ?4, approved_by = ?5 WHERE id = ?1",
+                           params![id, by, reason, at, voters.join(",")])?;
+                ApprovalVote::Decided
+            } else {
+                tx.execute("UPDATE approvals SET approved_by = ?2 WHERE id = ?1", params![id, voters.join(",")])?;
+                ApprovalVote::Partial(n, needed)
+            }
+        };
+        tx.commit()?;
+        Ok(vote)
     }
 
     /// Une valeur d'argument deja approuvee par un humain (regle des nouvelles
@@ -2116,16 +2182,28 @@ impl AdnStore {
     /// elle : une nouvelle approbation d'un montant plus haut releve le plafond.
     #[allow(clippy::too_many_arguments)]
     pub fn add_known_value(&self, key: &str, arg: &str, action: &str, approved_by: Option<&str>,
-                           approval_id: &str, at: i64, amount: Option<f64>) -> Result<(), rusqlite::Error> {
+                           approval_id: &str, at: i64, amount: Option<f64>, group: Option<(&str, &str)>) -> Result<(), rusqlite::Error> {
+        let (grp, hint) = group.unzip();
         self.conn.execute(
-            "INSERT INTO known_values (key, arg, action, approved_by, approval_id, at, max_amount) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+            "INSERT INTO known_values (key, arg, action, approved_by, approval_id, at, max_amount, grp, hint) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
              ON CONFLICT(key) DO UPDATE SET max_amount = CASE \
                WHEN excluded.max_amount IS NULL THEN known_values.max_amount \
                WHEN known_values.max_amount IS NULL OR excluded.max_amount > known_values.max_amount THEN excluded.max_amount \
-               ELSE known_values.max_amount END",
-            params![key, arg, action, approved_by, approval_id, at, amount],
+               ELSE known_values.max_amount END, \
+               grp = COALESCE(known_values.grp, excluded.grp), hint = COALESCE(known_values.hint, excluded.hint)",
+            params![key, arg, action, approved_by, approval_id, at, amount, grp, hint],
         )?;
         Ok(())
+    }
+
+    /// Les 4 derniers caracteres des AUTRES valeurs deja approuvees pour ce
+    /// fournisseur (2026-12-10) : un nouvel IBAN qui en remplace un connu.
+    pub fn group_hints(&self, grp: &str, except_key: &str) -> Result<Vec<String>, rusqlite::Error> {
+        let mut st = self.conn.prepare(
+            "SELECT hint FROM known_values WHERE grp = ?1 AND key != ?2 AND hint IS NOT NULL ORDER BY at, key LIMIT 5")?;
+        let rows = st.query_map(params![grp, except_key], |r| r.get::<_, String>(0))?;
+        rows.collect()
     }
 
     /// Usage unique d'un accord. `Ok(false)` : deja utilise.
@@ -2137,8 +2215,8 @@ impl AdnStore {
     /// Demandes en attente, les plus anciennes d'abord.
     pub fn pending_approvals(&self, since: i64, limit: usize) -> Result<Vec<ApprovalRow>, rusqlite::Error> {
         let mut st = self.conn.prepare(
-            "SELECT id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64 FROM approvals \
-             WHERE status = 'pending' AND requested_at >= ?1 ORDER BY requested_at, id LIMIT ?2",
+            &format!("SELECT {APPROVAL_COLS} FROM approvals \
+             WHERE status = 'pending' AND requested_at >= ?1 ORDER BY requested_at, id LIMIT ?2"),
         )?;
         let rows = st.query_map(params![since, limit as i64], ApprovalRow::from_row)?;
         rows.collect()
@@ -3909,11 +3987,11 @@ mod tests {
     #[test]
     fn test_approvals_are_decided_once_and_used_once() {
         let s = AdnStore::open(":memory:").unwrap();
-        s.create_approval("a1", "bot", "wipe_db", None, 10, None, None).unwrap();
+        s.create_approval("a1", "bot", "wipe_db", None, 10, None, None, 1, None).unwrap();
         assert_eq!(s.pending_approvals(0, 10).unwrap().len(), 1);
         assert!(!s.consume_approval("a1").unwrap(), "en attente : pas utilisable");
-        assert!(s.decide_approval("a1", true, "alice", Some("ok"), 11).unwrap());
-        assert!(!s.decide_approval("a1", false, "mallory", None, 12).unwrap(), "deja decidee");
+        assert_eq!(s.decide_approval("a1", true, "alice", Some("ok"), 11).unwrap(), ApprovalVote::Decided);
+        assert_eq!(s.decide_approval("a1", false, "mallory", None, 12).unwrap(), ApprovalVote::NotPending, "deja decidee");
         let row = s.get_approval("a1").unwrap().unwrap();
         assert_eq!((row.status.as_str(), row.decided_by.as_deref()), ("approved", Some("alice")));
         assert!(s.consume_approval("a1").unwrap());
@@ -3921,6 +3999,32 @@ mod tests {
         assert!(s.pending_approvals(0, 10).unwrap().is_empty());
         s.record_issued_token("sha256:x", "bot", "wipe_db", Some("ab"), 99, None, None, None, None).unwrap();
         assert_eq!(s.issued_token("sha256:x").unwrap(), Some(("bot".into(), "wipe_db".into(), Some("ab".into()), 99)));
+    }
+
+    #[test]
+    fn two_different_approvers_are_needed_and_one_no_is_enough() {
+        let s = AdnStore::open(":memory:").unwrap();
+        s.create_approval("a2", "bot", "wire", None, 10, None, None, 2, Some("new_values=iban")).unwrap();
+        assert_eq!(s.decide_approval("a2", true, "alice", None, 11).unwrap(), ApprovalVote::Partial(1, 2));
+        assert_eq!(s.decide_approval("a2", true, "alice", None, 12).unwrap(), ApprovalVote::AlreadyVoted, "le meme deux fois");
+        assert!(!s.consume_approval("a2").unwrap(), "un seul oui : pas utilisable");
+        assert_eq!(s.decide_approval("a2", true, "bob", None, 13).unwrap(), ApprovalVote::Decided);
+        let row = s.get_approval("a2").unwrap().unwrap();
+        assert_eq!((row.status.as_str(), row.approved_by.clone(), row.decided_at), ("approved", vec!["alice".to_string(), "bob".to_string()], Some(13)));
+        assert!(row.is_new_value());
+        s.create_approval("a3", "bot", "wire", None, 10, None, None, 2, None).unwrap();
+        assert_eq!(s.decide_approval("a3", true, "alice", None, 11).unwrap(), ApprovalVote::Partial(1, 2));
+        assert_eq!(s.decide_approval("a3", false, "carol", None, 12).unwrap(), ApprovalVote::Decided);
+        assert_eq!(s.get_approval("a3").unwrap().unwrap().status, "rejected");
+    }
+
+    #[test]
+    fn a_supplier_remembers_its_previous_values() {
+        let s = AdnStore::open(":memory:").unwrap();
+        s.add_known_value("k1", "iban", "wire", Some("alice"), "a1", 10, Some(100.0), Some(("acme", "0189"))).unwrap();
+        assert_eq!(s.group_hints("acme", "k2").unwrap(), vec!["0189".to_string()]);
+        assert!(s.group_hints("acme", "k1").unwrap().is_empty(), "pas soi-meme");
+        assert!(s.group_hints("other", "k2").unwrap().is_empty());
     }
 
     #[test]
