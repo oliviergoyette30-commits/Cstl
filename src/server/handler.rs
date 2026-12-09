@@ -224,6 +224,8 @@ async fn build_policy_bundle(
     let mut server_only = approvals.actions.clone();
     // Une nouvelle valeur se juge sur l'historique des accords : jamais en local.
     server_only.extend(approvals.new_value_patterns().cloned());
+    // Les preuves exigees se lisent dans le registre du serveur : jamais en local.
+    server_only.extend(super::evidence::EvidencePolicy::from_env().patterns().cloned());
     server_only.extend(std::env::var("AMTHE_INTENT_ACTIONS").ok().unwrap_or_default()
         .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     // Les actions confiees a OPA ou Cedar ne se decident pas localement.
@@ -1621,7 +1623,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     // stockage.
                     if let Some(p) = payload.intent.get("purpose").map(String::as_str).filter(|p| {
                         matches!(*p, "action_request" | "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt")
+                                    | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence")
                     }) {
                         if !payload.relations.is_empty() {
                             let who = payload.intent.get("sender").map(String::as_str).unwrap_or("");
@@ -1656,7 +1658,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                     //   emergency_stop : un auteur de politique seulement.
                     let control = payload.intent.get("purpose").map(String::as_str)
                         .filter(|p| matches!(*p, "key_revoke" | "key_enroll" | "emergency_stop" | "approval_decision"
-                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt"))
+                                                 | "mandate_grant" | "mandate_revoke" | "agent_sponsor" | "execution_receipt" | "evidence"))
                         .map(str::to_string);
                     if let Some(purpose) = control {
                         let sender = payload.intent.get("sender").cloned().unwrap_or_default();
@@ -1853,6 +1855,39 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     }
                                 }
                             }
+                        } else if purpose == "evidence" {
+                            // Preuve (2026-12-10, evidence.rs) : deposee par une source nommee
+                            // pour ce type ; annulee (`status=void`) par une source, un auteur
+                            // de politique ou un approbateur. Jamais par l'agent qui paie.
+                            let ev = super::evidence::EvidencePolicy::from_env();
+                            let status = get("status").unwrap_or_else(|| "valid".to_string());
+                            let fields = get("fields_b64").map(|b| {
+                                use base64::Engine;
+                                base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                                    .filter(|v| v.is_object())
+                            });
+                            match (get("kind"), get("evidence_id")) {
+                                (Some(k), _) if !valid_name(&k) => Err("invalid_kind"),
+                                (_, Some(i)) if !valid_name(&i) => Err("invalid_evidence_id"),
+                                (Some(_), Some(_)) if !matches!(status.as_str(), "valid" | "void") => Err("invalid_status"),
+                                (Some(k), Some(_)) if !(ev.is_source(&k, &sender)
+                                    || (status == "void" && (is_author || super::approval::ApprovalPolicy::from_env().is_approver(&sender)))) => Err("not_authorized"),
+                                (Some(_), Some(_)) if status == "valid" && !matches!(fields, Some(Some(_))) => Err("invalid_fields"),
+                                (Some(_), Some(_)) if get("fields_b64").is_some_and(|f| f.len() > 16_384) => Err("fields_too_large"),
+                                (Some(k), Some(i)) => {
+                                    let json = fields.flatten().unwrap_or_else(|| serde_json::json!({})).to_string();
+                                    let digest = {
+                                        use sha2::{Digest, Sha256};
+                                        hex::encode(Sha256::digest(json.as_bytes()))
+                                    };
+                                    match ctx.adn_store.lock().await.add_evidence(&k, &i, &sender, &status, &json, reason_text.as_deref(), now) {
+                                        Ok(()) => Ok(format!("kind={k}, evidence_id={i}, source={sender}, status={status}, fields_sha256={digest}")),
+                                        Err(e) => { error!("[Handler] add_evidence failed: {}", e); Err("store_error") }
+                                    }
+                                }
+                                _ => Err("missing_kind_or_evidence_id"),
+                            }
                         } else if purpose == "key_enroll" {
                             match (get("agent"), get("public_key")) {
                                 _ if !is_author => Err("not_authorized"),
@@ -1919,6 +1954,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     "mandate_revoke" => "mandate_revoked",
                                     "agent_sponsor" => "agent_sponsored",
                                     "execution_receipt" => "execution_recorded",
+                                    "evidence" => "evidence_recorded",
                                     _ => "emergency_stop_set",
                                 };
                                 format!(
@@ -2315,6 +2351,39 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     }
                                 }
                             }
+                            // Preuves exigees (2026-12-10, evidence.rs) : avant tout accord
+                            // humain, l'appel doit egaler des preuves signees par des sources
+                            // independantes de l'agent. Sinon refus, quelles que soient les regles.
+                            let evidence_policy = super::evidence::EvidencePolicy::from_env();
+                            let d = match action.as_deref() {
+                                Some(a) if d.allowed && evidence_policy.for_action(a).next().is_some() => {
+                                    let args = args_b64.as_deref().and_then(|b| {
+                                        use base64::Engine;
+                                        base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+                                    let checked = super::evidence::check(&evidence_policy, a, args.as_ref(), |k, i| {
+                                        match store.latest_evidence(k, i) {
+                                            Ok(Some((source, status, fields))) => Some(super::evidence::Stored {
+                                                source, status, fields: serde_json::from_str(&fields).unwrap_or_default(),
+                                            }),
+                                            Ok(None) => None,
+                                            Err(e) => { error!("[Handler] latest_evidence failed: {}", e); None }
+                                        }
+                                    });
+                                    match checked {
+                                        Ok(used) => {
+                                            if !used.is_empty() {
+                                                approval_note.push_str(&format!(", evidence={}", used.join("+")));
+                                            }
+                                            d
+                                        }
+                                        Err((reason, rule)) => super::action_authorization::Decision {
+                                            allowed: false, reason, rule: Some(rule), ..d
+                                        },
+                                    }
+                                }
+                                _ => d,
+                            };
                             let d = match action.as_deref() {
                                 Some(a) if d.allowed && (approvals.requires(a) || !unknown_values.is_empty() || !above_approved.is_empty()
                                                          || !cooling.is_empty()) => {

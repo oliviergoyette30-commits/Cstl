@@ -550,6 +550,17 @@ impl AdnStore {
                 approved_by TEXT,
                 note TEXT
             );
+            CREATE TABLE IF NOT EXISTS evidence (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                evidence_id TEXT NOT NULL,
+                source TEXT NOT NULL,
+                status TEXT NOT NULL,
+                fields TEXT NOT NULL,
+                reason TEXT,
+                at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS evidence_by_id ON evidence(kind, evidence_id, seq);
             CREATE TABLE IF NOT EXISTS known_values (
                 key TEXT PRIMARY KEY,
                 arg TEXT NOT NULL,
@@ -2195,6 +2206,26 @@ impl AdnStore {
             params![key, arg, action, approved_by, approval_id, at, amount, grp, hint],
         )?;
         Ok(())
+    }
+
+    /// Preuve deposee par une source (2026-12-10, server/evidence.rs). Chaque
+    /// depot s'ajoute ; la plus recente d'un (type, identifiant) fait foi.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_evidence(&self, kind: &str, id: &str, source: &str, status: &str, fields: &str,
+                        reason: Option<&str>, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT INTO evidence (kind, evidence_id, source, status, fields, reason, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![kind, id, source, status, fields, reason, at],
+        )?;
+        Ok(())
+    }
+
+    /// La preuve la plus recente : (source, statut, champs JSON).
+    pub fn latest_evidence(&self, kind: &str, id: &str) -> Result<Option<(String, String, String)>, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT source, status, fields FROM evidence WHERE kind = ?1 AND evidence_id = ?2 ORDER BY seq DESC LIMIT 1",
+            params![kind, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ).optional()
     }
 
     /// Les 4 derniers caracteres des AUTRES valeurs deja approuvees pour ce

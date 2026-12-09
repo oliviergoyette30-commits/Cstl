@@ -26,6 +26,7 @@ pub mod schema;
 pub mod tree_check;
 pub mod emergency;
 pub mod approval;
+pub mod evidence;
 pub mod mandate;
 pub mod policy_verify;
 pub mod policy_expr;

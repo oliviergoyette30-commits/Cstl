@@ -1580,6 +1580,66 @@ payee, not to the attacker. A value a human approved stays known for every
 agent. Live test:
 `sdk/python/test_new_payee_live.py`.
 
+**Required evidence before a payment** (2026-12-10). The rules decide who
+may pay and how much. They cannot tell whether the invoice is real, or
+whether the goods arrived. Evidence comes from **named sources**, never from
+the agent that pays:
+
+```bash
+AMTHE_EVIDENCE_SOURCES="invoice:reader_*,receipt:warehouse_*"
+AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id)"
+```
+
+- `kind(id_arg;f1,f2)`: the call's argument `id_arg` names the evidence,
+  and the fields `f1, f2` must equal the call's arguments (numbers as
+  numbers; spaces, hyphens and case do not count otherwise).
+- A source declares evidence with a signed `purpose=evidence`:
+  `reader.submit_evidence("invoice", "F-1182", {"to_iban": ..., "amount": 500,
+  "supplier": "acme"})`. Only an agent listed for that kind may do so
+  (`not_authorized` for the paying agent).
+- Refusals: `evidence_missing`, `evidence_mismatch` (the rule names the
+  field: `evidence:invoice.to_iban`) and `evidence_void`. A badly written
+  configuration refuses the action (`evidence_config_invalid`).
+- **A dispute blocks the payment:** `void_evidence("invoice", id)`, by the
+  source, a policy author or an approver. A cancellation wins over the
+  evidence, so a genuine invoice that must not be paid is not paid.
+- The local bundle answers `server_required` for these actions. Signed
+  configuration: `evidence_sources`, `evidence_required`.
+
+**The invoice reader** (`amthe-invoice-reader`, `amthe_invoice_reader.py`)
+is the `invoice` source. It reads the supplier's email, not the agent:
+- checks DKIM itself (`cryptography` only): `rsa-sha256` (1024 bits or
+  more) and `ed25519-sha256`, relaxed and simple. It refuses `l=` (a body
+  only partly signed), an expired signature, a test or revoked key, an
+  unsigned `From` or `Content-Type`, and a second `From`;
+- requires DMARC alignment (the `d=` domain is the From domain, or a parent
+  of it) and the supplier's domain from a table
+  (`--suppliers '{"acme": ["acme.com"]}'`);
+- reads one JSON invoice attachment (`invoice_id`, `to_iban`, `amount`,
+  optional `supplier`, which must match) and declares it.
+
+```bash
+amthe-invoice-reader --agent reader_1 --suppliers suppliers.json facture.eml
+```
+
+Checked against the signed example of RFC 8463 (made by other software),
+and against every tampering in `sdk/python/test_invoice_reader.py`. A first
+version hashed only the signature header: the tests that signed and checked
+with the same code passed, and the RFC example found it.
+
+Limits:
+- the DKIM key comes from DNS: dnspython if installed, otherwise DNS over
+  HTTPS (`AMTHE_DOH_URL`, Cloudflare by default, which sees the domains
+  asked). DNSSEC is not checked here, so someone who controls the reader's
+  DNS can give a false key;
+- DKIM proves the supplier's domain sent the email, not that the supplier's
+  mailbox was not hacked. That case is the two approvers and the delay of a
+  changed bank account, above;
+- a confirmation of payee (the bank's name for an IBAN) is one more evidence
+  kind from a source that calls the bank: `cop(to_iban;supplier)`.
+
+Live test: `sdk/python/test_evidence_live.py`.
+
 **Live token check.** A token stays valid for up to 60 s. A revocation or
 an emergency stop must also stop the tokens already issued. Spec section
 7.6.

@@ -59,6 +59,8 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "approval_actions", env: "AMTHE_APPROVAL_ACTIONS", kind: Kind::Names },
     Setting { key: "approval_new_values", env: "AMTHE_APPROVAL_NEW_VALUES", kind: Kind::Text },
     Setting { key: "approval_value_cooldown_secs", env: "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS", kind: Kind::Int(1, 31_536_000) },
+    Setting { key: "evidence_sources", env: "AMTHE_EVIDENCE_SOURCES", kind: Kind::Text },
+    Setting { key: "evidence_required", env: "AMTHE_EVIDENCE_REQUIRED", kind: Kind::Text },
     Setting { key: "approval_new_value_approvers", env: "AMTHE_APPROVAL_NEW_VALUE_APPROVERS", kind: Kind::Int(1, 5) },
     Setting { key: "approval_new_value_delay_secs", env: "AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS", kind: Kind::Int(1, 2_592_000) },
     Setting { key: "approval_ttl_secs", env: "AMTHE_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },

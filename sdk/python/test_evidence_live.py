@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""
+test_evidence_live.py -- preuves exigees avant un paiement, contre le VRAI
+serveur (2026-12-10).
+
+Avec `AMTHE_EVIDENCE_SOURCES=invoice:reader_*,receipt:warehouse_*` et
+`AMTHE_EVIDENCE_REQUIRED=wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id)` :
+  - un virement sans facture lue par le lecteur est refuse (`evidence_missing`) ;
+  - l'agent qui paie ne peut pas declarer de preuve lui-meme (`not_authorized`) ;
+  - une facture lue (DKIM verifie par `amthe_invoice_reader`) mais un IBAN,
+    un montant ou un fournisseur different : `evidence_mismatch`, et la regle
+    nomme le champ ;
+  - sans reception de marchandise : `evidence_missing` (receipt) ;
+  - avec les deux preuves et les memes valeurs : jeton ;
+  - une facture annulee (litige) par un approbateur : `evidence_void` ;
+  - un courriel forge n'est jamais declare : le lecteur le refuse avant.
+Saute si target/debug/amthe_parser n'est pas compile.
+"""
+import io
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import pytest
+
+SDK = Path(__file__).resolve().parent
+REPO = SDK.parent.parent
+BINARY = REPO / "target" / "debug" / "amthe_parser"
+sys.path.insert(0, str(SDK))
+PORT = 6681
+
+
+@pytest.fixture(scope="module")
+def server():
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin amthe_parser requis")
+    work = Path(tempfile.mkdtemp(prefix="amthe_evidence_"))
+    env = {**os.environ, "AMTHE_PORT": str(PORT), "AMTHE_REST_PORT": "9711", "AMTHE_KB_VERIFY": "off",
+           "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*", "AMTHE_ACTION_DEFAULT": "deny",
+           "AMTHE_REST_TOKEN": "e" * 40,
+           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*",
+           "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id)"}
+    for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_APPROVAL_ACTIONS",
+              "AMTHE_ANOMALY_MAX_PER_MIN", "AMTHE_APPROVAL_NEW_VALUES", "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS"):
+        env.pop(k, None)
+    proc = subprocess.Popen([str(BINARY)], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        try:
+            socket.create_connection(("127.0.0.1", PORT), timeout=0.5).close()
+            break
+        except OSError:
+            time.sleep(0.25)
+    yield work
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+@pytest.fixture
+def mk(server, monkeypatch):
+    monkeypatch.setenv("HOME", str(server))
+    import amthe_llm_agent as m
+
+    def make(prefix):
+        with redirect_stdout(io.StringIO()):
+            a = m.AmtheAgent(f"{prefix}_{uuid.uuid4().hex[:6]}", "none", port=PORT)
+            assert a.register()
+        return a
+    return make
+
+
+def test_a_payment_needs_a_verified_invoice_and_a_receipt(server, mk):
+    import amthe_invoice_reader as r
+    import amthe_llm_agent as m
+    import test_invoice_reader as t
+
+    owner, bot, reader, warehouse, human = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("human")
+    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
+                           "amount_at_most": "1000"}], (server / "amthe_adn.db.server_key.pub").read_text())
+    inv_id = "F-" + uuid.uuid4().hex[:6]
+    iban = "FR7630006000011234567890189"
+    args = {"invoice_id": inv_id, "to_iban": iban, "amount": 500, "supplier": "acme"}
+
+    def refused(a):
+        with pytest.raises(m.ActionDenied) as e:
+            bot.authorize("wire_transfer", amount=a["amount"], args=a)
+        return e.value.reason, e.value.rule
+
+    # aucune preuve
+    assert refused(args)[0] == "evidence_missing"
+    # l'agent qui paie ne peut pas se fabriquer une facture
+    with pytest.raises(m.ControlDenied) as e:
+        bot.submit_evidence("invoice", inv_id, {"to_iban": iban, "amount": 500, "supplier": "acme"})
+    assert e.value.reason == "not_authorized"
+    # un courriel forge n'est jamais declare
+    forged = t.mail(invoice={"invoice_id": inv_id, "supplier": "acme", "to_iban": "DE89370400440532013000", "amount": 500})
+    with pytest.raises(r.InvoiceError):
+        r.read_invoice(forged, t.SUPPLIERS, t.lookup)
+    # la vraie facture, signee DKIM par acme.com, lue et declaree par le lecteur
+    raw = t.signed(t.mail(invoice={"invoice_id": inv_id, "supplier": "acme", "to_iban": iban, "amount": 500}))
+    r.submit_invoice(reader, r.read_invoice(raw, t.SUPPLIERS, t.lookup))
+    # autre IBAN, autre montant, autre fournisseur : refuses, le champ est nomme
+    assert refused({**args, "to_iban": "DE89370400440532013000"}) == ("evidence_mismatch", "evidence:invoice.to_iban")
+    assert refused({**args, "amount": 900}) == ("evidence_mismatch", "evidence:invoice.amount")
+    assert refused({**args, "supplier": "globex"}) == ("evidence_mismatch", "evidence:invoice.supplier")
+    # pas encore de reception de marchandise
+    assert refused(args)[0] == "evidence_missing"
+    # l'entrepot ne peut pas declarer de facture, seulement des receptions
+    with pytest.raises(m.ControlDenied):
+        warehouse.submit_evidence("invoice", inv_id, {"to_iban": "X", "amount": 1, "supplier": "acme"})
+    warehouse.submit_evidence("receipt", inv_id, {"items": 3})
+    # tout concorde : jeton
+    assert bot.authorize("wire_transfer", amount=500, args=args)
+    # un litige : un approbateur annule la facture, plus aucun paiement
+    human.void_evidence("invoice", inv_id, reason="litige ouvert")
+    assert refused(args)[0] == "evidence_void"
+    # l'agent ne peut pas annuler, ni reactiver
+    with pytest.raises(m.ControlDenied):
+        bot.void_evidence("invoice", inv_id)
