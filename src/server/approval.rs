@@ -67,6 +67,44 @@ pub struct ApprovalPolicy {
     pub new_value_approvers: i64,
     /// Secondes entre l'accord d'une nouvelle valeur et son premier jeton.
     pub new_value_delay_secs: i64,
+    /// Dictee a l'aveugle (2026-12-10) : l'approbateur ne voit pas la nouvelle
+    /// valeur ; il doit la taper telle que le fournisseur la lui dicte au
+    /// telephone. Sans appel, pas d'accord possible.
+    pub readback: bool,
+}
+
+/// Arguments a dicter, lus dans la note d'une demande (`readback=a+b`).
+pub fn readback_args(note: Option<&str>) -> Vec<String> {
+    note.unwrap_or("").split(", ").find_map(|p| p.strip_prefix("readback="))
+        .map(|v| v.split('+').filter(|a| !a.is_empty()).map(str::to_string).collect()).unwrap_or_default()
+}
+
+fn decode_args(args_b64: Option<&str>) -> Option<serde_json::Value> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(args_b64?).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// La valeur dictee est-elle celle de la demande (espaces, tirets, casse
+/// ignores) ?
+pub fn readback_ok(args_b64: Option<&str>, arg: &str, given: &str) -> bool {
+    let expected = decode_args(args_b64).and_then(|a| a.get(arg).and_then(normalize_value));
+    match (expected, normalize_value(&serde_json::Value::String(given.to_string()))) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// Les arguments, avec les valeurs a dicter cachees, pour l'approbateur.
+pub fn mask_args(args_b64: Option<&str>, hidden: &[String]) -> Option<String> {
+    use base64::Engine;
+    let mut v = decode_args(args_b64)?;
+    for h in hidden {
+        if let Some(slot) = v.get_mut(h.as_str()) {
+            *slot = serde_json::Value::String("[a faire dicter]".into());
+        }
+    }
+    Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(serde_json::to_vec(&v).ok()?))
 }
 
 /// Lit `AMTHE_APPROVAL_NEW_VALUES`. Une entree mal formee (sans `:`, ou avec
@@ -133,6 +171,7 @@ impl ApprovalPolicy {
             },
             new_value_delay_secs: std::env::var("AMTHE_APPROVAL_NEW_VALUE_DELAY_SECS").ok()
                 .and_then(|v| v.trim().parse().ok()).filter(|v| *v > 0).unwrap_or(0),
+            readback: matches!(std::env::var("AMTHE_APPROVAL_READBACK").as_deref().map(str::trim), Ok("1" | "true")),
         }
     }
 
@@ -307,5 +346,19 @@ mod tests {
         assert_ne!(value_key("iban", "fr76"), value_key("iban", "fr77"));
         assert_ne!(value_key("iban", "fr76"), value_key("to", "fr76"));
         assert!(q.new_values_for("read_logs", Some(&a)).is_none());
+    }
+
+    #[test]
+    fn a_value_to_read_back_is_hidden_and_must_match() {
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(br#"{"amount":500,"to_iban":"FR76 3000 6000 0189"}"#);
+        assert_eq!(readback_args(Some("new_values=to_iban, readback=to_iban")), vec!["to_iban".to_string()]);
+        assert!(readback_args(Some("new_values=to_iban")).is_empty() && readback_args(None).is_empty());
+        assert!(readback_ok(Some(&b64), "to_iban", "fr76-3000-6000-0189"));
+        assert!(!readback_ok(Some(&b64), "to_iban", "FR76 3000 6000 0188"));
+        assert!(!readback_ok(Some(&b64), "to_iban", "") && !readback_ok(None, "to_iban", "FR76"));
+        let masked = mask_args(Some(&b64), &["to_iban".to_string()]).unwrap();
+        let shown = String::from_utf8(base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(masked).unwrap()).unwrap();
+        assert!(shown.contains("500") && !shown.contains("0189"), "{shown}");
     }
 }

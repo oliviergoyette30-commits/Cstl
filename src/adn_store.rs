@@ -561,6 +561,14 @@ impl AdnStore {
                 at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS evidence_by_id ON evidence(kind, evidence_id, seq);
+            CREATE TABLE IF NOT EXISTS evidence_use (
+                kind TEXT NOT NULL,
+                evidence_id TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                request_id TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (kind, evidence_id)
+            );
             CREATE TABLE IF NOT EXISTS known_values (
                 key TEXT PRIMARY KEY,
                 arg TEXT NOT NULL,
@@ -2221,6 +2229,22 @@ impl AdnStore {
     }
 
     /// La preuve la plus recente : (source, statut, champs JSON).
+    /// La demande qui a deja obtenu un jeton avec cette preuve (2026-12-10) :
+    /// une preuve ne justifie qu'un paiement.
+    pub fn evidence_binding(&self, kind: &str, id: &str) -> Result<Option<(String, String)>, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT agent, request_id FROM evidence_use WHERE kind = ?1 AND evidence_id = ?2",
+            params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional()
+    }
+
+    pub fn bind_evidence(&self, kind: &str, id: &str, agent: &str, request_id: &str, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO evidence_use (kind, evidence_id, agent, request_id, at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![kind, id, agent, request_id, at],
+        ).map(|_| ())
+    }
+
     pub fn latest_evidence(&self, kind: &str, id: &str) -> Result<Option<(String, String, String)>, rusqlite::Error> {
         self.conn.query_row(
             "SELECT source, status, fields FROM evidence WHERE kind = ?1 AND evidence_id = ?2 ORDER BY seq DESC LIMIT 1",
@@ -2324,6 +2348,14 @@ impl AdnStore {
                 params![agent, request_id], ReceiptRow::from_row,
             )
             .optional()
+    }
+
+    /// Un recu `failed` existe-t-il pour ce request_id (preuve a usage unique liberee) ?
+    pub fn has_failed_receipt(&self, agent: &str, request_id: &str) -> Result<bool, rusqlite::Error> {
+        self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM execution_receipts WHERE agent = ?1 AND request_id = ?2 AND status = 'failed')",
+            params![agent, request_id], |r| r.get(0),
+        )
     }
 
     /// Le dernier jeton delivre a l'agent pour ce request_id.

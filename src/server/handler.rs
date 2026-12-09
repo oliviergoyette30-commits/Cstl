@@ -1295,6 +1295,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 rows.len()
                             );
                             for r in rows.iter().filter(|r| r.agent != sender) {
+                                // Dictee a l'aveugle : les valeurs a dicter ne sont pas montrees.
+                                let hidden = super::approval::readback_args(r.note.as_deref());
+                                let masked = (!hidden.is_empty()).then(|| super::approval::mask_args(r.args_b64.as_deref(), &hidden)).flatten();
                                 out.push_str(&format!(
                                     "APPROVAL [approval_id={}, agent={}, action={}{}{}{}{}, requested_at={}, expires_at={}]\n",
                                     r.id, wire_name(Some(&r.agent)), wire_name(Some(&r.action)),
@@ -1303,8 +1306,12 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     r.note.as_deref().map(|n| format!(", {n}")).unwrap_or_default(),
                                     if r.needed > 1 { format!(", approvals={}, approvers_needed={}", r.approved_by.len(), r.needed) } else { String::new() },
                                     // Arguments exacts (2026-12-05) : l'approbateur voit ce qu'il approuve.
-                                    r.args_sha256.as_deref().map(|h| format!(", args_sha256={h}{}",
-                                        r.args_b64.as_deref().map(|b| format!(", args_b64={b}")).unwrap_or_default())).unwrap_or_default(),
+                                    r.args_sha256.as_deref().map(|h| match (&masked, hidden.is_empty()) {
+                                        (_, true) => format!(", args_sha256={h}{}",
+                                            r.args_b64.as_deref().map(|b| format!(", args_b64={b}")).unwrap_or_default()),
+                                        (Some(m), false) => format!(", args_masked_b64={m}"),
+                                        (None, false) => String::new(),
+                                    }).unwrap_or_default(),
                                     r.requested_at, r.requested_at + approvals.ttl_secs,
                                 ));
                             }
@@ -1706,6 +1713,21 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     match store.get_approval(&id) {
                                         Ok(Some(row)) if row.agent == sender => Err("self_approval"),
                                         Ok(Some(row)) if now > row.requested_at + approvals.ttl_secs => Err("approval_expired"),
+                                        // Dictee a l'aveugle : un oui exige la valeur dictee par le fournisseur.
+                                        // Une valeur fausse rejette la demande : c'est un signe de fraude.
+                                        Ok(Some(row)) if dec == "approve" && super::approval::readback_args(row.note.as_deref()).iter().any(|arg| {
+                                            get(&format!("readback_{arg}")).is_none_or(|v| !super::approval::readback_ok(row.args_b64.as_deref(), arg, &v))
+                                        }) => {
+                                            let hidden = super::approval::readback_args(row.note.as_deref());
+                                            if hidden.iter().any(|arg| get(&format!("readback_{arg}")).is_none()) {
+                                                Err("readback_required")
+                                            } else {
+                                                if let Err(e) = store.decide_approval(&id, false, &sender, Some("readback_mismatch"), now) {
+                                                    error!("[Handler] decide_approval failed: {}", e);
+                                                }
+                                                Err("readback_mismatch")
+                                            }
+                                        }
                                         Ok(Some(row)) => match store.decide_approval(&id, dec == "approve", &sender, reason_text.as_deref(), now) {
                                             Ok(crate::adn_store::ApprovalVote::Decided) => Ok(format!(
                                                 "approval_id={id}, agent={}, action={}, decision={dec}{}",
@@ -2355,13 +2377,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // humain, l'appel doit egaler des preuves signees par des sources
                             // independantes de l'agent. Sinon refus, quelles que soient les regles.
                             let evidence_policy = super::evidence::EvidencePolicy::from_env();
+                            let mut evidence_used: Vec<super::evidence::Used> = Vec::new();
                             let d = match action.as_deref() {
                                 Some(a) if d.allowed && evidence_policy.for_action(a).next().is_some() => {
                                     let args = args_b64.as_deref().and_then(|b| {
                                         use base64::Engine;
                                         base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
                                     }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
-                                    let checked = super::evidence::check(&evidence_policy, a, args.as_ref(), |k, i| {
+                                    let checked = super::evidence::check(&evidence_policy, a, &sender, args.as_ref(), |k, i| {
                                         match store.latest_evidence(k, i) {
                                             Ok(Some((source, status, fields))) => Some(super::evidence::Stored {
                                                 source, status, fields: serde_json::from_str(&fields).unwrap_or_default(),
@@ -2373,9 +2396,17 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     match checked {
                                         Ok(used) => {
                                             if !used.is_empty() {
-                                                approval_note.push_str(&format!(", evidence={}", used.join("+")));
+                                                let shown: Vec<String> = used.iter().map(|(k, i, _)| format!("{k}:{i}")).collect();
+                                                approval_note.push_str(&format!(", evidence={}", shown.join("+")));
                                             }
-                                            d
+                                            // Deja retenue par une autre demande : refus tot, sans accord inutile.
+                                            let rid = payload.intent.get("request_id").cloned().unwrap_or_default();
+                                            match evidence_conflict(&store, &used, &sender, &rid) {
+                                                Some(k) => super::action_authorization::Decision {
+                                                    allowed: false, reason: "evidence_already_used", rule: Some(format!("evidence:{k}")), ..d
+                                                },
+                                                None => { evidence_used = used; d }
+                                            }
                                         }
                                         Err((reason, rule)) => super::action_authorization::Decision {
                                             allowed: false, reason, rule: Some(rule), ..d
@@ -2429,6 +2460,13 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             let mut motive: Vec<String> = Vec::new();
                                             if !unknown_values.is_empty() {
                                                 motive.push(format!("new_values={}", unknown_values.join("+")));
+                                            }
+                                            // Dictee a l'aveugle : la nouvelle valeur est cachee a
+                                            // l'approbateur, qui doit la taper sous la dictee du fournisseur.
+                                            let to_read: Vec<String> = new_values.iter().flat_map(|nv| nv.keys.iter())
+                                                .filter(|(arg, _)| unknown_values.contains(arg)).map(|(arg, _)| arg.clone()).collect();
+                                            if approvals.readback && !to_read.is_empty() {
+                                                motive.push(format!("readback={}", to_read.join("+")));
                                             }
                                             if !replaces.is_empty() {
                                                 motive.push(format!("replaces={}", replaces.join("+")));
@@ -2489,6 +2527,27 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 }
                                 _ => d,
                             };
+                            // Une preuve ne justifie qu'un paiement (2026-12-10) : la demande qui
+                            // obtient le jeton la retient. Verifie a nouveau sous le meme verrou.
+                            let d = if d.allowed && evidence_used.iter().any(|(_, _, r)| !r) {
+                                let rid = payload.intent.get("request_id").cloned().unwrap_or_default();
+                                match evidence_conflict(&store, &evidence_used, &sender, &rid) {
+                                    Some(k) => super::action_authorization::Decision {
+                                        allowed: false, reason: "evidence_already_used", rule: Some(format!("evidence:{k}")), ..d
+                                    },
+                                    None if rid.is_empty() => super::action_authorization::Decision {
+                                        allowed: false, reason: "request_id_required", rule: Some("evidence".into()), ..d
+                                    },
+                                    None => {
+                                        for (k, i, _) in evidence_used.iter().filter(|(_, _, r)| !r) {
+                                            if let Err(e) = store.bind_evidence(k, i, &sender, &rid, now_secs) {
+                                                error!("[Handler] bind_evidence failed: {}", e);
+                                            }
+                                        }
+                                        d
+                                    }
+                                }
+                            } else { d };
                             // Un usage du mandat, atomiquement, seulement si l'action est permise.
                             let d = match (d.allowed, mandate_id.as_deref(), &mandate_eval) {
                                 (true, Some(id), Some(Ok(_))) if !store.consume_mandate_use(id).unwrap_or(false) => {
@@ -4696,6 +4755,21 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
     }
 }
 
+/// Une preuve a usage unique deja retenue par une AUTRE demande (2026-12-10).
+/// Une premiere demande dont le recu dit `failed` la libere. Rend le type.
+fn evidence_conflict(store: &crate::adn_store::AdnStore, used: &[super::evidence::Used], agent: &str, request_id: &str) -> Option<String> {
+    used.iter().filter(|(_, _, reusable)| !reusable).find_map(|(k, i, _)| match store.evidence_binding(k, i) {
+        Ok(None) => None,
+        Ok(Some((a, r))) if a == agent && r == request_id => None,
+        // Liberee seulement par un echec recu, et sans recu `ok` ni `unknown`.
+        Ok(Some((a, r))) => match (store.receipt_for_request(&a, &r), store.has_failed_receipt(&a, &r)) {
+            (Ok(None), Ok(true)) => None,
+            _ => Some(k.clone()),
+        },
+        Err(e) => { error!("[Handler] evidence_binding failed: {}", e); Some(k.clone()) }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4755,3 +4829,4 @@ mod tests {
         );
     }
 }
+

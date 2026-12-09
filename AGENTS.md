@@ -1573,6 +1573,18 @@ hacked mailbox ("we changed banks"):
   approval required. Python: `ApprovalRequired.replaces`, `.previous`,
   `.approvers_needed`.
 
+- **Blind read-back** (2026-12-10, `AMTHE_APPROVAL_READBACK=1`, signed
+  configuration `approval_readback`): the approver does not see the new
+  value. `amthe-approve list` shows the arguments with it masked
+  (`args_masked_b64`, `readback=to_iban`) and says to call the supplier at
+  the number from **their own** supplier file, never the one in the email.
+  The approver types what the supplier dictates:
+  `amthe-approve approve <id> --readback to_iban=FR76...` (Python:
+  `approve(id, readback={"to_iban": ...})`). Without it:
+  `readback_required`, the request stays pending. A different value:
+  `readback_mismatch`, and the request is **rejected**. So a rushed "yes"
+  cannot validate the attacker's IBAN.
+
 What is left: an attacker who steers the agent toward a payee a human
 already approved can make it pay that real payee, up to its approved amount,
 for a new `request_id`, once per cooldown window. The money goes to that
@@ -1612,6 +1624,17 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
 - **A dispute blocks the payment:** `void_evidence("invoice", id)`, by the
   source, a policy author or an approver. A cancellation wins over the
   evidence, so a genuine invoice that must not be paid is not paid.
+- **One invoice, one payment** (2026-12-10). Once an evidence has served a
+  token, it is bound to that request (table `evidence_use`). Another
+  `request_id`, or another agent, gets `evidence_already_used` (rule
+  `evidence:invoice`). Only a signed `failed` receipt from an executor for
+  the first request frees it. An evidence meant to serve several payments
+  (a purchase order paid in instalments) is written `po*(po_id;...)`.
+  An action with single-use evidence needs a `request_id`.
+- **Separation of duties:** the evidence of one payment must come from
+  different sources (`evidence_same_source`: the ERP that writes the order
+  cannot also declare the receipt), and never from the paying agent
+  (`evidence_self`).
 - The local bundle answers `server_required` for these actions. Signed
   configuration: `evidence_sources`, `evidence_required`.
 
@@ -1641,13 +1664,23 @@ Limits:
   HTTPS (`AMTHE_DOH_URL`, Cloudflare by default, which sees the domains
   asked). DNSSEC is not checked here, so someone who controls the reader's
   DNS can give a false key;
+- **Key pinning** (2026-12-10): `--pins pins.json` keeps the first DKIM key
+  seen for each signing domain (by sha256). Another key later, even under the
+  same selector, is refused (`dkim_key_changed`) until a human checks with
+  the supplier and runs `--accept-new-key acme.com`. A fake DNS answer must
+  then be there from the very first invoice. A refused invoice pins nothing.
+- **DNSSEC** (`AMTHE_DNSSEC_REQUIRED=1`): the DNS answer must carry the AD
+  flag (validated by the resolver), otherwise `dkim_dnssec_unverified`. The
+  flag is only as good as the path to the resolver (DNS over HTTPS, or a
+  local validating resolver). Many domains have no DNSSEC: their invoices
+  are then refused;
 - DKIM proves the supplier's domain sent the email, not that the supplier's
   mailbox was not hacked. That case is the two approvers and the delay of a
   changed bank account, above;
 - a confirmation of payee (the bank's name for an IBAN) is one more evidence
   kind from a source that calls the bank: `cop(to_iban;supplier)`.
 
-Live test: `sdk/python/test_evidence_live.py` (both cases, on the real server).
+Live tests: `sdk/python/test_evidence_live.py` (payment, three-way matching, single use, separation of duties) and `sdk/python/test_new_payee_live.py` (read-back), on the real server.
 
 **Live token check.** A token stays valid for up to 60 s. A revocation or
 an emergency stop must also stop the tokens already issued. Spec section

@@ -39,6 +39,17 @@ def show_args(row):
     return json.dumps(json.loads(raw), ensure_ascii=False, sort_keys=True)
 
 
+def show_masked(row):
+    """Arguments d'une demande dont la nouvelle valeur est cachee."""
+    import base64
+    import json
+    b64 = row.get("args_masked_b64")
+    if not b64:
+        return "(caches)"
+    raw = base64.urlsafe_b64decode(b64 + "=" * (-len(b64) % 4))
+    return json.dumps(json.loads(raw), ensure_ascii=False, sort_keys=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Accords humains pour les actions AMTHE a risque.")
     ap.add_argument("--agent", default=os.environ.get("AMTHE_AGENT"), help="nom de l'approbateur (AMTHE_AGENT)")
@@ -50,6 +61,9 @@ def main(argv=None) -> int:
         c = sub.add_parser(name)
         c.add_argument("approval_id")
         c.add_argument("--reason")
+        if name == "approve":
+            c.add_argument("--readback", action="append", default=[], metavar="ARG=VALEUR",
+                           help="valeur dictee par le fournisseur au telephone (ex. to_iban=FR76...)")
     args = ap.parse_args(argv)
     if not args.agent:
         ap.error("--agent (ou AMTHE_AGENT) requis")
@@ -72,6 +86,13 @@ def main(argv=None) -> int:
                 # Arguments exacts (2026-12-05) : l'accord ne vaudra que pour eux.
                 if r.get("args_sha256"):
                     print(f"    arguments : {show_args(r)}")
+                # Dictee a l'aveugle (2026-12-10) : la nouvelle valeur est cachee.
+                if r.get("readback"):
+                    print(f"    arguments : {show_masked(r)}")
+                    for arg in r["readback"].split("+"):
+                        print(f"    A DICTER : {arg}. Appelez le fournisseur au numero de VOTRE fiche fournisseur"
+                              " (jamais celui du courriel), faites-vous dicter la valeur, puis :")
+                        print(f"      amthe-approve approve {r['approval_id']} --readback {arg}=<valeur dictee>")
                 # Changement de compte et accords multiples (2026-12-10).
                 if r.get("replaces"):
                     print(f"    ATTENTION : nouveau compte pour un fournisseur connu (ancien ...{', ...'.join(r.get('previous', '').split('+'))})."
@@ -79,13 +100,26 @@ def main(argv=None) -> int:
                 if r.get("approvers_needed"):
                     print(f"    accords : {r.get('approvals', '0')}/{r['approvers_needed']} approbateurs differents")
             return 0
-        f = (a.approve if args.cmd == "approve" else a.reject)(args.approval_id, args.reason)
+        if args.cmd == "approve":
+            readback = {}
+            for item in args.readback:
+                arg, sep, value = item.partition("=")
+                if not sep or not arg:
+                    ap.error("--readback attend ARG=VALEUR")
+                readback[arg] = value
+            f = a.approve(args.approval_id, args.reason, readback=readback or None)
+        else:
+            f = a.reject(args.approval_id, args.reason)
         print(f"{'accord donne' if args.cmd == 'approve' else 'refus enregistre'} : {f.get('agent')} / {f.get('action')}")
         if f.get("decision") == "pending":
             print(f"    encore en attente : {f.get('approvals')}/{f.get('approvers_needed')} approbateurs")
         return 0
     except m.ControlDenied as e:
         print(f"refuse : {e.reason}", file=sys.stderr)
+        if e.reason == "readback_mismatch":
+            print("La valeur dictee ne correspond pas : la demande est REJETEE. Possible fraude.", file=sys.stderr)
+        elif e.reason == "readback_required":
+            print("Cette demande exige --readback ARG=VALEUR (valeur dictee par le fournisseur).", file=sys.stderr)
         return 1
 
 
