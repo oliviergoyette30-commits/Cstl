@@ -2256,16 +2256,25 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // nouvel accord (`above_approved`). Payer trop un fournisseur
                             // connu demande donc aussi une personne.
                             let call_amount = amount.flatten();
+                            let now_secs = chrono::Utc::now().timestamp();
                             let mut above_approved: Vec<String> = Vec::new();
+                            let mut cooling: Vec<String> = Vec::new();
                             let unknown_values: Vec<String> = match &new_values {
                                 Some(nv) => nv.unreadable.iter().cloned().chain(
                                     nv.keys.iter().filter(|(arg, k)| match store.known_value(k) {
                                         Ok(None) => true,
-                                        Ok(Some(max)) => match (call_amount, max) {
-                                            (Some(x), Some(m)) if x > m => { above_approved.push(arg.clone()); false }
-                                            (Some(_), None) => { above_approved.push(arg.clone()); false }
-                                            _ => false,
-                                        },
+                                        Ok(Some((max, last))) => {
+                                            // Refroidissement : deja servie il y a trop peu de temps.
+                                            if approvals.value_cooldown_secs > 0
+                                                && last.is_some_and(|t| now_secs - t < approvals.value_cooldown_secs) {
+                                                cooling.push(arg.clone());
+                                            }
+                                            match (call_amount, max) {
+                                                (Some(x), Some(m)) if x > m => { above_approved.push(arg.clone()); false }
+                                                (Some(_), None) => { above_approved.push(arg.clone()); false }
+                                                _ => false,
+                                            }
+                                        }
                                         Err(e) => { error!("[Handler] known_value failed: {}", e); true }
                                     }).map(|(arg, _)| arg.clone()),
                                 ).map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect(),
@@ -2273,8 +2282,11 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             };
                             let above_approved: Vec<String> = above_approved.into_iter()
                                 .map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect();
+                            let cooling: Vec<String> = cooling.into_iter()
+                                .map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect();
                             let d = match action.as_deref() {
-                                Some(a) if d.allowed && (approvals.requires(a) || !unknown_values.is_empty() || !above_approved.is_empty()) => {
+                                Some(a) if d.allowed && (approvals.requires(a) || !unknown_values.is_empty() || !above_approved.is_empty()
+                                                         || !cooling.is_empty()) => {
                                     let now = chrono::Utc::now().timestamp();
                                     let deny = |reason: &'static str, d: super::action_authorization::Decision| super::action_authorization::Decision {
                                         allowed: false, reason, rule: Some("approval".to_string()), ..d
@@ -2316,6 +2328,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                     if !above_approved.is_empty() {
                                                         approval_note.push_str(&format!(", above_approved={}", above_approved.join("+")));
                                                     }
+                                                    if !cooling.is_empty() {
+                                                        approval_note.push_str(&format!(", cooldown={}", cooling.join("+")));
+                                                    }
                                                     if approvals.approvers.is_empty() {
                                                         approval_note.push_str(", approvers=none");
                                                     }
@@ -2325,6 +2340,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                     }
                                                     if !above_approved.is_empty() {
                                                         why.push_str(&format!(", montant au-dela de l'approuve : {}", above_approved.join(", ")));
+                                                    }
+                                                    if !cooling.is_empty() {
+                                                        why.push_str(&format!(", deja paye il y a moins de {} s : {}", approvals.value_cooldown_secs, cooling.join(", ")));
                                                     }
                                                     new_approval = Some(format!(
                                                         "AMTHE : accord demande -- agent {sender}, action {a}{}{}{}, id {id}",
@@ -2348,6 +2366,14 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 }
                                 _ => d,
                             };
+                            // Refroidissement : la valeur vient de recevoir un jeton.
+                            if d.allowed {
+                                for (_, key) in new_values.iter().flat_map(|nv| nv.keys.iter()) {
+                                    if let Err(e) = store.touch_known_value(key, now_secs) {
+                                        error!("[Handler] touch_known_value failed: {}", e);
+                                    }
+                                }
+                            }
                             // Toute action permise est inscrite (montant 0 sans montant) :
                             // les totaux n'en changent pas, et les sequences et quotas la voient.
                             if let (true, Some(a), amt) = (d.allowed, action.as_deref(), amount.flatten().unwrap_or(0.0)) {

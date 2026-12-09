@@ -22,6 +22,11 @@
 //! est connue et les appels suivants vers elle n'en demandent plus. Arguments
 //! absents ou illisibles : accord demande (prudence). Une entree sans `:` rend
 //! l'action entiere soumise a accord, sans jamais l'ouvrir.
+//!
+//! Refroidissement (2026-12-09) : avec `AMTHE_APPROVAL_VALUE_COOLDOWN_SECS=N`,
+//! une valeur connue qui a deja recu un jeton il y a moins de N secondes en
+//! redemande un accord (`cooldown=<argument>`) : cinquante fausses factures au
+//! meme vrai fournisseur ne passent pas seules en une minute.
 
 use crate::adn_store::ApprovalRow;
 
@@ -43,6 +48,9 @@ pub struct ApprovalPolicy {
     pub ttl_secs: i64,
     /// (motif d'action, nom d'argument) : une valeur jamais approuvee demande un accord.
     pub new_values: Vec<(String, String)>,
+    /// Secondes pendant lesquelles une valeur connue, deja servie, redemande un
+    /// accord. 0 : pas de refroidissement.
+    pub value_cooldown_secs: i64,
 }
 
 /// Lit `AMTHE_APPROVAL_NEW_VALUES`. Une entree mal formee (sans `:`, ou avec
@@ -97,6 +105,8 @@ impl ApprovalPolicy {
             approvers,
             ttl_secs: std::env::var("AMTHE_APPROVAL_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600),
             new_values: parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok()),
+            value_cooldown_secs: std::env::var("AMTHE_APPROVAL_VALUE_COOLDOWN_SECS").ok()
+                .and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(0),
         }
     }
 

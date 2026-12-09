@@ -583,6 +583,8 @@ class ApprovalRequired(ActionDenied):
         self.new_values = [v for v in (self.fields.get("new_values") or "").split("+") if v]
         # Valeurs connues, mais pour un montant plus haut que ce qu'un humain a approuve.
         self.above_approved = [v for v in (self.fields.get("above_approved") or "").split("+") if v]
+        # Refroidissement (2026-12-09) : valeur connue, deja servie il y a trop peu de temps.
+        self.cooldown = [v for v in (self.fields.get("cooldown") or "").split("+") if v]
 
 
 class ControlDenied(Exception):
