@@ -145,6 +145,36 @@ fn awaiting_second_author(rows: &[crate::adn_store::DeonticRuleRow], authorized:
     }).collect()
 }
 
+/// Roles, groupes, faits et entites a deux auteurs (2026-12-10). Des que des
+/// paiements sont proteges (preuves ou nouvelles valeurs configurees, mode
+/// `Only`), une declaration qui pourrait elargir un droit -- donner ou
+/// retirer un role, rattacher a un groupe, changer un fait, decrire une
+/// entite -- ne compte qu'une fois publiee A L'IDENTIQUE par un SECOND auteur.
+/// Sinon un seul auteur donnerait a un agent le role qu'une regle cosignee
+/// autorise deja, ou basculerait le fait qui leve une interdiction. Seule
+/// exception : remettre un fait a inconnu (`?`), qui ne peut que proteger
+/// (un fait inconnu ne leve aucune interdiction et n'accorde rien).
+/// `authorized[i]` : la ligne `i` compte deja (auteur prouve).
+fn declarations_awaiting_second_author(rows: &[crate::adn_store::DeonticRuleRow], authorized: &[bool]) -> Vec<bool> {
+    let only = matches!(super::action_authorization::PolicyAuthors::from_env(), super::action_authorization::PolicyAuthors::Only(_));
+    if !only || super::approval::protected_payment_patterns().is_empty() {
+        return vec![false; rows.len()];
+    }
+    let key = |r: &crate::adn_store::DeonticRuleRow| {
+        let mut attrs: Vec<(&String, &String)> = r.attrs.iter().collect();
+        attrs.sort();
+        (r.predicate.clone(), r.subject.clone(), r.object.clone(), r.modality.clone(), format!("{attrs:?}"))
+    };
+    rows.iter().enumerate().map(|(i, r)| {
+        let to_unknown = r.predicate == "STATE"
+            && super::action_authorization::RequestContext::fact_value(&r.object).is_none();
+        authorized[i] && !to_unknown
+            && !rows[..i].iter().enumerate().any(|(j, o)| {
+                authorized[j] && o.author.is_some() && o.author != r.author && key(o) == key(r)
+            })
+    }).collect()
+}
+
 /// `key` est la cle ENREGISTREE de `name`, et n'est pas revoquee
 /// (2026-11-25) : une cle revoquee ne prouve plus rien, meme pour les
 /// messages qu'elle a signes avant sa revocation (on ne sait pas depuis quand
@@ -319,15 +349,15 @@ async fn load_request_context(
     let mut out = super::action_authorization::RequestContext::now();
     out.amount = amount;
     let enforced = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
+    let proven: Vec<bool> = rows.iter().map(|r| why_not_authorized(r, authors, &reg, &revoked).is_none()).collect();
+    let waiting = declarations_awaiting_second_author(&rows, &proven);
+    let ignored: Vec<bool> = proven.iter().zip(&waiting).map(|(p, w)| enforced && (!p || *w)).collect();
     // Groupes (2026-12-05) : aretes `member_of` (la plus recente compte,
     // `member=false` retire) et roles donnes a un groupe.
     let mut edges: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
     let mut group_roles: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
     let truthy = |v: Option<&String>| v.is_none_or(|v| v.trim().eq_ignore_ascii_case("true"));
-    for r in rows.iter().filter(|r| r.predicate == "member_of" || (r.predicate == "POSSESSES" && r.subject.starts_with("group:"))) {
-        if enforced && why_not_authorized(r, authors, &reg, &revoked).is_some() {
-            continue;
-        }
+    for (r, _) in rows.iter().zip(&ignored).filter(|(r, ign)| !**ign && (r.predicate == "member_of" || (r.predicate == "POSSESSES" && r.subject.starts_with("group:")))) {
         let Some(target) = r.object.strip_prefix("group:").or_else(|| r.object.strip_prefix("role:")) else { continue };
         let (map, flag) = if r.predicate == "member_of" { (&mut edges, "member") } else { (&mut group_roles, "role") };
         let key = r.subject.strip_prefix("group:").map(|g| format!("group:{g}")).unwrap_or_else(|| r.subject.clone());
@@ -351,10 +381,7 @@ async fn load_request_context(
             out.roles.extend(roles.iter().cloned());
         }
     }
-    for r in rows.into_iter().filter(|r| r.predicate != "member_of" && !r.subject.starts_with("group:")) {
-        if enforced && why_not_authorized(&r, authors, &reg, &revoked).is_some() {
-            continue;
-        }
+    for (r, _) in rows.into_iter().zip(ignored).filter(|(r, ign)| !*ign && r.predicate != "member_of" && !r.subject.starts_with("group:")) {
         if r.predicate == "STATE" {
             // Trois etats : vrai, faux, ou inconnu. Politique du vide
             // (2026-12-03) : seul `true` vaut vrai ; `?`, `unknown` ou toute
@@ -411,8 +438,10 @@ async fn load_entities(
     let enforced = matches!(authors, super::action_authorization::PolicyAuthors::Only(_));
     let mut attrs: std::collections::HashMap<String, std::collections::HashMap<String, String>> = std::collections::HashMap::new();
     let mut edges: std::collections::HashMap<String, std::collections::HashSet<String>> = std::collections::HashMap::new();
-    for r in rows {
-        if enforced && why_not_authorized(&r, authors, &reg, &revoked).is_some() {
+    let proven: Vec<bool> = rows.iter().map(|r| why_not_authorized(r, authors, &reg, &revoked).is_none()).collect();
+    let waiting = declarations_awaiting_second_author(&rows, &proven);
+    for ((r, p), w) in rows.into_iter().zip(proven).zip(waiting) {
+        if enforced && (!p || w) {
             continue;
         }
         if r.predicate == "entity" {

@@ -169,6 +169,41 @@ def test_a_payment_rule_counts_only_once_a_second_author_publishes_it(start):
         bot.authorize("pay_inv", amount=100, args={"invoice_id": "F-2", "amount": 100}, request_id="r4")
 
 
+def test_roles_and_facts_count_only_once_a_second_author_declares_them(start):
+    import amthe_llm_agent as m
+    proc, log, mk = start(PAY_ENV)
+    a1, a2, bot, reader = mk("owner"), mk("owner"), mk("bot"), mk("reader")
+    key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
+    rules = [{"type": "PERFORM", "subject": "role:payer", "object": "pay_inv", "modality": "MAY"},
+             {"type": "PERFORM", "subject": "role:payer", "object": "pay_inv", "modality": "MUST_NOT",
+              "unless_fact": "books_closed"}]
+    a1.publish_policy(rules, key)
+    a2.publish_policy(rules, key)
+    for i in range(1, 6):
+        reader.submit_evidence("invoice", f"F-{i}", {"amount": 10})
+
+    def pay(i):
+        return bot.authorize("pay_inv", amount=10, args={"invoice_id": f"F-{i}", "amount": 10}, request_id=f"q{i}")
+    role = [{"type": "POSSESSES", "subject": bot.name, "object": "role:payer"}]
+    fact = [{"type": "STATE", "subject": "books_closed", "object": "true"}]
+    # Un seul auteur donne le role et declare le fait : rien ne change.
+    a1.publish_policy(role, key)
+    a1.publish_policy(fact, key)
+    with pytest.raises(m.ActionDenied):
+        pay(1)
+    # Le second auteur confirme le role : le fait attend encore, l'interdiction tient.
+    a2.publish_policy(role, key)
+    with pytest.raises(m.ActionDenied) as e:
+        pay(2)
+    assert e.value.reason != "default_deny_no_explicit_permission"
+    a2.publish_policy(fact, key)
+    assert pay(3)
+    # Remettre le fait a inconnu ne peut que proteger : un seul auteur suffit.
+    a1.publish_policy([{"type": "STATE", "subject": "books_closed", "object": "?"}], key)
+    with pytest.raises(m.ActionDenied):
+        pay(4)
+
+
 def test_a_purchase_order_paid_in_instalments_stops_at_its_amount(start):
     import amthe_llm_agent as m
     proc, log, mk = start(PAY_ENV)
