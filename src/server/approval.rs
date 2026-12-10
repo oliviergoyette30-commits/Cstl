@@ -202,6 +202,66 @@ pub fn normalize_value(v: &serde_json::Value) -> Option<String> {
     }
 }
 
+/// Forme comparee d'une valeur typee (2026-12-10), pour etendre la regle des
+/// nouvelles valeurs au-dela des IBAN : `arg~email` (adresse complete),
+/// `arg~domain` (domaine d'une adresse ou d'une URL), `arg~host` (hote d'une
+/// URL http(s)), `arg~dir` (dossier parent d'un chemin absolu), `arg~path`
+/// (chemin absolu normalise). `None` : illisible, donc accord demande. Type
+/// inconnu : `None` aussi (prudence).
+pub fn normalize_typed(kind: &str, v: &serde_json::Value) -> Option<String> {
+    let s = v.as_str()?.trim();
+    if s.is_empty() || s.chars().any(|c| c.is_control()) {
+        return None;
+    }
+    let email = |s: &str| -> Option<(String, String)> {
+        let s = s.to_lowercase();
+        if s.chars().any(|c| c.is_whitespace() || "<>,;\"()[]".contains(c)) {
+            return None;
+        }
+        let (local, domain) = s.split_once('@')?;
+        let domain = domain.trim_end_matches('.');
+        (!local.is_empty() && !domain.contains('@') && domain.contains('.') && !domain.starts_with('.'))
+            .then(|| (local.to_string(), domain.to_string()))
+    };
+    let host = |s: &str| -> Option<String> {
+        let lower = s.to_lowercase();
+        let rest = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://"))?;
+        let authority = rest.split(['/', '?', '#']).next()?;
+        if authority.contains('@') || authority.contains('\\') {
+            return None; // identifiants dans l'URL : on ne devine pas l'hote
+        }
+        let h = if authority.starts_with('[') {
+            authority.split_once(']').map(|(h, _)| format!("{h}]"))?
+        } else {
+            authority.split(':').next()?.to_string()
+        };
+        let h = h.trim_end_matches('.').to_string();
+        (!h.is_empty() && !h.starts_with('.')).then_some(h)
+    };
+    let components = |s: &str| -> Option<Vec<String>> {
+        if !s.starts_with('/') || s.contains('\\') {
+            return None;
+        }
+        let mut out: Vec<String> = Vec::new();
+        for c in s.split('/') {
+            match c {
+                "" | "." => {}
+                ".." => { out.pop()?; }
+                c => out.push(c.to_string()),
+            }
+        }
+        Some(out)
+    };
+    match kind {
+        "email" => email(s).map(|(l, d)| format!("{l}@{d}")),
+        "domain" => email(s).map(|(_, d)| d).or_else(|| host(s)),
+        "host" => host(s),
+        "path" => components(s).filter(|c| !c.is_empty()).map(|c| format!("/{}", c.join("/"))),
+        "dir" => components(s).filter(|c| !c.is_empty()).map(|c| format!("/{}", c[..c.len() - 1].join("/"))),
+        _ => None,
+    }
+}
+
 /// Cle stockee d'une valeur connue : sha256 de `argument NUL valeur normalisee`.
 pub fn value_key(arg: &str, normalized: &str) -> String {
     use sha2::{Digest, Sha256};
@@ -218,6 +278,9 @@ pub struct NewValues {
     /// (cle de la valeur, cle du fournisseur, 4 derniers caracteres de la
     /// valeur) pour les entrees `arg@fournisseur`.
     pub groups: Vec<(String, String, String)>,
+    /// Arguments typés (`arg~kind`) : jamais dictés à l'aveugle, la dictée
+    /// ne vaut que pour une valeur brute comme un IBAN.
+    pub typed: Vec<String>,
 }
 
 impl ApprovalPolicy {
@@ -276,8 +339,33 @@ impl ApprovalPolicy {
                 Some((a, g)) => (a.trim(), Some(g.trim())),
                 None => (entry, None),
             };
-            let value = args.and_then(|a| a.get(arg)).and_then(normalize_value);
             let grp = group.map(|g| args.and_then(|a| a.get(g)).and_then(normalize_value).map(|n| value_key(g, &n)));
+            // Valeur typee (2026-12-10) : un destinataire, un site, un dossier.
+            // Une liste (plusieurs destinataires) : chaque element doit etre connu.
+            if let Some((name, kind)) = arg.split_once('~') {
+                let (name, kind) = (name.trim(), kind.trim());
+                let label = format!("{name}~{kind}");
+                let raw = args.and_then(|a| a.get(name));
+                let items: Vec<&serde_json::Value> = match raw {
+                    Some(serde_json::Value::Array(xs)) => xs.iter().collect(),
+                    Some(x) => vec![x],
+                    None => Vec::new(),
+                };
+                let norm: Option<Vec<String>> = (!items.is_empty() && items.len() <= 100 && !name.is_empty())
+                    .then(|| items.iter().map(|x| normalize_typed(kind, x)).collect::<Option<Vec<_>>>()).flatten();
+                match (norm, grp) {
+                    (Some(ns), None) => {
+                        out.typed.push(name.to_string());
+                        let mut seen = std::collections::HashSet::new();
+                        for n in ns.into_iter().filter(|n| seen.insert(n.clone())) {
+                            out.keys.push((name.to_string(), value_key(&label, &n)));
+                        }
+                    }
+                    _ => out.unreadable.push(name.to_string()),
+                }
+                continue;
+            }
+            let value = args.and_then(|a| a.get(arg)).and_then(normalize_value);
             match (value, grp) {
                 (Some(n), None) if arg != "*" && !arg.is_empty() => out.keys.push((arg.to_string(), value_key(arg, &n))),
                 (Some(n), Some(Some(g))) if arg != "*" && !arg.is_empty() => {
@@ -411,6 +499,41 @@ mod tests {
     fn no_approver_configured_means_nobody_approves() {
         let p = ApprovalPolicy { actions: vec!["wipe_db".into()], approvers: vec![], ttl_secs: 60, ..Default::default() };
         assert!(!p.is_approver("anyone"));
+    }
+
+    #[test]
+    fn typed_values_cover_recipients_sites_and_folders() {
+        use serde_json::json;
+        let n = |k: &str, v: serde_json::Value| normalize_typed(k, &v);
+        assert_eq!(n("email", json!(" Bob@Acme.COM. ")), Some("bob@acme.com".into()));
+        assert_eq!(n("email", json!("Bob <bob@acme.com>")), None, "un nom affiche n'est pas devine");
+        assert_eq!(n("email", json!("bob@localhost")), None);
+        assert_eq!(n("domain", json!("bob@Mail.Acme.com")), Some("mail.acme.com".into()));
+        assert_eq!(n("domain", json!("https://API.acme.com:8443/x?y")), Some("api.acme.com".into()));
+        assert_eq!(n("host", json!("https://acme.com.@evil.com/")), None, "identifiants dans l'URL");
+        assert_eq!(n("host", json!("ftp://acme.com/")), None);
+        assert_eq!(n("host", json!("http://[::1]:80/a")), Some("[::1]".into()));
+        assert_eq!(n("dir", json!("/srv/tmp/./a/../b.txt")), Some("/srv/tmp".into()));
+        assert_eq!(n("dir", json!("/../../etc/passwd")), None, "sortir de la racine : illisible");
+        assert_eq!(n("dir", json!("/")), None);
+        assert_eq!(n("path", json!("/srv//tmp/b.txt")), Some("/srv/tmp/b.txt".into()));
+        assert_eq!(n("dir", json!("relative/x")), None);
+        assert_eq!(n("unknown", json!("x")), None, "type inconnu : accord demande");
+        assert_eq!(n("email", json!(42)), None);
+
+        let p = ApprovalPolicy { new_values: parse_new_values(Some("send_email:to~email,fetch:url~host".into())), ..Default::default() };
+        let a = p.new_values_for("send_email", Some(&json!({"to": ["A@x.com", "a@x.com", "b@y.org"]}))).unwrap();
+        assert_eq!(a.keys.len(), 2, "doublons fusionnes, chaque destinataire compte");
+        assert_eq!(a.keys[0].1, value_key("to~email", "a@x.com"));
+        assert_ne!(value_key("to~email", "a@x.com"), value_key("to", "a@x.com"));
+        assert_eq!(a.typed, vec!["to".to_string()]);
+        let b = p.new_values_for("send_email", Some(&json!({"to": ["a@x.com", "not an address"]}))).unwrap();
+        assert_eq!(b.unreadable, vec!["to".to_string()], "un destinataire illisible : accord");
+        let c = p.new_values_for("send_email", Some(&json!({"to": []}))).unwrap();
+        assert_eq!(c.unreadable, vec!["to".to_string()]);
+        let d = p.new_values_for("fetch", Some(&json!({"url": "https://acme.com/a"}))).unwrap();
+        let e = p.new_values_for("fetch", Some(&json!({"url": "https://ACME.com/b?q=1"}))).unwrap();
+        assert_eq!(d.keys, e.keys, "meme site, autre page : meme valeur");
     }
 
     #[test]

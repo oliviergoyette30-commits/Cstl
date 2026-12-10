@@ -2603,7 +2603,8 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                         }
                                         Err(e) => { error!("[Handler] known_value failed: {}", e); true }
                                     }).map(|(arg, _)| arg.clone()),
-                                ).map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect()).collect(),
+                                ).map(|arg| arg.chars().filter(|c| c.is_ascii_alphanumeric() || "_.-*".contains(*c)).collect::<String>())
+                                .fold(Vec::new(), |mut v: Vec<String>, a| { if !v.contains(&a) { v.push(a); } v }),
                                 None => Vec::new(),
                             };
                             let above_approved: Vec<String> = above_approved.into_iter()
@@ -2768,7 +2769,9 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                             // Dictee a l'aveugle : la nouvelle valeur est cachee a
                                             // l'approbateur, qui doit la taper sous la dictee du fournisseur.
                                             let to_read: Vec<String> = new_values.iter().flat_map(|nv| nv.keys.iter())
-                                                .filter(|(arg, _)| unknown_values.contains(arg)).map(|(arg, _)| arg.clone()).collect();
+                                                .filter(|(arg, _)| unknown_values.contains(arg)
+                                                    && !new_values.iter().any(|nv| nv.typed.contains(arg)))
+                                                .map(|(arg, _)| arg.clone()).collect();
                                             if approvals.readback && !to_read.is_empty() {
                                                 motive.push(format!("readback={}", to_read.join("+")));
                                             }
