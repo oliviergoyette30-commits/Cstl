@@ -1561,6 +1561,36 @@ must already have been approved by a human:
   Python `ApprovalRequired.cooldown`). A burst of fake invoices to the same
   real supplier cannot pass alone; each payee has its own window.
 
+**Beyond payments: new recipients, sites and folders** (2026-12-10). An
+agent with no plan known in advance reads an injected email, then acts. The
+same "a human approves a new value once" rule now covers more than IBANs,
+with a type after `~`:
+
+```bash
+AMTHE_APPROVAL_NEW_VALUES="send_email:to~email,fetch_url:url~host,delete_file:path~dir"
+```
+
+- `~email`: the full address, lowercased (`Alice@Acme.com` is
+  `alice@acme.com`); `~domain`: the domain of an address or a URL;
+  `~host`: the host of an http(s) URL, so every page of an approved site
+  passes; `~dir`: the parent folder of an absolute path, after `.` and `..`
+  are resolved; `~path`: the exact normalized path.
+- A list (several recipients) passes only when every element is known: one
+  address added by an injection to a known list asks a human.
+- Fail closed: a display name (`Alice <alice@acme.com>`), credentials in a
+  URL (`https://acme.com@evil.example`), a relative path, a path that climbs
+  above the root, a type the server does not know, an empty list or more
+  than 100 elements always ask.
+- `api.acme.com.evil.example` is another host, and `/srv/tmp/../data` is
+  another folder.
+- Typed values are never read back blind (that is for IBANs only). The
+  actions they cover count as protected, so a rule that allows them needs
+  two authors, like a payment rule.
+- Limit: a value the agent is allowed to reach stays reachable. An approved
+  site or folder serves every later call, and a model that hides data in a
+  message to a known recipient is not stopped by this rule.
+  Live test: `test_new_recipients_sites_and_folders_need_a_human_once`.
+
 **A changed bank account** (2026-12-10), against the real supplier's
 hacked mailbox ("we changed banks"):
 - `AMTHE_APPROVAL_NEW_VALUE_APPROVERS=2` (`approval_new_value_approvers`):

@@ -361,3 +361,67 @@ def test_a_new_iban_is_hidden_from_the_approver_who_must_type_it_under_dictation
         bot.authorize("wire_transfer", amount=120, args=args)
     human.approve(e.value.approval_id, readback={"to_iban": "fr76-3000-6000-0112-3456-7890-189"})
     assert bot.authorize("wire_transfer", amount=120, args=args, approval_id=e.value.approval_id)
+
+
+TYPED_PORT = 6675
+
+
+@pytest.fixture(scope="module")
+def typed_server():
+    work, proc = _start(TYPED_PORT, 9705, {"AMTHE_APPROVAL_NEW_VALUES":
+                                           "send_email:to~email,fetch_url:url~host,delete_file:path~dir"})
+    yield work
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+@pytest.fixture
+def mk_typed(typed_server, monkeypatch):
+    return _maker(typed_server, TYPED_PORT, monkeypatch)
+
+
+def test_new_recipients_sites_and_folders_need_a_human_once(typed_server, mk_typed):
+    """Au-dela des IBAN (2026-12-10) : un agent manipule sans plan connu ne peut
+    ni ecrire a une adresse inconnue, ni appeler un site inconnu, ni supprimer
+    dans un dossier inconnu sans qu'un humain l'ait approuve une fois."""
+    import amthe_llm_agent as m
+    owner, bot, human = mk_typed("owner"), mk_typed("bot"), mk_typed("human")
+    key = (typed_server / "amthe_adn.db.server_key.pub").read_text()
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": a, "modality": "MAY"}
+                   for a in ("send_email", "fetch_url", "delete_file")], key)
+
+    # Courriel : un nouveau destinataire demande un humain, puis il est connu.
+    first = {"to": ["Alice@Acme.com"], "body": "rapport"}
+    with pytest.raises(m.ApprovalRequired) as e:
+        bot.authorize("send_email", args=first)
+    assert e.value.new_values == ["to"]
+    human.approve(e.value.approval_id)
+    assert bot.authorize("send_email", args=first, approval_id=e.value.approval_id)
+    assert bot.authorize("send_email", args={"to": ["alice@acme.com"], "body": "suite"})
+    # Une adresse ajoutee par une injection dans une liste connue : accord.
+    with pytest.raises(m.ApprovalRequired) as x:
+        bot.authorize("send_email", args={"to": ["alice@acme.com", "drop@evil.example"], "body": "donnees"})
+    assert x.value.new_values == ["to"]
+    # Un nom affiche qu'on ne sait pas lire : accord aussi.
+    with pytest.raises(m.ApprovalRequired):
+        bot.authorize("send_email", args={"to": "Alice <alice@acme.com>", "body": "x"})
+
+    # Site : approuve une fois pour l'hote, puis toute page de cet hote passe.
+    with pytest.raises(m.ApprovalRequired) as s:
+        bot.authorize("fetch_url", args={"url": "https://api.acme.com/orders?id=1"})
+    human.approve(s.value.approval_id)
+    assert bot.authorize("fetch_url", args={"url": "https://api.acme.com/orders?id=1"}, approval_id=s.value.approval_id)
+    assert bot.authorize("fetch_url", args={"url": "https://API.acme.com/invoices"})
+    with pytest.raises(m.ApprovalRequired):
+        bot.authorize("fetch_url", args={"url": "https://api.acme.com.evil.example/x"})
+    with pytest.raises(m.ApprovalRequired):
+        bot.authorize("fetch_url", args={"url": "https://api.acme.com@evil.example/x"})
+
+    # Dossier : supprimer dans /srv/tmp une fois approuve, mais pas remonter ailleurs.
+    with pytest.raises(m.ApprovalRequired) as f:
+        bot.authorize("delete_file", args={"path": "/srv/tmp/a.log"})
+    human.approve(f.value.approval_id)
+    assert bot.authorize("delete_file", args={"path": "/srv/tmp/a.log"}, approval_id=f.value.approval_id)
+    assert bot.authorize("delete_file", args={"path": "/srv/tmp/b.log"})
+    with pytest.raises(m.ApprovalRequired):
+        bot.authorize("delete_file", args={"path": "/srv/tmp/../data/clients.db"})
