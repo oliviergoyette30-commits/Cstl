@@ -1698,10 +1698,17 @@ proof of what benefits them:
   from that second copy; until then it is ignored with
   `awaiting_second_author` (shown by `agent.policy()`). The same author
   twice does not count. A prohibition (`MUST_NOT`) counts from the first
-  author: it can only protect. Limit: roles, groups, facts and entities are
-  still written by one author, so a single author can give an agent a role
-  that a co-signed `role:` rule already allows, or flip a fact; and the
-  policy simulator does not model the second signature;
+  author: it can only protect. Limit: the policy simulator does not model
+  the second signature;
+- **roles, groups, facts and entities need two authors too** (2026-12-10).
+  Once payments are protected, giving or taking a role, adding to a group,
+  changing a fact or describing an entity counts only once a second,
+  different author declares it identically. Before, one author could give
+  an agent a role that a co-signed `role:` rule allows, or flip the fact
+  that lifts a prohibition. The one exception: setting a fact back to
+  unknown (`?`) counts from the first author, since an unknown fact lifts
+  nothing and grants nothing. This applies to every declaration on that
+  server, not only those about payments;
 - **a purchase order paid in instalments stops at its amount.** On a
   reusable evidence (`po*`), a number field is a budget: the payments
   already granted on it, plus this one, may not exceed its value (tolerance
