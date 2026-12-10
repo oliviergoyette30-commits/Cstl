@@ -215,6 +215,36 @@ impl AmtheNativeServer {
     /// puis lui envoie chaque nouveau maillon. Sans temoin configure : rien.
     /// `AMTHE_ACCEPT_BROKEN_CHAIN=1` laisse demarrer malgre une alerte, comme
     /// pour la verification d'integrite locale.
+    /// Aucune preuve ne se valide elle-meme (2026-12-10). Refuse de demarrer
+    /// si un paiement n'exige que des preuves signees par le fournisseur (celui
+    /// qui recoit l'argent), et previent quand des paiements sont proteges
+    /// sans temoin externe : le serveur ne verifierait alors que son propre
+    /// journal.
+    pub fn check_payment_safety() -> Result<(), String> {
+        let evidence = evidence::EvidencePolicy::from_env();
+        let only = evidence.supplier_only_rules();
+        if !only.is_empty() {
+            return Err(format!(
+                "AMTHE_EVIDENCE_REQUIRED : {} n'exige que des preuves du fournisseur (^) -- celui qui recoit \
+                 l'argent ne peut pas etre la seule preuve ; ajoutez une preuve interne (receipt, po...) -- demarrage refuse",
+                only.join(" ; ")
+            ));
+        }
+        let approvals = approval::ApprovalPolicy::from_env();
+        if approvals.separate_authors {
+            if std::env::var("AMTHE_APPROVERS").map(|v| v.trim().is_empty()).unwrap_or(true) {
+                eprintln!("[Paiements] ⚠️  AMTHE_APPROVERS absent : les auteurs de politique ne sont plus approbateurs \
+                           par defaut, aucune approbation n'est possible");
+            }
+            if std::env::var("AMTHE_WITNESS_URL").map(|v| v.trim().is_empty()).unwrap_or(true) {
+                eprintln!("[Paiements] ⚠️  des paiements sont proteges sans temoin externe (AMTHE_WITNESS_URL) : \
+                           le serveur ne verifie que son propre journal ; un retour a une ancienne copie \
+                           de la base ne serait pas detecte");
+            }
+        }
+        Ok(())
+    }
+
     pub async fn check_with_witness(&self) -> Result<(), String> {
         let Some(client) = witness::WitnessClient::from_env() else { return Ok(()) };
         let accept_broken = std::env::var("AMTHE_ACCEPT_BROKEN_CHAIN").map(|v| v == "1").unwrap_or(false);
@@ -465,6 +495,7 @@ impl AmtheNativeServer {
 
     pub async fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("[AMTHE-Native Server] Starting on port {}", self.port);
+        Self::check_payment_safety()?;
         self.check_with_witness().await?;
         otel::init_from_env()?;
 

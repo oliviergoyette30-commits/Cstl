@@ -1647,10 +1647,13 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
   that runs an Amthe agent no longer goes through its mailbox:
   - `invoice(invoice_id;to_iban,amount)^supplier` ties the evidence to
     the call's `supplier` argument (normalized);
-  - after a phone call to the number in **its own** supplier file, a
-    policy author enrolls it: `owner.enroll_supplier("acme",
-    "supplier_acme", public_key)` (`purpose=supplier_enroll`,
-    `policy_seq`; `on=False` withdraws it);
+  - after a phone call to the number in **its own** supplier file, two
+    **different** policy authors enroll it, within 7 days:
+    `owner.enroll_supplier("acme", "supplier_acme", public_key)` answers
+    `state=pending`, the same call from a second author answers
+    `state=on, enrolled_by=a+b` (`purpose=supplier_enroll`, `policy_seq`;
+    the same author twice: `already_proposed_by_you`). `on=False`
+    withdraws it, and one author is enough for that;
   - for an enrolled supplier, only evidence submitted by that agent
     counts. An invoice from the email reader, even with valid DKIM, gets
     `evidence_not_from_supplier`. The supplier's agent may submit only
@@ -1662,6 +1665,119 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
   - Limit: the enrollment is only as good as the phone check, and a
     supplier whose own machine is taken over signs the attacker's
     invoice. The new-payee approvals above still apply.
+  - **The server asks the supplier** (2026-12-09). When such a payment
+    lacks the enrolled supplier's evidence, the refusal says
+    `confirmation_requested=invoice`, and the supplier's agent finds the
+    request with `sup.confirmation_requests()` (`purpose=confirmation_requests`,
+    signed, its own suppliers only): `[{supplier, kind, evidence_id, fields}]`,
+    with the IBAN and amount the payer asked for. It answers with
+    `submit_evidence(kind, id, fields)` if they are its own, or
+    `void_evidence(kind, id)` if not (`evidence_void` for the payer). Nobody
+    has to phone, and a fake "we changed banks" email has no key to sign
+    with.
+
+**No evidence validates itself** (2026-12-10). Nobody may be the only
+proof of what benefits them:
+- a payment rule whose evidence all comes from the supplier (`^`), the
+  one who receives the money, stops the server at start (`n'exige que des
+  preuves du fournisseur`). Add at least one internal evidence from another
+  source: `invoice(...)^supplier+receipt(invoice_id)`;
+- enrolling a supplier takes two different policy authors (above);
+- once evidence or new values are configured, a policy author is never an
+  approver: `approver_is_author` when both lists name it, and authors are
+  no longer approvers by default when `AMTHE_APPROVERS` is unset (the
+  server says so at start). Whoever writes the rule does not approve the
+  payment;
+- payments protected without an external witness (`AMTHE_WITNESS_URL`)
+  get a warning at start: the server then checks only its own journal,
+  and a rollback to an old copy of the database would go unseen.
+- **A payment rule needs two authors** (2026-12-10). On an action covered
+  by evidence or new values, a rule that allows or requires (`MAY`,
+  `MUST`) counts only once a **second, different** author publishes it
+  identically (same subject, action, modality and conditions). It counts
+  from that second copy; until then it is ignored with
+  `awaiting_second_author` (shown by `agent.policy()`). The same author
+  twice does not count. A prohibition (`MUST_NOT`) counts from the first
+  author: it can only protect. Limit: roles, groups, facts and entities are
+  still written by one author, so a single author can give an agent a role
+  that a co-signed `role:` rule already allows, or flip a fact; and the
+  policy simulator does not model the second signature;
+- **a purchase order paid in instalments stops at its amount.** On a
+  reusable evidence (`po*`), a number field is a budget: the payments
+  already granted on it, plus this one, may not exceed its value (tolerance
+  included), otherwise `evidence_budget_exceeded` (`evidence:po.amount`).
+  The same `request_id` counts once; a payment whose executor reported
+  `failed` frees its share. Such a payment needs a `request_id`. A budget
+  is counted when the token is given, so a payment refused afterwards (a
+  mandate used up) still holds its share until the same `request_id` is
+  retried;
+- **an invoice is not paid before it is due** (`AMTHE_EVIDENCE_DUE_DAYS=N`,
+  signed configuration `evidence_due_days`, off by default): an evidence
+  with `due_date` (`YYYY-MM-DD`) serves no payment more than N days before
+  that date (`evidence_not_due`; an unreadable date: `evidence_due_date_invalid`);
+- **the enrollment dossier.** Enrolling a supplier needs `registry_id`
+  (the company registry number), `bank_check` (the reference of the bank
+  check of the account) and `callback` (where the number called back came
+  from, never the email): `owner.enroll_supplier(..., registry_id=...,
+  bank_check=..., callback=...)`. Both authors must give the same dossier
+  (`dossier_differs` otherwise); it is kept with the enrollment and in the
+  journal. Missing: `dossier_<field>_required`;
+- **who enrolls does not approve.** An author named among the approvers or
+  auditors gets `enroller_is_approver`. `AMTHE_SUPPLIER_ENROLLERS`
+  (signed configuration `supplier_enrollers`) narrows enrollment to some
+  authors only.
+- Already in place: `evidence_self`, `evidence_same_source`,
+  `self_approval`, `self_receipt`, an auditor is never an approver, the AI
+  auditor only reports.
+- Limit: two policy authors who collude can still enroll a fake supplier.
+  Both signatures are then in the journal.
+  Live test: `sdk/python/test_no_self_validation_live.py`.
+
+**Watching the approvers** (2026-12-09). Approvers are the weak point
+once everything else is checked. Four additions, as in a casino:
+- **Random assignment** (`AMTHE_APPROVAL_RANDOM_ASSIGN=1`, signed
+  configuration `approval_random_assign`): each request is given to as many
+  approvers as it needs, drawn at random among registered approvers (not the
+  requester, not an auditor, key not revoked). The others neither see it
+  nor decide it (`not_assigned`). The answer says `assigned_approvers=N`.
+- **Blind supplier** (`AMTHE_APPROVAL_BLIND_ARGS=supplier`,
+  `approval_blind_args`): the approver sees `anon_<12 hex>` instead of the
+  supplier, a SHA-256 under a secret kept in the database, so the same
+  supplier always has the same alias (its history shows), but it cannot be
+  found by trying names. The argument hash is not shown either. Use it with
+  the supplier's signed confirmation above: an approver who does not know
+  the supplier cannot phone it, so blind read-back and blind supplier do
+  not go together.
+- **Secret tests** (`AMTHE_AUDITORS=audit_*`, `auditors`; an auditor is
+  never an approver): `auditor.approval_test(agent, action, amount=...,
+  args=..., note="new_values=to_iban, replaces=to_iban, previous=0189",
+  expected="reject", approver=None)` creates a request that looks exactly
+  like a real one, to a chosen or a randomly drawn approver. It can never be
+  used to pay, even approved. Only an auditor can create one or read the
+  results.
+- **Reflexes** (`auditor.audit_report(since=None)`, `purpose=audit_report`):
+  per approver, votes, yes, no, median seconds, and flags:
+  - `test_failed`: a trap got the wrong answer;
+  - `fast`: 3 or more yes less than `AMTHE_AUDIT_FAST_SECS` (30) after the
+    request;
+  - `always_yes`: 10 votes or more, never a no;
+  - `off_hours`: 3 votes or more outside `AMTHE_AUDIT_WORK_HOURS` (`7-19`,
+    UTC).
+
+  `PAIR` lines name two approvers who approved 3 or more of the same
+  requests. These are hints for an independent human, not proof.
+- **AI auditor** (`amthe-ai-auditor --agent audit_1 [--model
+  openrouter:<model>]`, `amthe_ai_auditor.py`): it prints the rule alerts,
+  then, with a model, what the model sees on top (changed habits, amounts
+  just under a limit...). **It only reports**: it cannot block, approve or
+  pay. A model failure or an unreadable answer is one more alert
+  (`auditeur_ia_indisponible`), never a silence. The model gets names,
+  actions, amounts and times, never invoice text or IBANs. Exit code 2 when
+  there is an alert.
+- Limits: a pool of 2 or 3 approvers makes random assignment weak; an
+  auditor colluding with the approvers defeats the tests; approvers must be
+  told that a testing programme exists (only the timing stays secret).
+  Live test: `sdk/python/test_approver_audit_live.py`.
 
 **The invoice reader** (`amthe-invoice-reader`, `amthe_invoice_reader.py`)
 is the `invoice` source. It reads the supplier's email, not the agent:

@@ -940,14 +940,24 @@ class AmtheAgent:
         se reenregistrer avec `public_key` (une seule fois)."""
         return self._control("key_enroll", {"agent": agent, "public_key": public_key})
 
-    def enroll_supplier(self, supplier: str, agent: str, public_key: str, on: bool = True) -> dict:
+    def enroll_supplier(self, supplier: str, agent: str, public_key: str, on: bool = True,
+                        registry_id: Optional[str] = None, bank_check: Optional[str] = None,
+                        callback: Optional[str] = None) -> dict:
         """Auteur de politique, apres un appel au fournisseur a un numero de
         son propre fichier : seules les preuves deposees par `agent`, signees
         avec `public_key`, valent pour `supplier` (exigence `kind(...)^arg`).
         Une autre cle plus tard (rotation, vol) : `supplier_key_changed`
-        jusqu'a une nouvelle inscription. on=False retire l'inscription."""
+        jusqu'a une nouvelle inscription. on=False retire l'inscription.
+        Deux auteurs DIFFERENTS (2026-12-10) : le premier recoit
+        state=pending, le second state=on ; le retrait en demande un seul.
+        Dossier obligatoire pour inscrire, le meme chez les deux auteurs :
+        `registry_id` (numero au registre des entreprises), `bank_check`
+        (reference de la verification bancaire du compte) et `callback`
+        (d'ou vient le numero rappele : jamais celui du courriel)."""
         return self._control("supplier_enroll", {"supplier": supplier, "agent": agent,
-                                                 "public_key": public_key, "state": "on" if on else "off"})
+                                                 "public_key": public_key, "state": "on" if on else "off",
+                                                 "registry_id": registry_id, "bank_check": bank_check,
+                                                 "callback": callback})
 
     def emergency_stop(self, scope: str = "all", on: bool = True, reason: Optional[str] = None) -> dict:
         """Auteur de politique : arrete (on=True) ou relance (on=False) les
@@ -1255,6 +1265,59 @@ class AmtheAgent:
     def reject(self, approval_id: str, reason: Optional[str] = None) -> dict:
         """Approbateur : refuse la demande."""
         return self._control("approval_decision", {"approval_id": approval_id, "decision": "reject", "reason": reason})
+
+    def approval_test(self, agent: str, action: str, *, amount=None, args: Optional[dict] = None,
+                      note: Optional[str] = None, expected: str = "reject", approver: Optional[str] = None,
+                      approvers_needed: Optional[int] = None) -> dict:
+        """Auditeur (AMTHE_AUDITORS, 2026-12-09) : pose une demande PIEGE,
+        indiscernable d'une vraie pour l'approbateur, et jamais utilisable.
+        `expected` : la bonne reponse ("reject" pour un piege). `note` : le
+        motif montre ("new_values=to_iban, replaces=to_iban, previous=0189").
+        `approver` : l'approbateur teste (sinon tirage au hasard, ou tous).
+        Le resultat se lit dans `audit_report()`."""
+        import base64
+        fields = {"agent": agent, "action": action, "expected": expected, "note": note, "approver": approver,
+                  "amount": None if amount is None else str(amount),
+                  "approvers_needed": None if approvers_needed is None else str(approvers_needed)}
+        if args is not None:
+            raw = json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+            fields["args_b64"] = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+        return self._control("approval_test", fields)
+
+    def audit_report(self, since: Optional[int] = None) -> dict:
+        """Auditeur : votes, pieges et reflexes de chaque approbateur.
+        {"approvers": [{name, votes, yes, no, median_secs, fast, off_hours,
+        tests, tests_failed, flags}], "pairs": [...], "votes": [...]}.
+        Des indices pour un humain independant, pas des preuves."""
+        extra = {"request_id": uuid.uuid4().hex}
+        if since is not None:
+            extra["since"] = str(int(since))
+        resp = self._send_signed("audit_report", "server", [], extra)
+        if resp.purpose != "audit_report":
+            raise ControlDenied("audit_report", resp.fields.get("reason", resp.purpose), resp)
+        pick = lambda name: [{k: v for k, v in b.items() if k != "block"} for b in resp.relations if b.get("block") == name]
+        approvers = pick("APPROVER")
+        for a in approvers:
+            a["flags"] = [] if a.get("flags") in (None, "none") else a["flags"].split("+")
+        return {"approvers": approvers, "pairs": pick("PAIR"), "votes": pick("VOTE"), "fields": dict(resp.fields)}
+
+    def confirmation_requests(self) -> list:
+        """Agent d'un fournisseur inscrit (2026-12-09) : ce que le serveur lui
+        demande de confirmer, [{supplier, kind, evidence_id, fields,
+        requested_at}]. Repondre par `submit_evidence(kind, evidence_id,
+        fields)` si c'est exact, ou `void_evidence(kind, evidence_id)` sinon."""
+        import base64
+        resp = self._send_signed("confirmation_requests", "server", [], {"request_id": uuid.uuid4().hex})
+        if resp.purpose != "confirmation_requests":
+            raise ControlDenied("confirmation_requests", resp.fields.get("reason", resp.purpose), resp)
+        out = []
+        for b in resp.relations:
+            if b.get("block") == "CONFIRM":
+                raw = b.get("fields_b64", "")
+                fields = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)) or b"{}")
+                out.append({"supplier": b.get("supplier"), "kind": b.get("kind"), "evidence_id": b.get("evidence_id"),
+                            "fields": fields, "requested_at": b.get("requested_at")})
+        return out
 
     def prepare_call(self, action: str, args: dict, *, amount_arg: Optional[str] = None, amount=None, **kw):
         """Le plus simple cote agent (2026-12-09) : demande le jeton pour

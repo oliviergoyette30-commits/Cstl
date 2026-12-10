@@ -42,6 +42,16 @@ SDK = Path(__file__).resolve().parent
 REPO = SDK.parent.parent
 BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
+
+
+def cosign(owner, rels, key):
+    """Regle de paiement (2026-12-10) : un SECOND auteur la publie a l'identique."""
+    import amthe_llm_agent as m
+    with redirect_stdout(io.StringIO()):
+        co = m.AmtheAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=owner.client.port)
+        assert co.register()
+    owner.publish_policy(rels, key)
+    return co.publish_policy(rels, key)
 PORT = 6671
 COOL_PORT = 6672
 STRICT_PORT = 6673
@@ -140,7 +150,7 @@ def mk_cool(cool_server, monkeypatch):
 def allow_wires(m, owner, bot, server):
     rel = [{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
             "amount_at_most": "500"}]
-    owner.publish_policy(rel, (server / "amthe_adn.db.server_key.pub").read_text())
+    cosign(owner, rel, (server / "amthe_adn.db.server_key.pub").read_text())
 
 
 def test_a_new_payee_needs_a_human_once_and_the_attackers_iban_gets_nothing(server, mk):

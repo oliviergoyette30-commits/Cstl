@@ -207,11 +207,25 @@ pub struct ApprovalRow {
     /// Pourquoi l'accord est demande (`new_values=...`, `replaces=...`), montre
     /// a l'approbateur.
     pub note: Option<String>,
+    /// Approbateurs tires au hasard (2026-12-09) : eux seuls voient et
+    /// decident la demande. Vide : tout approbateur.
+    pub assigned_to: Vec<String>,
+    /// Demande piege d'un auditeur (2026-12-09) : jamais utilisable, et
+    /// indiscernable d'une vraie pour l'approbateur.
+    pub test: bool,
 }
 
 /// Colonnes lues par `ApprovalRow::from_row`, dans l'ordre.
 const APPROVAL_COLS: &str = "id, agent, action, amount, requested_at, status, decided_by, reason, consumed, args_sha256, args_b64, \
-                             decided_at, needed, approved_by, note";
+                             decided_at, needed, approved_by, note, assigned_to, test";
+
+/// Un vote d'approbateur (2026-12-09), pour l'audit des reflexes :
+/// (accord, approbateur, oui ?, date du vote, date de la demande, action,
+/// montant, piege ?, attendu du piege).
+/// Demande de confirmation : (fournisseur, type, identifiant, champs JSON, date).
+pub type ConfirmationRow = (String, String, String, String, i64);
+
+pub type ApprovalVoteRow = (String, String, bool, i64, i64, String, Option<String>, bool, Option<String>);
 
 impl ApprovalRow {
     fn from_row(r: &rusqlite::Row) -> rusqlite::Result<Self> {
@@ -223,6 +237,9 @@ impl ApprovalRow {
             approved_by: r.get::<_, Option<String>>(13)?.unwrap_or_default().split(',')
                 .filter(|v| !v.is_empty()).map(str::to_string).collect(),
             note: r.get(14)?,
+            assigned_to: r.get::<_, Option<String>>(15)?.unwrap_or_default().split(',')
+                .filter(|v| !v.is_empty()).map(str::to_string).collect(),
+            test: r.get::<_, Option<i64>>(16)?.unwrap_or(0) != 0,
         })
     }
 
@@ -561,6 +578,43 @@ impl AdnStore {
                 at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS evidence_by_id ON evidence(kind, evidence_id, seq);
+            CREATE TABLE IF NOT EXISTS approval_votes (
+                approval_id TEXT NOT NULL,
+                approver TEXT NOT NULL,
+                vote INTEGER NOT NULL,
+                at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS approval_votes_at ON approval_votes(at);
+            CREATE TABLE IF NOT EXISTS confirmation_requests (
+                supplier TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                evidence_id TEXT NOT NULL,
+                fields TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (supplier, kind, evidence_id)
+            );
+            CREATE TABLE IF NOT EXISTS server_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS evidence_spend (
+                kind TEXT NOT NULL,
+                evidence_id TEXT NOT NULL,
+                field TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                request_id TEXT NOT NULL,
+                value REAL NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (kind, evidence_id, field, agent, request_id)
+            );
+            CREATE TABLE IF NOT EXISTS supplier_enroll_proposals (
+                supplier TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                public_key TEXT NOT NULL,
+                proposed_by TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (supplier, agent, public_key, proposed_by)
+            );
             CREATE TABLE IF NOT EXISTS supplier_signers (
                 supplier TEXT PRIMARY KEY,
                 agent TEXT NOT NULL,
@@ -913,8 +967,11 @@ impl AdnStore {
         for (table, col, ty) in [("approvals", "args_sha256", "TEXT"), ("approvals", "args_b64", "TEXT"),
                                  ("approvals", "needed", "INTEGER"), ("approvals", "approved_by", "TEXT"),
                                  ("approvals", "note", "TEXT"), ("known_values", "max_amount", "REAL"),
+                                 ("approvals", "assigned_to", "TEXT"), ("approvals", "test", "INTEGER"),
+                                 ("approvals", "test_expected", "TEXT"), ("approvals", "test_by", "TEXT"),
                                  ("known_values", "last_used_at", "INTEGER"), ("known_values", "grp", "TEXT"),
-                                 ("known_values", "hint", "TEXT")] {
+                                 ("known_values", "hint", "TEXT"), ("supplier_signers", "dossier", "TEXT"),
+                                 ("supplier_enroll_proposals", "dossier", "TEXT")] {
             if let Err(e) = conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {ty}"), []) {
                 let msg = e.to_string();
                 if !msg.contains("duplicate column name") && !msg.contains("no such table") {
@@ -2146,6 +2203,65 @@ impl AdnStore {
         Ok(())
     }
 
+    /// Tire au hasard les approbateurs d'une demande (2026-12-09).
+    pub fn assign_approval(&self, id: &str, approvers: &[String]) -> Result<(), rusqlite::Error> {
+        self.conn.execute("UPDATE approvals SET assigned_to = ?2 WHERE id = ?1", params![id, approvers.join(",")]).map(|_| ())
+    }
+
+    /// Marque une demande comme piege d'un auditeur : `expected` est la
+    /// bonne reponse (`reject` ou `approve`).
+    pub fn mark_approval_test(&self, id: &str, by: &str, expected: &str) -> Result<(), rusqlite::Error> {
+        self.conn.execute("UPDATE approvals SET test = 1, test_by = ?2, test_expected = ?3 WHERE id = ?1",
+                          params![id, by, expected]).map(|_| ())
+    }
+
+    /// Votes recents, pour l'audit des approbateurs (le plus ancien d'abord).
+    pub fn approval_votes_since(&self, since: i64, limit: usize) -> Result<Vec<ApprovalVoteRow>, rusqlite::Error> {
+        let mut st = self.conn.prepare(
+            "SELECT v.approval_id, v.approver, v.vote, v.at, a.requested_at, a.action, a.amount, COALESCE(a.test, 0), a.test_expected \
+             FROM approval_votes v JOIN approvals a ON a.id = v.approval_id WHERE v.at >= ?1 ORDER BY v.at, v.rowid LIMIT ?2")?;
+        let rows = st.query_map(params![since, limit as i64], |r| Ok((
+            r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? != 0, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?,
+            r.get::<_, i64>(7)? != 0, r.get(8)?)))?;
+        rows.collect()
+    }
+
+    /// Un secret du serveur, cree au premier appel (32 octets aleatoires, hex).
+    pub fn server_secret(&self, key: &str) -> Result<String, rusqlite::Error> {
+        if let Some(v) = self.conn.query_row("SELECT value FROM server_meta WHERE key = ?1", [key], |r| r.get(0)).optional()? {
+            return Ok(v);
+        }
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        self.conn.execute("INSERT OR IGNORE INTO server_meta (key, value) VALUES (?1, ?2)", params![key, hex::encode(b)])?;
+        self.conn.query_row("SELECT value FROM server_meta WHERE key = ?1", [key], |r| r.get(0))
+    }
+
+    /// Le serveur demande au fournisseur inscrit de confirmer une preuve
+    /// (2026-12-09). Une meme demande n'est gardee qu'une fois.
+    pub fn add_confirmation_request(&self, supplier: &str, kind: &str, id: &str, fields: &str, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT INTO confirmation_requests (supplier, kind, evidence_id, fields, at) VALUES (?1, ?2, ?3, ?4, ?5) \
+             ON CONFLICT(supplier, kind, evidence_id) DO UPDATE SET fields = excluded.fields, at = excluded.at",
+            params![supplier, kind, id, fields, at]).map(|_| ())
+    }
+
+    /// Demandes de confirmation des fournisseurs dont `agent` est l'agent
+    /// inscrit et actif : (fournisseur, type, identifiant, champs JSON, date).
+    pub fn confirmation_requests_for(&self, agent: &str, since: i64) -> Result<Vec<ConfirmationRow>, rusqlite::Error> {
+        let mut st = self.conn.prepare(
+            "SELECT c.supplier, c.kind, c.evidence_id, c.fields, c.at FROM confirmation_requests c \
+             JOIN supplier_signers s ON s.supplier = c.supplier AND s.active = 1 AND s.agent = ?1 \
+             WHERE c.at >= ?2 ORDER BY c.at LIMIT 200")?;
+        let rows = st.query_map(params![agent, since], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        rows.collect()
+    }
+
+    /// Le fournisseur a repondu (preuve deposee) : la demande est close.
+    pub fn close_confirmation_requests(&self, kind: &str, id: &str) -> Result<(), rusqlite::Error> {
+        self.conn.execute("DELETE FROM confirmation_requests WHERE kind = ?1 AND evidence_id = ?2", params![kind, id]).map(|_| ())
+    }
+
     pub fn get_approval(&self, id: &str) -> Result<Option<ApprovalRow>, rusqlite::Error> {
         self.conn
             .query_row(&format!("SELECT {APPROVAL_COLS} FROM approvals WHERE id = ?1"), [id], ApprovalRow::from_row)
@@ -2166,12 +2282,15 @@ impl AdnStore {
         }
         let mut voters: Vec<String> = list.unwrap_or_default().split(',').filter(|v| !v.is_empty()).map(str::to_string).collect();
         let needed = needed.unwrap_or(1).max(1);
+        if approve && voters.iter().any(|v| v == by) {
+            return Ok(ApprovalVote::AlreadyVoted);
+        }
+        tx.execute("INSERT INTO approval_votes (approval_id, approver, vote, at) VALUES (?1, ?2, ?3, ?4)",
+                   params![id, by, approve as i64, at])?;
         let vote = if !approve {
             tx.execute("UPDATE approvals SET status = 'rejected', decided_by = ?2, reason = ?3, decided_at = ?4 WHERE id = ?1",
                        params![id, by, reason, at])?;
             ApprovalVote::Decided
-        } else if voters.iter().any(|v| v == by) {
-            ApprovalVote::AlreadyVoted
         } else {
             voters.push(by.to_string());
             let n = voters.len() as i64;
@@ -2248,13 +2367,58 @@ impl AdnStore {
 
     /// Fournisseur inscrit (2026-12-10) : l'agent et la cle qui signent ses
     /// factures, verifies par un humain (un auteur de politique).
+    #[allow(clippy::too_many_arguments)]
     pub fn set_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
-                               active: bool) -> Result<(), rusqlite::Error> {
+                               active: bool, dossier: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO supplier_signers (supplier, agent, public_key, enrolled_by, at, active) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64],
+            "INSERT OR REPLACE INTO supplier_signers (supplier, agent, public_key, enrolled_by, at, active, dossier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64, dossier],
         ).map(|_| ())
+    }
+
+    /// Proposition d'inscription d'un fournisseur par un auteur (2026-12-10) :
+    /// il en faut deux, d'auteurs differents, pour la meme (agent, cle).
+    /// Retourne (nouvelle pour cet auteur ?, auteurs distincts qui la proposent
+    /// depuis `since`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn propose_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
+                                   since: i64, dossier: &str) -> Result<(bool, Vec<String>), rusqlite::Error> {
+        let key = public_key.to_ascii_lowercase();
+        self.conn.execute(
+            "DELETE FROM supplier_enroll_proposals WHERE supplier = ?1 AND at < ?2",
+            params![supplier, since],
+        )?;
+        let fresh = self.conn.execute(
+            "INSERT OR IGNORE INTO supplier_enroll_proposals (supplier, agent, public_key, proposed_by, at, dossier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![supplier, agent, key, by, at, dossier],
+        )? > 0;
+        let mut stmt = self.conn.prepare(
+            "SELECT proposed_by FROM supplier_enroll_proposals \
+             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 AND dossier = ?4 ORDER BY at, rowid",
+        )?;
+        let by: Vec<String> = stmt.query_map(params![supplier, agent, key, dossier], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok((fresh, by))
+    }
+
+    /// Un AUTRE auteur propose deja ce fournisseur avec un dossier different
+    /// (et personne avec celui-ci) : les deux n'ont pas verifie la meme chose.
+    pub fn supplier_dossier_conflict(&self, supplier: &str, agent: &str, public_key: &str, by: &str,
+                                     dossier: &str, since: i64) -> Result<bool, rusqlite::Error> {
+        let key = public_key.to_ascii_lowercase();
+        let (other, same): (i64, i64) = self.conn.query_row(
+            "SELECT COALESCE(SUM(dossier IS NOT ?5), 0), COALESCE(SUM(dossier IS ?5), 0) FROM supplier_enroll_proposals \
+             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 AND proposed_by != ?4 AND at >= ?6",
+            params![supplier, agent, key, by, dossier, since], |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(other > 0 && same == 0)
+    }
+
+    /// Efface les propositions en attente pour ce fournisseur.
+    pub fn clear_supplier_proposals(&self, supplier: &str) -> Result<(), rusqlite::Error> {
+        self.conn.execute("DELETE FROM supplier_enroll_proposals WHERE supplier = ?1", params![supplier]).map(|_| ())
     }
 
     /// (agent, cle) du fournisseur inscrit et actif.
@@ -2277,6 +2441,27 @@ impl AdnStore {
     pub fn agent_public_key(&self, name: &str) -> Result<Option<String>, rusqlite::Error> {
         self.conn.query_row("SELECT public_key FROM agents WHERE name = ?1", params![name], |r| r.get::<_, Option<String>>(0))
             .optional().map(Option::flatten)
+    }
+
+    /// Depense sur une preuve reutilisable (2026-12-10) : une commande payee
+    /// en plusieurs fois. Une meme demande ne compte qu'une fois.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_spend(&self, kind: &str, id: &str, field: &str, agent: &str, request_id: &str,
+                        value: f64, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO evidence_spend (kind, evidence_id, field, agent, request_id, value, at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![kind, id, field, agent, request_id, value, at],
+        ).map(|_| ())
+    }
+
+    /// (agent, request_id, valeur) des depenses deja accordees sur cette preuve.
+    pub fn spends(&self, kind: &str, id: &str, field: &str) -> Result<Vec<(String, String, f64)>, rusqlite::Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT agent, request_id, value FROM evidence_spend WHERE kind = ?1 AND evidence_id = ?2 AND field = ?3",
+        )?;
+        let rows = stmt.query_map(params![kind, id, field], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect()
     }
 
     pub fn bind_evidence(&self, kind: &str, id: &str, agent: &str, request_id: &str, at: i64) -> Result<(), rusqlite::Error> {
@@ -2304,7 +2489,9 @@ impl AdnStore {
 
     /// Usage unique d'un accord. `Ok(false)` : deja utilise.
     pub fn consume_approval(&self, id: &str) -> Result<bool, rusqlite::Error> {
-        let n = self.conn.execute("UPDATE approvals SET consumed = 1 WHERE id = ?1 AND status = 'approved' AND consumed = 0", [id])?;
+        // Un piege d'auditeur n'est jamais utilisable, meme approuve.
+        let n = self.conn.execute(
+            "UPDATE approvals SET consumed = 1 WHERE id = ?1 AND status = 'approved' AND consumed = 0 AND COALESCE(test, 0) = 0", [id])?;
         Ok(n > 0)
     }
 
@@ -4088,6 +4275,22 @@ mod tests {
     /// policy_seq (2026-11-25) : strictement croissant par auteur, et la
     /// derniere valeur survit a un redemarrage (sinon un vieux message
     /// authentique redeviendrait acceptable apres un arret du serveur).
+    #[test]
+    fn test_a_trap_approval_is_never_usable_and_votes_are_kept() {
+        let s = AdnStore::open(":memory:").unwrap();
+        s.create_approval("t1", "bot", "wire", Some("4900"), 10, None, None, 1, None).unwrap();
+        s.mark_approval_test("t1", "audit_1", "reject").unwrap();
+        s.assign_approval("t1", &["human_a".to_string()]).unwrap();
+        let row = s.get_approval("t1").unwrap().unwrap();
+        assert!(row.test && row.assigned_to == vec!["human_a".to_string()]);
+        assert_eq!(s.decide_approval("t1", true, "human_a", None, 12).unwrap(), ApprovalVote::Decided);
+        assert!(!s.consume_approval("t1").unwrap(), "un piege approuve ne sert jamais");
+        let votes = s.approval_votes_since(0, 10).unwrap();
+        assert_eq!(votes.len(), 1);
+        assert!(votes[0].2 && votes[0].7 && votes[0].8.as_deref() == Some("reject"));
+        assert_eq!(s.server_secret("k").unwrap(), s.server_secret("k").unwrap());
+    }
+
     #[test]
     fn test_approvals_are_decided_once_and_used_once() {
         let s = AdnStore::open(":memory:").unwrap();

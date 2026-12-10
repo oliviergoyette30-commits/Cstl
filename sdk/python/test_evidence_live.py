@@ -41,6 +41,16 @@ SDK = Path(__file__).resolve().parent
 REPO = SDK.parent.parent
 BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
+
+
+def cosign(owner, rels, key):
+    """Regle de paiement (2026-12-10) : un SECOND auteur la publie a l'identique."""
+    import amthe_llm_agent as m
+    with redirect_stdout(io.StringIO()):
+        co = m.AmtheAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=owner.client.port)
+        assert co.register()
+    owner.publish_policy(rels, key)
+    return co.publish_policy(rels, key)
 PORT = 6681
 
 
@@ -57,7 +67,7 @@ def server():
            "AMTHE_EVIDENCE_REQUIRED": "wire_*:invoice(invoice_id;to_iban,amount,supplier)+receipt(invoice_id),"
                                       "pay_po:invoice(invoice_id;to_iban,amount,supplier,po_id)"
                                       "+po(po_id;supplier,amount~1%)+receipt(po_id),"
-                                      "signed_pay:invoice(invoice_id;to_iban,amount)^supplier"}
+                                      "signed_pay:invoice(invoice_id;to_iban,amount)^supplier+receipt(invoice_id)"}
     for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_APPROVAL_ACTIONS",
               "AMTHE_ANOMALY_MAX_PER_MIN", "AMTHE_APPROVAL_NEW_VALUES", "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS"):
         env.pop(k, None)
@@ -92,7 +102,7 @@ def test_a_payment_needs_a_verified_invoice_and_a_receipt(server, mk):
     import test_invoice_reader as t
 
     owner, bot, reader, warehouse, human = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("human")
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
                            "amount_at_most": "1000"}], (server / "amthe_adn.db.server_key.pub").read_text())
     inv_id = "F-" + uuid.uuid4().hex[:6]
     iban = "FR7630006000011234567890189"
@@ -145,7 +155,7 @@ def test_three_way_matching_purchase_order_receipt_and_invoice(server, mk):
     import test_invoice_reader as t
 
     owner, bot, reader, warehouse, erp = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("erp")
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
                            "amount_at_most": "5000"}], (server / "amthe_adn.db.server_key.pub").read_text())
     po = "PO-" + uuid.uuid4().hex[:6]
     iban = "FR7630006000011234567890189"
@@ -180,7 +190,7 @@ def test_an_invoice_pays_once_whatever_the_request_id(server, mk):
 
     owner, bot, reader, warehouse, gate = mk("owner"), mk("bot"), mk("reader"), mk("warehouse"), mk("gate")
     key = (server / "amthe_adn.db.server_key.pub").read_text()
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "wire_transfer", "modality": "MAY",
                            "amount_at_most": "1000"}], key)
     inv_id = "F-" + uuid.uuid4().hex[:6]
     iban = "FR7630006000011234567890189"
@@ -197,7 +207,7 @@ def test_an_invoice_pays_once_whatever_the_request_id(server, mk):
     assert (e.value.reason, e.value.rule) == ("evidence_already_used", "evidence:invoice")
     # un autre agent non plus
     bot2 = mk("bot")
-    owner.publish_policy([{"type": "PERFORM", "subject": bot2.name, "object": "wire_transfer", "modality": "MAY",
+    cosign(owner, [{"type": "PERFORM", "subject": bot2.name, "object": "wire_transfer", "modality": "MAY",
                            "amount_at_most": "1000"}], key)
     with pytest.raises(m.ActionDenied) as e:
         bot2.authorize("wire_transfer", amount=500, args=args, request_id="pay-c-" + inv_id)
@@ -218,7 +228,7 @@ def test_order_and_receipt_must_come_from_different_sources(server, mk):
     import test_invoice_reader as t
 
     owner, bot, reader, erp, warehouse = mk("owner"), mk("bot"), mk("reader"), mk("erp"), mk("warehouse")
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY",
                            "amount_at_most": "5000"}], (server / "amthe_adn.db.server_key.pub").read_text())
     po = "PO-" + uuid.uuid4().hex[:6]
     iban = "FR7630006000011234567890189"
@@ -243,14 +253,31 @@ def test_an_enrolled_supplier_signs_its_own_invoices(server, mk):
     vaut. Un fournisseur non inscrit reste lu par le lecteur de courriels."""
     import amthe_llm_agent as m
 
-    owner, bot, reader, acme, other = mk("owner"), mk("bot"), mk("reader"), mk("supplier"), mk("supplier")
+    owner, owner2, bot, reader, acme, other = (mk("owner"), mk("owner"), mk("bot"), mk("reader"),
+                                               mk("supplier"), mk("supplier"))
+    warehouse = mk("warehouse")
     key = (server / "amthe_adn.db.server_key.pub").read_text()
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "signed_pay", "modality": "MAY",
+
+    dossier = dict(registry_id="NEQ-1171234567", bank_check="banque:ref-2291", callback="fichier_fournisseur")
+
+    def enroll(supplier, agent, public_key):
+        # Deux auteurs differents (2026-12-10) : l'un propose, l'autre confirme,
+        # avec le meme dossier de verification.
+        assert owner.enroll_supplier(supplier, agent, public_key, **dossier)["state"] == "pending"
+        with pytest.raises(m.ControlDenied) as d:
+            owner.enroll_supplier(supplier, agent, public_key, **dossier)
+        assert d.value.reason == "already_proposed_by_you"
+        done = owner2.enroll_supplier(supplier, agent, public_key, **dossier)
+        assert done["state"] == "on" and done["enrolled_by"] == f"{owner.name}+{owner2.name}"
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "signed_pay", "modality": "MAY",
                            "amount_at_most": "1000"}], key)
     iban = "FR7630006000011234567890189"
     sup = "acme_" + uuid.uuid4().hex[:6]
 
     def pay(inv, supplier):
+        # La facture du fournisseur ne suffit jamais seule : l'entrepot,
+        # une autre source, declare la reception.
+        warehouse.submit_evidence("receipt", inv, {})
         a = {"invoice_id": inv, "to_iban": iban, "amount": 500, "supplier": supplier}
         return bot.authorize("signed_pay", amount=500, args=a)
 
@@ -261,7 +288,7 @@ def test_an_enrolled_supplier_signs_its_own_invoices(server, mk):
 
     # Seul un auteur inscrit un fournisseur ; un agent non inscrit ne depose rien.
     with pytest.raises(m.ControlDenied) as e:
-        bot.enroll_supplier(sup, acme.name, acme.pub_key)
+        bot.enroll_supplier(sup, acme.name, acme.pub_key, **dossier)
     assert e.value.reason == "not_authorized"
     with pytest.raises(m.ControlDenied):
         acme.submit_evidence("invoice", "X-0", {"to_iban": iban, "amount": 500})
@@ -272,7 +299,7 @@ def test_an_enrolled_supplier_signs_its_own_invoices(server, mk):
     assert pay(inv0, sup)
 
     # Inscrit (apres appel au numero du dossier fournisseur) : le lecteur ne suffit plus.
-    owner.enroll_supplier(sup.upper(), acme.name, acme.pub_key)
+    enroll(sup.upper(), acme.name, acme.pub_key)
     inv1 = "F-" + uuid.uuid4().hex[:6]
     reader.submit_evidence("invoice", inv1, {"to_iban": iban, "amount": 500})
     assert refused(inv1, sup) == "evidence_not_from_supplier"
@@ -285,11 +312,11 @@ def test_an_enrolled_supplier_signs_its_own_invoices(server, mk):
     assert pay(inv2, sup)
 
     # Cle inscrite differente de la cle actuelle de l'agent : un humain doit reinscrire.
-    owner.enroll_supplier(sup, acme.name, other.pub_key)
+    enroll(sup, acme.name, other.pub_key)
     inv3 = "F-" + uuid.uuid4().hex[:6]
     acme.submit_evidence("invoice", inv3, {"to_iban": iban, "amount": 500})
     assert refused(inv3, sup) == "supplier_key_changed"
-    owner.enroll_supplier(sup, acme.name, acme.pub_key)
+    enroll(sup, acme.name, acme.pub_key)
     assert pay(inv3, sup)
 
     # Retrait : retour au lecteur de courriels.
