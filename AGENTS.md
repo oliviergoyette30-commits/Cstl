@@ -1647,10 +1647,13 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
   that runs an Amthe agent no longer goes through its mailbox:
   - `invoice(invoice_id;to_iban,amount)^supplier` ties the evidence to
     the call's `supplier` argument (normalized);
-  - after a phone call to the number in **its own** supplier file, a
-    policy author enrolls it: `owner.enroll_supplier("acme",
-    "supplier_acme", public_key)` (`purpose=supplier_enroll`,
-    `policy_seq`; `on=False` withdraws it);
+  - after a phone call to the number in **its own** supplier file, two
+    **different** policy authors enroll it, within 7 days:
+    `owner.enroll_supplier("acme", "supplier_acme", public_key)` answers
+    `state=pending`, the same call from a second author answers
+    `state=on, enrolled_by=a+b` (`purpose=supplier_enroll`, `policy_seq`;
+    the same author twice: `already_proposed_by_you`). `on=False`
+    withdraws it, and one author is enough for that;
   - for an enrolled supplier, only evidence submitted by that agent
     counts. An invoice from the email reader, even with valid DKIM, gets
     `evidence_not_from_supplier`. The supplier's agent may submit only
@@ -1672,6 +1675,28 @@ AMTHE_EVIDENCE_REQUIRED="wire_*:invoice(invoice_id;to_iban,amount,supplier)+rece
     `void_evidence(kind, id)` if not (`evidence_void` for the payer). Nobody
     has to phone, and a fake "we changed banks" email has no key to sign
     with.
+
+**No evidence validates itself** (2026-12-10). Nobody may be the only
+proof of what benefits them:
+- a payment rule whose evidence all comes from the supplier (`^`), the
+  one who receives the money, stops the server at start (`n'exige que des
+  preuves du fournisseur`). Add at least one internal evidence from another
+  source: `invoice(...)^supplier+receipt(invoice_id)`;
+- enrolling a supplier takes two different policy authors (above);
+- once evidence or new values are configured, a policy author is never an
+  approver: `approver_is_author` when both lists name it, and authors are
+  no longer approvers by default when `AMTHE_APPROVERS` is unset (the
+  server says so at start). Whoever writes the rule does not approve the
+  payment;
+- payments protected without an external witness (`AMTHE_WITNESS_URL`)
+  get a warning at start: the server then checks only its own journal,
+  and a rollback to an old copy of the database would go unseen.
+- Already in place: `evidence_self`, `evidence_same_source`,
+  `self_approval`, `self_receipt`, an auditor is never an approver, the AI
+  auditor only reports.
+- Limit: two policy authors who collude can still enroll a fake supplier.
+  Both signatures are then in the journal.
+  Live test: `sdk/python/test_no_self_validation_live.py`.
 
 **Watching the approvers** (2026-12-09). Approvers are the weak point
 once everything else is checked. Four additions, as in a casino:

@@ -945,7 +945,9 @@ class AmtheAgent:
         son propre fichier : seules les preuves deposees par `agent`, signees
         avec `public_key`, valent pour `supplier` (exigence `kind(...)^arg`).
         Une autre cle plus tard (rotation, vol) : `supplier_key_changed`
-        jusqu'a une nouvelle inscription. on=False retire l'inscription."""
+        jusqu'a une nouvelle inscription. on=False retire l'inscription.
+        Deux auteurs DIFFERENTS (2026-12-10) : le premier recoit
+        state=pending, le second state=on ; le retrait en demande un seul."""
         return self._control("supplier_enroll", {"supplier": supplier, "agent": agent,
                                                  "public_key": public_key, "state": "on" if on else "off"})
 

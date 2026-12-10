@@ -163,7 +163,11 @@ pub fn parse_required(v: &str) -> Vec<Rule> {
                 let parsed: Option<Vec<Requirement>> = reqs.split('+').map(parse_requirement).collect();
                 Rule {
                     action: a.trim().to_string(),
-                    requires: parsed.filter(|p| !p.is_empty()).ok_or_else(|| e.clone()),
+                    // Aucune preuve ne se valide elle-meme (2026-12-10) : celui qui
+                    // recoit l'argent ne peut pas etre la seule preuve. Au moins une
+                    // preuve doit venir d'une autre source que le fournisseur (`^`).
+                    requires: parsed.filter(|p| !p.is_empty() && p.iter().any(|q| q.signed_by.is_none()))
+                        .ok_or_else(|| e.clone()),
                 }
             }
             // Sans action lisible : toutes les actions deviennent impossibles.
@@ -192,6 +196,20 @@ impl EvidencePolicy {
             rules: parse_required(&std::env::var("AMTHE_EVIDENCE_REQUIRED").unwrap_or_default()),
             sources: parse_sources(&std::env::var("AMTHE_EVIDENCE_SOURCES").unwrap_or_default()),
         }
+    }
+
+    /// Regles qui n'exigent QUE des preuves signees par le fournisseur
+    /// (`^`) : le serveur refuse de demarrer avec elles.
+    pub fn supplier_only_rules(&self) -> Vec<String> {
+        self.rules.iter().filter_map(|r| match &r.requires {
+            Err(text) => {
+                let reqs = text.split_once(':').map(|(_, q)| q).unwrap_or("");
+                let parts: Vec<Option<Requirement>> = reqs.split('+').map(parse_requirement).collect();
+                (!parts.is_empty() && parts.iter().all(|p| p.as_ref().is_some_and(|q| q.signed_by.is_some())))
+                    .then(|| text.clone())
+            }
+            Ok(_) => None,
+        }).collect()
     }
 
     /// Cet agent peut-il deposer une preuve de ce type ?
@@ -469,22 +487,29 @@ mod tests {
     #[test]
     fn an_enrolled_supplier_must_sign_its_own_invoice() {
         let p = EvidencePolicy {
-            rules: parse_required("wire_*:invoice(invoice_id;to_iban,amount)^supplier"),
-            sources: parse_sources("invoice:reader_*"),
+            rules: parse_required("wire_*:invoice(invoice_id;to_iban,amount)^supplier+receipt(invoice_id)"),
+            sources: parse_sources("invoice:reader_*,receipt:wh_*"),
         };
+        // Aucune preuve ne se valide elle-meme : la facture du fournisseur seule
+        // ne suffit jamais, une autre source est exigee.
+        let only = EvidencePolicy { rules: parse_required("wire_*:invoice(invoice_id;amount)^supplier"), sources: vec![] };
+        assert!(only.rules[0].requires.is_err());
+        assert_eq!(only.supplier_only_rules().len(), 1);
+        assert!(p.supplier_only_rules().is_empty());
         assert_eq!(p.rules[0].requires.as_ref().unwrap()[0].signed_by.as_deref(), Some("supplier"));
         assert_eq!(p.supplier_kinds(), vec!["invoice".to_string()]);
         assert!(parse_required("wire:invoice(id)^").iter().all(|r| r.requires.is_err()));
         let call = json!({"invoice_id": "F1", "to_iban": "FR76", "amount": 10, "supplier": "ACME"});
-        let ev = |src: &str| { let s = src.to_string(); move |_: &str, _: &str| Some(Stored {
-            source: s.clone(), status: "valid".into(), fields: json!({"to_iban": "FR76", "amount": 10}) }) };
+        let ev = |src: &str| { let s = src.to_string(); move |kind: &str, _: &str| Some(Stored {
+            source: if kind == "receipt" { "wh_1".into() } else { s.clone() },
+            status: "valid".into(), fields: json!({"to_iban": "FR76", "amount": 10}) }) };
         let acme = |key_ok: bool| move |name: &str| (name == "acme").then(|| Signer { agent: "supplier_acme".into(), key_ok });
         // Inscrit : sa signature seulement, et avec la cle inscrite.
-        assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("supplier_acme"), acme(true)).unwrap().len(), 1);
+        assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("supplier_acme"), acme(true)).unwrap().len(), 2);
         assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("reader_1"), acme(true)).unwrap_err().0, "evidence_not_from_supplier");
         assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("supplier_acme"), acme(false)).unwrap_err().0, "supplier_key_changed");
         // Non inscrit : le lecteur de courriels suffit ; un agent quelconque non.
-        assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("reader_1"), |_| None).unwrap().len(), 1);
+        assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("reader_1"), |_| None).unwrap().len(), 2);
         assert_eq!(check(&p, "wire_s", "bot", Some(&call), ev("supplier_acme"), |_| None).unwrap_err().0, "evidence_missing");
         // Ce qu'on demanderait au fournisseur : ses champs, pas les autres.
         assert_eq!(p.supplier_asks("signed", Some(&call)), vec![]);

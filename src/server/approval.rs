@@ -57,6 +57,9 @@ fn matches(patterns: &[String], name: &str) -> bool {
 pub struct ApprovalPolicy {
     pub actions: Vec<String>,
     pub approvers: Vec<String>,
+    /// Auteurs de politique exclus des approbateurs (preuves ou nouvelles
+    /// valeurs configurees, 2026-12-10).
+    pub separate_authors: bool,
     pub ttl_secs: i64,
     /// (motif d'action, nom d'argument) : une valeur jamais approuvee demande un accord.
     pub new_values: Vec<(String, String)>,
@@ -197,15 +200,24 @@ pub struct NewValues {
 
 impl ApprovalPolicy {
     pub fn from_env() -> Self {
+        let new_values = parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok());
+        // Aucune preuve ne se valide elle-meme (2026-12-10) : des que des
+        // paiements sont proteges (preuves, nouvelles valeurs), celui qui
+        // ecrit les regles n'approuve pas, et les auteurs ne deviennent plus
+        // approbateurs par defaut.
+        let separate_authors = !new_values.is_empty()
+            || std::env::var("AMTHE_EVIDENCE_REQUIRED").is_ok_and(|v| !v.trim().is_empty());
         let approvers = match parse_patterns(std::env::var("AMTHE_APPROVERS").ok()) {
             v if !v.is_empty() => v,
+            _ if separate_authors => Vec::new(),
             _ => parse_patterns(std::env::var("AMTHE_POLICY_AUTHORS").ok()),
         };
         ApprovalPolicy {
+            separate_authors,
             actions: parse_patterns(std::env::var("AMTHE_APPROVAL_ACTIONS").ok()),
             approvers,
             ttl_secs: std::env::var("AMTHE_APPROVAL_TTL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(3600),
-            new_values: parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok()),
+            new_values,
             value_cooldown_secs: std::env::var("AMTHE_APPROVAL_VALUE_COOLDOWN_SECS").ok()
                 .and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(0),
             // Mal ecrit : 2 (prudence), jamais 1 en silence.
@@ -263,7 +275,16 @@ impl ApprovalPolicy {
     }
 
     pub fn is_approver(&self, name: &str) -> bool {
-        matches(&self.approvers, name)
+        matches(&self.approvers, name) && !self.author_conflict(name)
+    }
+
+    /// Approbateur ET auteur de politique, alors que des paiements sont
+    /// proteges : il pourrait ecrire la regle puis approuver le paiement.
+    pub fn author_conflict(&self, name: &str) -> bool {
+        self.separate_authors && matches(&self.approvers, name) && {
+            let authors = super::action_authorization::PolicyAuthors::from_env();
+            matches!(authors, super::action_authorization::PolicyAuthors::Only(_)) && authors.includes(name)
+        }
     }
 
     /// Un auditeur n'est jamais aussi approbateur : il note ceux qu'il teste.

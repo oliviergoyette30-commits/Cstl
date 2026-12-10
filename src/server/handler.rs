@@ -1769,6 +1769,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                         } else if purpose == "approval_decision" {
                             let approvals = super::approval::ApprovalPolicy::from_env();
                             match (get("approval_id"), get("decision")) {
+                                _ if approvals.author_conflict(&sender) => Err("approver_is_author"),
                                 _ if !approvals.is_approver(&sender) => Err("not_authorized"),
                                 (Some(id), Some(dec)) if matches!(dec.as_str(), "approve" | "reject") => {
                                     let store = ctx.adn_store.lock().await;
@@ -2051,13 +2052,36 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                 (_, _, Some(k)) if !valid_key(&k) => Err("invalid_public_key"),
                                 (Some(s), Some(a), Some(k)) => {
                                     let store = ctx.adn_store.lock().await;
-                                    if store.is_key_revoked(&k).unwrap_or(true) {
+                                    let kl = k.to_ascii_lowercase();
+                                    let current = store.supplier_signer(&s).ok().flatten();
+                                    if state == "on" && store.is_key_revoked(&k).unwrap_or(true) {
                                         Err("key_revoked")
-                                    } else if let Err(e) = store.set_supplier_signer(&s, &a, &k, &sender, now, state == "on") {
-                                        error!("[Handler] set_supplier_signer failed: {}", e);
-                                        Err("store_error")
+                                    } else if state == "off" {
+                                        // Retirer protege : un seul auteur suffit.
+                                        let _ = store.clear_supplier_proposals(&s);
+                                        match store.set_supplier_signer(&s, &a, &k, &sender, now, false) {
+                                            Ok(()) => Ok(format!("supplier={s}, agent={a}, public_key={kl}, state=off")),
+                                            Err(e) => { error!("[Handler] set_supplier_signer failed: {}", e); Err("store_error") }
+                                        }
+                                    } else if current.as_ref().is_some_and(|(ca, ck)| *ca == a && *ck == kl) {
+                                        Ok(format!("supplier={s}, agent={a}, public_key={kl}, state=on, already_enrolled=true"))
                                     } else {
-                                        Ok(format!("supplier={s}, agent={a}, public_key={}, state={state}", k.to_ascii_lowercase()))
+                                        // Aucune preuve ne se valide elle-meme (2026-12-10) : un
+                                        // auteur propose, un AUTRE auteur confirme, dans les 7 jours.
+                                        match store.propose_supplier_signer(&s, &a, &k, &sender, now, now - 7 * 86400) {
+                                            Ok((_, by)) if by.len() >= 2 => match store.set_supplier_signer(&s, &a, &k, &by.join("+"), now, true) {
+                                                Ok(()) => {
+                                                    let _ = store.clear_supplier_proposals(&s);
+                                                    Ok(format!("supplier={s}, agent={a}, public_key={kl}, state=on, enrolled_by={}", by.join("+")))
+                                                }
+                                                Err(e) => { error!("[Handler] set_supplier_signer failed: {}", e); Err("store_error") }
+                                            },
+                                            Ok((false, _)) => Err("already_proposed_by_you"),
+                                            Ok((true, _)) => Ok(format!(
+                                                "supplier={s}, agent={a}, public_key={kl}, state=pending, confirmations_needed=1"
+                                            )),
+                                            Err(e) => { error!("[Handler] propose_supplier_signer failed: {}", e); Err("store_error") }
+                                        }
                                     }
                                 }
                                 _ => Err("missing_supplier_agent_or_public_key"),

@@ -47,8 +47,8 @@ def server(monkeypatch):
            "AMTHE_POLICY_AUTHORS": "owner_*", "AMTHE_APPROVERS": "human_*", "AMTHE_AUDITORS": "audit_*",
            "AMTHE_ACTION_DEFAULT": "deny", "AMTHE_REST_TOKEN": "a" * 40,
            "AMTHE_APPROVAL_ACTIONS": "pay_*", "AMTHE_APPROVAL_RANDOM_ASSIGN": "1", "AMTHE_APPROVAL_BLIND_ARGS": "supplier",
-           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*",
-           "AMTHE_EVIDENCE_REQUIRED": "confirmed_pay:invoice(invoice_id;to_iban,amount)^supplier"}
+           "AMTHE_EVIDENCE_SOURCES": "invoice:reader_*,receipt:warehouse_*",
+           "AMTHE_EVIDENCE_REQUIRED": "confirmed_pay:invoice(invoice_id;to_iban,amount)^supplier+receipt(invoice_id)"}
     for k in ("AMTHE_DEV_MODE", "AMTHE_EMERGENCY_STOP_FILE", "AMTHE_GOVERNED_ACTIONS", "AMTHE_ANOMALY_MAX_PER_MIN",
               "AMTHE_APPROVAL_NEW_VALUES", "AMTHE_APPROVAL_READBACK", "AMTHE_APPROVAL_VALUE_COOLDOWN_SECS"):
         env.pop(k, None)
@@ -187,10 +187,14 @@ def test_secret_tests_catch_a_careless_approver(server):
 def test_the_server_asks_the_enrolled_supplier_to_confirm(server):
     import amthe_llm_agent as m
     work, mk = server
-    owner, bot, sup, stranger = mk("owner"), mk("bot"), mk("supplier"), mk("supplier")
+    owner, owner2, bot, sup, stranger = mk("owner"), mk("owner"), mk("bot"), mk("supplier"), mk("supplier")
+    warehouse = mk("warehouse")
     key = (work / "amthe_adn.db.server_key.pub").read_text()
     owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "confirmed_pay", "modality": "MAY"}], key)
     owner.enroll_supplier("acme", sup.name, sup.pub_key)
+    owner2.enroll_supplier("acme", sup.name, sup.pub_key)
+    for inv in ("F-1", "F-2"):
+        warehouse.submit_evidence("receipt", inv, {})
     iban = "FR7630006000011234567890189"
 
     def call(inv, iban_=iban):

@@ -597,6 +597,14 @@ impl AdnStore {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS supplier_enroll_proposals (
+                supplier TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                public_key TEXT NOT NULL,
+                proposed_by TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (supplier, agent, public_key, proposed_by)
+            );
             CREATE TABLE IF NOT EXISTS supplier_signers (
                 supplier TEXT PRIMARY KEY,
                 agent TEXT NOT NULL,
@@ -2355,6 +2363,36 @@ impl AdnStore {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64],
         ).map(|_| ())
+    }
+
+    /// Proposition d'inscription d'un fournisseur par un auteur (2026-12-10) :
+    /// il en faut deux, d'auteurs differents, pour la meme (agent, cle).
+    /// Retourne (nouvelle pour cet auteur ?, auteurs distincts qui la proposent
+    /// depuis `since`).
+    pub fn propose_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
+                                   since: i64) -> Result<(bool, Vec<String>), rusqlite::Error> {
+        let key = public_key.to_ascii_lowercase();
+        self.conn.execute(
+            "DELETE FROM supplier_enroll_proposals WHERE supplier = ?1 AND at < ?2",
+            params![supplier, since],
+        )?;
+        let fresh = self.conn.execute(
+            "INSERT OR IGNORE INTO supplier_enroll_proposals (supplier, agent, public_key, proposed_by, at) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![supplier, agent, key, by, at],
+        )? > 0;
+        let mut stmt = self.conn.prepare(
+            "SELECT proposed_by FROM supplier_enroll_proposals \
+             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 ORDER BY at, rowid",
+        )?;
+        let by: Vec<String> = stmt.query_map(params![supplier, agent, key], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok((fresh, by))
+    }
+
+    /// Efface les propositions en attente pour ce fournisseur.
+    pub fn clear_supplier_proposals(&self, supplier: &str) -> Result<(), rusqlite::Error> {
+        self.conn.execute("DELETE FROM supplier_enroll_proposals WHERE supplier = ?1", params![supplier]).map(|_| ())
     }
 
     /// (agent, cle) du fournisseur inscrit et actif.
