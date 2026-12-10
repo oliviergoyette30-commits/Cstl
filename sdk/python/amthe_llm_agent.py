@@ -940,16 +940,24 @@ class AmtheAgent:
         se reenregistrer avec `public_key` (une seule fois)."""
         return self._control("key_enroll", {"agent": agent, "public_key": public_key})
 
-    def enroll_supplier(self, supplier: str, agent: str, public_key: str, on: bool = True) -> dict:
+    def enroll_supplier(self, supplier: str, agent: str, public_key: str, on: bool = True,
+                        registry_id: Optional[str] = None, bank_check: Optional[str] = None,
+                        callback: Optional[str] = None) -> dict:
         """Auteur de politique, apres un appel au fournisseur a un numero de
         son propre fichier : seules les preuves deposees par `agent`, signees
         avec `public_key`, valent pour `supplier` (exigence `kind(...)^arg`).
         Une autre cle plus tard (rotation, vol) : `supplier_key_changed`
         jusqu'a une nouvelle inscription. on=False retire l'inscription.
         Deux auteurs DIFFERENTS (2026-12-10) : le premier recoit
-        state=pending, le second state=on ; le retrait en demande un seul."""
+        state=pending, le second state=on ; le retrait en demande un seul.
+        Dossier obligatoire pour inscrire, le meme chez les deux auteurs :
+        `registry_id` (numero au registre des entreprises), `bank_check`
+        (reference de la verification bancaire du compte) et `callback`
+        (d'ou vient le numero rappele : jamais celui du courriel)."""
         return self._control("supplier_enroll", {"supplier": supplier, "agent": agent,
-                                                 "public_key": public_key, "state": "on" if on else "off"})
+                                                 "public_key": public_key, "state": "on" if on else "off",
+                                                 "registry_id": registry_id, "bank_check": bank_check,
+                                                 "callback": callback})
 
     def emergency_stop(self, scope: str = "all", on: bool = True, reason: Optional[str] = None) -> dict:
         """Auteur de politique : arrete (on=True) ou relance (on=False) les

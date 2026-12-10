@@ -1691,6 +1691,41 @@ proof of what benefits them:
 - payments protected without an external witness (`AMTHE_WITNESS_URL`)
   get a warning at start: the server then checks only its own journal,
   and a rollback to an old copy of the database would go unseen.
+- **A payment rule needs two authors** (2026-12-10). On an action covered
+  by evidence or new values, a rule that allows or requires (`MAY`,
+  `MUST`) counts only once a **second, different** author publishes it
+  identically (same subject, action, modality and conditions). It counts
+  from that second copy; until then it is ignored with
+  `awaiting_second_author` (shown by `agent.policy()`). The same author
+  twice does not count. A prohibition (`MUST_NOT`) counts from the first
+  author: it can only protect. Limit: roles, groups, facts and entities are
+  still written by one author, so a single author can give an agent a role
+  that a co-signed `role:` rule already allows, or flip a fact; and the
+  policy simulator does not model the second signature;
+- **a purchase order paid in instalments stops at its amount.** On a
+  reusable evidence (`po*`), a number field is a budget: the payments
+  already granted on it, plus this one, may not exceed its value (tolerance
+  included), otherwise `evidence_budget_exceeded` (`evidence:po.amount`).
+  The same `request_id` counts once; a payment whose executor reported
+  `failed` frees its share. Such a payment needs a `request_id`. A budget
+  is counted when the token is given, so a payment refused afterwards (a
+  mandate used up) still holds its share until the same `request_id` is
+  retried;
+- **an invoice is not paid before it is due** (`AMTHE_EVIDENCE_DUE_DAYS=N`,
+  signed configuration `evidence_due_days`, off by default): an evidence
+  with `due_date` (`YYYY-MM-DD`) serves no payment more than N days before
+  that date (`evidence_not_due`; an unreadable date: `evidence_due_date_invalid`);
+- **the enrollment dossier.** Enrolling a supplier needs `registry_id`
+  (the company registry number), `bank_check` (the reference of the bank
+  check of the account) and `callback` (where the number called back came
+  from, never the email): `owner.enroll_supplier(..., registry_id=...,
+  bank_check=..., callback=...)`. Both authors must give the same dossier
+  (`dossier_differs` otherwise); it is kept with the enrollment and in the
+  journal. Missing: `dossier_<field>_required`;
+- **who enrolls does not approve.** An author named among the approvers or
+  auditors gets `enroller_is_approver`. `AMTHE_SUPPLIER_ENROLLERS`
+  (signed configuration `supplier_enrollers`) narrows enrollment to some
+  authors only.
 - Already in place: `evidence_self`, `evidence_same_source`,
   `self_approval`, `self_receipt`, an auditor is never an approver, the AI
   auditor only reports.

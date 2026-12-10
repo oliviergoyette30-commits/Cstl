@@ -121,6 +121,30 @@ fn why_not_authorized(
     }
 }
 
+/// Aucune regle ne se valide elle-meme (2026-12-10) : sur une action de
+/// paiement protegee, une regle qui permet ou impose (MAY, MUST...) ne compte
+/// qu'une fois publiee A L'IDENTIQUE par un SECOND auteur. Elle compte a la
+/// date de la confirmation ; la premiere copie attend. Une interdiction,
+/// elle, compte des le premier auteur : elle ne peut que proteger.
+/// `authorized[i]` : la ligne `i` compte deja (auteur prouve).
+fn awaiting_second_author(rows: &[crate::adn_store::DeonticRuleRow], authorized: &[bool]) -> Vec<bool> {
+    let protected = super::approval::protected_payment_patterns();
+    let only = matches!(super::action_authorization::PolicyAuthors::from_env(), super::action_authorization::PolicyAuthors::Only(_));
+    let key = |r: &crate::adn_store::DeonticRuleRow| {
+        let mut attrs: Vec<(&String, &String)> = r.attrs.iter().collect();
+        attrs.sort();
+        (r.subject.clone(), r.object.clone(), r.modality.clone(), format!("{attrs:?}"))
+    };
+    rows.iter().enumerate().map(|(i, r)| {
+        only && authorized[i]
+            && !crate::semantic::FORBIDDEN_MODALITIES.contains(&r.modality.as_str())
+            && super::approval::matches_any(&protected, &r.object)
+            && !rows[..i].iter().enumerate().any(|(j, o)| {
+                authorized[j] && o.author.is_some() && o.author != r.author && key(o) == key(r)
+            })
+    }).collect()
+}
+
 /// `key` est la cle ENREGISTREE de `name`, et n'est pas revoquee
 /// (2026-11-25) : une cle revoquee ne prouve plus rien, meme pour les
 /// messages qu'elle a signes avant sa revocation (on ne sait pas depuis quand
@@ -161,9 +185,12 @@ async fn load_policy_rules(
     };
     let revoked = revoked_keys(ctx).await;
     let reg = ctx.agent_registry.read().await;
-    rows.into_iter()
-        .map(|r| {
-            let why_ignored = why_not_authorized(&r, authors, &reg, &revoked);
+    let proven: Vec<bool> = rows.iter().map(|r| why_not_authorized(r, authors, &reg, &revoked).is_none()).collect();
+    let waiting = awaiting_second_author(&rows, &proven);
+    rows.into_iter().zip(waiting)
+        .map(|(r, wait)| {
+            let why_ignored = why_not_authorized(&r, authors, &reg, &revoked)
+                .or(wait.then_some("awaiting_second_author"));
             super::action_authorization::Rule {
                 conditions: super::action_authorization::Conditions::from_attrs(&r.attrs),
                 subject: r.subject,
@@ -196,9 +223,11 @@ async fn build_policy_bundle(
     let only = matches!(authors, PolicyAuthors::Only(_));
     let rules: Vec<super::embedded::BundleRule> = {
         let reg = ctx.agent_registry.read().await;
-        rows.into_iter()
-            .filter_map(|r| {
-                let authorized = why_not_authorized(&r, authors, &reg, &revoked).is_none();
+        let proven: Vec<bool> = rows.iter().map(|r| why_not_authorized(r, authors, &reg, &revoked).is_none()).collect();
+        let waiting = awaiting_second_author(&rows, &proven);
+        rows.into_iter().zip(proven).zip(waiting)
+            .filter_map(|((r, proven), wait)| {
+                let authorized = proven && !wait;
                 // En mode `Only`, une regle d'un non-auteur ne compte pas : inutile de l'envoyer.
                 if only && !authorized {
                     return None;
@@ -2044,9 +2073,29 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             // l'agent et a la cle qui signent ses factures.
                             let supplier = get("supplier").and_then(|v| super::approval::normalize_value(&serde_json::Value::String(v)));
                             let state = get("state").unwrap_or_else(|| "on".to_string());
+                            // Dossier de l'inscription (2026-12-10) : ce que les deux auteurs ont
+                            // verifie, ecrit dans le journal. Les deux doivent donner le meme.
+                            let dossier_ok = |v: &str| v.len() <= 100 && !v.trim().is_empty()
+                                && v.chars().all(|c| c.is_ascii_alphanumeric() || " _.:/#-".contains(c));
+                            let dossier_fields = ["registry_id", "bank_check", "callback"];
+                            let dossier = dossier_fields.iter()
+                                .map(|f| format!("{f}={}", get(f).unwrap_or_default().trim()))
+                                .collect::<Vec<_>>().join(";");
+                            let dossier_missing = dossier_fields.iter().find(|f| get(f).is_none_or(|v| !dossier_ok(&v)));
+                            let enrollers = super::approval::parse_enrollers();
+                            let may_enroll = is_author && enrollers.as_ref().is_none_or(|e| super::approval::matches_any(e, &sender));
+                            let approvals_here = super::approval::ApprovalPolicy::from_env();
                             match (supplier, get("agent"), get("public_key")) {
-                                _ if !is_author => Err("not_authorized"),
+                                _ if !may_enroll => Err("not_authorized"),
+                                // Celui qui inscrit un fournisseur n'approuve pas ses paiements.
+                                _ if super::approval::matches_any(&approvals_here.approvers, &sender)
+                                    || super::approval::matches_any(&approvals_here.auditors, &sender) => Err("enroller_is_approver"),
                                 _ if !matches!(state.as_str(), "on" | "off") => Err("invalid_state"),
+                                _ if state == "on" && dossier_missing.is_some() => Err(match dossier_missing {
+                                    Some(&"registry_id") => "dossier_registry_id_required",
+                                    Some(&"bank_check") => "dossier_bank_check_required",
+                                    _ => "dossier_callback_required",
+                                }),
                                 (Some(s), _, _) if !valid_name(&s) => Err("invalid_supplier"),
                                 (_, Some(a), _) if !valid_name(&a) => Err("invalid_agent"),
                                 (_, _, Some(k)) if !valid_key(&k) => Err("invalid_public_key"),
@@ -2059,7 +2108,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     } else if state == "off" {
                                         // Retirer protege : un seul auteur suffit.
                                         let _ = store.clear_supplier_proposals(&s);
-                                        match store.set_supplier_signer(&s, &a, &k, &sender, now, false) {
+                                        match store.set_supplier_signer(&s, &a, &k, &sender, now, false, None) {
                                             Ok(()) => Ok(format!("supplier={s}, agent={a}, public_key={kl}, state=off")),
                                             Err(e) => { error!("[Handler] set_supplier_signer failed: {}", e); Err("store_error") }
                                         }
@@ -2068,8 +2117,10 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                     } else {
                                         // Aucune preuve ne se valide elle-meme (2026-12-10) : un
                                         // auteur propose, un AUTRE auteur confirme, dans les 7 jours.
-                                        match store.propose_supplier_signer(&s, &a, &k, &sender, now, now - 7 * 86400) {
-                                            Ok((_, by)) if by.len() >= 2 => match store.set_supplier_signer(&s, &a, &k, &by.join("+"), now, true) {
+                                        let differs = store.supplier_dossier_conflict(&s, &a, &k, &sender, &dossier, now - 7 * 86400).unwrap_or(true);
+                                        if differs { Err("dossier_differs") } else {
+                                        match store.propose_supplier_signer(&s, &a, &k, &sender, now, now - 7 * 86400, &dossier) {
+                                            Ok((_, by)) if by.len() >= 2 => match store.set_supplier_signer(&s, &a, &k, &by.join("+"), now, true, Some(&dossier)) {
                                                 Ok(()) => {
                                                     let _ = store.clear_supplier_proposals(&s);
                                                     Ok(format!("supplier={s}, agent={a}, public_key={kl}, state=on, enrolled_by={}", by.join("+")))
@@ -2081,6 +2132,7 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 "supplier={s}, agent={a}, public_key={kl}, state=pending, confirmations_needed=1"
                                             )),
                                             Err(e) => { error!("[Handler] propose_supplier_signer failed: {}", e); Err("store_error") }
+                                        }
                                         }
                                     }
                                 }
@@ -2586,6 +2638,18 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                                                 Some(super::evidence::Signer { agent: String::new(), key_ok: false })
                                             }
                                         }
+                                    }, |k, i, f| {
+                                        // Deja depense sur cette preuve, sans compter cette meme
+                                        // demande ni celles qu'un recu `failed` a liberees. Base
+                                        // illisible : budget epuise (prudence).
+                                        let rid = payload.intent.get("request_id").cloned().unwrap_or_default();
+                                        match store.spends(k, i, f) {
+                                            Ok(rows) => rows.into_iter()
+                                                .filter(|(a, r, _)| !(a == &sender && *r == rid))
+                                                .filter(|(a, r, _)| !matches!((store.receipt_for_request(a, r), store.has_failed_receipt(a, r)), (Ok(None), Ok(true))))
+                                                .map(|(_, _, v)| v).sum(),
+                                            Err(e) => { error!("[Handler] spends failed: {}", e); f64::INFINITY }
+                                        }
                                     });
                                     match checked {
                                         Ok(used) => {
@@ -2750,6 +2814,31 @@ pub async fn handle_connection_as<S: AsyncRead + AsyncWrite + Unpin>(
                             };
                             // Une preuve ne justifie qu'un paiement (2026-12-10) : la demande qui
                             // obtient le jeton la retient. Verifie a nouveau sous le meme verrou.
+                            let spends = match action.as_deref() {
+                                Some(a) if d.allowed && evidence_used.iter().any(|(_, _, r)| *r) => {
+                                    let args = args_b64.as_deref().and_then(|b| {
+                                        use base64::Engine;
+                                        base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()
+                                    }).and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+                                    super::evidence::budget_spends(&evidence_policy, a, args.as_ref())
+                                }
+                                _ => Vec::new(),
+                            };
+                            let d = if d.allowed && !spends.is_empty() {
+                                let rid = payload.intent.get("request_id").cloned().unwrap_or_default();
+                                if rid.is_empty() {
+                                    super::action_authorization::Decision {
+                                        allowed: false, reason: "request_id_required", rule: Some("evidence".into()), ..d
+                                    }
+                                } else {
+                                    for (k, i, f, v) in &spends {
+                                        if let Err(e) = store.record_spend(k, i, f, &sender, &rid, *v, now_secs) {
+                                            error!("[Handler] record_spend failed: {}", e);
+                                        }
+                                    }
+                                    d
+                                }
+                            } else { d };
                             let d = if d.allowed && evidence_used.iter().any(|(_, _, r)| !r) {
                                 let rid = payload.intent.get("request_id").cloned().unwrap_or_default();
                                 match evidence_conflict(&store, &evidence_used, &sender, &rid) {

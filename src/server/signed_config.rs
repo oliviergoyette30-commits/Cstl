@@ -67,6 +67,8 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "approval_random_assign", env: "AMTHE_APPROVAL_RANDOM_ASSIGN", kind: Kind::Bool },
     Setting { key: "approval_blind_args", env: "AMTHE_APPROVAL_BLIND_ARGS", kind: Kind::Names },
     Setting { key: "auditors", env: "AMTHE_AUDITORS", kind: Kind::Names },
+    Setting { key: "supplier_enrollers", env: "AMTHE_SUPPLIER_ENROLLERS", kind: Kind::Names },
+    Setting { key: "evidence_due_days", env: "AMTHE_EVIDENCE_DUE_DAYS", kind: Kind::Int(0, 365) },
     Setting { key: "approval_ttl_secs", env: "AMTHE_APPROVAL_TTL_SECS", kind: Kind::Int(1, 86_400) },
     Setting { key: "governed_actions", env: "AMTHE_GOVERNED_ACTIONS", kind: Kind::Names },
     Setting { key: "anomaly_max_per_min", env: "AMTHE_ANOMALY_MAX_PER_MIN", kind: Kind::Int(1, 1_000_000) },

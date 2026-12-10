@@ -53,6 +53,28 @@ fn matches(patterns: &[String], name: &str) -> bool {
     })
 }
 
+/// Le nom correspond-il a l'un de ces motifs (`nom` exact ou `prefixe*`) ?
+pub fn matches_any(patterns: &[String], name: &str) -> bool {
+    matches(patterns, name)
+}
+
+/// Qui peut inscrire un fournisseur (2026-12-10, `AMTHE_SUPPLIER_ENROLLERS`) :
+/// parmi les auteurs de politique, seulement ceux-la. `None` : tous les auteurs.
+pub fn parse_enrollers() -> Option<Vec<String>> {
+    let v = parse_patterns(std::env::var("AMTHE_SUPPLIER_ENROLLERS").ok());
+    (!v.is_empty()).then_some(v)
+}
+
+/// Actions de paiement protegees (2026-12-10) : couvertes par les preuves
+/// exigees ou par la regle des nouvelles valeurs. Une regle qui les permet
+/// (ou les impose) doit venir de deux auteurs differents.
+pub fn protected_payment_patterns() -> Vec<String> {
+    let mut out: Vec<String> = parse_new_values(std::env::var("AMTHE_APPROVAL_NEW_VALUES").ok())
+        .into_iter().map(|(a, _)| a).collect();
+    out.extend(super::evidence::EvidencePolicy::from_env().patterns().cloned());
+    out
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ApprovalPolicy {
     pub actions: Vec<String>,

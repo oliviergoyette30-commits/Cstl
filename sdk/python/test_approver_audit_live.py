@@ -34,6 +34,16 @@ SDK = Path(__file__).resolve().parent
 REPO = SDK.parent.parent
 BINARY = REPO / "target" / "debug" / "amthe_parser"
 sys.path.insert(0, str(SDK))
+
+
+def cosign(owner, rels, key):
+    """Regle de paiement (2026-12-10) : un SECOND auteur la publie a l'identique."""
+    import amthe_llm_agent as m
+    with redirect_stdout(io.StringIO()):
+        co = m.AmtheAgent(f"owner_{uuid.uuid4().hex[:6]}", "none", port=owner.client.port)
+        assert co.register()
+    owner.publish_policy(rels, key)
+    return co.publish_policy(rels, key)
 PORTS = itertools.count(6691)
 
 
@@ -82,7 +92,7 @@ def test_a_random_approver_sees_an_anonymous_supplier(server):
     work, mk = server
     owner, bot = mk("owner"), mk("bot")
     humans = [mk("human") for _ in range(3)]
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_supplier", "modality": "MAY"}],
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "pay_supplier", "modality": "MAY"}],
                          (work / "amthe_adn.db.server_key.pub").read_text())
     args = {"invoice_id": "F-1", "supplier": "Acme Inc", "amount": 120}
 
@@ -127,7 +137,7 @@ def test_secret_tests_catch_a_careless_approver(server):
     work, mk = server
     owner, bot, auditor = mk("owner"), mk("bot"), mk("audit")
     careless, careful = mk("human"), mk("human")
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_supplier", "modality": "MAY"}],
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "pay_supplier", "modality": "MAY"}],
                          (work / "amthe_adn.db.server_key.pub").read_text())
     trap = {"invoice_id": "F-9", "supplier": "acme", "to_iban": "DE89370400440532013000", "amount": 4900}
     note = "new_values=to_iban, replaces=to_iban, previous=0189"
@@ -190,9 +200,10 @@ def test_the_server_asks_the_enrolled_supplier_to_confirm(server):
     owner, owner2, bot, sup, stranger = mk("owner"), mk("owner"), mk("bot"), mk("supplier"), mk("supplier")
     warehouse = mk("warehouse")
     key = (work / "amthe_adn.db.server_key.pub").read_text()
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "confirmed_pay", "modality": "MAY"}], key)
-    owner.enroll_supplier("acme", sup.name, sup.pub_key)
-    owner2.enroll_supplier("acme", sup.name, sup.pub_key)
+    cosign(owner, [{"type": "PERFORM", "subject": bot.name, "object": "confirmed_pay", "modality": "MAY"}], key)
+    dossier = dict(registry_id="NEQ-1171234567", bank_check="banque:ref-2291", callback="fichier_fournisseur")
+    owner.enroll_supplier("acme", sup.name, sup.pub_key, **dossier)
+    owner2.enroll_supplier("acme", sup.name, sup.pub_key, **dossier)
     for inv in ("F-1", "F-2"):
         warehouse.submit_evidence("receipt", inv, {})
     iban = "FR7630006000011234567890189"

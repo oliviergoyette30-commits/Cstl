@@ -104,9 +104,10 @@ def test_a_policy_author_cannot_also_approve(start):
     import amthe_llm_agent as m
     proc, log, mk = start({"AMTHE_APPROVERS": "owner_*,human_*", "AMTHE_APPROVAL_ACTIONS": "pay_*",
                            "AMTHE_APPROVAL_NEW_VALUES": "pay_*:to_iban"})
-    owner, human, bot = mk("owner"), mk("human"), mk("bot")
+    owner, owner2, human, bot = mk("owner"), mk("owner"), mk("human"), mk("bot")
     key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_x", "modality": "MAY"}], key)
+    for o in (owner, owner2):
+        o.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_x", "modality": "MAY"}], key)
     args = {"to_iban": "FR7630006000011234567890189"}
     with pytest.raises(m.ApprovalRequired) as e:
         bot.authorize("pay_x", amount=100, args=args)
@@ -124,11 +125,110 @@ def test_a_policy_author_cannot_also_approve(start):
 def test_authors_are_no_longer_approvers_by_default(start):
     import amthe_llm_agent as m
     proc, log, mk = start({"AMTHE_APPROVAL_ACTIONS": "pay_*", "AMTHE_APPROVAL_NEW_VALUES": "pay_*:to_iban"})
-    owner, bot = mk("owner"), mk("bot")
+    owner, owner2, bot = mk("owner"), mk("owner"), mk("bot")
     key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
-    owner.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_x", "modality": "MAY"}], key)
+    for o in (owner, owner2):
+        o.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_x", "modality": "MAY"}], key)
     with pytest.raises(m.ApprovalRequired) as e:
         bot.authorize("pay_x", amount=100, args={"to_iban": "FR7630006000011234567890189"})
     with pytest.raises(m.ControlDenied):
         owner.approve(e.value.approval_id)
     assert "AMTHE_APPROVERS absent" in log.read_text()
+
+
+PAY_ENV = {"AMTHE_APPROVERS": "human_*", "AMTHE_EVIDENCE_SOURCES": "po:erp_*,receipt:wh_*,invoice:reader_*",
+           "AMTHE_EVIDENCE_REQUIRED": "pay_po:po*(po_id;amount)+receipt*(po_id),pay_inv:invoice(invoice_id;amount)",
+           "AMTHE_EVIDENCE_DUE_DAYS": "3"}
+
+
+def test_a_payment_rule_counts_only_once_a_second_author_publishes_it(start):
+    import amthe_llm_agent as m
+    proc, log, mk = start(PAY_ENV)
+    a1, a2, bot, reader = mk("owner"), mk("owner"), mk("bot"), mk("reader")
+    key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
+    rule = [{"type": "PERFORM", "subject": bot.name, "object": "pay_inv", "modality": "MAY", "amount_at_most": "500"}]
+    reader.submit_evidence("invoice", "F-1", {"amount": 100})
+    args = {"invoice_id": "F-1", "amount": 100}
+    a1.publish_policy(rule, key)
+    # Un seul auteur : la regle attend, l'action reste refusee.
+    with pytest.raises(m.ActionDenied) as e:
+        bot.authorize("pay_inv", amount=100, args=args, request_id="r1")
+    assert e.value.reason == "default_deny_no_explicit_permission"
+    ignored = bot.policy()
+    assert "awaiting_second_author" in str(ignored)
+    # Le meme auteur ne se confirme pas lui-meme.
+    a1.publish_policy(rule, key)
+    with pytest.raises(m.ActionDenied):
+        bot.authorize("pay_inv", amount=100, args=args, request_id="r2")
+    a2.publish_policy(rule, key)
+    assert bot.authorize("pay_inv", amount=100, args=args, request_id="r3")
+    # Une interdiction, elle, vaut des le premier auteur.
+    a1.publish_policy([{"type": "PERFORM", "subject": bot.name, "object": "pay_inv", "modality": "MUST_NOT"}], key)
+    reader.submit_evidence("invoice", "F-2", {"amount": 100})
+    with pytest.raises(m.ActionDenied):
+        bot.authorize("pay_inv", amount=100, args={"invoice_id": "F-2", "amount": 100}, request_id="r4")
+
+
+def test_a_purchase_order_paid_in_instalments_stops_at_its_amount(start):
+    import amthe_llm_agent as m
+    proc, log, mk = start(PAY_ENV)
+    a1, a2, bot, erp, wh = mk("owner"), mk("owner"), mk("bot"), mk("erp"), mk("wh")
+    key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
+    rule = [{"type": "PERFORM", "subject": bot.name, "object": "pay_po", "modality": "MAY"}]
+    a1.publish_policy(rule, key)
+    a2.publish_policy(rule, key)
+    erp.submit_evidence("po", "PO-7", {"amount": 1000})
+    wh.submit_evidence("receipt", "PO-7", {})
+
+    def pay(amount, rid):
+        return bot.authorize("pay_po", amount=amount, args={"po_id": "PO-7", "amount": amount}, request_id=rid)
+    assert pay(400, "i1")
+    assert pay(400, "i2")
+    assert pay(400, "i2"), "la meme demande ne compte qu'une fois"
+    with pytest.raises(m.ActionDenied) as e:
+        pay(300, "i3")
+    assert e.value.reason == "evidence_budget_exceeded" and e.value.rule == "evidence:po.amount"
+    assert pay(200, "i4")
+
+
+def test_an_invoice_is_not_paid_before_it_is_due(start):
+    import datetime
+    import amthe_llm_agent as m
+    proc, log, mk = start(PAY_ENV)
+    a1, a2, bot, reader = mk("owner"), mk("owner"), mk("bot"), mk("reader")
+    key = (log.parent / "amthe_adn.db.server_key.pub").read_text()
+    rule = [{"type": "PERFORM", "subject": bot.name, "object": "pay_inv", "modality": "MAY"}]
+    a1.publish_policy(rule, key)
+    a2.publish_policy(rule, key)
+    later = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+    soon = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+    reader.submit_evidence("invoice", "F-9", {"amount": 50, "due_date": later})
+    reader.submit_evidence("invoice", "F-10", {"amount": 50, "due_date": soon})
+    with pytest.raises(m.ActionDenied) as e:
+        bot.authorize("pay_inv", amount=50, args={"invoice_id": "F-9", "amount": 50}, request_id="d1")
+    assert e.value.reason == "evidence_not_due"
+    assert bot.authorize("pay_inv", amount=50, args={"invoice_id": "F-10", "amount": 50}, request_id="d2")
+
+
+def test_enrolling_a_supplier_needs_a_dossier_the_same_for_both_authors(start):
+    import amthe_llm_agent as m
+    proc, log, mk = start({**PAY_ENV, "AMTHE_APPROVERS": "human_*,owner_b*"})
+    a1, a2, sup = mk("owner_a"), mk("owner_a"), mk("supplier")
+    both = mk("owner_b")
+    dossier = dict(registry_id="NEQ-1171234567", bank_check="banque:ref-2291", callback="fichier_fournisseur")
+    with pytest.raises(m.ControlDenied) as e:
+        a1.enroll_supplier("acme", sup.name, sup.pub_key)
+    assert e.value.reason == "dossier_registry_id_required"
+    with pytest.raises(m.ControlDenied) as e:
+        a1.enroll_supplier("acme", sup.name, sup.pub_key, **{**dossier, "callback": "le numero du courriel ?!"})
+    assert e.value.reason == "dossier_callback_required"
+    assert a1.enroll_supplier("acme", sup.name, sup.pub_key, **dossier)["state"] == "pending"
+    # Le second n'a pas verifie la meme chose : refus.
+    with pytest.raises(m.ControlDenied) as e:
+        a2.enroll_supplier("acme", sup.name, sup.pub_key, **{**dossier, "bank_check": "rien"})
+    assert e.value.reason == "dossier_differs"
+    # Celui qui inscrit n'approuve pas les paiements.
+    with pytest.raises(m.ControlDenied) as e:
+        both.enroll_supplier("acme", sup.name, sup.pub_key, **dossier)
+    assert e.value.reason == "enroller_is_approver"
+    assert a2.enroll_supplier("acme", sup.name, sup.pub_key, **dossier)["state"] == "on"

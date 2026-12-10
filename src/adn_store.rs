@@ -597,6 +597,16 @@ impl AdnStore {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS evidence_spend (
+                kind TEXT NOT NULL,
+                evidence_id TEXT NOT NULL,
+                field TEXT NOT NULL,
+                agent TEXT NOT NULL,
+                request_id TEXT NOT NULL,
+                value REAL NOT NULL,
+                at INTEGER NOT NULL,
+                PRIMARY KEY (kind, evidence_id, field, agent, request_id)
+            );
             CREATE TABLE IF NOT EXISTS supplier_enroll_proposals (
                 supplier TEXT NOT NULL,
                 agent TEXT NOT NULL,
@@ -960,7 +970,8 @@ impl AdnStore {
                                  ("approvals", "assigned_to", "TEXT"), ("approvals", "test", "INTEGER"),
                                  ("approvals", "test_expected", "TEXT"), ("approvals", "test_by", "TEXT"),
                                  ("known_values", "last_used_at", "INTEGER"), ("known_values", "grp", "TEXT"),
-                                 ("known_values", "hint", "TEXT")] {
+                                 ("known_values", "hint", "TEXT"), ("supplier_signers", "dossier", "TEXT"),
+                                 ("supplier_enroll_proposals", "dossier", "TEXT")] {
             if let Err(e) = conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {ty}"), []) {
                 let msg = e.to_string();
                 if !msg.contains("duplicate column name") && !msg.contains("no such table") {
@@ -2356,12 +2367,13 @@ impl AdnStore {
 
     /// Fournisseur inscrit (2026-12-10) : l'agent et la cle qui signent ses
     /// factures, verifies par un humain (un auteur de politique).
+    #[allow(clippy::too_many_arguments)]
     pub fn set_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
-                               active: bool) -> Result<(), rusqlite::Error> {
+                               active: bool, dossier: Option<&str>) -> Result<(), rusqlite::Error> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO supplier_signers (supplier, agent, public_key, enrolled_by, at, active) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64],
+            "INSERT OR REPLACE INTO supplier_signers (supplier, agent, public_key, enrolled_by, at, active, dossier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![supplier, agent, public_key.to_ascii_lowercase(), by, at, active as i64, dossier],
         ).map(|_| ())
     }
 
@@ -2369,25 +2381,39 @@ impl AdnStore {
     /// il en faut deux, d'auteurs differents, pour la meme (agent, cle).
     /// Retourne (nouvelle pour cet auteur ?, auteurs distincts qui la proposent
     /// depuis `since`).
+    #[allow(clippy::too_many_arguments)]
     pub fn propose_supplier_signer(&self, supplier: &str, agent: &str, public_key: &str, by: &str, at: i64,
-                                   since: i64) -> Result<(bool, Vec<String>), rusqlite::Error> {
+                                   since: i64, dossier: &str) -> Result<(bool, Vec<String>), rusqlite::Error> {
         let key = public_key.to_ascii_lowercase();
         self.conn.execute(
             "DELETE FROM supplier_enroll_proposals WHERE supplier = ?1 AND at < ?2",
             params![supplier, since],
         )?;
         let fresh = self.conn.execute(
-            "INSERT OR IGNORE INTO supplier_enroll_proposals (supplier, agent, public_key, proposed_by, at) \
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![supplier, agent, key, by, at],
+            "INSERT OR IGNORE INTO supplier_enroll_proposals (supplier, agent, public_key, proposed_by, at, dossier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![supplier, agent, key, by, at, dossier],
         )? > 0;
         let mut stmt = self.conn.prepare(
             "SELECT proposed_by FROM supplier_enroll_proposals \
-             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 ORDER BY at, rowid",
+             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 AND dossier = ?4 ORDER BY at, rowid",
         )?;
-        let by: Vec<String> = stmt.query_map(params![supplier, agent, key], |r| r.get(0))?
+        let by: Vec<String> = stmt.query_map(params![supplier, agent, key, dossier], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         Ok((fresh, by))
+    }
+
+    /// Un AUTRE auteur propose deja ce fournisseur avec un dossier different
+    /// (et personne avec celui-ci) : les deux n'ont pas verifie la meme chose.
+    pub fn supplier_dossier_conflict(&self, supplier: &str, agent: &str, public_key: &str, by: &str,
+                                     dossier: &str, since: i64) -> Result<bool, rusqlite::Error> {
+        let key = public_key.to_ascii_lowercase();
+        let (other, same): (i64, i64) = self.conn.query_row(
+            "SELECT COALESCE(SUM(dossier IS NOT ?5), 0), COALESCE(SUM(dossier IS ?5), 0) FROM supplier_enroll_proposals \
+             WHERE supplier = ?1 AND agent = ?2 AND public_key = ?3 AND proposed_by != ?4 AND at >= ?6",
+            params![supplier, agent, key, by, dossier, since], |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(other > 0 && same == 0)
     }
 
     /// Efface les propositions en attente pour ce fournisseur.
@@ -2415,6 +2441,27 @@ impl AdnStore {
     pub fn agent_public_key(&self, name: &str) -> Result<Option<String>, rusqlite::Error> {
         self.conn.query_row("SELECT public_key FROM agents WHERE name = ?1", params![name], |r| r.get::<_, Option<String>>(0))
             .optional().map(Option::flatten)
+    }
+
+    /// Depense sur une preuve reutilisable (2026-12-10) : une commande payee
+    /// en plusieurs fois. Une meme demande ne compte qu'une fois.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_spend(&self, kind: &str, id: &str, field: &str, agent: &str, request_id: &str,
+                        value: f64, at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO evidence_spend (kind, evidence_id, field, agent, request_id, value, at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![kind, id, field, agent, request_id, value, at],
+        ).map(|_| ())
+    }
+
+    /// (agent, request_id, valeur) des depenses deja accordees sur cette preuve.
+    pub fn spends(&self, kind: &str, id: &str, field: &str) -> Result<Vec<(String, String, f64)>, rusqlite::Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT agent, request_id, value FROM evidence_spend WHERE kind = ?1 AND evidence_id = ?2 AND field = ?3",
+        )?;
+        let rows = stmt.query_map(params![kind, id, field], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect()
     }
 
     pub fn bind_evidence(&self, kind: &str, id: &str, agent: &str, request_id: &str, at: i64) -> Result<(), rusqlite::Error> {
