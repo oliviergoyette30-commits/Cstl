@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amthego"
-version = "0.2.3"
+version = "0.2.4"
 description = "Amthego — controle des agents IA : autorisation signee, politique, audit infalsifiable (client du serveur Amthe)"
 readme = "README_PAQUET.md"
 requires-python = ">=3.10"

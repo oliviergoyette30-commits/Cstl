@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/oliviergoyette30-commits/amthego",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "amthego",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
