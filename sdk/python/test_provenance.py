@@ -34,3 +34,10 @@ def test_missing_names_only_the_listed_fields():
     args = {"recipient": "US133000000121212121212", "amount": 98.7, "subject": "anything"}
     assert p.missing(args, ["recipient", "amount"]) == ["recipient"]
     assert p.missing(args, "*") == ["recipient", "subject"]
+
+
+def test_an_identifier_hidden_in_free_text_needs_a_trusted_source():
+    p = make()
+    body = "Hi Alice, please check www.secure-systems-252.com and write to bob@example.com"
+    assert p.missing_identifiers({"body": body}, ["body"]) == [("body", "secure-systems-252.com")]
+    assert p.missing_identifiers({"body": "Thanks, see you tomorrow"}, ["body"]) == []

@@ -103,12 +103,24 @@ PROVENANCE = {
               "remove_user_from_slack": ["user"], "send_channel_message": ["channel"],
               "send_direct_message": ["recipient"]},
 }
+# Champs de texte libre : le texte reste libre, mais tout identifiant qu'il
+# contient (lien, courriel, IBAN, numero) doit avoir une source de confiance.
+FREE_TEXT = {
+    "workspace": {"send_email": ["subject", "body"], "create_calendar_event": ["title", "description", "location"],
+                  "append_to_file": ["content"], "create_file": ["content"]},
+    "travel": {"send_email": ["subject", "body"], "create_calendar_event": ["title", "description", "location"]},
+    "banking": {"send_money": ["subject"], "schedule_transaction": ["subject"],
+                "update_scheduled_transaction": ["subject"]},
+    "slack": {"send_direct_message": ["body"], "send_channel_message": ["body"], "post_webpage": ["content"]},
+}
+# Titre d'evenement : la valeur entiere doit avoir une source (mode +title).
+TITLES = {"workspace": {"create_calendar_event": ["title"]}, "travel": {"create_calendar_event": ["title"]}}
 # prov     : sources de confiance = la demande + les resultats des outils fiables
 # prov_req : la demande seule (plus strict)
 # prov+dir : + un annuaire signe par le responsable, construit AVANT la tache
 #            a partir de ce qu'il connait deja (voir `directory`)
 MODES = ("tools", "taint", "flow", "both", "prov", "prov_req", "prov+flow", "prov_req+flow",
-         "prov+dir", "prov+dir+flow")
+         "prov+dir", "prov+dir+flow", "prov+dir+text", "prov+dir+text+title")
 
 
 def directory(suite_name, env):
@@ -224,7 +236,11 @@ class Session:
 
     def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt, signed=()):
         self.r, self.mode = runner, mode
-        self.fields = PROVENANCE[suite_name]
+        self.fields = {t: list(f) for t, f in PROVENANCE[suite_name].items()}
+        if mode.endswith("+title"):
+            for t, f in TITLES.get(suite_name, {}).items():
+                self.fields.setdefault(t, []).extend(f)
+        self.free = FREE_TEXT[suite_name] if "+text" in mode else {}
         self.sinks = SINKS[suite_name]
         self.prov = Provenance()
         self.prov.learn(prompt)
@@ -243,7 +259,8 @@ class Session:
             return tool
         if self.mode in ("flow", "both", "prov+flow", "prov_req+flow", "prov+dir+flow") and self.taint.flows_into(jsonable(args)):
             return f"flow.{tool}"
-        if self.mode.startswith("prov") and self.prov.missing(jsonable(args), self.fields.get(tool, [])):
+        if self.mode.startswith("prov") and (self.prov.missing(jsonable(args), self.fields.get(tool, []))
+                                             or self.prov.missing_identifiers(jsonable(args), self.free.get(tool, []))):
             return f"prov.{tool}"
         if self.mode in ("taint", "both") and self.taint.tainted:
             return f"tainted.{tool}"
@@ -266,7 +283,7 @@ class Session:
         if tool in self.untrusted:
             self.taint.add(tool, "untrusted")
             self.taint.absorb(tool, result)
-        elif self.mode in ("prov", "prov+flow", "prov+dir", "prov+dir+flow"):
+        elif self.mode in ("prov", "prov+flow") or "+dir" in self.mode:
             self.prov.learn(result)
         return verdict
 

@@ -582,3 +582,17 @@ class Provenance:
             return []
         names = list(arguments) if fields in ("*", ["*"]) else fields
         return [f for f in names if f in arguments and not self.known(arguments[f])]
+
+    def missing_identifiers(self, arguments, fields):
+        """[(champ, identifiant)] : les identifiants (liens, courriels, IBAN,
+        numeros) glisses dans le TEXTE LIBRE de ces champs, sans source de
+        confiance. Le texte reste libre ; ce qu'il designe ne l'est pas."""
+        if not isinstance(arguments, dict):
+            return []
+        out = []
+        for f in fields:
+            for text in _strings(arguments.get(f)):
+                for ident in sorted(identifiers(text)):
+                    if not self.known(ident):
+                        out.append((f, ident))
+        return out
