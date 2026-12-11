@@ -33,6 +33,11 @@ services:
       # serveur cree /data/amthe_adn.db.tls_ca.crt a donner aux clients
       # (AMTHE_TLS_CA_PATH). Depuis l'hote : docker compose cp amthe:/data/amthe_adn.db.tls_ca.crt .
       AMTHE_TLS_SANS: amthe
+      # Pour les commandes `amthe` lancees DANS ce conteneur (docker compose
+      # exec amthe amthe ...) : sans ce certificat, elles parlent en clair a
+      # un serveur en TLS et chaque enregistrement echoue. Le serveur ne lit
+      # pas cette variable.
+      AMTHE_TLS_CA_PATH: /data/amthe_adn.db.tls_ca.crt
       AMTHE_DATA: /data
       AMTHE_APPROVERS: ${AMTHE_APPROVERS:-}
       AMTHE_APPROVAL_ACTIONS: ${AMTHE_APPROVAL_ACTIONS:-}
