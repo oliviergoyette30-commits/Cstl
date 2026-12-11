@@ -40,7 +40,7 @@ from pathlib import Path
 
 SDK = Path(__file__).resolve().parent
 sys.path.insert(0, str(SDK))
-from amthe_demo import Server, find_binary  # noqa: E402
+from amthe_demo import Server, find_binary, without_client_tls  # noqa: E402
 
 # --------------------------------------------------------------------------
 # Textes (francais, anglais)
@@ -195,6 +195,7 @@ def run(binary, lang="fr"):
     raison = lambda r: t["raisons"].get(r, r)  # noqa: E731
     work = Path(tempfile.mkdtemp(prefix="amthe_demo_attaque_"))
     os.environ["HOME"] = str(work)           # cles des agents dans ce dossier seulement
+    tls_env = without_client_tls()
     vrai_print = builtins.print
     muet = lambda *a, **k: None              # noqa: E731  le SDK est bavard
     srv = Server(binary, work)
@@ -341,6 +342,7 @@ def run(binary, lang="fr"):
         builtins.print = vrai_print
         srv.stop()
         shutil.rmtree(work, ignore_errors=True)
+        os.environ.update(tls_env)
 
     if echecs:
         print(f"\n{echecs} verification(s) en echec.")

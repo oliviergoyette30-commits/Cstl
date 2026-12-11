@@ -86,6 +86,14 @@ class Server:
         self.log.close()
 
 
+def without_client_tls():
+    """La demo parle a SON serveur local, en clair. Les reglages TLS client d'un
+    vrai deploiement (AMTHE_TLS_CA_PATH dans le conteneur Docker, par exemple)
+    ne s'y appliquent pas : on les retire pour ce processus, et on rend ce qui
+    a ete retire, a remettre avec os.environ.update() a la fin."""
+    return {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("AMTHE_TLS_")}
+
+
 def say(n, title):
     print(f"\n{n}. {title}")
 
@@ -101,6 +109,7 @@ def bad(text):
 def run(binary):
     work = Path(tempfile.mkdtemp(prefix="amthe_demo_"))
     os.environ["HOME"] = str(work)           # cles des agents dans ce dossier seulement
+    tls_env = without_client_tls()
     import builtins
     quiet_print = builtins.print
     srv = Server(binary, work)
@@ -229,6 +238,7 @@ def run(binary):
         builtins.print = quiet_print
         srv.stop()
         shutil.rmtree(work, ignore_errors=True)
+        os.environ.update(tls_env)
 
     print("\n" + ("Tout est conforme : 7/7." if failures == 0 else f"{failures} verification(s) en echec."))
     return failures

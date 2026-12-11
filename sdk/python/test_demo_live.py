@@ -18,3 +18,16 @@ def test_demo_passes_every_check(monkeypatch):
     import amthe_demo
     monkeypatch.setenv("HOME", os.environ.get("HOME", "/tmp"))   # la demo change HOME ; restaure apres
     assert amthe_demo.run(BINARY) == 0
+
+
+def test_demo_ignores_client_tls_settings(monkeypatch):
+    """Dans le conteneur Docker, AMTHE_TLS_CA_PATH vise le vrai serveur (TLS).
+    La demo parle a son propre serveur local, en clair : elle doit ignorer ce
+    reglage, puis le rendre tel quel (2026-12-11)."""
+    if not BINARY.exists():
+        pytest.skip("cargo build --bin amthe_parser requis")
+    import amthe_demo
+    monkeypatch.setenv("HOME", os.environ.get("HOME", "/tmp"))
+    monkeypatch.setenv("AMTHE_TLS_CA_PATH", "/data/amthe_adn.db.tls_ca.crt")
+    assert amthe_demo.run(BINARY) == 0
+    assert os.environ["AMTHE_TLS_CA_PATH"] == "/data/amthe_adn.db.tls_ca.crt"
