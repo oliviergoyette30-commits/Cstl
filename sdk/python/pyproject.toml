@@ -30,6 +30,7 @@ openai-agents = ["openai-agents>=0.2"]
 [project.scripts]
 amthe = "amthe_cli:cli"
 amthe-demo = "amthe_demo:main"
+amthe-demo-attaque = "amthe_demo_attaque:main"
 amthe-mcp-proxy = "amthe_mcp_proxy:cli"
 amthe-mcp-server = "amthe_mcp_server:cli"
 amthego = "amthe_mcp_server:cli"
@@ -46,4 +47,4 @@ amthe-ai-auditor = "amthe_ai_auditor:main"
 
 [tool.setuptools]
 py-modules = ["amthe_approve", "amthe_cli", "amthe_connect", "amthe_mcp_remote", "amthe_client", "amthe_deliberation", "amthe_compact", "amthe_formes", "amthe_guard", "amthe_llm_agent",
-              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks", "amthe_invoice_reader", "amthe_ai_auditor"]
+              "amthe_signing", "amthe_mcp_proxy", "amthe_mcp_server", "amthe_witness", "amthe_demo", "amthe_demo_attaque", "amthe_a2a", "amthe_gate", "amthe_receipt", "amthe_shield", "amthe_doctor", "amthe_billing", "amthe_secrets", "amthe_replica", "amthe_local", "amthe_expr", "amthe_analyze", "amthe_oauth", "amthe_frameworks", "amthe_invoice_reader", "amthe_ai_auditor"]

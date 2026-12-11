@@ -12,6 +12,17 @@ proxy, your own code) checks that token itself and refuses anything else.
 Every decision lands in a signed, hash-chained audit nobody can quietly
 rewrite.
 
+![Demo: a prompt injection stopped by Amthego](docs/media/demo_attaque_en.gif)
+
+*A support agent obeys a poisoned email. Without Amthego, $5,000 leave.
+With it, the server denies the refund, the billing guard refuses a call with
+no token, and the legitimate $80 refund still goes through, once. The
+server, rules, tokens, guard and audit are real; the agent and the billing
+system are simulated so the run is the same every time. Run it yourself:
+`python3 sdk/python/amthe_demo_attaque.py --en` (French: without `--en`;
+[French recording](docs/media/demo_attaque_fr.gif)). Live test:
+`sdk/python/test_demo_attaque_live.py`.*
+
 ```mermaid
 flowchart LR
     A[AI agent] -- "1. signed request:<br/>refund_order, 80, args" --> S[Amthe server]
@@ -126,6 +137,11 @@ The demo runs against the real server, in a temporary folder:
 - another key cannot speak for an agent;
 - after one row of the audit is edited by hand, the server refuses to
   restart.
+
+`amthe-demo-attaque` (or `python3 sdk/python/amthe_demo_attaque.py --en`)
+is the short version to watch or film: a poisoned email, the same agent
+without and with Amthego, and the audit entries. `--film` slows it down for
+recording, `--rapide` removes the pauses.
 
 ## What it looks like in code
 
