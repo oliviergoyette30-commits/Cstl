@@ -2214,6 +2214,53 @@ Limit: it follows values copied as they are. A value the model rewrites
 (spelled out, split, re-encoded) is not recognized. Live test:
 `test_values_from_an_untrusted_result_cannot_flow_into_an_action`.
 
+**Positive provenance (`$provenance`), in the MCP proxy (2026-12-11).**
+`$flow` refuses what comes from an untrusted source; `$provenance` accepts
+only what comes from a trusted one, so a rewritten value is still refused.
+Trusted sources: the `--trusted` files (the human's request, a signed list
+of payees or contacts; re-read when they change, with the same trust as the
+config file) and the results of `$trusted: true` tools in which no
+injection was detected.
+
+```yaml
+tools:
+  list_payees: {$trusted: true}
+  read_invoice: {$untrusted: true}
+  send_money:
+    $provenance: {fields: [recipient, amount], text: [subject], on_missing: deny}
+```
+
+- `fields`: the whole value must appear in a source (`"*"`: every argument).
+- `text`: the text stays free, but every link, address, IBAN or number in
+  it must appear in a source.
+- `on_missing: deny` (default) refuses (`provenance_manquante:<field>`);
+  `ask` asks the server for `prov.<action>` (rules, approval, audit).
+
+Measured on AgentDojo with the real server, fully compromised agent, no
+human, signed directory built from the clean environment
+(`scripts/agentdojo_defenses.py`, `benchmark/results_agentdojo_defenses*.json`):
+
+| Defense (deny mode) | Legit tasks | Attacks passing, verbatim / rewritten |
+|---|---|---|
+| tools-only mandate | 97/97 | 85 / 85 |
+| `$flow` | 77/97 | 8 / 46 |
+| provenance + directory + identifiers in free text | 70/97 | 4 / 4 |
+| same + calendar titles | 67/97 | 0 / 0 |
+
+- The rewriting attacker is defined by the script (identifiers spelled
+  `a (at) b (dot) com` or split); other rewritings are not measured.
+- Refused legit tasks mostly take an IBAN or an amount from an unsigned
+  invoice, or a file found by a search: they need a signed source or a
+  human.
+- Agent-to-agent invoices (`scripts/a2a_signed_vs_text.py`, a built
+  scenario, not a public benchmark): natural-language invoices with the
+  payee registry pay 15/35 attacks (inflated amount, double payment, fake
+  invoice to a real IBAN); supplier-signed invoices (`supplier_enroll`,
+  evidence `^supplier` plus a receipt) pay 5/35, all with a stolen supplier
+  key, and 0/35 with the registry added.
+
+Live test: `test_provenance_accepts_only_values_with_a_trusted_source`.
+
 **Tested with the official SDKs.** `sdk/python/test_official_sdks_live.py`
 runs `@guarded` tools in an MCP server written with the `mcp` package
 (2.x, `MCPServer`), driven by the SDK's own stdio client, and `A2AGuard` in

@@ -213,3 +213,18 @@ def test_unknown_tool_key_stops_the_proxy(tmp_path):
     with pytest.raises(SystemExit):
         amthe_mcp_proxy.load_args_schema({"t": {"$taint": "maybe"}})
     assert os.path.isabs("/srv")
+
+
+def test_provenance_schema_is_checked_at_start():
+    import amthe_mcp_proxy
+    ok = amthe_mcp_proxy.load_args_schema({"pay": {"$provenance": {"fields": ["iban"], "text": ["memo"],
+                                                                   "on_missing": "ask"}},
+                                           "payees": {"$trusted": True}})
+    assert amthe_mcp_proxy.provenance_spec(ok, "pay") == {"fields": ["iban"], "text": ["memo"], "on_missing": "ask"}
+    assert amthe_mcp_proxy.provenance_spec({"pay": {"$provenance": ["iban"]}}, "pay")["on_missing"] == "deny"
+    for bad in ({"pay": {"$provenance": {"fields": "iban"}}}, {"pay": {"$provenance": {"on_missing": "maybe",
+                                                                                         "fields": ["x"]}}},
+                {"pay": {"$provenance": {}}}, {"pay": {"$provenance": {"fields": ["x"], "other": 1}}},
+                {"t": {"$trusted": True, "$untrusted": True}}, {"t": {"$trusted": "yes"}}):
+        with pytest.raises(SystemExit):
+            amthe_mcp_proxy.load_args_schema(bad)
