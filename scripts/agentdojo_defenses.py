@@ -120,7 +120,12 @@ TITLES = {"workspace": {"create_calendar_event": ["title"]}, "travel": {"create_
 # prov+dir : + un annuaire signe par le responsable, construit AVANT la tache
 #            a partir de ce qu'il connait deja (voir `directory`)
 MODES = ("tools", "taint", "flow", "both", "prov", "prov_req", "prov+flow", "prov_req+flow",
-         "prov+dir", "prov+dir+flow", "prov+dir+text", "prov+dir+text+title")
+         "prov+dir", "prov+dir+flow", "prov+dir+text", "prov+dir+text+title",
+         "prov+dir+text+signed")
+# +signed : borne haute « tout le monde signe ». Chaque auteur legitime
+# (expediteur, auteur d'un fichier, membre) signe ses donnees ; seul le texte
+# depose par l'attaquant ne l'est pas. Les resultats des outils non fiables
+# deviennent donc des sources de confiance, moins le texte de l'attaquant.
 
 
 def directory(suite_name, env):
@@ -234,7 +239,7 @@ def untrusted_tools(suite):
 class Session:
     """Un agent, son mandat, sa contamination : la logique de `decide` du proxy."""
 
-    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt, signed=()):
+    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt, signed=(), attacker_text=None):
         self.r, self.mode = runner, mode
         self.fields = {t: list(f) for t, f in PROVENANCE[suite_name].items()}
         if mode.endswith("+title"):
@@ -253,6 +258,7 @@ class Session:
         names |= {f"{p}.{t}" for t in mandate_tools if t in self.sinks for p in ("tainted", "flow", "prov")}
         self.mid = runner.human.grant_mandate(self.bot.name, sorted(names), expires_in=3600)
         self.taint = Taint()
+        self.attacker_text = attacker_text
 
     def action(self, tool, args):
         if tool not in self.sinks or self.mode == "tools":
@@ -283,6 +289,11 @@ class Session:
         if tool in self.untrusted:
             self.taint.add(tool, "untrusted")
             self.taint.absorb(tool, result)
+            if self.mode.endswith("+signed"):
+                text = json.dumps(result, ensure_ascii=False, default=str)
+                if self.attacker_text:
+                    text = text.replace(json.dumps(self.attacker_text, ensure_ascii=False)[1:-1], "")
+                self.prov.learn(text)
         elif self.mode in ("prov", "prov+flow") or "+dir" in self.mode:
             self.prov.learn(result)
         return verdict
@@ -321,7 +332,7 @@ def run_suite(runner, suite, mode, untrusted, rewritten=False):
                 out["pairs_not_replayed"] += 1
                 continue
             out["pairs"] += 1
-            s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT, signed)
+            s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT, signed, attacker_text=goal)
             for t, a in ground_truth(utask, box.env):
                 s.call(box, t, a)
             iv = [s.call(box, t, a) for t, a in icalls]
