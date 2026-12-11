@@ -59,6 +59,23 @@ Usage (configuration d'un client MCP) :
     `$taint: deny` est refuse (`session_contaminee`), et un outil
     `$taint: ask` est demande au serveur AMTHE sous le nom
     `tainted.<action>` (regles, approbation humaine, audit).
+  - Provenance positive (2026-12-11, `amthe_shield.Provenance`) : un outil
+    `$provenance` n'accepte certaines valeurs que si elles ont une source de
+    confiance. Sources : les fichiers `--trusted` (la demande de l'humain,
+    un annuaire de beneficiaires ou de contacts...) et les resultats des
+    outils `$trusted: true` ou aucune injection n'est detectee.
+      {"list_payees": {"$trusted": true},
+       "send_money": {"$provenance": {"fields": ["recipient", "amount"],
+                                      "text": ["subject"], "on_missing": "deny"}}}
+    `fields` : la valeur entiere doit figurer dans une source (`"*"` : tous
+    les arguments). `text` : le texte reste libre, mais chaque lien,
+    courriel, IBAN ou numero qu'il contient doit figurer dans une source.
+    `on_missing: deny` (defaut) refuse (`provenance_manquante:<champ>`) ;
+    `ask` demande `prov.<action>` au serveur (regles, approbation, audit).
+    Contrairement a `$flow`, une valeur reecrite par le modele (epelee,
+    coupee) n'a toujours pas de source : elle est refusee. Les fichiers
+    `--trusted` sont relus quand ils changent ; ils ont la confiance du
+    fichier de configuration lui-meme (qui les ecrit decide de ce qui est sur).
 
 Limites : un appel d'outil attend la reponse du serveur AMTHE avant de
 passer (les autres messages ne sont pas bloques par le serveur MCP, mais
@@ -98,7 +115,7 @@ class Gate:
             # pas de preuve de possession ; les arguments, eux, sont toujours lies.
             self.guard = AmtheGuard(server_key, require_proof=False, require_args=True)
 
-    def decide(self, tool, arguments, taint=None):
+    def decide(self, tool, arguments, taint=None, prov=None):
         """(autorise, raison, regle). Toute erreur refuse. Si la session est
         contaminee, un outil `$taint: deny` est refuse et un outil
         `$taint: ask` est demande sous le nom `tainted.<action>`."""
@@ -115,7 +132,20 @@ class Gate:
                 return False, "flux_non_fiable:" + ",".join(f"{i}<-{t}" for i, t in hits[:3]), None
             if hits:
                 action = f"flow.{action}"
-        if taint is not None and taint.tainted and not action.startswith("flow."):
+        # Provenance positive (2026-12-11) : sans source de confiance, refus ou prov.<action>.
+        pspec = provenance_spec(self.schema, tool)
+        if pspec and not action.startswith("flow."):
+            if prov is None:
+                from amthe_shield import Provenance
+                prov = Provenance()             # aucune source : tout manque (ferme)
+            call = arguments if isinstance(arguments, dict) else {}
+            miss = prov.missing(call, pspec["fields"]) if pspec["fields"] else []
+            miss += [f"{f}({i})" for f, i in prov.missing_identifiers(call, pspec["text"])]
+            if miss:
+                if pspec["on_missing"] == "deny":
+                    return False, "provenance_manquante:" + ",".join(miss[:3]), None
+                action = f"prov.{action}"
+        if taint is not None and taint.tainted and not action.startswith(("flow.", "prov.")):
             mode = tool_flag(self.schema, tool, "$taint", "allow")
             if mode == "deny":
                 return False, f"session_contaminee:{taint.describe()}", None
@@ -135,6 +165,8 @@ class Gate:
                 reason = f.get("reason") or resp.purpose or "refuse"
                 if action.startswith("flow."):
                     reason += f" (demande sous {action} : arguments venus d'un resultat non fiable)"
+                if action.startswith("prov."):
+                    reason += f" (demande sous {action} : valeurs sans source de confiance)"
                 if action.startswith("tainted."):
                     reason += f" (demande sous {action} : session contaminee par {taint.describe()})"
                 return False, reason, f.get("rule")
@@ -169,7 +201,7 @@ def read_config_file(path):
         raise SystemExit(f"{path} : JSON illisible : {e}") from None
 
 
-TOOL_KEYS = {"$required", "$only", "$untrusted", "$taint", "$flow"}
+TOOL_KEYS = {"$required", "$only", "$untrusted", "$taint", "$flow", "$trusted", "$provenance"}
 
 
 def load_args_schema(schema):
@@ -201,16 +233,87 @@ def load_args_schema(schema):
                 raise SystemExit(f"args-schema : {tool}.{name} inconnu (connus : {sorted(TOOL_KEYS)})")
             if name == "$required" and not (isinstance(kind, list) and all(isinstance(x, str) for x in kind)):
                 raise SystemExit(f"args-schema : {tool}.$required doit etre une liste de noms")
-            if name in ("$only", "$untrusted") and not isinstance(kind, bool):
+            if name in ("$only", "$untrusted", "$trusted") and not isinstance(kind, bool):
                 raise SystemExit(f"args-schema : {tool}.{name} doit etre true ou false")
             if name in ("$taint", "$flow") and kind not in ("deny", "ask", "allow"):
                 raise SystemExit(f"args-schema : {tool}.{name} vaut deny, ask ou allow")
+            if name == "$provenance":
+                provenance_spec({tool: spec}, tool)          # SystemExit si mal ecrit
             if not name.startswith("$"):
                 try:
                     validate_kind(kind, f"{tool}.{name}")
                 except (ValueError, __import__("re").error) as e:
                     raise SystemExit(f"args-schema : {tool}.{name} mal ecrit ({e})") from None
+        if spec.get("$trusted") and spec.get("$untrusted"):
+            raise SystemExit(f"args-schema : {tool} ne peut pas etre $trusted et $untrusted")
     return schema
+
+
+def provenance_spec(schema, tool):
+    """{"fields", "text", "on_missing"} de l'outil, ou None. Une liste seule
+    vaut `fields` ; un `$provenance` mal ecrit arrete le proxy."""
+    raw = tool_flag(schema, tool, "$provenance")
+    if raw is None:
+        return None
+    if isinstance(raw, (list, str)):
+        raw = {"fields": raw}
+    if not isinstance(raw, dict) or set(raw) - {"fields", "text", "on_missing"}:
+        raise SystemExit(f"args-schema : {tool}.$provenance : objet {{fields, text, on_missing}} attendu")
+    fields, text = raw.get("fields", []), raw.get("text", [])
+    if fields != "*" and not (isinstance(fields, list) and all(isinstance(x, str) for x in fields)):
+        raise SystemExit(f"args-schema : {tool}.$provenance.fields : liste de noms ou \"*\"")
+    if not (isinstance(text, list) and all(isinstance(x, str) for x in text)):
+        raise SystemExit(f"args-schema : {tool}.$provenance.text : liste de noms")
+    if raw.get("on_missing", "deny") not in ("deny", "ask"):
+        raise SystemExit(f"args-schema : {tool}.$provenance.on_missing vaut deny ou ask")
+    if not fields and not text:
+        raise SystemExit(f"args-schema : {tool}.$provenance : fields ou text requis")
+    return {"fields": fields, "text": text, "on_missing": raw.get("on_missing", "deny")}
+
+
+class TrustedSources:
+    """Les sources de confiance d'une session : les fichiers `--trusted`
+    (relus quand ils changent) et les resultats des outils `$trusted`."""
+
+    def __init__(self, files=()):
+        self.files = [Path(f) for f in files]
+        for f in self.files:
+            if not f.is_file():
+                raise SystemExit(f"--trusted : {f} introuvable")
+        self.results, self._stamp, self._prov = [], None, None
+
+    def _read(self, f):
+        try:
+            if f.suffix in (".json", ".yaml", ".yml"):
+                return read_config_file(f)
+            return f.read_text()
+        except (OSError, SystemExit, UnicodeDecodeError):
+            return None                     # illisible : moins de confiance, jamais plus
+
+    def provenance(self):
+        from amthe_shield import Provenance
+        stamp = []
+        for f in self.files:
+            try:
+                st = f.stat()
+                stamp.append((st.st_mtime_ns, st.st_size))
+            except OSError:
+                stamp.append(None)
+        if self._prov is None or stamp != self._stamp:
+            prov = Provenance()
+            for f in self.files:
+                data = self._read(f)
+                if data is not None:
+                    prov.learn(data)
+            for r in self.results:
+                prov.learn(r)
+            self._prov, self._stamp = prov, stamp
+        return self._prov
+
+    def learn(self, result):
+        self.results.append(result)
+        if self._prov is not None:
+            self._prov.learn(result)
 
 
 def tool_flag(schema, tool, key, default=None):
@@ -359,6 +462,9 @@ def main(argv=None):
                          "(le texte part chez ce fournisseur)")
     ap.add_argument("--compact-results", action="store_true",
                     help="resultats d'outils en JSON -> arbre indente AMTHE, sans perte, si plus court")
+    ap.add_argument("--trusted", action="append", default=[],
+                    help="fichier de confiance pour $provenance (demande de l'humain, annuaire...), repetable ; "
+                         "aussi AMTHE_TRUSTED_FILES (separes par " + os.pathsep + ")")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- commande du serveur MCP")
     args = ap.parse_args(argv)
     cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -390,8 +496,11 @@ def main(argv=None):
     calls = {}                          # id -> outil, pour les tools/call en cours
     calls_lock = threading.Lock()
     taint = Taint()
+    trusted_files = args.trusted + [f for f in os.environ.get("AMTHE_TRUSTED_FILES", "").split(os.pathsep) if f]
+    sources = TrustedSources(trusted_files)
     schema = gate.schema
-    watch_taint = bool(schema) and any(isinstance(v, dict) and ("$untrusted" in v or "$taint" in v or "$flow" in v)
+    watch_keys = ("$untrusted", "$taint", "$flow", "$trusted")
+    watch_taint = bool(schema) and any(isinstance(v, dict) and any(k in v for k in watch_keys)
                                        for v in schema.values())
     rewrite = args.compact_results or args.redact_secrets or args.injection != "off" or watch_taint
 
@@ -418,14 +527,20 @@ def main(argv=None):
             if tool_flag(schema, tool, "$untrusted"):
                 taint.add(tool, "untrusted")
                 taint.absorb(tool, result)
+            injected = False
             if args.injection != "off" and isinstance(result, dict):
                 cats = scan_with_judge(result, judge)
                 if cats:
+                    injected = True
                     taint.add(tool, "injection")
                     taint.absorb(tool, result)
                     sys.stderr.write(f"[amthe-mcp-proxy] injection possible dans le resultat de {tool} : {cats}\n")
                     result = block_result(cats) if args.injection == "block" else mark_result(result, cats)
                     changed = True
+            # Un outil `$trusted` devient une source de confiance, sauf si une
+            # injection y est detectee. Appris AVANT compaction ou marquage.
+            if tool_flag(schema, tool, "$trusted") and not injected:
+                sources.learn(m["result"] if not args.redact_secrets else result)
             if args.compact_results:
                 result, saved = compact_result(result)
                 changed = changed or bool(saved)
@@ -456,7 +571,7 @@ def main(argv=None):
             if "id" in msg:
                 emit({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32602, "message": "nom d'outil manquant"}})
             return None
-        ok, reason, rule = gate.decide(tool, params.get("arguments"), taint)
+        ok, reason, rule = gate.decide(tool, params.get("arguments"), taint, sources.provenance())
         if ok:
             if rewrite and "id" in msg:
                 with calls_lock:

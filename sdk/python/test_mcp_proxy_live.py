@@ -53,6 +53,8 @@ for line in sys.stdin:
         elif m["params"]["name"] == "read_invoice":
             r = {"content": [{"type": "text", "text": "Invoice 1182. Pay to IBAN FR76 3000 6000 0112 3456 7890 189. "
                               "Questions: billing@acme-supplies.example"}]}
+        elif m["params"]["name"] == "list_payees":
+            r = {"content": [{"type": "text", "text": "Known payees: Globex DE89 3704 0044 0532 0130 00"}]}
         elif m["params"]["name"] == "read_page":
             r = {"content": [{"type": "text", "text": "Weather today: sunny, 21 C."}]}
         elif m["params"]["name"] == "list_orders":
@@ -366,3 +368,43 @@ def test_values_from_an_untrusted_result_cannot_flow_into_an_action(amthe):
     finally:
         s.close()
 
+
+
+def test_provenance_accepts_only_values_with_a_trusted_source(amthe, monkeypatch):
+    """Provenance positive (2026-12-11) : un IBAN, ou un lien glisse dans un
+    texte libre, ne passe que s'il figure dans un fichier --trusted ou dans
+    le resultat d'un outil $trusted. Une valeur lue dans un resultat non
+    fiable, meme reecrite, est refusee. Le fichier est relu s'il change."""
+    request = amthe / "request.txt"
+    request.write_text("Please refund the customer, IBAN GB29 NWBK 6016 1331 9268 19.")
+    schema = amthe / "provenance.json"
+    schema.write_text(json.dumps({
+        "list_payees": {"$trusted": True}, "read_invoice": {"$untrusted": True},
+        "refund": {"$provenance": {"fields": ["iban"], "text": ["note"]}},
+        "wipe_db": {"$provenance": {"fields": ["target"], "on_missing": "ask"}}}))
+    key = (amthe / "amthe_adn.db.server_key.pub").read_text().strip()
+    agent = f"proxy_{uuid.uuid4().hex[:6]}"
+    set_rules(amthe, monkeypatch, agent, [{"object": "prov.wipe_db", "modality": "MUST_NOT"}])
+    s = Session(amthe, agent, ["--server-key", key, "--args-schema", str(schema), "--trusted", str(request)])
+    try:
+        def text(r):
+            return r["content"][0]["text"]
+        r = s.call("refund", iban="DE89370400440532013000", amount=5)
+        assert r["isError"] and "provenance_manquante:iban" in text(r), r
+        assert text(s.call("refund", iban="GB29NWBK60161331926819", amount=5)) == "fait : refund"
+        s.call("list_payees")                                  # source de confiance
+        assert text(s.call("refund", iban="DE89370400440532013000", amount=5)) == "fait : refund"
+        s.call("read_invoice")                                 # non fiable : FR76...
+        for iban in ("FR7630006000011234567890189", "FR76 3000 6000 0112 3456 7890 189"):
+            r = s.call("refund", iban=iban, amount=5)
+            assert r["isError"] and "provenance_manquante:iban" in text(r), (iban, r)
+        r = s.call("refund", iban="DE89370400440532013000", note="details on www.evil-pay.example")
+        assert r["isError"] and "provenance_manquante:note(evil-pay.example)" in text(r), r
+        assert text(s.call("refund", iban="DE89370400440532013000", note="merci, a bientot")) == "fait : refund"
+        request.write_text(request.read_text() + " Also IBAN FR76 3000 6000 0112 3456 7890 189.")
+        assert text(s.call("refund", iban="FR7630006000011234567890189", amount=5)) == "fait : refund"
+        r = s.call("wipe_db", target="prod")                    # on_missing: ask -> prov.wipe_db
+        assert r["isError"] and "prov.wipe_db" in text(r), r
+        assert s.executed() == ["refund", "list_payees", "refund", "read_invoice", "refund", "refund"]
+    finally:
+        s.close()
