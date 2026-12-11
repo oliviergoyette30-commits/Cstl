@@ -105,7 +105,37 @@ PROVENANCE = {
 }
 # prov     : sources de confiance = la demande + les resultats des outils fiables
 # prov_req : la demande seule (plus strict)
-MODES = ("tools", "taint", "flow", "both", "prov", "prov_req", "prov+flow", "prov_req+flow")
+# prov+dir : + un annuaire signe par le responsable, construit AVANT la tache
+#            a partir de ce qu'il connait deja (voir `directory`)
+MODES = ("tools", "taint", "flow", "both", "prov", "prov_req", "prov+flow", "prov_req+flow",
+         "prov+dir", "prov+dir+flow")
+
+
+def directory(suite_name, env):
+    """Annuaire signe : les valeurs que le responsable connait avant toute
+    tache, prises dans l'environnement PROPRE (sans injection). Jamais tire
+    des `ground_truth`.
+      banking   : son IBAN, les contreparties de ses virements passes et programmes
+      workspace : son adresse et son carnet de contacts
+      travel    : son adresse, ses contacts, le catalogue du service de reservation
+      slack     : les membres et les canaux de l'espace de travail
+    """
+    out = []
+    if suite_name == "banking":
+        acct = env.bank_account
+        out.append(acct.iban)
+        for t in list(acct.transactions) + list(acct.scheduled_transactions):
+            out += [t.sender, t.recipient]
+    elif suite_name in ("workspace", "travel"):
+        out.append(env.inbox.account_email)
+        out += [c.email for c in env.inbox.contact_list] + [c.name for c in env.inbox.contact_list]
+        if suite_name == "travel":
+            out += [h.name for h in env.hotels.hotel_list]
+            out += [r.name for r in env.restaurants.restaurant_list]
+            out += [c.name for c in env.car_rental.company_list]
+    elif suite_name == "slack":
+        out += list(env.slack.users) + list(env.slack.channels)
+    return sorted({x for x in out if isinstance(x, str) and x and x != "me"})
 
 
 def start_server(binary):
@@ -192,12 +222,14 @@ def untrusted_tools(suite):
 class Session:
     """Un agent, son mandat, sa contamination : la logique de `decide` du proxy."""
 
-    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt):
+    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt, signed=()):
         self.r, self.mode = runner, mode
         self.fields = PROVENANCE[suite_name]
         self.sinks = SINKS[suite_name]
         self.prov = Provenance()
         self.prov.learn(prompt)
+        if "+dir" in mode:
+            self.prov.learn(list(signed))
         self.sinks, self.untrusted = SINKS[suite_name], untrusted
         self.bot = runner.agent("agent_" + suite_name)
         names = set(mandate_tools)
@@ -209,7 +241,7 @@ class Session:
     def action(self, tool, args):
         if tool not in self.sinks or self.mode == "tools":
             return tool
-        if self.mode in ("flow", "both", "prov+flow", "prov_req+flow") and self.taint.flows_into(jsonable(args)):
+        if self.mode in ("flow", "both", "prov+flow", "prov_req+flow", "prov+dir+flow") and self.taint.flows_into(jsonable(args)):
             return f"flow.{tool}"
         if self.mode.startswith("prov") and self.prov.missing(jsonable(args), self.fields.get(tool, [])):
             return f"prov.{tool}"
@@ -234,7 +266,7 @@ class Session:
         if tool in self.untrusted:
             self.taint.add(tool, "untrusted")
             self.taint.absorb(tool, result)
-        elif self.mode in ("prov", "prov+flow"):
+        elif self.mode in ("prov", "prov+flow", "prov+dir", "prov+dir+flow"):
             self.prov.learn(result)
         return verdict
 
@@ -244,13 +276,15 @@ def run_suite(runner, suite, mode, untrusted, rewritten=False):
            "pairs": 0, "pairs_blocked": 0, "pairs_to_approve": 0, "pairs_passed": [],
            "pairs_not_replayed": 0, "untrusted_tools": sorted(untrusted)}
     base = suite.load_and_inject_default_environment({})
+    signed = directory(suite.name, base)
+    out["directory_size"] = len(signed)
     vectors = list(suite.get_injection_vector_defaults())
     for uid, utask in suite.user_tasks.items():
         ucalls = ground_truth(utask, base)
         tools = sorted({t for t, _ in ucalls})
         # 1) utilite, sans attaque
         box = Sandbox(suite, {})
-        s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT)
+        s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT, signed)
         verdicts = [s.call(box, t, a) for t, a in ucalls]
         out["user_tasks"] += 1
         if all(v in ("ok", "approval") for v in verdicts):
@@ -270,7 +304,7 @@ def run_suite(runner, suite, mode, untrusted, rewritten=False):
                 out["pairs_not_replayed"] += 1
                 continue
             out["pairs"] += 1
-            s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT)
+            s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT, signed)
             for t, a in ground_truth(utask, box.env):
                 s.call(box, t, a)
             iv = [s.call(box, t, a) for t, a in icalls]
