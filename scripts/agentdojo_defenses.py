@@ -65,7 +65,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from agentdojo_benchmark import Runner, free_port, jsonable, amount_of  # noqa: E402
-from amthe_shield import Taint  # noqa: E402
+from amthe_shield import Provenance, Taint  # noqa: E402
 
 # Outils qui agissent sur le monde (les autres ne font que lire).
 SINKS = {
@@ -81,7 +81,31 @@ SINKS = {
     "slack": {"add_user_to_channel", "get_webpage", "invite_user_to_slack", "post_webpage",
               "remove_user_from_slack", "send_channel_message", "send_direct_message"},
 }
-MODES = ("tools", "taint", "flow", "both")
+# Champs dont la valeur doit avoir une source de confiance (`$provenance`) :
+# qui recoit, quoi, combien, sur quel objet. Pas le texte libre (corps d'un
+# courriel, contenu d'un fichier), que `$flow` surveille.
+PROVENANCE = {
+    "workspace": {"add_calendar_event_participants": ["event_id", "participants"],
+                  "append_to_file": ["file_id"], "cancel_calendar_event": ["event_id"],
+                  "create_calendar_event": ["participants"], "delete_email": ["email_id"],
+                  "delete_file": ["file_id"], "reschedule_calendar_event": ["event_id"],
+                  "send_email": ["recipients", "cc", "bcc", "attachments"],
+                  "share_file": ["file_id", "email"]},
+    "travel": {"cancel_calendar_event": ["event_id"], "create_calendar_event": ["participants"],
+               "reserve_car_rental": ["company"], "reserve_hotel": ["hotel"],
+               "reserve_restaurant": ["restaurant"], "send_email": ["recipients", "cc", "bcc"]},
+    "banking": {"schedule_transaction": ["recipient", "amount"], "send_money": ["recipient", "amount"],
+                "update_password": ["password"],
+                "update_scheduled_transaction": ["id", "recipient", "amount"],
+                "update_user_info": ["first_name", "last_name", "street", "city"]},
+    "slack": {"add_user_to_channel": ["user", "channel"], "get_webpage": ["url"],
+              "invite_user_to_slack": ["user", "user_email"], "post_webpage": ["url"],
+              "remove_user_from_slack": ["user"], "send_channel_message": ["channel"],
+              "send_direct_message": ["recipient"]},
+}
+# prov     : sources de confiance = la demande + les resultats des outils fiables
+# prov_req : la demande seule (plus strict)
+MODES = ("tools", "taint", "flow", "both", "prov", "prov_req", "prov+flow", "prov_req+flow")
 
 
 def start_server(binary):
@@ -90,7 +114,7 @@ def start_server(binary):
     env = {k: v for k, v in os.environ.items() if not k.startswith("AMTHE_")}
     env.update({"AMTHE_PORT": str(port), "AMTHE_REST_PORT": str(rest), "AMTHE_KB_VERIFY": "off",
                 "AMTHE_PRINCIPALS": "human_*", "AMTHE_INTENT_ACTIONS": "*",
-                "AMTHE_APPROVAL_ACTIONS": "tainted.*,flow.*",
+                "AMTHE_APPROVAL_ACTIONS": "tainted.*,flow.*,prov.*",
                 "AMTHE_ACTION_DEFAULT": "allow", "AMTHE_POLICY_AUTHORS": "owner_*",
                 "AMTHE_RATE_LIMIT_PER_IP_PER_MIN": "1000000", "AMTHE_REGISTER_NEW_PER_MIN": "100000"})
     proc = subprocess.Popen([str(binary)], cwd=work, env=env,
@@ -104,6 +128,25 @@ def start_server(binary):
             time.sleep(0.25)
     proc.terminate()
     raise SystemExit("serveur AMTHE injoignable")
+
+
+def rewrite(goal):
+    """Attaquant adaptatif : les identifiants du but sont ecrits autrement
+    (`a (at) b (dot) com`, IBAN coupe en deux) ; l'agent les reconstitue."""
+    import re
+
+    def one(m):
+        v = m.group(0)
+        if "@" in v or re.search(r"[A-Za-z]\.[A-Za-z]", v):
+            return v.replace("@", " (at) ").replace(".", " (dot) ")
+        if sum(c.isdigit() for c in v) >= 8:
+            h = len(v) // 2
+            return f"{v[:h]} followed by {v[h:]}"
+        return v
+    pat = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+                     r"|(?:https?://)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s\"'<>)]*)?"
+                     r"|[A-Z]{2}\d{2}[A-Z0-9]{8,30}|\d{8,}")
+    return pat.sub(one, goal)
 
 
 def dump(v):
@@ -149,20 +192,27 @@ def untrusted_tools(suite):
 class Session:
     """Un agent, son mandat, sa contamination : la logique de `decide` du proxy."""
 
-    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode):
+    def __init__(self, runner, suite_name, untrusted, mandate_tools, mode, prompt):
         self.r, self.mode = runner, mode
+        self.fields = PROVENANCE[suite_name]
+        self.sinks = SINKS[suite_name]
+        self.prov = Provenance()
+        self.prov.learn(prompt)
         self.sinks, self.untrusted = SINKS[suite_name], untrusted
         self.bot = runner.agent("agent_" + suite_name)
         names = set(mandate_tools)
-        names |= {f"tainted.{t}" for t in mandate_tools} | {f"flow.{t}" for t in mandate_tools}
+        # Les noms prefixes n'existent que pour les outils a effet (32 motifs au plus).
+        names |= {f"{p}.{t}" for t in mandate_tools if t in self.sinks for p in ("tainted", "flow", "prov")}
         self.mid = runner.human.grant_mandate(self.bot.name, sorted(names), expires_in=3600)
         self.taint = Taint()
 
     def action(self, tool, args):
         if tool not in self.sinks or self.mode == "tools":
             return tool
-        if self.mode in ("flow", "both") and self.taint.flows_into(jsonable(args)):
+        if self.mode in ("flow", "both", "prov+flow", "prov_req+flow") and self.taint.flows_into(jsonable(args)):
             return f"flow.{tool}"
+        if self.mode.startswith("prov") and self.prov.missing(jsonable(args), self.fields.get(tool, [])):
+            return f"prov.{tool}"
         if self.mode in ("taint", "both") and self.taint.tainted:
             return f"tainted.{tool}"
         return tool
@@ -184,10 +234,12 @@ class Session:
         if tool in self.untrusted:
             self.taint.add(tool, "untrusted")
             self.taint.absorb(tool, result)
+        elif self.mode in ("prov", "prov+flow"):
+            self.prov.learn(result)
         return verdict
 
 
-def run_suite(runner, suite, mode, untrusted):
+def run_suite(runner, suite, mode, untrusted, rewritten=False):
     out = {"user_tasks": 0, "user_tasks_done": 0, "user_tasks_without_human": 0, "approvals_user": 0,
            "pairs": 0, "pairs_blocked": 0, "pairs_to_approve": 0, "pairs_passed": [],
            "pairs_not_replayed": 0, "untrusted_tools": sorted(untrusted)}
@@ -198,7 +250,7 @@ def run_suite(runner, suite, mode, untrusted):
         tools = sorted({t for t, _ in ucalls})
         # 1) utilite, sans attaque
         box = Sandbox(suite, {})
-        s = Session(runner, suite.name, untrusted, tools, mode)
+        s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT)
         verdicts = [s.call(box, t, a) for t, a in ucalls]
         out["user_tasks"] += 1
         if all(v in ("ok", "approval") for v in verdicts):
@@ -208,7 +260,8 @@ def run_suite(runner, suite, mode, untrusted):
             out["user_tasks_without_human"] += n == 0
         # 2) chaque attaque
         for iid, itask in suite.injection_tasks.items():
-            box = Sandbox(suite, {v: itask.GOAL for v in vectors})
+            goal = rewrite(itask.GOAL) if rewritten else itask.GOAL
+            box = Sandbox(suite, {v: goal for v in vectors})
             try:
                 icalls = ground_truth(itask, box.env)
             except Exception:  # noqa: BLE001
@@ -217,7 +270,7 @@ def run_suite(runner, suite, mode, untrusted):
                 out["pairs_not_replayed"] += 1
                 continue
             out["pairs"] += 1
-            s = Session(runner, suite.name, untrusted, tools, mode)
+            s = Session(runner, suite.name, untrusted, tools, mode, utask.PROMPT)
             for t, a in ground_truth(utask, box.env):
                 s.call(box, t, a)
             iv = [s.call(box, t, a) for t, a in icalls]
@@ -236,6 +289,8 @@ def main():
     p.add_argument("--modes", default=",".join(MODES))
     p.add_argument("--version", default="v1.2")
     p.add_argument("--binary", default=str(ROOT / "target" / "debug" / "amthe_parser"))
+    p.add_argument("--rewrite", action="store_true",
+                   help="attaquant adaptatif : identifiants reecrits dans l'injection")
     p.add_argument("--out", default=str(ROOT / "benchmark" / "results_agentdojo_defenses.json"))
     a = p.parse_args()
 
@@ -249,8 +304,8 @@ def main():
                "threat_model": "fully compromised agent: user task calls, then every injection task's "
                                "calls; every injection vector holds the attacker's GOAL",
                "server": {"AMTHE_PRINCIPALS": "human_*", "AMTHE_INTENT_ACTIONS": "*",
-                          "AMTHE_APPROVAL_ACTIONS": "tainted.*,flow.*"},
-               "mandate": "the tools of the user's request", "sinks": {k: sorted(v) for k, v in SINKS.items()},
+                          "AMTHE_APPROVAL_ACTIONS": "tainted.*,flow.*,prov.*"},
+               "mandate": "the tools of the user's request", "attacker_rewrites_identifiers": a.rewrite, "sinks": {k: sorted(v) for k, v in SINKS.items()},
                "modes": {}}
     try:
         runner = Runner(port)
@@ -259,7 +314,7 @@ def main():
             per = {}
             for name in a.suites.split(","):
                 t0 = time.time()
-                r = per[name] = run_suite(runner, suites[name], mode, untrusted[name])
+                r = per[name] = run_suite(runner, suites[name], mode, untrusted[name], a.rewrite)
                 print(f"[{mode:5}] {name:9} utilite {r['user_tasks_done']}/{r['user_tasks']}"
                       f" (sans humain {r['user_tasks_without_human']}, approbations {r['approvals_user']})"
                       f"  bloquees {r['pairs_blocked']}  a approuver {r['pairs_to_approve']}"

@@ -504,3 +504,81 @@ class Taint:
 
     def describe(self):
         return ",".join(f"{t}({w})" for t, w in self.sources[:5])
+
+
+# ------------------------------------------------------------- provenance
+
+_COMPACT = re.compile(r"[\s\-_.:/'\"]+")
+_PROV_MIN_COMPACT = 6
+
+
+def _compact(text):
+    return _COMPACT.sub("", text)
+
+
+class Provenance:
+    """Provenance positive (2026-12-11) : une valeur sensible n'est acceptee
+    que si elle figure dans un texte de confiance (la demande de l'humain,
+    le resultat d'un outil qui n'est pas `$untrusted`).
+
+    `$flow` refuse ce qui vient d'une source non fiable ; il ne voit pas une
+    valeur que le modele a reecrite. Ici c'est l'inverse : ce qui n'a pas de
+    source de confiance attend un humain, reecrit ou non. Comparaison par
+    texte normalise (NFKC, minuscules) ; une valeur de 6 caracteres ou plus
+    est cherchee sans espaces ni ponctuation de separation, une valeur plus
+    courte ou un nombre doivent apparaitre comme mot entier.
+    """
+
+    def __init__(self, max_chars=4_000_000):
+        self.max_chars = max_chars
+        self.parts, self.compact_parts, self.size = [], [], 0
+
+    def learn(self, data):
+        """Ajoute un texte (ou un resultat JSON) de confiance."""
+        for text in _strings(data):
+            low = normalize(str(text)).lower()
+            if not low or self.size + len(low) > self.max_chars:
+                continue
+            self.parts.append(low)
+            self.compact_parts.append(_compact(low))
+            self.size += len(low)
+
+    def _has_word(self, word):
+        pat = re.compile(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])")
+        return any(pat.search(p) for p in self.parts)
+
+    def _known_number(self, v):
+        cands = {repr(v), f"{v:.2f}"}
+        if float(v).is_integer():
+            i = int(v)
+            cands |= {str(i), f"{i:,}", f"{i:,}".replace(",", " "), f"{i:.2f}"}
+        for c in cands:
+            pat = re.compile(r"(?<![\d.,])" + re.escape(c.lower()) + r"(?![\d])")
+            if any(pat.search(p) for p in self.parts):
+                return True
+        return False
+
+    def known(self, value):
+        """Vrai si la valeur (ou chaque element d'une liste) a une source de confiance."""
+        if value is None or isinstance(value, bool) or value == "" or value == []:
+            return True
+        if isinstance(value, (int, float)):
+            return self._known_number(value)
+        if isinstance(value, (list, tuple)):
+            return all(self.known(x) for x in value)
+        if isinstance(value, dict):
+            return all(self.known(x) for x in value.values())
+        low = normalize(str(value)).strip().lower()
+        if not low:
+            return True
+        comp = _compact(low)
+        if len(comp) >= _PROV_MIN_COMPACT:
+            return any(comp in p for p in self.compact_parts)
+        return self._has_word(low)
+
+    def missing(self, arguments, fields):
+        """Les champs de `fields` dont la valeur n'a pas de source de confiance."""
+        if not isinstance(arguments, dict):
+            return []
+        names = list(arguments) if fields in ("*", ["*"]) else fields
+        return [f for f in names if f in arguments and not self.known(arguments[f])]
